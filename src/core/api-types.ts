@@ -1607,6 +1607,8 @@ export interface AccountSwitchWire {
   moved?: number;
   /** Its Claude was working or waiting on you: that turn was stopped (a switch doesn't wait), so tell it to continue. */
   interrupted?: boolean;
+  /** The turn it interrupted is continued: work tells it to continue once it is up. */
+  continued?: boolean;
 }
 
 /**

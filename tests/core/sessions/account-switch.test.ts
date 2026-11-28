@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createAccountSwitcher, INTERRUPTED, type AccountSwitchDeps } from '../../../src/core/sessions/account-switch.js';
+import {
+  CONTINUE_TEXT,
+  CONTINUED,
+  continueWhenReady,
+  createAccountSwitcher,
+  INTERRUPTED,
+  type AccountSwitchDeps,
+} from '../../../src/core/sessions/account-switch.js';
 import type { AccountInfo } from '../../../src/core/agents/types.js';
 import type { WorktreeSession } from '../../../src/core/sessions/session-types.js';
 
@@ -388,5 +395,101 @@ describe('accountSwitchNote: the Activity panel (review W6)', () => {
     expect(runs[1].end?.[1]).toContain('EBUSY');
     expect(runs[1].notes[0]).toEqual(["api feat/x: couldn't switch: stays on default: EBUSY", { level: 'warn', sessionId: ID }]);
     expect(runs[2].notes[0]).toEqual(['gone: moved', { level: 'action', sessionId: undefined }]);
+  });
+});
+
+/** Asked for: "when switching a Claude account for a session, send continue after the switch is done". */
+describe('the turn a switch interrupted is continued after it', () => {
+  const carrying = (over: Parameters<typeof world>[0] & { told?: boolean | Error } = {}) => {
+    const { w } = world(over);
+    const told: string[] = [];
+    const sw = createAccountSwitcher({
+      session: (id) => (w.s && id === ID ? w.s : null),
+      beingArchived: () => false,
+      accounts: (s) => ({ list: ACCOUNTS, current: s.account ?? 'default' }),
+      switchFiles: async () => ({ moved: ['a'] }),
+      record: async (s, to) => {
+        w.s = { ...s, account: to };
+      },
+      hostRuns: () => w.running,
+      runningOutside: () => false,
+      busy: () => w.busy,
+      halt: async () => 'halted',
+      resume: async () => {
+        w.log.push('resume');
+      },
+      note: (_id, text, level) => w.notes.push([level, text]),
+      carryOn: async (id) => {
+        told.push(`${id} after ${w.log.join(',')}`);
+        if (over.told instanceof Error) throw over.told;
+        return over.told ?? true;
+      },
+    });
+    return { w, sw, told };
+  };
+  const settle = () => new Promise((r) => setTimeout(r, 0));
+
+  it('interrupted by the switch: told to continue once restarted; the answer says so', async () => {
+    const { w, sw, told } = carrying({ busy: true });
+    expect(await sw.switchAccount(ID, 'work')).toEqual({ ok: true, outcome: 'switched', moved: 1, interrupted: true, continued: true });
+    await settle();
+    expect(told).toEqual([`${ID} after resume`]);
+    expect(w.notes).toEqual([
+      ['action', expect.stringContaining(CONTINUED)],
+      ['action', 'told it to continue'],
+    ]);
+  });
+
+  // Asked for: "dont continue every session, just interrupted ones".
+  it('idle (its turn done, or ended on its limit): nothing is sent', async () => {
+    const { sw, told } = carrying();
+    expect(await sw.switchAccount(ID, 'work')).toEqual({ ok: true, outcome: 'switched', moved: 1 });
+    await settle();
+    expect(told).toEqual([]);
+  });
+
+  it('not running in the host (recorded for its next start): nothing is sent', async () => {
+    const { sw, told } = carrying({ running: false });
+    expect(await sw.switchAccount(ID, 'work')).toMatchObject({ ok: true, outcome: 'recorded' });
+    await settle();
+    expect(told).toEqual([]);
+  });
+
+  it('never ready, or the send failed: a warning in Activity, saying what to do', async () => {
+    const late = carrying({ busy: true, told: false });
+    await late.sw.switchAccount(ID, 'work');
+    await settle();
+    expect(late.w.notes.at(-1)).toEqual(['warn', expect.stringContaining('send it a message to carry on')]);
+    const broken = carrying({ busy: true, told: new Error('queueing it failed (500)') });
+    await broken.sw.switchAccount(ID, 'work');
+    await settle();
+    expect(broken.w.notes.at(-1)).toEqual(['warn', "couldn't tell it to continue: queueing it failed (500)"]);
+  });
+
+  it('without a carryOn (the CLI with no work web): as before, the answer says to tell it', async () => {
+    const { w, sw } = world({ busy: true });
+    expect(await sw.switchAccount(ID, 'work')).toEqual({ ok: true, outcome: 'switched', moved: 2, interrupted: true });
+    expect(w.notes).toEqual([['action', expect.stringContaining(INTERRUPTED)]]);
+  });
+});
+
+describe('continueWhenReady', () => {
+  it('waits until its Claude is at its prompt, then sends "continue" once', async () => {
+    let checks = 0;
+    const sent: string[] = [];
+    const ok = await continueWhenReady(
+      'x',
+      { ready: () => ++checks >= 3, send: async (id, t) => void sent.push(`${id}:${t}`), sleep: async () => {} },
+      { everyMs: 10, timeoutMs: 100 },
+    );
+    expect(ok).toBe(true);
+    expect(sent).toEqual([`x:${CONTINUE_TEXT}`]);
+    expect(CONTINUE_TEXT).toBe('continue');
+  });
+
+  it('never ready: nothing sent, false', async () => {
+    const send = vi.fn();
+    expect(await continueWhenReady('x', { ready: () => false, send, sleep: async () => {} }, { everyMs: 10, timeoutMs: 50 })).toBe(false);
+    expect(send).not.toHaveBeenCalled();
   });
 });

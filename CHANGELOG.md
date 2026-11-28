@@ -3,6 +3,13 @@
 Notable changes per release. Releases up to 1.16.0 are described in the
 [GitHub Releases](https://github.com/moberghr/cli-work-tree-manager/releases).
 
+## 2.22.3 — 2026-11-28
+
+- **A Claude account switch carries on the turn it interrupted.** When a
+  session's account is switched while it is working or waiting on you, work
+  tells it to `continue` as soon as the restarted Claude is ready, instead of
+  asking you to. An idle session is left alone.
+
 ## 2.22.2 — 2026-11-27
 
 - **Project view: a card per project.** Each project in the rail's Project

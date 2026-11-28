@@ -254,6 +254,7 @@ export function mountAccountRoutes(
       outcome: r.outcome,
       ...(r.moved !== undefined ? { moved: r.moved } : {}),
       ...(r.interrupted ? { interrupted: true } : {}),
+      ...(r.continued ? { continued: true } : {}),
     } satisfies AccountSwitchWire);
   });
 }
