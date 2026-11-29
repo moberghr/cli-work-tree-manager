@@ -606,3 +606,40 @@ Left open:
 - **Not seen in a real browser.** The tab is tested in jsdom with a fake xterm, and end to end with @xterm/headless clients over real sockets.
 - **The cover's 500 ms and the four tries** are judgement, not measured on a real outage. A drop that lasts longer than about 7 s gets the old message.
 - **`work attach`** doesn't reconnect.
+
+## A key's echo
+
+What a key costs between the press and its character on screen, and what the page must not do meanwhile.
+
+**Measured** with `scripts/terminal-bench/` (the real app from `dist/` in a throwaway HOME, a scripted agent that echoes at once, Chromium in a window on a 120 Hz screen, M3 Pro; times taken in the page by wrapping the socket and the WebGL draw calls, so two builds compare):
+
+- `bench.ts`: echo idle and while the agent repaints, a flood, opening, switching, reloading, scrolling. `--headed` for real numbers: headless Chromium paces its frames differently and reads about twice as slow.
+- `hops.ts`: the same echo with no browser. node-pty alone 0.5 ms; through the PTY host's socket 1.2 ms (p99 2 ms).
+- `frame-deferral.ts`: the bare-page experiment below.
+
+**The browser hands a key's echo over a frame late whenever the page animates.** After a key press Chromium runs the next frame before any other task, a socket's message included, if a frame is on its way. One always is while anything animates: a `requestAnimationFrame` loop, or a CSS animation, even one the compositor draws by itself (`transform`, `opacity`). The echo, back from the host after 1 ms, is then handed over after that frame and drawn in the next one. On a bare page (80 keys each):
+
+| The page | Key → message | Key → the frame that shows it |
+|---|---|---|
+| Nothing animating | 2.1 ms | 6.5 ms |
+| A `requestAnimationFrame` loop | 7.9 ms | 14.9 ms |
+| A CSS `transform` animation | 5.4 ms | 13.0 ms |
+| A CSS `opacity` animation | 6.6 ms | 13.9 ms |
+| The same, the socket in a worker | 6.2 ms | 13.6 ms |
+
+That is one frame: 8 ms at 120 Hz, 17 ms at 60 Hz. In the app, the one thing that animates all day is a working session's spinner in the rail (`wd-status-spin`).
+
+§ **While you type in a terminal, no CSS animation on the page runs** (`state/typing-quiet.ts`). A key down in the terminal's input puts `wd-typing` on the document (`global.css`: `animation-play-state: paused` for everything under it), and it comes off `TYPING_QUIET_MS` (1 s) after the last key, at once when the terminal loses focus or goes. The class is set once per burst: changing it is itself a frame, which the first key pays.
+
+| In the app, another session working | Echo arrived | Echo drawn |
+|---|---|---|
+| Before | 5.9 ms | 13.9 ms |
+| With the pause | 1.2 ms | 2.5 ms |
+| While the agent repaints every 100 ms, with the pause | 1.3 ms | 2.6 ms |
+
+§ **Nothing in the Terminal tab may draw every frame.** No `requestAnimationFrame` loop while a terminal is shown, and no animation driven from script: `wd-typing` can pause only CSS animations. A frame counter in the benchmark itself cost every echo 11 ms until it was taken out of the echo runs.
+
+- **Not helped:** the frames the agent's own output draws. A key pressed while one is on its way waits for it; an agent repainting every 16 ms costs most keys that frame.
+- **Elsewhere.** kitty draws without its repaint delay when input is pending (`input_delay` 3 ms, `repaint_delay` 10 ms); a browser page cannot draw off the display's tick, so the most it can do is not miss it.
+- **Not measured:** WebKit (the desktop app on macOS), a 60 Hz screen.
+

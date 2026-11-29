@@ -333,6 +333,7 @@ import { ACK_EVERY } from '../../src/core/pty/flow-control.js';
 import { WEBGL_RETRY_MS } from '../../src/web/src/state/webgl-recovery.js';
 import { requestTerminalReconnect } from '../../src/web/src/state/terminal-reconnect.js';
 import { FIT_MIN_MS } from '../../src/web/src/state/fit-scheduler.js';
+import { TYPING_CLASS, TYPING_QUIET_MS } from '../../src/web/src/state/typing-quiet.js';
 import { WEBGL_RELEASE_MS } from '../../src/web/src/state/webgl-renderer.js';
 import { FONT_SETTLE_MS } from '../../src/web/src/state/font-settle.js';
 import { DEFAULT_TERMINAL_STYLE, TERMINAL_THEMES, type TerminalStyle } from '../../src/core/settings/terminal-style.js';
@@ -1084,6 +1085,43 @@ describe('PtyView', () => {
     act(() => root.render(createElement('div')));
     expect(ws.closed).toBe(true);
     expect(term.disposed).toBe(true);
+  });
+});
+
+describe('PtyView: while you type, the animations of the page wait (typing-quiet.ts)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    document.documentElement.classList.remove(TYPING_CLASS);
+  });
+  const typing = () => document.documentElement.classList.contains(TYPING_CLASS);
+  const key = (term: InstanceType<typeof h.FakeTerminal>) =>
+    act(() => void term.textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' })));
+
+  it('a key in the terminal pauses them, and they go on a moment after the last', () => {
+    const { term } = mount();
+    expect(typing()).toBe(false);
+    key(term);
+    expect(typing()).toBe(true);
+    act(() => void vi.advanceTimersByTime(TYPING_QUIET_MS - 1));
+    key(term);
+    act(() => void vi.advanceTimersByTime(TYPING_QUIET_MS - 1));
+    expect(typing()).toBe(true);
+    act(() => void vi.advanceTimersByTime(1));
+    expect(typing()).toBe(false);
+  });
+
+  it('they go on at once when the terminal loses focus, and when it is closed', () => {
+    const { term } = mount();
+    key(term);
+    act(() => void term.textarea.dispatchEvent(new FocusEvent('blur')));
+    expect(typing()).toBe(false);
+    key(term);
+    expect(typing()).toBe(true);
+    act(() => root.render(createElement('div')));
+    expect(typing()).toBe(false);
   });
 });
 

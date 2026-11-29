@@ -45,6 +45,7 @@ import { isWindowsPty, validGrid, type Grid } from '../../../../core/pty/termina
 import { StreamPosition, type ResumePoint } from '../../../../core/pty/resume.js';
 import { replyParts } from '../../../../core/pty/terminal-replies.js';
 import { FitScheduler } from '../../state/fit-scheduler.js';
+import { TypingQuiet } from '../../state/typing-quiet.js';
 import { RepaintScroll } from '../../state/repaint-scroll.js';
 import '@xterm/xterm/css/xterm.css';
 
@@ -814,6 +815,13 @@ export function PtyView({ sessionId, target, branch, active = true }: Props) {
     // The terminal you type in sets the size.
     const onFocus = () => applyGrid(true);
     term.textarea?.addEventListener('focus', onFocus);
+    // While you type, nothing else on the page animates: a spinner turning costs every key's echo a frame
+    // (typing-quiet.ts). Any key counts, a held modifier too: it comes before the key it modifies.
+    const typing = new TypingQuiet(document.documentElement);
+    const onKeyDown = () => typing.key();
+    const onBlur = () => typing.end();
+    term.textarea?.addEventListener('keydown', onKeyDown, true);
+    term.textarea?.addEventListener('blur', onBlur);
 
     return () => {
       disposed = true;
@@ -824,6 +832,9 @@ export function PtyView({ sessionId, target, branch, active = true }: Props) {
       term.textarea?.removeEventListener('paste', onPaste, true);
       term.element?.removeEventListener('copy', onCopy, true);
       term.textarea?.removeEventListener('focus', onFocus);
+      term.textarea?.removeEventListener('keydown', onKeyDown, true);
+      term.textarea?.removeEventListener('blur', onBlur);
+      typing.end();
       host.removeEventListener('contextmenu', onContextMenu);
       host.title = '';
       pathLinks.dispose();
