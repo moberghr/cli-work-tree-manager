@@ -61,6 +61,8 @@ interface Props {
   onPlace?: (id: string, patch: PlacePatch) => void;
   /** Set when sections can be added, renamed, reordered, removed (one change at a time, applied by the server). */
   onSections?: (op: SectionOp) => Promise<void>;
+  /** The view was picked here: remember it (the server's `layout.view` is what the next window opens in). */
+  onViewChange?: (view: RailView) => void;
   /** The rows as shown, top to bottom (headings folded or not, Older among
    *  them), whenever that changes — so j/k walk what's on screen. */
   onShownChange?: (ids: string[]) => void;
@@ -137,6 +139,7 @@ export function SessionRail({
   layout = EMPTY_RAIL_LAYOUT,
   onPlace,
   onSections,
+  onViewChange,
   onShownChange,
 }: Props) {
   const [dragId, setDragId] = useState<string | null>(null);
@@ -148,6 +151,14 @@ export function SessionRail({
   const [naming, setNaming] = useState<{ kind: 'new'; sessionId: string | null } | { kind: 'rename'; sectionId: string } | null>(null);
   const [collapsed, setCollapsed] = useState<Set<string>>(readCollapsed);
   const [view, setView] = useState<RailView>(readRailView);
+  // The remembered view, taken once when the layout arrives: after that (or after a pick here) this window keeps its own.
+  const viewSettled = useRef(false);
+  useEffect(() => {
+    if (!layout.view || viewSettled.current) return;
+    viewSettled.current = true;
+    setView(layout.view);
+    writeRailView(layout.view);
+  }, [layout.view]);
   // The narrow rail's view menu, where its button is.
   const [viewMenu, setViewMenu] = useState<{ x: number; y: number } | null>(null);
   // The Project view's card: the row it is for and where that row is. Shown after a short wait on hover, at once on focus.
@@ -216,8 +227,10 @@ export function SessionRail({
   const canReorder = mine && !!onReorder;
   const canPlace = mine && !!onPlace;
   const changeView = (v: RailView) => {
+    viewSettled.current = true;
     setView(v);
     writeRailView(v);
+    if (v !== view) onViewChange?.(v);
     // Nothing half done in the view left behind: a drag, a section being named, its menu, a card.
     hideCard();
     setDragId(null);
@@ -322,10 +335,12 @@ export function SessionRail({
   const moveSection = (id: string, by: -1 | 1) => void onSections?.({ op: 'move', id, by }).catch(() => {});
 
   /**
-   * A row; in the Project view, a piece of its project's card (`inCard`: the project's color, and whether it is the card's
-   * last row). There the project's color is the card's edge, so a row draws its own bar only for a color of its own.
+   * A row. `oneLine`: Project's row under a project heading; under Older, which mixes projects and names none, a row
+   * keeps its two lines (the project among them) and its tooltip, in every view. In the Project view it is also a piece
+   * of its project's card (`inCard`: the project's color, and whether it is the card's last row). There the project's
+   * color is the card's edge, so a row draws its own bar only for a color of its own.
    */
-  const renderRow = (s: SessionSummary, index: number, inCard?: { color?: RailColor; end: boolean }) => {
+  const renderRow = (s: SessionSummary, index: number, oneLine: boolean, inCard?: { color?: RailColor; end: boolean }) => {
     const kind = displayStatus(s);
     const isActive = s.id === activeSessionId;
     // Your name for it, when you gave one; else its branch (its `feat/` apart, drawn muted).
@@ -359,14 +374,14 @@ export function SessionRail({
     // only where the row has a tooltip (Project's card says it).
     const statusEl =
       status?.kind === 'owed' ? (
-        <span className={owedBadgeClass(status.owed, ' wd-dash-rail-status-pill')} title={compact ? undefined : status.title}>
+        <span className={owedBadgeClass(status.owed, ' wd-dash-rail-status-pill')} title={oneLine ? undefined : status.title}>
           {status.text}
         </span>
       ) : (
         status && (
           <span
             className={'wd-dash-rail-status ' + (status.kind === 'snoozed' ? 'wd-rail-slot-snoozed' : 'wd-rail-slot-waiting')}
-            title={compact ? undefined : status.title}
+            title={oneLine ? undefined : status.title}
           >
             {status.text}
           </span>
@@ -413,7 +428,7 @@ export function SessionRail({
           type="button"
           className={
             'wd-dash-rail-item' +
-            (compact ? ' wd-dash-rail-item-compact' : '') +
+            (oneLine ? ' wd-dash-rail-item-compact' : '') +
             (isActive ? ' wd-dash-rail-item-active' : '') +
             ((kind === 'needs_input' || !!owedBadge(s)) && !s.snoozed ? ' wd-dash-rail-item-unseen' : '')
           }
@@ -427,11 +442,11 @@ export function SessionRail({
             e.preventDefault();
             setMenu({ id: s.id, x: e.clientX, y: e.clientY });
           }}
-          onMouseEnter={compact ? (e) => showCard(s.id, e.currentTarget, CARD_WAIT_MS) : undefined}
-          onMouseLeave={compact ? () => leaveRow(s.id) : undefined}
-          onFocus={compact ? (e) => focusVisible(e.currentTarget) && showCard(s.id, e.currentTarget, 0) : undefined}
-          onBlur={compact ? hideCard : undefined}
-          aria-describedby={compact && card?.id === s.id ? CARD_ID : undefined}
+          onMouseEnter={oneLine ? (e) => showCard(s.id, e.currentTarget, CARD_WAIT_MS) : undefined}
+          onMouseLeave={oneLine ? () => leaveRow(s.id) : undefined}
+          onFocus={oneLine ? (e) => focusVisible(e.currentTarget) && showCard(s.id, e.currentTarget, 0) : undefined}
+          onBlur={oneLine ? hideCard : undefined}
+          aria-describedby={oneLine && card?.id === s.id ? CARD_ID : undefined}
           onKeyDown={(e) => {
             if (onRename && e.key === 'F2') {
               e.preventDefault();
@@ -446,7 +461,7 @@ export function SessionRail({
           }}
           title={
             // Project: the card says it (two hovers at once would cover each other).
-            compact
+            oneLine
               ? undefined
               : `${s.target} · ${s.branch}${other ? ` (${other})` : ''}${s.stackedOn ? ` · stacked on ${s.stackedOn.branch}` : ''}${behind ? ` · ${behind}` : ''}${s.title ? `\n${s.title}` : ''}\n${DISPLAY_LABEL[kind]}` +
                 (summary ? ` — ${summary}` : '') +
@@ -458,7 +473,7 @@ export function SessionRail({
           <StatusIcon kind={kind} labelled muted={!!s.snoozed} />
           {/* Every row the same four places: its name and a time, then its project (and branch, when you named
               it) and one status, with `keep` and its PRs' dots at the right. The rest is in the tooltip. */}
-          {compact ? (
+          {oneLine ? (
             // Project: one line. Its heading says the project; `keep`, the branch of one you named and the rest are in the card.
             <span className="wd-dash-rail-lines">
               <span className="wd-dash-rail-line">
@@ -670,7 +685,9 @@ export function SessionRail({
                     )}
                   </li>
                 )),
-              ...rows.map((s, i) => renderRow(s, index++, project !== null ? { color: cardColor, end: i === rows.length - 1 } : undefined)),
+              ...rows.map((s, i) =>
+                renderRow(s, index++, compact && !older, project !== null ? { color: cardColor, end: i === rows.length - 1 } : undefined),
+              ),
               mine && !isFoldedNow && g.sessions.length === 0 && (
                 <li key={`e:${g.key}`} className="wd-dash-rail-group-empty">
                   {g.sectionId

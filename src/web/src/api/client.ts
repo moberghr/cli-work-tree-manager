@@ -1180,6 +1180,11 @@ export function changeRailSections(op: import('../../../core/rail/rail-layout.js
   return sendJson('POST', '/api/rail/sections', op);
 }
 
+/** Remember the rail's view picked last (a window opens in it). */
+export function saveRailView(view: import('../../../core/rail/rail-layout.js').RailViewId): Promise<RailLayout> {
+  return sendJson('PUT', '/api/rail/view', { view });
+}
+
 /** Pin / unpin, or move into (`section: id`) or out of (`null`) a section. */
 export function placeSession(sessionId: string, patch: import('../../../core/rail/rail-layout.js').PlacePatch): Promise<RailLayout> {
   return sendJson('PUT', `/api/sessions/${encodeURIComponent(sessionId)}/rail`, patch);

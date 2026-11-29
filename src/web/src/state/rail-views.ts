@@ -1,5 +1,5 @@
 import type { SessionSummary } from '../api/client.js';
-import type { RailGroup, RailLayout } from '../../../core/rail/rail-layout.js';
+import type { RailGroup, RailLayout, RailViewId } from '../../../core/rail/rail-layout.js';
 import { displayStatus, OLDER_GROUP, owedBadge, railGroups, railSessions, type DisplayKind } from './session-display.js';
 
 /**
@@ -7,7 +7,7 @@ import { displayStatus, OLDER_GROUP, owedBadge, railGroups, railSessions, type D
  * needs now (Needs you, Working, Idle, Snoozed, then Older); `project` is by project, one heading each, then Older.
  * Mine and State draw the same two-line rows; Project's are one line, since the heading says the project. Pure.
  */
-export type RailView = 'mine' | 'state' | 'project';
+export type RailView = RailViewId;
 
 /** The rail header's switch, in its order. */
 export const RAIL_VIEWS: ReadonlyArray<{ value: RailView; label: string; title: string; hint: string }> = [
@@ -23,7 +23,10 @@ export const RAIL_VIEWS: ReadonlyArray<{ value: RailView; label: string; title: 
 
 const VIEW_KEY = 'work-web:rail-view';
 
-/** The view this browser last showed (a view preference, like the fold state): Mine at first or when unreadable. */
+/**
+ * The view this browser last showed: Mine at first or when unreadable. Only what the rail paints first: work web's
+ * address changes with every start, so the pick that lasts is the server's (`RailLayout.view`, state.db).
+ */
 export function readRailView(): RailView {
   try {
     const v = localStorage.getItem(VIEW_KEY);

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SessionSummary } from '../../src/web/src/api/client.js';
 import type { RailLayout } from '../../src/core/rail/rail-layout.js';
 import { OLDER_GROUP, railGroups } from '../../src/web/src/state/session-display.js';
+import { inboxRank } from '../../src/core/status/attention.js';
 import {
   baseFirst,
   cardHome,
@@ -80,6 +81,24 @@ describe('stateGroupOf: which State heading a session is under', () => {
 
   it('what you owe wins over its agent working', () => {
     expect(stateGroupOf(session('s', { attention: attention('working'), replyDrafts: 1 }))).toBe('needs');
+  });
+});
+
+describe('Needs you is the owed list’s rule (the row’s badge), not the Inbox’s rank', () => {
+  it('a PR ready to merge that you have already looked at stays under Needs you (the Inbox drops it once seen)', () => {
+    const seen = session('s', { prStage: { ...stage('ready'), seen: true } as SessionSummary['prStage'] });
+    expect(inboxRank(seen)).toBeGreaterThan(2);
+    expect(stateGroupOf(seen)).toBe('needs');
+  });
+
+  it('a session blocked by other work that owes you something is under Needs you (the Inbox parks it)', () => {
+    const blocked = session('b', { replyDrafts: 1, blockedBy: [{ label: 'api #12' }] as SessionSummary['blockedBy'] });
+    expect(inboxRank(blocked)).toBe(7);
+    expect(stateGroupOf(blocked)).toBe('needs');
+  });
+
+  it('blocked and owing nothing: Idle', () => {
+    expect(stateGroupOf(session('b', { blockedBy: [{ label: 'api #12' }] as SessionSummary['blockedBy'] }))).toBe('idle');
   });
 });
 

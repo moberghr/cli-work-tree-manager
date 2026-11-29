@@ -72,6 +72,12 @@ sessions that owe you a review look the same as the idle ones around them, where
 - [ASSUMED] "in review" (its PR waits on others) is not a group of its own: such a session is Idle, and line 2 says
   `in review`.
 - [ASSUMED] A snoozed session that owes you something belongs under Snoozed, as its row says `snoozed`.
+- [DECIDED 2026-11-29, from review] Needs you follows the owed list (`owedToYou`: the row's badge, the Sessions
+  table's "needs you" filter), not the Inbox's rank, so the two can differ on purpose: a row that shows a `merge` or
+  `CI` badge is never under Idle. The Inbox says what is new for you (it drops a PR stage once you have looked, and
+  parks a session blocked by other work); State says what still stands. So a PR you looked at but did not merge keeps
+  its session under Needs you, a blocked session that owes you something is there too, and Needs you can be longer
+  than the Inbox (`n` walks the Inbox).
 
 ## Risks
 

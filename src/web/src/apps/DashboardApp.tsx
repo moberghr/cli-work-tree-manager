@@ -18,10 +18,18 @@ import { runSessionKey, SESSION_ACTION_EVENT, sessionActionFor, type SessionActi
 import { Toast, useToast } from '../components/Dashboard/Toast.js';
 import { sessionMenuItems } from '../state/session-menu.js';
 import type { SnoozeFor } from '../../../core/rail/snooze.js';
-import { ACTION_WARNINGS, changeRailSections, fetchHostHealth, fetchRailLayout, placeSession, RESTORE_WARNINGS } from '../api/client.js';
+import {
+  ACTION_WARNINGS,
+  changeRailSections,
+  fetchHostHealth,
+  fetchRailLayout,
+  placeSession,
+  RESTORE_WARNINGS,
+  saveRailView,
+} from '../api/client.js';
 import type { HostHealth } from '../../../core/pty/host-health.js';
 import { HostHealthBanner } from '../components/Dashboard/HostHealthBanner.js';
-import { EMPTY_RAIL_LAYOUT, type PlacePatch, type RailLayout, type SectionOp } from '../../../core/rail/rail-layout.js';
+import { EMPTY_RAIL_LAYOUT, type PlacePatch, type RailLayout, type RailViewId, type SectionOp } from '../../../core/rail/rail-layout.js';
 import {
   fetchSessionOrder,
   fetchSessions,
@@ -569,6 +577,11 @@ export function DashboardApp({ dev = false }: { dev?: boolean } = {}) {
       void placeSession(id, patch).then(setRailLayout, (err: Error) => showToast({ text: err.message, kind: 'error' })),
     [showToast],
   );
+  // The view picked in the rail: kept on the server, since the browser's storage is lost with work web's next address.
+  const rememberRailView = useCallback(
+    (view: RailViewId) => void saveRailView(view).then(setRailLayout, (err: Error) => showToast({ text: err.message, kind: 'error' })),
+    [showToast],
+  );
   const changeSections = useCallback(
     (op: SectionOp) =>
       changeRailSections(op).then(setRailLayout, (err: Error) => {
@@ -1048,6 +1061,7 @@ export function DashboardApp({ dev = false }: { dev?: boolean } = {}) {
         railLayout={railLayout}
         onPlaceSession={placeInRail}
         onRailSections={changeSections}
+        onRailView={rememberRailView}
         onRailShownChange={onRailShownChange}
         onHome={goHome}
         onNewWorktree={(project) => openNew(project ? { target: project } : null)}
