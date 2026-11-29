@@ -660,3 +660,37 @@ describe('the Project view', () => {
     expect(props.onSelect).toHaveBeenCalledWith('w');
   });
 });
+
+describe("the view picked last is the server's (work web's address changes, so the browser's storage is lost)", () => {
+  const checked = () => container.querySelector('[role="tab"][aria-selected="true"]')?.textContent;
+
+  it('opens in the stored view when the layout arrives, with nothing in the browser', () => {
+    const props = render({ layout: { sections: [], places: {} }, onViewChange: vi.fn() });
+    expect(checked()).toContain('Mine');
+    render({ ...props, layout: { ...LAYOUT, view: 'project' } });
+    expect(checked()).toContain('Project');
+    // The j/k fallback reads the browser's copy: it follows.
+    expect(localStorage.getItem('work-web:rail-view')).toBe('project');
+    expect(props.onViewChange).not.toHaveBeenCalled();
+  });
+
+  it('a pick is sent once, and the window then keeps its own view whatever the layout says', () => {
+    const onViewChange = vi.fn();
+    const props = render({ layout: { ...LAYOUT, view: 'project' }, onViewChange });
+    act(() => tab('State').click());
+    expect(onViewChange.mock.calls).toEqual([['state']]);
+    act(() => tab('State').click());
+    expect(onViewChange).toHaveBeenCalledTimes(1);
+    // Another window picked Mine: this one stays.
+    render({ ...props, layout: { ...LAYOUT, view: 'mine' } });
+    expect(checked()).toContain('State');
+  });
+
+  it('a pick made before the layout arrives wins over the stored view', () => {
+    const onViewChange = vi.fn();
+    const props = render({ layout: { sections: [], places: {} }, onViewChange });
+    act(() => tab('State').click());
+    render({ ...props, layout: { ...LAYOUT, view: 'project' } });
+    expect(checked()).toContain('State');
+  });
+});

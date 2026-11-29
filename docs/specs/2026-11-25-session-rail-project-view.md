@@ -11,7 +11,8 @@ means opening the dialog and picking the project again.
 
 ## Behaviour
 
-1. **The switch gains Project:** Mine · State · Project. Remembered like the others (`work-web:rail-view`).
+1. **The switch gains Project:** Mine · State · Project. Remembered like the others (`work-web:rail-view`;
+   since 2026-11-29 the pick is kept in state.db, `ui:rail-view`: the browser's storage is lost with work web's next port).
 2. **Project groups the sessions by project**, one heading per project (a repo, or a group: a group session is under
    its group's name, not under its member repos), with its count. Headings are in alphabetical order, whatever the
    case. Then **Older**, as in State: an older session is under Older unless it is the selected one or it needs you.

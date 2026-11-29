@@ -56,6 +56,7 @@ import { cleanOrder } from '../../core/rail/session-order.js';
 import {
   applyPlacePatch,
   applySectionOp,
+  asRailView,
   cleanPlacePatch,
   cleanSectionOp,
   PLACE_PATCH_EXPECTED,
@@ -784,8 +785,14 @@ export async function startDemoServer(opts: DemoServerOptions): Promise<DiffServ
       const next = p.section && !known.has(p.section) ? applyPlacePatch(p, { section: null }) : p;
       if (next) places[id] = next;
     }
-    rail = { sections, places };
+    rail = { ...rail, sections, places };
     railChanged();
+    return c.json(railView());
+  });
+  app.put('/api/rail/view', async (c) => {
+    const view = asRailView((await json(c)).view);
+    if (!view) return c.json({ error: 'expected {view: mine|state|project}' }, 400);
+    rail = { ...rail, view };
     return c.json(railView());
   });
   app.put('/api/sessions/:id/rail', async (c) => {

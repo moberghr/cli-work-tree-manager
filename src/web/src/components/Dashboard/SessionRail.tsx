@@ -61,6 +61,8 @@ interface Props {
   onPlace?: (id: string, patch: PlacePatch) => void;
   /** Set when sections can be added, renamed, reordered, removed (one change at a time, applied by the server). */
   onSections?: (op: SectionOp) => Promise<void>;
+  /** The view was picked here: remember it (the server's `layout.view` is what the next window opens in). */
+  onViewChange?: (view: RailView) => void;
   /** The rows as shown, top to bottom (headings folded or not, Older among
    *  them), whenever that changes — so j/k walk what's on screen. */
   onShownChange?: (ids: string[]) => void;
@@ -137,6 +139,7 @@ export function SessionRail({
   layout = EMPTY_RAIL_LAYOUT,
   onPlace,
   onSections,
+  onViewChange,
   onShownChange,
 }: Props) {
   const [dragId, setDragId] = useState<string | null>(null);
@@ -148,6 +151,14 @@ export function SessionRail({
   const [naming, setNaming] = useState<{ kind: 'new'; sessionId: string | null } | { kind: 'rename'; sectionId: string } | null>(null);
   const [collapsed, setCollapsed] = useState<Set<string>>(readCollapsed);
   const [view, setView] = useState<RailView>(readRailView);
+  // The remembered view, taken once when the layout arrives: after that (or after a pick here) this window keeps its own.
+  const viewSettled = useRef(false);
+  useEffect(() => {
+    if (!layout.view || viewSettled.current) return;
+    viewSettled.current = true;
+    setView(layout.view);
+    writeRailView(layout.view);
+  }, [layout.view]);
   // The narrow rail's view menu, where its button is.
   const [viewMenu, setViewMenu] = useState<{ x: number; y: number } | null>(null);
   // The Project view's card: the row it is for and where that row is. Shown after a short wait on hover, at once on focus.
@@ -216,8 +227,10 @@ export function SessionRail({
   const canReorder = mine && !!onReorder;
   const canPlace = mine && !!onPlace;
   const changeView = (v: RailView) => {
+    viewSettled.current = true;
     setView(v);
     writeRailView(v);
+    if (v !== view) onViewChange?.(v);
     // Nothing half done in the view left behind: a drag, a section being named, its menu, a card.
     hideCard();
     setDragId(null);
