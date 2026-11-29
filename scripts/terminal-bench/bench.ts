@@ -111,7 +111,7 @@ async function main(): Promise<void> {
         args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'],
       });
   try {
-    work.setup(['bench/a', 'bench/b']);
+    work.setup(['bench/a', 'bench/b', 'bench/c']);
     const config = path.join(work.workDir, 'config.json');
     const cfg = JSON.parse(fs.readFileSync(config, 'utf-8')) as Record<string, unknown>;
     cfg.aiCommand = `node ${path.join(HERE, 'bench-ai.cjs')}`;
@@ -120,10 +120,10 @@ async function main(): Promise<void> {
     await work.startWeb();
     const a = work.sessionId('app', 'bench/a');
     const b = work.sessionId('app', 'bench/b');
-    // The other session is working, as one usually is: its row's spinner turns in the rail (--quiet-page: it doesn't).
+    // A third session is working, as one usually is: its row's spinner turns in the rail (--quiet-page: it doesn't).
     if (!flag('quiet-page')) {
-      work.hook('status-prompt', { cwd: work.worktreePath('bench/b'), prompt: 'Run the migration' });
-      work.fakeClaude('bench/b', 'busy');
+      work.hook('status-prompt', { cwd: work.worktreePath('bench/c'), prompt: 'Run the migration' });
+      work.fakeClaude('bench/c', 'busy');
     }
 
     for (let run = 0; run < RUNS; run++) {
