@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { refusedPath } from '../worktree/terminal-paths.js';
+import { networkMountRoots, onNetworkVolume } from '../platform/network-mounts.js';
 
 /**
  * A file a session shows beside its terminal (asked for: an agent wrote a spec and asked for approval, and reading
@@ -111,6 +112,8 @@ export async function findTempFile(
 ): Promise<{ real: string; size: number } | { error: string }> {
   if (refusedPath(file, file, platform) || !(platform === 'win32' ? path.win32 : path.posix).isAbsolute(file))
     return { error: 'not a local absolute path' };
+  // Never looked at on a network volume (network-mounts.ts): asking is what makes macOS prompt for access.
+  if (onNetworkVolume(file, networkMountRoots(platform), platform)) return { error: 'not a local absolute path' };
   let real: string;
   try {
     real = await io.realpath(file);

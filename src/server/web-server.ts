@@ -148,7 +148,7 @@ import { busyForRestart, createRestarter, installedAtCache, QUEUE_RECHECK_MS, re
 import { mountAgentRestartRoutes } from './routes/agent-restart-routes.js';
 import { mountAccountRoutes } from './routes/account-routes.js';
 import { defaultAccountLogins } from '../core/sessions/account-login-deps.js';
-import { accountSwitchNote, createAccountSwitcher } from '../core/sessions/account-switch.js';
+import { accountSwitchNote, continueWhenReady, createAccountSwitcher } from '../core/sessions/account-switch.js';
 import { defaultAccountSwitchDeps } from '../core/sessions/account-switch-deps.js';
 import { createAccountSwitchLink } from '../core/sessions/account-switch-link.js';
 import { hostHealth, type HostHealth } from '../core/pty/host-health.js';
@@ -670,6 +670,24 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
       }),
       changed: () => broadcast('sessions-changed', { ts: Date.now() }),
       cancelRestart: accountLink.cancelRestart,
+      // The turn a switch interrupted is continued once its Claude is up (an idle session is left alone).
+      carryOn: (id) =>
+        continueWhenReady(id, {
+          // Up: the host's own Claude for it says it is at its prompt (Claude Code's state file, as a note's delivery asks).
+          ready: (sid) => {
+            const hostPids = new Set(ptyPids());
+            return (agentsBySession(liveAgents(), loadHistory()).get(sid) ?? []).some((a) => hostPids.has(a.pid) && a.state === 'idle');
+          },
+          // As `work send`: a published note, typed in now that it is idle.
+          send: async (sid, text) => {
+            const res = await app.request(`/api/sessions/${encodeURIComponent(sid)}/comments`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ side: 'general', status: 'published', body: text }),
+            });
+            if (!res.ok) throw new Error(`queueing it failed (${res.status})`);
+          },
+        }),
     }),
   );
   accountLink.connect(restarter, accountSwitcher);

@@ -6,12 +6,13 @@
  *   ❯ 1. Yes, I trust this folder
  *     2. No, exit
  *
- * (older versions: "Do you trust the files in this folder?" over "1. Yes, proceed"). Recognised by its two answers
- * being the last thing on the screen: a conversation that only mentions the question (a resumed one repaints its
- * history) ends with Claude's prompt, not with them. Pure.
+ * (older versions: "Do you trust the files in this folder?" over "1. Yes, proceed"; 2.1.3xx: unnumbered, "No, exit" first
+ * and the cursor on "❯ Yes, I trust this folder"). Recognised by its two answers being the last thing on the screen, in
+ * either order: a conversation that only mentions the question (a resumed one repaints its history) ends with
+ * Claude's prompt, not with them. Pure.
  */
-const YES = /^\s*[❯>]?\s*1\.\s+Yes, (?:I trust this folder|proceed)\s*$/;
-const NO = /^\s*[❯>]?\s*2\.\s+No, exit\s*$/;
+const YES = /^\s*[❯>]?\s*(?:1\.\s+)?Yes, (?:I trust this folder|proceed)\s*$/;
+const NO = /^\s*[❯>]?\s*(?:\d\.\s+)?No, exit\s*$/;
 /** How many of the screen's last lines the answers must be among (the answers, then "Enter to confirm · Esc to cancel"). */
 const TAIL_LINES = 6;
 
@@ -23,6 +24,5 @@ export function claudeStartupQuestion(screen: string): string | null {
     .map((l) => l.replace(/[│┃|]/g, ' ').trimEnd())
     .filter((l) => l.trim())
     .slice(-TAIL_LINES);
-  const yes = tail.findIndex((l) => YES.test(l));
-  return yes >= 0 && tail.slice(yes + 1).some((l) => NO.test(l)) ? TRUST_QUESTION : null;
+  return tail.some((l) => YES.test(l)) && tail.some((l) => NO.test(l)) ? TRUST_QUESTION : null;
 }

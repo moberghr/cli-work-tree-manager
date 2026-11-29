@@ -14,7 +14,9 @@ import { switchRefusal } from './account-switch-rules.js';
  * idle: its Claude is halted in the host (stopped, its terminals kept), the conversations move, the account is recorded, and it
  * is resumed in place on the new account — in that order, so nothing writes into the old folder while it moves. Working, or waiting
  * on you: the same, at once — its turn is interrupted (asked for: a switch that waited for the turn to end kept a session
- * whose limit ran out on the old account), and the answer and Activity say to tell it to continue. An agent restart waiting
+ * whose limit ran out on the old account). The turn it interrupted is continued: once the restarted Claude is ready,
+ * work tells it to (`carryOn`, asked for: "send continue after the switch is done", for the interrupted ones only); an
+ * idle session is left alone. Without `carryOn` the answer and Activity say to tell it. An agent restart waiting
  * for that turn is dropped (the switch restarts it), and one asked for meanwhile is folded into it (account-switch-link.ts).
  */
 
@@ -50,15 +52,20 @@ export interface AccountSwitchDeps {
   changed?: () => void;
   /** Drop an agent restart waiting for its turn (agent-restart.ts): the switch restarts it anyway. True when one was waiting. */
   cancelRestart?: (id: string) => boolean;
+  /** Tell its restarted Claude to continue, once it is ready for a prompt. Resolves whether it was told. */
+  carryOn?: (id: string) => Promise<boolean>;
 }
 
 export type SwitchOutcome = 'switched' | 'recorded';
 
 export type SwitchResult =
-  { ok: true; outcome: SwitchOutcome; moved?: number; interrupted?: boolean } | { ok: false; status: 400 | 404 | 409 | 502; error: string };
+  | { ok: true; outcome: SwitchOutcome; moved?: number; interrupted?: boolean; continued?: boolean }
+  | { ok: false; status: 400 | 404 | 409 | 502; error: string };
 
 /** Said of a switch that stopped its Claude mid-turn: the conversation is there, the turn's remaining work isn't done. */
 export const INTERRUPTED = '; it was working or waiting on you, so that turn was interrupted: tell it to continue';
+/** Said when work tells it to continue itself (asked for: "send continue after the switch is done"). */
+export const CONTINUED = '; it was working or waiting on you, so that turn was interrupted: work tells it to continue once it is ready';
 
 const msg = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -86,7 +93,7 @@ export function createAccountSwitcher(deps: AccountSwitchDeps) {
   };
 
   /** A switch of a session running in the host: the stop, the move, the record, the start again. */
-  const perform = async (id: string, to: string): Promise<{ moved: number; interrupted: boolean }> => {
+  const perform = async (id: string, to: string): Promise<{ moved: number; interrupted: boolean; continued: boolean }> => {
     const s = deps.session(id);
     try {
       if (!s) throw new Error('the session is gone');
@@ -94,7 +101,7 @@ export function createAccountSwitcher(deps: AccountSwitchDeps) {
       const acc = deps.accounts(s);
       if (!acc) throw new Error('its agent has no accounts');
       const from = acc.current;
-      if (from === to) return { moved: 0, interrupted: false };
+      if (from === to) return { moved: 0, interrupted: false, continued: false };
       const before = await refusalBeforeStop(s, id);
       if (before) throw new Error(`stays on ${from}: ${before}`);
       // A restart of its agent that waited for this turn too would stop it a second time: the switch's restart does its job.
@@ -127,13 +134,26 @@ export function createAccountSwitcher(deps: AccountSwitchDeps) {
       }
       if (!halted) {
         deps.note?.(id, `moved to the ${to} account (${moved} entries moved; its next start uses it)`, 'action');
-        return { moved, interrupted: false };
+        return { moved, interrupted: false, continued: false };
       }
       try {
         const how = await resume();
-        const cut = interrupted ? INTERRUPTED : '';
+        // Interrupted by this switch: told to continue, once its Claude is up — not awaited, so the switch answers at
+        // once; the note says how that went. Only that turn: an idle session is left alone (asked for: "just interrupted ones").
+        const continued = interrupted && !!deps.carryOn;
+        const cut = continued ? CONTINUED : interrupted ? INTERRUPTED : '';
         deps.note?.(id, `moved to the ${to} account: its Claude restarted on it${how ? ` (${how})` : ''}${cut}`, 'action');
-        return { moved, interrupted };
+        if (continued)
+          void deps.carryOn!(id).then(
+            (told) =>
+              deps.note?.(
+                id,
+                told ? 'told it to continue' : "couldn't tell it to continue (it didn't get ready in time): send it a message to carry on",
+                told ? 'action' : 'warn',
+              ),
+            (err: unknown) => deps.note?.(id, `couldn't tell it to continue: ${msg(err)}`, 'warn'),
+          );
+        return { moved, interrupted, continued };
       } catch (err) {
         // The account is recorded and the files are there: opening the session starts it on the new one.
         const why = `moved to the ${to} account, but its Claude couldn't be restarted: ${msg(err)} (opening the session starts it on ${to})`;
@@ -187,8 +207,14 @@ export function createAccountSwitcher(deps: AccountSwitchDeps) {
     // At once, working or not: a switch is asked for when the account must change now (its limit ran out).
     targets.set(id, to);
     try {
-      const { moved, interrupted } = await perform(id, to);
-      return { ok: true, outcome: 'switched', moved, ...(interrupted ? { interrupted: true } : {}) };
+      const { moved, interrupted, continued } = await perform(id, to);
+      return {
+        ok: true,
+        outcome: 'switched',
+        moved,
+        ...(interrupted ? { interrupted: true } : {}),
+        ...(continued ? { continued: true } : {}),
+      };
     } catch (err) {
       return { ok: false, status: 502, error: msg(err) };
     } finally {
@@ -205,6 +231,32 @@ export function createAccountSwitcher(deps: AccountSwitchDeps) {
 }
 
 export type AccountSwitcher = ReturnType<typeof createAccountSwitcher>;
+
+/** What a switch types to carry on a turn it found cut short. */
+export const CONTINUE_TEXT = 'continue';
+
+/**
+ * Tell a just-restarted Claude to continue, once it says it is at its prompt (`ready`): typed before Claude Code is up,
+ * the nudge would be lost and the message wait for your next prompt. Asked every `everyMs` up to `timeoutMs`; false
+ * when it never got ready (nothing is sent).
+ */
+export async function continueWhenReady(
+  id: string,
+  io: { ready: (id: string) => boolean; send: (id: string, text: string) => Promise<unknown>; sleep?: (ms: number) => Promise<void> },
+  opts: { everyMs?: number; timeoutMs?: number } = {},
+): Promise<boolean> {
+  const every = opts.everyMs ?? 1000;
+  const tries = Math.max(1, Math.ceil((opts.timeoutMs ?? 60_000) / every));
+  const sleep = io.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  for (let i = 0; i < tries; i++) {
+    if (io.ready(id)) {
+      await io.send(id, CONTINUE_TEXT);
+      return true;
+    }
+    await sleep(every);
+  }
+  return false;
+}
 
 /** The switcher's `note` as Activity runs: one run per note, a failure (`warn`) failing it, so the Activity dot lights. */
 export function accountSwitchNote(

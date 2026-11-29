@@ -140,6 +140,8 @@ describe('account helpers', () => {
   it('what each outcome says', () => {
     expect(switchText('switched', 'work')).toBe('Moved to work');
     expect(switchText('switched', 'work', true)).toBe('Moved to work: its turn was interrupted, tell it to continue');
+    // work continues the interrupted turn itself (asked for): the toast says so, not "tell it".
+    expect(switchText('switched', 'work', true, true)).toBe('Moved to work: its turn was interrupted, so it is told to continue');
     expect(switchText('recorded', 'work')).toBe('Its next start uses work');
   });
 

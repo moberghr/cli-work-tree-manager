@@ -22,6 +22,8 @@ export interface SwitchAllRow {
   outcome?: SwitchOutcome;
   /** Its turn was interrupted by the switch: tell it to continue. */
   interrupted?: boolean;
+  /** The turn it interrupted is continued by work (account-switch.ts `carryOn`). */
+  continued?: boolean;
   error?: string;
 }
 
@@ -58,7 +60,11 @@ export async function switchAllSessions<T extends SwitchAllSession>(
       status: 502,
       error: err instanceof Error ? err.message : String(err),
     }));
-    rows.push(r.ok ? { id, label, outcome: r.outcome, ...(r.interrupted ? { interrupted: true } : {}) } : { id, label, error: r.error });
+    rows.push(
+      r.ok
+        ? { id, label, outcome: r.outcome, ...(r.interrupted ? { interrupted: true } : {}), ...(r.continued ? { continued: true } : {}) }
+        : { id, label, error: r.error },
+    );
   }
   return rows;
 }
@@ -69,13 +75,16 @@ export function switchAllSummary(rows: readonly SwitchAllRow[], to: string): str
   const n = (o: SwitchOutcome) => rows.filter((r) => r.outcome === o).length;
   const moved = rows.filter((r) => r.outcome).length;
   const refused = rows.length - moved;
-  const cut = rows.filter((r) => r.interrupted).length;
+  // Mid-turn and not continued by work: yours to tell. Continued: said so.
+  const cut = rows.filter((r) => r.interrupted && !r.continued).length;
+  const carried = rows.filter((r) => r.continued).length;
   const parts = [n('switched') ? `${n('switched')} restarted on it` : '', n('recorded') ? `${n('recorded')} on its next start` : ''].filter(
     Boolean,
   );
   return (
     `${moved} session${moved === 1 ? '' : 's'} moved to ${to}${parts.length ? `: ${parts.join(', ')}` : ''}` +
     (refused ? `; ${refused} refused` : '') +
-    (cut ? `. ${cut} ${cut === 1 ? 'was' : 'were'} mid-turn: tell ${cut === 1 ? 'it' : 'them'} to continue` : '')
+    (cut ? `. ${cut} ${cut === 1 ? 'was' : 'were'} mid-turn: tell ${cut === 1 ? 'it' : 'them'} to continue` : '') +
+    (carried ? `. ${carried} ${carried === 1 ? 'was' : 'were'} mid-turn: told to continue` : '')
   );
 }

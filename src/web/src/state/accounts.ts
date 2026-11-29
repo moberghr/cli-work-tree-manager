@@ -35,8 +35,13 @@ export function accountRow(a: AccountWire, current: string): { disabled: boolean
 export const loginText = (a: AccountWire): string => (a.loggedIn === null ? 'unknown' : a.loggedIn ? 'logged in' : 'not logged in');
 
 /** What a switch's outcome says in the toast. */
-export function switchText(outcome: AccountSwitchWire['outcome'], name: string, interrupted = false): string {
-  if (outcome === 'switched') return interrupted ? `Moved to ${name}: its turn was interrupted, tell it to continue` : `Moved to ${name}`;
+export function switchText(outcome: AccountSwitchWire['outcome'], name: string, interrupted = false, continued = false): string {
+  if (outcome === 'switched')
+    return continued
+      ? `Moved to ${name}: its turn was interrupted, so it is told to continue`
+      : interrupted
+        ? `Moved to ${name}: its turn was interrupted, tell it to continue`
+        : `Moved to ${name}`;
   return `Its next start uses ${name}`;
 }
 

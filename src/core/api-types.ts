@@ -563,6 +563,8 @@ export interface SessionOverlap {
  *  work web and the demo) sends. */
 export interface SessionWire {
   id: string;
+  /** A repo's own checkout, not a worktree work made (session-wire.ts `isBaseCheckout`): first in its Project card. */
+  baseCheckout?: true;
   /** Being archived right now (archiving.ts: the button, Ship, the PR watch, cleanup): shown as Archiving until it's gone. */
   archiving?: true;
   /** Its Claude was stopped by work while idle (idle sleep, `work stop`) and hasn't run since: Asleep —
@@ -1605,6 +1607,8 @@ export interface AccountSwitchWire {
   moved?: number;
   /** Its Claude was working or waiting on you: that turn was stopped (a switch doesn't wait), so tell it to continue. */
   interrupted?: boolean;
+  /** The turn it interrupted is continued: work tells it to continue once it is up. */
+  continued?: boolean;
 }
 
 /**

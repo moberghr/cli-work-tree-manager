@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { networkMountRoots, onNetworkVolume } from '../platform/network-mounts.js';
 import type { WorktreeSession } from '../sessions/history.js';
 import type { TerminalPathWire } from '../api-types.js';
 import { codeRoots, groupRoot, listRepoFiles } from './code-browse.js';
@@ -27,10 +28,13 @@ type Session = Pick<WorktreeSession, 'paths' | 'isGroup'>;
 export interface TerminalPathIo {
   /** A repo's listed files, relative and `/`-separated: what the Code tab lists (code-browse.ts). */
   listFiles: (root: string) => Promise<string[]>;
+  /** The folders that are network volumes here (network-mounts.ts): an absolute path there is never looked at. */
+  networkRoots?: () => readonly string[];
 }
 
 const realIo: TerminalPathIo = {
   listFiles: (root) => listRepoFiles(root),
+  networkRoots: () => networkMountRoots(),
 };
 
 interface OnDisk {
@@ -122,12 +126,16 @@ export async function resolveTerminalPath(session: Session, raw: string, io: Ter
     const line = split.line !== undefined && split.line <= MAX_TERMINAL_LINE ? split.line : undefined;
     if (!p || refusedPath(raw, p)) return missing(raw);
 
+    // An absolute path on a network volume (a CI log's `/home/runner/…`, an NFS share) is never looked at: asking
+    // whether it exists is what makes macOS ask for network-volume access, and can hang on a share that is away.
+    const local = (abs: string) => !onNetworkVolume(abs, io.networkRoots?.() ?? []);
     if (/^~(?=$|[\\/])/.test(p)) {
-      const at = onDisk(path.join(os.homedir(), p.slice(1)));
+      const abs = path.join(os.homedir(), p.slice(1));
+      const at = local(abs) ? onDisk(abs) : null;
       return at ? found(raw, at, line) : missing(raw);
     }
     if (path.isAbsolute(p)) {
-      const at = onDisk(p);
+      const at = local(p) ? onDisk(p) : null;
       return at ? found(raw, at, line) : missing(raw);
     }
     // A Windows drive path on another system: it cannot be here.

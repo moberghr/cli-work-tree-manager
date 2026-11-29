@@ -127,6 +127,7 @@ async function remove(name: string | undefined, force: boolean): Promise<void> {
 }
 
 const INTERRUPTED_TEXT = 'It was working or waiting on you, so that turn was interrupted: tell it to continue.';
+const CONTINUED_TEXT = 'It was working or waiting on you, so that turn was interrupted: work tells it to continue once it is up.';
 
 const OUTCOME_TEXT: Record<AccountSwitchWire['outcome'], string> = {
   switched: 'its Claude restarted on it (its conversation goes on)',
@@ -182,7 +183,9 @@ async function switchAll(to: string | undefined, from: string | undefined): Prom
   for (const s of r.body.sessions)
     console.log(
       s.outcome
-        ? chalk.gray(`  ${s.label}: ${OUTCOME_TEXT[s.outcome]}${s.interrupted ? '; its turn was interrupted: tell it to continue' : ''}`)
+        ? chalk.gray(
+            `  ${s.label}: ${OUTCOME_TEXT[s.outcome]}${s.continued ? '; its turn was interrupted: told to continue' : s.interrupted ? '; its turn was interrupted: tell it to continue' : ''}`,
+          )
         : chalk.yellow(`  ${s.label}: ${s.error}`),
     );
 }
@@ -199,7 +202,8 @@ async function switchSession(target: string | undefined, branch: string | undefi
   if (r.ok) {
     console.log(chalk.green(`${label}: moved to the ${to} account${r.body.moved ? ` (${r.body.moved} conversation entries moved)` : ''}`));
     console.log(chalk.gray(OUTCOME_TEXT[r.body.outcome]));
-    if (r.body.interrupted) console.log(chalk.yellow(INTERRUPTED_TEXT));
+    if (r.body.continued) console.log(chalk.gray(CONTINUED_TEXT));
+    else if (r.body.interrupted) console.log(chalk.yellow(INTERRUPTED_TEXT));
     return;
   }
   if (r.status !== 0) return fail(`${label}: ${r.error}`);

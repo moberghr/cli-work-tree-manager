@@ -79,6 +79,16 @@ describe('switchAllSummary', () => {
         'admin',
       ),
     ).toBe('2 sessions moved to admin: 2 restarted on it. 2 were mid-turn: tell them to continue');
+    // Continued by work: said so, and not counted as yours to tell.
+    expect(
+      switchAllSummary(
+        [
+          { id: '1', label: 'a', outcome: 'switched', interrupted: true, continued: true },
+          { id: '2', label: 'b', outcome: 'switched', interrupted: true },
+        ],
+        'admin',
+      ),
+    ).toBe('2 sessions moved to admin: 2 restarted on it. 1 was mid-turn: tell it to continue. 1 was mid-turn: told to continue');
     expect(switchAllSummary([{ id: '1', label: 'a', outcome: 'recorded' }], 'admin')).toBe('1 session moved to admin: 1 on its next start');
     expect(switchAllSummary([], 'admin')).toBe('No session to move: every one is on admin already.');
   });
