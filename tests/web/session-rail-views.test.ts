@@ -293,6 +293,28 @@ describe('the Project view', () => {
     expect(container.querySelector('.wd-dash-rail-group-add')).toBeNull();
   });
 
+  it('under Older a row keeps its two lines, its project and its tooltip, and has no card: Older mixes projects', () => {
+    vi.useFakeTimers();
+    try {
+      project();
+      act(() => heading('Older').click());
+      const r = row('feat/old');
+      expect(r.querySelectorAll('.wd-dash-rail-line')).toHaveLength(2);
+      expect(r.querySelector('.wd-dash-rail-summary')!.textContent).toBe('api');
+      expect(r.getAttribute('title')).toContain('api · feat/old');
+      expect(r.classList.contains('wd-dash-rail-item-compact')).toBe(false);
+      act(() => {
+        r.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+        vi.advanceTimersByTime(400);
+      });
+      expect(card()).toBeNull();
+      // A project's own rows are still one line.
+      expect(row('feat/a').querySelectorAll('.wd-dash-rail-line')).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('a row is one line: no project text, no keep, no tooltip; its status and time are still on it', () => {
     project();
     const r = row('feat/w');

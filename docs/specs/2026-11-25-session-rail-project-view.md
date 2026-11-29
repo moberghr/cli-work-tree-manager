@@ -19,6 +19,8 @@ means opening the dialog and picking the project again.
 4. **A row is one line here:** the status icon, the name (a branch's `feat/` muted, as elsewhere), then the one
    status (`snoozed`, what you owe, `in review`), the PR dots, and the time. The project is the heading, so the row
    does not repeat it. `keep` and the branch of a session you named are in the card.
+   Under **Older** a row keeps the two-line shape of the other views, with its project and its tooltip, and has no
+   card: Older mixes projects and its heading names none (from review, 2026-11-29).
 5. **Hovering or focusing a row shows a card** beside the rail, in place of the row's plain tooltip: the name, the
    project and branch, its state with the agent's last line, each PR with its title and stage, and the details the
    tooltip has in the other views (snoozed until, notes, kept, account). It comes after a short wait on hover and at
