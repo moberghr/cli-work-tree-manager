@@ -225,6 +225,11 @@ export interface LiveAgent {
 export interface AgentLive {
   /** `table`: a process table the caller already has (pid → executable). */
   running(table?: ReadonlyMap<number, string>): LiveAgent[];
+  /**
+   * A command line that is one of its own tool shells (what runs a command it was asked to run, background ones
+   * included): what that command is, in a line. Null: something else (an MCP server, a helper). Absent: none known.
+   */
+  toolShell?(command: string): string | null;
 }
 
 /** A point in an agent's turn work hooks into: a prompt arrives, the turn ends, the agent notifies (a permission prompt, idle). */

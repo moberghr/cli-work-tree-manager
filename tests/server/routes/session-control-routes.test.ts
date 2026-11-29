@@ -174,3 +174,33 @@ describe('GET /api/sessions/:id/last-reply', () => {
     expect((await app().a.request('/api/sessions/nope/last-reply')).status).toBe(404);
   });
 });
+
+describe('POST /api/sessions/:id/background/stop', () => {
+  it('stops its agent’s background commands, says which, and tells the dashboard', async () => {
+    saveHistory([s]);
+    const stopBackground = vi.fn(async () => ({ stopped: [{ pid: 30, what: 'dotnet run' }] }));
+    const { a, events } = app({ stopBackground });
+    const res = await post(a, `/api/sessions/${id}/background/stop`);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ stopped: [{ pid: 30, what: 'dotnet run' }] });
+    expect(stopBackground).toHaveBeenCalledWith(id);
+    expect(events).toContain('sessions-changed');
+  });
+
+  it('mid-turn: refused with why (409); an unknown session: 404', async () => {
+    saveHistory([s]);
+    const { a } = app({ stopBackground: vi.fn(async () => ({ error: 'its agent is in the middle of a turn' })) });
+    const res = await post(a, `/api/sessions/${id}/background/stop`);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: 'its agent is in the middle of a turn' });
+    expect((await post(a, '/api/sessions/nope/background/stop')).status).toBe(404);
+  });
+
+  it('is a POST: a GET from another page can’t stop anything', async () => {
+    saveHistory([s]);
+    const stopBackground = vi.fn();
+    const { a } = app({ stopBackground });
+    expect((await a.request(`/api/sessions/${id}/background/stop`)).status).toBe(404);
+    expect(stopBackground).not.toHaveBeenCalled();
+  });
+});

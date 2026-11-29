@@ -20,6 +20,8 @@ import type { StreamSignal } from './stream-status.js';
 import { MIN_ROWS, validGrid, type Grid, type WindowsPty } from './terminal-size.js';
 import { continueFrom, resumeFrom, type ResumeRefusal } from './output-tail.js';
 import type { ResumePoint } from './resume.js';
+import { startedUnder, stopLeftovers, type ProcessRow } from '../platform/process-tree.js';
+import { listProcessUsage } from '../platform/process-usage.js';
 
 const REPLAY_MAX = 256 * 1024;
 
@@ -225,7 +227,30 @@ export interface RegistryDeps {
   /** The `windowsPty` its clients are told with each screen (terminal-size.ts). None by default: the PTY host sets it
    *  from its platform and Windows build (pty-host.ts), so a registry in a test says the same on every platform. */
   windowsPty?: WindowsPty | null;
+  /**
+   * What an agent started, found before it is stopped and stopped after it (`LeftoverWork`). Default: the real process
+   * tree, only with the real spawner — a test's fake pid may be a real process of yours.
+   */
+  leftovers?: LeftoverWork | null;
 }
+
+/**
+ * The processes an agent started (its background commands, a dev server, what those started), found before work stops
+ * it and stopped once it is gone (reported: `dotnet run` a Claude had started kept running for days after it — stopping
+ * a process on macOS and Linux leaves its children running, handed to launchd / init). Only ones still the same process
+ * (same command line) are stopped.
+ */
+export interface LeftoverWork {
+  /** Everything under this pid now. */
+  under(pid: number): Promise<ProcessRow[]>;
+  /** Those still running: stopped. Returns the ones it stopped. */
+  stop(found: readonly ProcessRow[]): Promise<ProcessRow[]>;
+}
+
+export const realLeftoverWork: LeftoverWork = {
+  under: async (pid) => startedUnder(pid, await listProcessUsage(), process.pid),
+  stop: (found) => stopLeftovers(found),
+};
 
 /** A restore list in a plain JSON file, written under the file lock. */
 export function fileSessionsStore(file: string): PtySessionsStore {
@@ -274,6 +299,7 @@ export class PtyRegistry {
   private lastGrid: Grid | null = null;
   /** The restore-list write a grid change is waiting for (GRID_PERSIST_MS). */
   private gridPersist: unknown = null;
+  private readonly leftovers: LeftoverWork | null;
   /** Serializes persistence writes inside this process. */
   private writeChain: Promise<void> = Promise.resolve();
   /** The colours the host answers a colour query with itself: the last a terminal attached to any PTY answered with. */
@@ -288,6 +314,33 @@ export class PtyRegistry {
     this.sessionTool = deps.sessionTool ?? sessionToolFor;
     this.timers = deps.timers;
     if (deps.windowsPty) this.windowsPty = deps.windowsPty;
+    this.leftovers = deps.leftovers !== undefined ? deps.leftovers : deps.spawner ? null : realLeftoverWork;
+  }
+
+  /** What runs under the entry's agent now (nothing known: none). */
+  private async startedBy(e: Entry): Promise<ProcessRow[]> {
+    if (!this.leftovers || e.pty.exited) return [];
+    try {
+      return await this.leftovers.under(e.pty.pty.pid);
+    } catch (err) {
+      logSwallowed(`list what ${e.id}'s agent started`, err);
+      return [];
+    }
+  }
+
+  /** Once its agent is gone: what it started and left running, stopped (said in the host's log). */
+  private stopLeftBehind(id: string, found: readonly ProcessRow[]): Promise<void> {
+    if (!this.leftovers || !found.length) return Promise.resolve();
+    return this.leftovers.stop(found).then(
+      (stopped) => {
+        if (stopped.length)
+          report(
+            'info',
+            `${id}: stopped ${stopped.length} process(es) its agent had left running: ${stopped.map((p) => p.pid).join(', ')}`,
+          );
+      },
+      (err) => logSwallowed(`stop what ${id}'s agent left running`, err),
+    );
   }
 
   list(): PtyInfo[] {
@@ -791,6 +844,9 @@ export class PtyRegistry {
   async kill(id: string, timeoutMs = 3000): Promise<void> {
     const e = this.entries.get(id);
     if (!e) return;
+    // What its agent started, while they are still its: once it's gone they belong to launchd / init.
+    const started = this.leftovers ? await this.startedBy(e) : [];
+    if (this.entries.get(id) !== e) return; // killed meanwhile
     this.entries.delete(id);
     if (e.halted) clearTimeout(e.halted.timer);
     // The terminals attached to it are told it ended (and so offer Enter to start it again):
@@ -810,6 +866,7 @@ export class PtyRegistry {
         });
     e.pty.dispose();
     const [code] = await Promise.all([exited, this.persist()]);
+    await this.stopLeftBehind(id, started);
     for (const cb of attached) {
       try {
         cb(code);
@@ -904,14 +961,23 @@ export class PtyRegistry {
     // Its last output to the clients, and no pause left on a process that is going.
     e.pacer.flush();
     e.pacer.setFlow(null);
-    const stopped = await new Promise<boolean>((resolve) => {
-      const timer = setTimeout(() => resolve(false), timeoutMs);
-      old.onExit = () => {
-        clearTimeout(timer);
-        resolve(true);
-      };
-      old.dispose();
-    });
+    let exited!: () => void;
+    const gone = new Promise<void>((resolve) => (exited = resolve));
+    // Listening first: an agent that exits while what it started is listed is still seen to.
+    old.onExit = () => exited();
+    // A restart or an account switch ends what it started too: the new agent knows nothing of those commands.
+    const started = this.leftovers ? await this.startedBy(e) : [];
+    const stopped = old.exited
+      ? true
+      : await new Promise<boolean>((resolve) => {
+          const timer = setTimeout(() => resolve(false), timeoutMs);
+          void gone.then(() => {
+            clearTimeout(timer);
+            resolve(true);
+          });
+          old.dispose();
+        });
+    if (stopped) await this.stopLeftBehind(id, started);
     if (this.entries.get(id) !== e) return false; // killed meanwhile
     if (!stopped) {
       // Its screen is gone with the dispose and the kill is on its way: not a session to keep showing (frozen

@@ -3,6 +3,29 @@
 Notable changes per release. Releases up to 1.16.0 are described in the
 [GitHub Releases](https://github.com/moberghr/cli-work-tree-manager/releases).
 
+## Unreleased
+
+- **What a session's agent started stops with it.** Stopping, archiving,
+  restarting or switching the account of a session now also stops what its
+  Claude left running: background commands, a `dotnet run` or dev server it
+  started, and their children. On macOS and Linux those used to keep running
+  for days after the Claude was gone.
+- **Background commands left running are flagged, with a Stop.** When a
+  session's Claude has sat at its prompt for 30 minutes with background
+  commands still running, its page says what runs and for how long, with
+  **Stop…** (it asks first). Nothing is stopped by itself: a dev server or a
+  wait may be on purpose.
+- **The Diff tab is never empty while the session changed something.** When
+  nothing is uncommitted (Claude committed it), it shows everything on the
+  branch; when that's empty too (your own checkout on main, a merged branch),
+  the last turn, then every turn, then what the session did on its other
+  branches. Only when all of those are empty does it say the session hasn't
+  changed anything. The toolbar says what it switched to, and a pick of yours
+  always stays.
+- **Stop dev server works on macOS.** It used to forget the server without
+  stopping it, because the shell it starts in replaces itself with the
+  server's program.
+
 ## 2.22.5 — 2026-11-29
 
 - **No more "work would like to access files on a network volume".** A path
