@@ -21,6 +21,8 @@
 //! script uses a throwaway one).
 
 mod badge;
+#[cfg(target_os = "macos")]
+mod frame_rate;
 mod path_setup;
 mod runtime;
 mod updates;
@@ -522,6 +524,15 @@ fn main() {
                 }
             }
             let window = builder.build()?;
+            // The screen's own frame rate, not WebKit's 60 (frame_rate.rs).
+            #[cfg(target_os = "macos")]
+            {
+                let _ = window.with_webview(move |webview| {
+                    // SAFETY: Tauri hands the live WKWebView, on the main thread.
+                    let done = unsafe { frame_rate::uncap(webview.inner()) };
+                    log(if done { "frame rate: the screen's" } else { "frame rate: WebKit's 60 (no switch in this WebKit)" });
+                });
+            }
             // Where an update stands, straight to this window: the card and the version are the app's.
             let pushed = window.clone();
             updates::on_change(move |json| {

@@ -658,3 +658,6 @@ That is one frame: 8 ms at 120 Hz, 17 ms at 60 Hz. In the app, the one thing tha
 
 Of the rest: the page's own code and first requests take about 50 ms, the terminal's setup 30 ms (17 of them the WebGL renderer), the ticket and the socket 15 ms.
 
+## The frame rate in the macOS app
+
+Measured with `bench.ts --browser webkit --headed` (Playwright's WebKit, 120 Hz screen): frames at 60 a second, a key's echo drawn at 11 ms (it arrives at 2–3 ms and waits for the frame), where Chromium draws 120 frames and the echo at 2–3 ms. The cap is WebKit's own preference, and the desktop app turns it off (`desktop-app.md`, "The screen's own frame rate on macOS": 60 → 120 in the app). Safari keeps it: a dashboard in a Safari tab runs at 60.

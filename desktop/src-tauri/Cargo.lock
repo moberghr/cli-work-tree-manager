@@ -2125,6 +2125,7 @@ checksum = "e3e0adef53c21f888deb4fa59fc59f7eb17404926ee8a6f59f5df0fd7f9f3272"
 dependencies = [
  "bitflags 2.13.2",
  "block2",
+ "libc",
  "objc2",
  "objc2-core-foundation",
 ]
@@ -4558,6 +4559,8 @@ checksum = "1ebf944e87a7c253233ad6766e082e3cd714b5d03812acc24c318f549614536e"
 name = "work-desktop"
 version = "0.1.0"
 dependencies = [
+ "objc2",
+ "objc2-foundation",
  "tauri",
  "tauri-build",
  "velopack",
