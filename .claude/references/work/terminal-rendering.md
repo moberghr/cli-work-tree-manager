@@ -643,3 +643,18 @@ That is one frame: 8 ms at 120 Hz, 17 ms at 60 Hz. In the app, the one thing tha
 - **Elsewhere.** kitty draws without its repaint delay when input is pending (`input_delay` 3 ms, `repaint_delay` 10 ms); a browser page cannot draw off the display's tick, so the most it can do is not miss it.
 - **Not measured:** WebKit (the desktop app on macOS), a 60 Hz screen.
 
+## Opening a terminal
+
+**Measured** with `scripts/terminal-bench/shot.ts --timeline` (a reload of a session's Terminal tab in the real app, Chromium in a window, M3 Pro; three reloads).
+
+§ **The terminal's code is not shown through `Suspense`** (`components/Terminal/LazyPtyView.tsx`). It is still loaded on first use and preloaded once the dashboard has painted. But React keeps a placeholder it has shown for 300 ms before it shows what replaced it, and `lazy` shows its placeholder on the first render even when the code is already there. So the first terminal of a page mounted 300 ms after it could have. The wrapper renders the loaded component as it is, and shows the placeholder itself while it loads; a failed load still goes to the error boundary, through `lazy`.
+
+| A reload, ms after navigation | Before | After |
+|---|---|---|
+| The terminal's code loaded | 39 | 39 |
+| It asks for its ticket | 378 | not taken again |
+| First screen arrives | 393 | 84–94 |
+| First screen drawn | 400 | 93–105 |
+
+Of the rest: the page's own code and first requests take about 50 ms, the terminal's setup 30 ms (17 of them the WebGL renderer), the ticket and the socket 15 ms.
+
