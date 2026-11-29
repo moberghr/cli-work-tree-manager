@@ -73,6 +73,15 @@ beforeAll(() => {
 });
 afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
+describe('resolveTerminalPath: a path on a network volume is never looked at', () => {
+  it('reported: macOS asked for network-volume access for a CI log’s /home/runner/… path; an existing one there is missing too', async () => {
+    const onShare = { ...io, networkRoots: () => [path.join(api, 'src'), path.join(os.homedir(), 'notes')] };
+    expect(await resolveTerminalPath(single(), `${api}/src/cart.ts:12`, onShare)).toMatchObject({ kind: 'missing', path: null });
+    expect(await resolveTerminalPath(single(), '~/notes/today.md', onShare)).toMatchObject({ kind: 'missing', path: null });
+    expect(await resolveTerminalPath(single(), `${api}/README.md`, onShare)).toMatchObject({ kind: 'file' });
+  });
+});
+
 describe('resolveTerminalPath: where a path is', () => {
   it('an absolute path as it is, by its real path, with its line', async () => {
     expect(await resolveTerminalPath(single(), `${api}/src/cart.ts:12`, io)).toEqual({

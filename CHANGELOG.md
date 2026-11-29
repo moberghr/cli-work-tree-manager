@@ -3,6 +3,14 @@
 Notable changes per release. Releases up to 1.16.0 are described in the
 [GitHub Releases](https://github.com/moberghr/cli-work-tree-manager/releases).
 
+## 2.22.5 — 2026-11-29
+
+- **No more "work would like to access files on a network volume".** A path
+  printed in a terminal on a network volume (a CI log's `/home/runner/…`,
+  which is an automount on macOS, or an NFS share like OrbStack's in your
+  home folder) is no longer checked on disk to make it a link, so macOS
+  stops asking.
+
 ## 2.22.4 — 2026-11-29
 
 - **No more "do you trust this folder?" for your own sessions.** work marks
