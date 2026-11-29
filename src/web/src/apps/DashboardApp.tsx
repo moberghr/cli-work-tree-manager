@@ -18,10 +18,18 @@ import { runSessionKey, SESSION_ACTION_EVENT, sessionActionFor, type SessionActi
 import { Toast, useToast } from '../components/Dashboard/Toast.js';
 import { sessionMenuItems } from '../state/session-menu.js';
 import type { SnoozeFor } from '../../../core/rail/snooze.js';
-import { ACTION_WARNINGS, changeRailSections, fetchHostHealth, fetchRailLayout, placeSession, RESTORE_WARNINGS } from '../api/client.js';
+import {
+  ACTION_WARNINGS,
+  changeRailSections,
+  fetchHostHealth,
+  fetchRailLayout,
+  placeSession,
+  RESTORE_WARNINGS,
+  saveRailView,
+} from '../api/client.js';
 import type { HostHealth } from '../../../core/pty/host-health.js';
 import { HostHealthBanner } from '../components/Dashboard/HostHealthBanner.js';
-import { EMPTY_RAIL_LAYOUT, type PlacePatch, type RailLayout, type SectionOp } from '../../../core/rail/rail-layout.js';
+import { EMPTY_RAIL_LAYOUT, type PlacePatch, type RailLayout, type RailViewId, type SectionOp } from '../../../core/rail/rail-layout.js';
 import {
   fetchSessionOrder,
   fetchSessions,
@@ -50,7 +58,8 @@ import { fetchSetup } from '../api/panes.js';
 import { needsSetup } from '../state/setup.js';
 import { fetchProjects, fetchPrs, fetchReviews, openInEditor, openInTerminal, type PrInfo } from '../api/panes.js';
 import { reviewsWaiting } from '../state/review-view.js';
-import { isArchived, prsForSession, railGroups, type PrLookup } from '../state/session-display.js';
+import { isArchived, OLDER_GROUP, prsForSession, type PrLookup } from '../state/session-display.js';
+import { groupsForView, readRailView } from '../state/rail-views.js';
 import { useSse } from '../api/events.js';
 import { DashboardLayout } from '../components/Dashboard/DashboardLayout.js';
 import { ActivityIndicator } from '../components/Dashboard/ActivityIndicator.js';
@@ -74,7 +83,7 @@ import { DeleteSessionModal } from '../components/Dashboard/DeleteSessionModal.j
 import { ForkSessionModal } from '../components/Dashboard/ForkSessionModal.js';
 import { AddRepoDialog } from '../components/Dashboard/AddRepoDialog.js';
 import { AccountDialog } from '../components/Dashboard/AccountDialog.js';
-import { accountAction, cancelledText, switchText } from '../state/accounts.js';
+import { accountAction, switchText } from '../state/accounts.js';
 import { AccountsTab } from '../components/Dashboard/tabs/AccountsTab.js';
 import { SettingsTab } from '../components/Dashboard/tabs/SettingsTab.js';
 import { addedRepoText, canAddRepo, withWarnings } from '../state/add-repo.js';
@@ -93,6 +102,7 @@ import {
 } from '../state/dashboard-route.js';
 import { readRailFolded, writeRailFolded } from '../state/review-prefs.js';
 import { dashboardDialogOpen, modalOpen as aModalIsOpen } from '../state/modal-open.js';
+import { useAppearanceUpdates } from '../state/appearance.js';
 import { Menu, type MenuItem } from '../ui/index.js';
 
 const TAB_LABEL: Record<DashboardTab, string> = {
@@ -140,6 +150,9 @@ export function DashboardApp({ dev = false }: { dev?: boolean } = {}) {
     return parseHash(hash);
   });
   useEffect(() => saveLastRoute(route, safeLocalStorage()), [route]);
+  // The app's theme and the terminals' style (Settings → Theme), kept in config.json on this page: read now, in before a
+  // terminal's first replay (so it is fitted once), and again when a setting is saved.
+  useAppearanceUpdates();
   const [sessionRows, setSessions] = useState<SessionSummary[]>([]);
   // Archiving shows from the click (archive-pending.ts), before the server's own flag comes.
   const sessions = useMarkArchiving(sessionRows);
@@ -564,6 +577,11 @@ export function DashboardApp({ dev = false }: { dev?: boolean } = {}) {
       void placeSession(id, patch).then(setRailLayout, (err: Error) => showToast({ text: err.message, kind: 'error' })),
     [showToast],
   );
+  // The view picked in the rail: kept on the server, since the browser's storage is lost with work web's next address.
+  const rememberRailView = useCallback(
+    (view: RailViewId) => void saveRailView(view).then(setRailLayout, (err: Error) => showToast({ text: err.message, kind: 'error' })),
+    [showToast],
+  );
   const changeSections = useCallback(
     (op: SectionOp) =>
       changeRailSections(op).then(setRailLayout, (err: Error) => {
@@ -721,15 +739,18 @@ export function DashboardApp({ dev = false }: { dev?: boolean } = {}) {
         return;
       }
       // j / k — move down/up through the rail, in the order it shows them
-      // (the rail reports its rows: older ones unfolded, headings folded, a
-      // search); before it has, the same grouping it starts with. (Walking
+      // (the rail reports its rows: headings folded or not, Older among
+      // them); before it has, the same grouping it starts with, in the view
+      // it is on (Mine or State: groupsForView). (Walking
       // all sessions by recency jumped to rows the rail doesn't show.)
       if (e.key === 'j' || e.key === 'k') {
         const byId = new Map(sessions.map((s) => [s.id, s]));
         const shown = railShownRef.current.map((id) => byId.get(id)).filter((s): s is SessionSummary => !!s);
         const sorted = shown.length
           ? shown
-          : railGroups(sessions, { order: sessionOrder, layout: railLayout, activeId: route.sessionId }).groups.flatMap((g) => g.sessions);
+          : groupsForView(readRailView(), sessions, { order: sessionOrder, layout: railLayout, activeId: route.sessionId })
+              .groups.filter((g) => g.key !== OLDER_GROUP) // folded at first
+              .flatMap((g) => g.sessions);
         if (sorted.length === 0) return;
         const currentIdx = route.sessionId ? sorted.findIndex((s) => s.id === route.sessionId) : -1;
         const delta = e.key === 'j' ? 1 : -1;
@@ -1040,9 +1061,10 @@ export function DashboardApp({ dev = false }: { dev?: boolean } = {}) {
         railLayout={railLayout}
         onPlaceSession={placeInRail}
         onRailSections={changeSections}
+        onRailView={rememberRailView}
         onRailShownChange={onRailShownChange}
         onHome={goHome}
-        onNewWorktree={() => openNew(null)}
+        onNewWorktree={(project) => openNew(project ? { target: project } : null)}
         inboxCount={inboxCount}
         reviewsCount={reviewsCount}
         prsFor={prsFor}
@@ -1195,12 +1217,7 @@ export function DashboardApp({ dev = false }: { dev?: boolean } = {}) {
           onSwitched={(to, w) => {
             setSwitchingAccount(null);
             refetch.trigger();
-            showToast({ text: switchText(w.outcome, to) });
-          }}
-          onCancelled={(to) => {
-            setSwitchingAccount(null);
-            refetch.trigger();
-            showToast({ text: cancelledText(to) });
+            showToast({ text: switchText(w.outcome, to, w.interrupted, w.continued) });
           }}
           onAddAccount={() => {
             setSwitchingAccount(null);

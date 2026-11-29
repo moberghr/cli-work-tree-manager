@@ -79,7 +79,6 @@ const h = vi.hoisted(() => {
       b.baseY = Math.max(0, lines.length - this.rows);
       b.viewportY = viewportY === 'bottom' ? b.baseY : viewportY;
     }
-    options: Record<string, unknown> = {};
     /** Each value `options.fontFamily` was set to, and how often the glyph atlas was cleared. */
     fontFamilies: unknown[] = [];
     atlasCleared = 0;
@@ -112,7 +111,10 @@ const h = vi.hoisted(() => {
     }
     /** Where the selection starts (its column: the first line's text began there). */
     selectionStart = { x: 0, y: 0 };
-    constructor(readonly opts: unknown) {
+    /** What it was built with, then changed in place (a restyle sets `options.fontSize` and the rest). */
+    options: Record<string, unknown>;
+    constructor(readonly opts: Record<string, unknown>) {
+      this.options = { ...opts };
       terms.push(this);
     }
     loadAddon(a: { activate?: (t: FakeTerminal) => void }) {
@@ -168,6 +170,12 @@ const h = vi.hoisted(() => {
     }
     attachCustomKeyEventHandler(fn: KeyHandler) {
       this.keyHandler = fn;
+    }
+    // The path links' provider (terminal-links.ts has their tests).
+    linkProviders: unknown[] = [];
+    registerLinkProvider(p: unknown) {
+      this.linkProviders.push(p);
+      return { dispose: () => void (this.linkProviders = this.linkProviders.filter((x) => x !== p)) };
     }
     hasSelection() {
       return this.selection.length > 0;
@@ -262,6 +270,10 @@ vi.mock('../../src/web/src/api/terminal-socket.js', () => ({
   },
 }));
 
+// The style every terminal shares (Settings → Theme): the test sets it, a re-render hands it to PtyView.
+const st = vi.hoisted(() => ({ style: undefined as TerminalStyle | undefined }));
+vi.mock('../../src/web/src/state/appearance.js', () => ({ useTerminalStyle: () => st.style! }));
+
 // ---- WebSocket fake ----------------------------------------------------------
 
 type Listener = (e: { data?: unknown }) => void;
@@ -323,6 +335,7 @@ import { requestTerminalReconnect } from '../../src/web/src/state/terminal-recon
 import { FIT_MIN_MS } from '../../src/web/src/state/fit-scheduler.js';
 import { WEBGL_RELEASE_MS } from '../../src/web/src/state/webgl-renderer.js';
 import { FONT_SETTLE_MS } from '../../src/web/src/state/font-settle.js';
+import { DEFAULT_TERMINAL_STYLE, TERMINAL_THEMES, type TerminalStyle } from '../../src/core/settings/terminal-style.js';
 
 let container: HTMLDivElement;
 let root: Root;
@@ -341,6 +354,7 @@ beforeEach(() => {
   h.webgls.length = 0;
   h.setWebglThrows(false);
   h.gate.refusal = null;
+  st.style = DEFAULT_TERMINAL_STYLE;
   FakeWebSocket.instances = [];
   (globalThis as { WebSocket: unknown }).WebSocket = FakeWebSocket;
   container = document.createElement('div');
@@ -752,6 +766,17 @@ describe('PtyView', () => {
     term.element.dispatchEvent(ev);
     expect(ev.defaultPrevented).toBe(true);
     expect(data.get('text/plain')).toBe(whole);
+    // A table goes as HTML too, said to be UTF-8 (macOS mangled ❯ and · in a paste otherwise).
+    term.selection = ['❯ Here:', '| a · b | ✻ |', '|---|---|', '| 1 | 2 |'].join('\n');
+    term.selectionStart = { x: 0, y: 0 };
+    data.clear();
+    term.element.dispatchEvent(
+      Object.assign(new Event('copy', { bubbles: true, cancelable: true }), {
+        clipboardData: { setData: (t: string, v: string) => data.set(t, v) },
+      }),
+    );
+    expect(data.get('text/html')).toMatch(/^<meta charset="utf-8">/);
+    expect(data.get('text/html')).toContain('a · b');
   });
 
   it('leaves Ctrl+V to the browser (it pastes; xterm would have sent ^V and swallowed the key)', () => {
@@ -1624,5 +1649,325 @@ describe('PtyView: reconnecting where it left off (terminal-rendering.md, "Reatt
     act(() => void vi.advanceTimersByTime(10_000));
     expect(FakeWebSocket.instances).toHaveLength(1);
     expect(term.writes.join('')).toMatch(/connection closed.*press Enter to reconnect/);
+  });
+});
+
+describe('PtyView — paths it prints (terminal-links.ts)', () => {
+  interface LinkLike {
+    text: string;
+    range: unknown;
+    activate: (e: MouseEvent, text: string) => void;
+    hover?: (e: MouseEvent, text: string) => void;
+    leave?: (e: MouseEvent, text: string) => void;
+  }
+  type Provider = { provideLinks: (y: number, cb: (links: LinkLike[] | undefined) => void) => void };
+  type Wire = { raw: string; path: string | null; kind: string; opens: string | null };
+
+  // A buffer line as xterm gives it: one cell per character.
+  const cells = (text: string) => ({
+    isWrapped: false,
+    length: 80,
+    getCell: (x: number) => ({ getChars: () => text[x] ?? '', getWidth: () => 1 }),
+  });
+  const show = (term: InstanceType<typeof h.FakeTerminal>, rows: string[]) => {
+    // Cells, not text: what the link provider reads (the other tests' lines carry text only).
+    term.buffer.active.getLine = ((y: number) => (rows[y] === undefined ? undefined : cells(rows[y]))) as never;
+  };
+  const linksOn = (term: InstanceType<typeof h.FakeTerminal>, lineNumber: number) =>
+    new Promise<LinkLike[] | undefined>((resolve) => (term.linkProviders[0] as Provider).provideLinks(lineNumber, resolve));
+  const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 0))));
+
+  let answers: Record<string, Wire>;
+  let openStatus: number;
+  let fetchMock: ReturnType<typeof vi.fn>;
+  beforeEach(() => {
+    answers = {};
+    openStatus = 200;
+    fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body ?? '{}')) as { paths?: string[] };
+      if (url.endsWith('/terminal-paths/resolve'))
+        return new Response(
+          JSON.stringify({ results: (body.paths ?? []).map((p) => answers[p] ?? { raw: p, path: null, kind: 'missing', opens: null }) }),
+        );
+      if (url.endsWith('/terminal-paths/open'))
+        return new Response(JSON.stringify(openStatus === 200 ? { ok: true, opened: 'x' } : { error: 'missing' }), { status: openStatus });
+      return new Response('{}');
+    });
+    vi.stubGlobal('fetch', fetchMock);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+  const opens = () =>
+    fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/terminal-paths/open')).map(([, init]) => JSON.parse(String(init.body)));
+
+  it('a path that exists is a link: a plain click opens it, its right-click menu says where it is', async () => {
+    const { term } = mount('s1');
+    show(term, ['', 'see src/a.ts and gone.ts now']);
+    answers['src/a.ts'] = { raw: 'src/a.ts', path: '/w/src/a.ts', kind: 'file', opens: 'editor' };
+    const links = (await linksOn(term, 2)) ?? [];
+    expect(links.map((l) => [l.text, l.range])).toEqual([['src/a.ts', { start: { x: 5, y: 2 }, end: { x: 12, y: 2 } }]]);
+
+    links[0].activate(new MouseEvent('mouseup', { button: 1 }), 'src/a.ts');
+    links[0].activate(new MouseEvent('mouseup', { button: 0 }), 'src/a.ts');
+    await settle();
+    expect(opens()).toEqual([{ path: 'src/a.ts', how: 'default' }]);
+
+    const host = container.querySelector<HTMLElement>('.wd-pty-host')!;
+    links[0].hover?.(new MouseEvent('mousemove'), 'src/a.ts');
+    expect(host.title).toBe('/w/src/a.ts');
+    const menu = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 20 });
+    act(() => void host.dispatchEvent(menu));
+    expect(menu.defaultPrevented).toBe(true);
+    expect([...document.querySelectorAll('.wd-row-menu-item')].map((b) => b.textContent)).toEqual([
+      'Open',
+      'Open in editor',
+      expect.stringMatching(/^(Reveal in Finder|Show in Explorer|Show in file manager)$/),
+      'Copy path',
+    ]);
+    expect(document.querySelector('.wd-row-menu-footer')?.textContent).toBe('/w/src/a.ts');
+    act(() => document.querySelectorAll<HTMLButtonElement>('.wd-row-menu-item')[1].click());
+    await settle();
+    expect(opens().at(-1)).toEqual({ path: 'src/a.ts', how: 'editor' });
+    expect(document.querySelector('.wd-row-menu')).toBeNull();
+
+    // Off the link: the browser's own menu.
+    links[0].leave?.(new MouseEvent('mouseleave'), 'src/a.ts');
+    expect(host.title).toBe('');
+    const plain = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    act(() => void host.dispatchEvent(plain));
+    expect(plain.defaultPrevented).toBe(false);
+  });
+
+  it('a path that does not exist is no link, nor is anything when the server refuses', async () => {
+    const { term } = mount('s1');
+    show(term, ['see gone.ts here']);
+    expect(await linksOn(term, 1)).toBeUndefined();
+    fetchMock.mockImplementation(async () => new Response('{"error":"unknown session"}', { status: 404 }));
+    show(term, ['see other.ts here']);
+    expect(await linksOn(term, 1)).toBeUndefined();
+  });
+
+  it('a bare name several files have opens the code search with it typed in', async () => {
+    const { term } = mount('s1');
+    show(term, ['in SessionRail.tsx:202']);
+    answers['SessionRail.tsx:202'] = { raw: 'SessionRail.tsx:202', path: null, kind: 'ambiguous', opens: 'search' };
+    const links = (await linksOn(term, 1)) ?? [];
+    const asked = vi.fn();
+    window.addEventListener('work:code-search', asked);
+    try {
+      links[0].activate(new MouseEvent('mouseup', { button: 0 }), links[0].text);
+    } finally {
+      window.removeEventListener('work:code-search', asked);
+    }
+    expect((asked.mock.calls[0][0] as CustomEvent).detail).toEqual({ sessionId: 's1', query: 'SessionRail.tsx' });
+    expect(opens()).toEqual([]);
+  });
+
+  it('a file:// hyperlink opens on the server; a failure says so in a toast', async () => {
+    const { term } = mount('s1');
+    openStatus = 404;
+    const handler = (term.opts as { linkHandler: { activate: (e: MouseEvent, uri: string) => void } }).linkHandler;
+    handler.activate(new MouseEvent('mouseup', { button: 2 }), 'file:///tmp/x.html'); // a right-click's release
+    handler.activate(new MouseEvent('click'), 'file:///tmp/x.html');
+    await settle();
+    expect(opens()).toEqual([{ path: 'file:///tmp/x.html', how: 'default' }]);
+    expect(document.querySelector('.wd-toast')?.textContent).toBe('Couldn’t open file:///tmp/x.html: there is no such file here.');
+  });
+
+  /** Hover the first link and right-click the terminal: the path menu's buttons. */
+  const openMenu = async (found: Wire) => {
+    const { term } = mount('s1');
+    show(term, [`see ${found.raw} now`]);
+    answers[found.raw] = found;
+    const links = (await linksOn(term, 1)) ?? [];
+    links[0].hover?.(new MouseEvent('mousemove'), found.raw);
+    const host = container.querySelector<HTMLElement>('.wd-pty-host')!;
+    act(() => void host.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 20 })));
+    return { term, links, host, items: [...document.querySelectorAll<HTMLButtonElement>('.wd-row-menu-item')] };
+  };
+  const file: Wire = { raw: 'src/a.ts', path: '/w/src/a.ts', kind: 'file', opens: 'editor' };
+
+  it('the menu: Open asks for the default app, Reveal for the file manager', async () => {
+    const { items } = await openMenu(file);
+    act(() => items[0].click());
+    await settle();
+    expect(opens().at(-1)).toEqual({ path: 'src/a.ts', how: 'default' });
+    const again = await openMenu(file);
+    act(() => again.items[2].click());
+    await settle();
+    expect(opens().at(-1)).toEqual({ path: 'src/a.ts', how: 'reveal' });
+  });
+
+  it('Copy path writes the real path to the clipboard and says so', async () => {
+    const writeText = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    const { items } = await openMenu(file);
+    act(() => items[3].click());
+    await settle();
+    expect(writeText).toHaveBeenCalledWith('/w/src/a.ts');
+    expect(document.querySelector('.wd-toast')?.textContent).toBe('Copied /w/src/a.ts');
+  });
+
+  it('Copy path says so when the clipboard refuses', async () => {
+    const writeText = vi.fn(async () => Promise.reject(new Error('denied')));
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    const { items } = await openMenu(file);
+    act(() => items[3].click());
+    await settle();
+    expect(document.querySelector('.wd-toast')?.textContent).toBe('Couldn’t copy the path.');
+  });
+
+  it('an ambiguous bare name has one menu item: the code search', async () => {
+    const asked = vi.fn();
+    window.addEventListener('work:code-search', asked);
+    try {
+      const { items } = await openMenu({ raw: 'server.ts:9', path: null, kind: 'ambiguous', opens: 'search' });
+      expect(items.map((b) => b.textContent)).toEqual(['Search the code for “server.ts”']);
+      act(() => items[0].click());
+    } finally {
+      window.removeEventListener('work:code-search', asked);
+    }
+    expect((asked.mock.calls[0][0] as CustomEvent).detail).toEqual({ sessionId: 's1', query: 'server.ts' });
+    expect(opens()).toEqual([]);
+  });
+
+  it('after unmount the link provider is gone and the right-click is the browser’s again', async () => {
+    const { term, links, host } = await openMenu(file);
+    act(() => document.querySelectorAll<HTMLButtonElement>('.wd-row-menu-item')[0].click());
+    await settle();
+    expect(links).toHaveLength(1);
+    expect(term.linkProviders).toHaveLength(1);
+    act(() => root.render(createElement('div')));
+    expect(term.linkProviders).toHaveLength(0);
+    const after = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    act(() => void host.dispatchEvent(after));
+    expect(after.defaultPrevented).toBe(false);
+  });
+
+  it('a lookup that rejects still answers xterm, with no links', async () => {
+    const { term } = mount('s1');
+    show(term, ['see src/a.ts now']);
+    fetchMock.mockImplementation(async () => Promise.reject(new Error('network down')));
+    expect(await linksOn(term, 1)).toBeUndefined();
+  });
+});
+
+describe('PtyView takes Settings → Theme', () => {
+  const tokyo: TerminalStyle = {
+    themeId: 'tokyo-night',
+    theme: { ...TERMINAL_THEMES.find((t) => t.id === 'tokyo-night')!.palette },
+    fontFamily: `"JetBrains Mono", ${DEFAULT_TERMINAL_STYLE.fontFamily}`,
+    fontSize: 16,
+    lineHeight: 1.2,
+  };
+  const render = (active = true) => act(() => root.render(createElement(PtyView, { sessionId: 's1', active })));
+  const resizes = (ws: FakeWebSocket) => ws.sent.filter((m) => (m as { type: string }).type === 'resize');
+  /** Mounted and past the replay: the socket ready, our size sent once. */
+  const ready = () => {
+    render();
+    const ws = FakeWebSocket.instances.at(-1)!;
+    ws.serverOpen();
+    act(() => ws.control({ type: 'replay', data: 'x', cols: 10, rows: 5 }));
+    return { ws, term: h.terms.at(-1)! };
+  };
+
+  it('with nothing set it is built as before: 13 px, the Cascadia stack, #1e1e1e / #d4d4d4', () => {
+    const { term } = mount();
+    expect(term.opts).toMatchObject({ fontSize: 13, lineHeight: 1, fontFamily: DEFAULT_TERMINAL_STYLE.fontFamily });
+    expect(term.opts.fontFamily).toMatch(/^"Cascadia Code"/);
+    expect(term.opts.theme).toMatchObject({ background: '#1e1e1e', foreground: '#d4d4d4' });
+    expect(term.opts.theme).toEqual(DEFAULT_TERMINAL_STYLE.theme);
+  });
+
+  it("is built with the style's font, size, line height and colours (a copy of the theme: xterm keeps it)", () => {
+    st.style = tokyo;
+    const { term } = mount();
+    expect(term.opts).toMatchObject({ fontSize: 16, lineHeight: 1.2, fontFamily: tokyo.fontFamily });
+    expect(term.opts.theme).toEqual(tokyo.theme);
+    expect(term.opts.theme).not.toBe(tokyo.theme);
+  });
+
+  it('a changed style restyles the open terminal: same terminal, same socket, the PTY resized only when the grid changed', () => {
+    const { ws, term } = ready();
+    expect(resizes(ws)).toHaveLength(1);
+    const before = { ...h.FIT };
+    try {
+      // A bigger font: fewer columns and rows fit.
+      h.FIT.cols = 90;
+      h.FIT.rows = 28;
+      st.style = tokyo;
+      render();
+      expect(h.terms).toEqual([term]);
+      expect(FakeWebSocket.instances).toEqual([ws]);
+      expect(ws.closed).toBe(false);
+      expect(term.disposed).toBe(false);
+      expect(term.options).toMatchObject({ fontSize: 16, lineHeight: 1.2, fontFamily: tokyo.fontFamily });
+      expect(term.options.theme).toEqual(tokyo.theme);
+      expect(resizes(ws)).toHaveLength(2);
+      expect(resizes(ws).at(-1)).toEqual({ type: 'resize', cols: 90, rows: 28 });
+
+      // Only the colours: the grid stays, nothing is sent.
+      st.style = { ...tokyo, themeId: 'dracula', theme: { ...TERMINAL_THEMES.find((t) => t.id === 'dracula')!.palette } };
+      render();
+      expect(term.options.theme).toMatchObject({ background: '#282a36' });
+      expect(resizes(ws)).toHaveLength(2);
+      expect(FakeWebSocket.instances).toEqual([ws]);
+    } finally {
+      Object.assign(h.FIT, before);
+    }
+  });
+
+  it('a font change that still fits the same grid restyles without resizing the PTY', () => {
+    const { ws, term } = ready();
+    st.style = { ...DEFAULT_TERMINAL_STYLE, fontSize: 14, fontFamily: tokyo.fontFamily };
+    render();
+    expect(term.options).toMatchObject({ fontSize: 14, fontFamily: tokyo.fontFamily });
+    expect(resizes(ws)).toHaveLength(1);
+  });
+
+  it('a reconnect after a restyle builds the new terminal with the style it has now; the next change goes to it, never the disposed one', () => {
+    const { term: first } = ready();
+    st.style = tokyo;
+    render();
+    act(() => requestTerminalReconnect('s1'));
+    const second = h.terms.at(-1)!;
+    expect(second).not.toBe(first);
+    expect(first.disposed).toBe(true);
+    expect(second.opts).toMatchObject({ fontSize: 16, lineHeight: 1.2, fontFamily: tokyo.fontFamily });
+    expect(second.opts.theme).toEqual(tokyo.theme);
+
+    const firstOptions = { ...first.options };
+    st.style = DEFAULT_TERMINAL_STYLE;
+    render();
+    expect(second.options).toMatchObject({ fontSize: 13, lineHeight: 1, fontFamily: DEFAULT_TERMINAL_STYLE.fontFamily });
+    expect(second.options.theme).toEqual(DEFAULT_TERMINAL_STYLE.theme);
+    expect(first.options).toEqual(firstOptions);
+  });
+
+  it('a re-render with the same style sends nothing', () => {
+    const { ws } = ready();
+    const sent = ws.sent.length;
+    render();
+    render();
+    expect(ws.sent).toHaveLength(sent);
+  });
+
+  it('hidden in the deck it restyles but sends nothing; shown, it refits and sends its size', () => {
+    const { ws, term } = ready();
+    render(false);
+    const before = { ...h.FIT };
+    try {
+      h.FIT.cols = 90;
+      h.FIT.rows = 28;
+      st.style = tokyo;
+      render(false);
+      expect(term.options).toMatchObject({ fontSize: 16 });
+      expect(resizes(ws)).toHaveLength(1);
+
+      render(true);
+      expect(resizes(ws).at(-1)).toEqual({ type: 'resize', cols: 90, rows: 28 });
+      expect(FakeWebSocket.instances).toEqual([ws]);
+    } finally {
+      Object.assign(h.FIT, before);
+    }
   });
 });

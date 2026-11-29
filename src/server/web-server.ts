@@ -42,6 +42,7 @@ import { leftoverSummary, sweepLeftovers } from '../core/sessions/leftover-sweep
 const LEFTOVERS_EVERY_MS = 60 * 60_000;
 import { killTreeAsync } from '../core/platform/process.js';
 import { mountCodeRoutes } from './routes/code-routes.js';
+import { mountTerminalPathRoutes } from './routes/terminal-path-routes.js';
 import { mountDiffSeenRoutes } from './routes/diff-seen-routes.js';
 import { mountDiffPageRoutes } from './routes/diff-page-routes.js';
 import { mountSetupRoutes } from './routes/setup-routes.js';
@@ -147,7 +148,7 @@ import { busyForRestart, createRestarter, installedAtCache, QUEUE_RECHECK_MS, re
 import { mountAgentRestartRoutes } from './routes/agent-restart-routes.js';
 import { mountAccountRoutes } from './routes/account-routes.js';
 import { defaultAccountLogins } from '../core/sessions/account-login-deps.js';
-import { accountSwitchNote, createAccountSwitcher } from '../core/sessions/account-switch.js';
+import { accountSwitchNote, continueWhenReady, createAccountSwitcher } from '../core/sessions/account-switch.js';
 import { defaultAccountSwitchDeps } from '../core/sessions/account-switch-deps.js';
 import { createAccountSwitchLink } from '../core/sessions/account-switch-link.js';
 import { hostHealth, type HostHealth } from '../core/pty/host-health.js';
@@ -466,7 +467,6 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
                 branchesFor: (id, s) => sessionBranches.wire(s, branchRecords.get(id), prWatch.state(id)),
                 replyDraftsFor: (id) => drafts.get(id) ?? 0,
                 hasNote: (id) => noted.has(id),
-                accountPendingFor: (id) => accountLink.pendingFor(id),
                 blockedByFor: (id) =>
                   (blocks.get(id)?.by ?? [])
                     .filter((b) => !blockerDone(b, (x) => !live.has(x)))
@@ -659,9 +659,8 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
     // The dev server shares the real PTY host and acts on nothing: the real work web restarts.
     lookOnly: dev ? 'the dev server restarts nothing: use the real work web (the app, or `work restart`)' : undefined,
   });
-  // Moving a session to another Claude account (account-switch.ts): idle now, working or waiting after its turn,
-  // through the same queue rule as a restart. Not in the dev server, which acts on nothing.
-  const accountSchedule = dev ? null : activity.schedule('accounts', 'Account switches waiting for a turn', QUEUE_RECHECK_MS);
+  // Moving a session to another Claude account (account-switch.ts): at once, working or not (`busy` only says whether a
+  // turn was interrupted). Not in the dev server, which acts on nothing.
   const accountSwitcher = createAccountSwitcher(
     defaultAccountSwitchDeps({
       busy: restartBusy,
@@ -670,8 +669,25 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
         return s ? `${s.target} ${s.branch}` : null;
       }),
       changed: () => broadcast('sessions-changed', { ts: Date.now() }),
-      scheduled: (nextAt) => accountSchedule?.next(nextAt),
       cancelRestart: accountLink.cancelRestart,
+      // The turn a switch interrupted is continued once its Claude is up (an idle session is left alone).
+      carryOn: (id) =>
+        continueWhenReady(id, {
+          // Up: the host's own Claude for it says it is at its prompt (Claude Code's state file, as a note's delivery asks).
+          ready: (sid) => {
+            const hostPids = new Set(ptyPids());
+            return (agentsBySession(liveAgents(), loadHistory()).get(sid) ?? []).some((a) => hostPids.has(a.pid) && a.state === 'idle');
+          },
+          // As `work send`: a published note, typed in now that it is idle.
+          send: async (sid, text) => {
+            const res = await app.request(`/api/sessions/${encodeURIComponent(sid)}/comments`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ side: 'general', status: 'published', body: text }),
+            });
+            if (!res.ok) throw new Error(`queueing it failed (${res.status})`);
+          },
+        }),
     }),
   );
   accountLink.connect(restarter, accountSwitcher);
@@ -1097,7 +1113,7 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
     onStatusChanged: (id) => {
       diffStats.invalidate(id);
       sessionBranches.invalidate(id); // a turn may have committed, pushed or made a branch
-      accountLink.turnEnded(id); // a restart, or a switch of account, that waited for this turn to end
+      accountLink.turnEnded(id); // a restart that waited for this turn to end
       timeKeeper?.soon(); // today's hours, after this turn
       if (jobs) void syncStacksAfter(id);
       // Make sure this session's turns are checkpointed ("last turn" diffs)
@@ -1180,6 +1196,8 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
   }).row;
   mountSessionProcessRoutes(app, { list: () => listProcessUsage(), agentPid: ptyPid, kill: killTreeAsync });
   mountCodeRoutes(app);
+  // Paths a session's terminal printed: which exist, and opening one (the editor, the file manager, a viewer).
+  mountTerminalPathRoutes(app);
   // How far you have looked at a session's diff (its Diff tab's "Since you looked").
   mountDiffSeenRoutes(app);
   // A session's diff on a page of its own (the one wd opens), for a browser window beside the app.

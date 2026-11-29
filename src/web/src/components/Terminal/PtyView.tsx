@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { cornerBadge, LatencyMeter, type LatencyReading } from '../../state/keystroke-latency.js';
 import { observeLongFrames, TerminalPerfLog } from '../../state/terminal-perf.js';
 import { openTerminalSocket, type TerminalSocket } from '../../api/terminal-socket.js';
-import { sendTerminalPerf } from '../../api/client.js';
+import { sendTerminalPerf, showSessionPath } from '../../api/client.js';
 import { onTerminalReconnect } from '../../state/terminal-reconnect.js';
 import { startFailure, startRetryDelay } from '../../state/terminal-start.js';
 import { ask } from '../../state/ask.js';
@@ -10,14 +11,35 @@ import { WebglRenderer } from '../../state/webgl-renderer.js';
 import { pageWebglRefusal } from '../../state/webgl-gate.js';
 import { onFontsSettled } from '../../state/font-settle.js';
 import { selectionText, terminalCopy } from '../../state/terminal-copy.js';
-import { writeRich } from '../../state/rich-copy.js';
-import { Terminal } from '@xterm/xterm';
+import { clipboardHtml, writeRich } from '../../state/rich-copy.js';
+import { openTerminalPath, resolveTerminalPaths, type TerminalPathHow } from '../../api/panes.js';
+import {
+  bareName,
+  CODE_SEARCH_EVENT,
+  createPathCache,
+  openFailure,
+  pathMenuItems,
+  pickLinks,
+  platformOf,
+  readRow,
+  pathAction,
+  rowLinkCandidates,
+  toXtermRange,
+  type CodeSearchDetail,
+  type PathCache,
+  type PathMenuId,
+  type PickedLink,
+} from '../../state/terminal-links.js';
+import { Menu, type MenuItem } from '../../ui/index.js';
+import { Toast, useToast, type ToastMessage } from '../Dashboard/Toast.js';
+import { useTerminalStyle } from '../../state/appearance.js';
+import type { TerminalStyle } from '../../../../core/settings/terminal-style.js';
+import { Terminal, type ILink, type ILinkProvider } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import { WebglAddon } from '@xterm/addon-webgl';
 import { Unicode11Addon } from '@xterm/addon-unicode11';
 import { WebLinksAddon } from '@xterm/addon-web-links';
 import { VIEW_SCROLLBACK } from '../../../../core/pty/scrollback.js';
-import { TERMINAL_THEME } from '../../../../core/pty/terminal-colors.js';
 import { AckCounter, ackFrame, utf16Length } from '../../../../core/pty/flow-control.js';
 import { isWindowsPty, validGrid, type Grid } from '../../../../core/pty/terminal-size.js';
 import { StreamPosition, type ResumePoint } from '../../../../core/pty/resume.js';
@@ -43,6 +65,80 @@ interface Props {
 export function openLink(uri: string): void {
   if (!/^https?:\/\//i.test(uri)) return;
   window.open(uri, '_blank', 'noopener');
+}
+
+type Say = (t: ToastMessage) => void;
+
+/** Open a path the terminal shows (or a `file://` hyperlink's target); the server resolves it again. A failure: a toast. */
+function openPath(sessionId: string, raw: string, how: TerminalPathHow, say: Say): void {
+  openTerminalPath(sessionId, raw, how).catch((err: Error) => say({ kind: 'error', text: openFailure(raw, err.message) }));
+}
+
+/** A plain click on a path link ('click'), or a pick from its right-click menu. */
+function runPathAction(sessionId: string, picked: PathMenuId | 'click', link: PickedLink, say: Say): void {
+  const { raw, result } = link;
+  const id = pathAction(picked, result);
+  if (id === 'search') {
+    // A bare name several files have: SessionDetail opens the code search with it typed in.
+    window.dispatchEvent(new CustomEvent<CodeSearchDetail>(CODE_SEARCH_EVENT, { detail: { sessionId, query: bareName(raw) } }));
+  } else if (id === 'copy') {
+    const path = result.path ?? bareName(raw);
+    Promise.resolve()
+      .then(() => navigator.clipboard.writeText(path))
+      .then(
+        () => say({ text: `Copied ${path}` }),
+        () => say({ kind: 'error', text: 'Couldn’t copy the path.' }),
+      );
+  } else if (id === 'show') {
+    // Markdown, HTML (an artifact), an image: beside the terminal. One the session can't show (a file elsewhere on the
+    // disk) opens as before on a click; asked for from the menu, it says why not.
+    const file = result.path ?? raw;
+    showSessionPath(sessionId, file).catch((err: Error) => {
+      if (picked === 'click') openPath(sessionId, raw, 'default', say);
+      else say({ kind: 'error', text: err.message });
+    });
+  } else {
+    openPath(sessionId, raw, id === 'editor' || id === 'reveal' ? id : 'default', say);
+  }
+}
+
+/** xterm's links for the paths on a row (terminal-links.ts): only those the server says exist. A plain left click opens. */
+function pathLinkProvider(
+  term: Terminal,
+  cache: PathCache,
+  on: { activate: (link: PickedLink) => void; hover: (link: PickedLink) => void; leave: () => void },
+): ILinkProvider {
+  const row = (y: number) => readRow(term.buffer.active.getLine(y));
+  return {
+    provideLinks(lineNumber, callback) {
+      // xterm waits for the callback before it asks about another row: every way out of here calls it.
+      try {
+        // xterm numbers buffer lines from 1, getLine from 0.
+        const candidates = rowLinkCandidates(row, lineNumber - 1, term.cols);
+        if (candidates.length === 0) {
+          callback(undefined);
+          return;
+        }
+        void cache.lookup(candidates.map((c) => c.raw)).then(
+          (results) => {
+            const links = pickLinks(candidates, results).map((link): ILink => ({
+              range: toXtermRange(link.range),
+              text: link.raw,
+              activate: (e) => {
+                if (e.button === 0) on.activate(link);
+              },
+              hover: () => on.hover(link),
+              leave: () => on.leave(),
+            }));
+            callback(links.length > 0 ? links : undefined);
+          },
+          () => callback(undefined),
+        );
+      } catch {
+        callback(undefined);
+      }
+    },
+  };
 }
 
 /** The server said the session's Claude runs in another terminal. */
@@ -96,9 +192,16 @@ export function PtyView({ sessionId, target, branch, active = true }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const activeRef = useRef(active);
   activeRef.current = active;
+  // Settings → Theme: the terminal is built with it (read through the ref, so a change never reconnects) and an
+  // open one takes a change through `restyle`.
+  const style = useTerminalStyle();
+  const styleRef = useRef(style);
+  styleRef.current = style;
   // Set by the connect effect: refit + resize-if-changed, and focus; hidden, its WebGL context goes after a while.
   const shown = useRef<(() => void) | null>(null);
   const hidden = useRef<(() => void) | null>(null);
+  // Set by the connect effect: the open terminal takes a new style, then refits.
+  const restyle = useRef<((s: TerminalStyle) => void) | null>(null);
   useEffect(() => {
     if (active) shown.current?.();
     else hidden.current?.();
@@ -131,6 +234,13 @@ export function PtyView({ sessionId, target, branch, active = true }: Props) {
   const rendererRef = useRef(renderer);
   rendererRef.current = renderer;
   const [checking, setChecking] = useState(false);
+  // A path link (pathLinkProvider): the one under the pointer, for a right-click; the menu it opened.
+  const hoveredPath = useRef<PickedLink | null>(null);
+  const [pathMenu, setPathMenu] = useState<{ x: number; y: number; link: PickedLink } | null>(null);
+  // What a path did (a failed open, a copy): this view's own toast — the page's is out of its reach.
+  const { toast, show: showToast, hide: hideToast } = useToast();
+  const say = useRef(showToast);
+  say.current = showToast;
   useEffect(() => {
     setElsewhere(null);
     force.current = false;
@@ -151,13 +261,15 @@ export function PtyView({ sessionId, target, branch, active = true }: Props) {
 
   useEffect(() => {
     if (!hostRef.current) return;
+    // The style it is built with (today's look by default: core/settings/terminal-style.ts); `restyle` skips it.
+    let styled = styleRef.current;
     const term = new Terminal({
       cursorBlink: true,
-      fontSize: 13,
-      // Cascadia is Windows Terminal's default — same glyphs, same widths.
-      fontFamily: '"Cascadia Code", "Cascadia Mono", SFMono-Regular, Consolas, "Liberation Mono", monospace',
-      // The PTY host answers an agent's colour query with these when no tab is open to (core/pty/terminal-colors.ts).
-      theme: TERMINAL_THEME,
+      fontSize: styled.fontSize,
+      fontFamily: styled.fontFamily,
+      lineHeight: styled.lineHeight,
+      // A copy: xterm keeps the object it is given.
+      theme: { ...styled.theme },
       convertEol: false,
       // Kept while connected; a reattach brings back the PTY host's REPLAY_SCROLLBACK (core/pty/scrollback.ts).
       scrollback: VIEW_SCROLLBACK,
@@ -174,8 +286,13 @@ export function PtyView({ sessionId, target, branch, active = true }: Props) {
       // afterwards — the desktop app only sees about:blank and opens nothing.
       // Open the real address instead, web links only; hovering shows where
       // it goes (the text of such a link can differ from its target).
+      // A `file://` target goes as a path printed in the terminal does (openPath), on a left click only: xterm
+      // activates a link on any button's release, a right-click's too.
       linkHandler: {
-        activate: (_e, uri) => openLink(uri),
+        activate: (e, uri) => {
+          if (!/^file:\/\//i.test(uri)) openLink(uri);
+          else if (e.button === 0) openPath(sessionId, uri, 'default', say.current);
+        },
         hover: (_e, uri) => {
           if (hostRef.current) hostRef.current.title = uri;
         },
@@ -196,6 +313,30 @@ export function PtyView({ sessionId, target, branch, active = true }: Props) {
     term.open(hostRef.current);
     // A view scrolled up stays on what you were reading when the agent reprints its transcript (repaint-scroll.ts).
     const repaint = new RepaintScroll(term);
+    // Paths it prints are links once the server says they exist (terminal-links.ts), asked once per row and remembered
+    // a few seconds by this connection. Right-click on one opens its menu; anywhere else, the browser's own.
+    const host = hostRef.current;
+    const pathCache = createPathCache((paths) => resolveTerminalPaths(sessionId, paths).then((w) => w.results));
+    const pathLinks = term.registerLinkProvider(
+      pathLinkProvider(term, pathCache, {
+        activate: (link) => runPathAction(sessionId, 'click', link, say.current),
+        hover: (link) => {
+          hoveredPath.current = link;
+          host.title = link.result.path ?? link.raw;
+        },
+        leave: () => {
+          hoveredPath.current = null;
+          host.title = '';
+        },
+      }),
+    );
+    const onContextMenu = (e: MouseEvent) => {
+      const link = hoveredPath.current;
+      if (!link) return;
+      e.preventDefault();
+      setPathMenu({ x: e.clientX, y: e.clientY, link });
+    };
+    host.addEventListener('contextmenu', onContextMenu);
     let disposed = false;
     // A drag fires the pane's observer every frame: fitted at most every FIT_MIN_MS, the last size always, each in a
     // task of its own (fit-scheduler.ts). The fit is applyGrid, below.
@@ -292,7 +433,7 @@ export function PtyView({ sessionId, target, branch, active = true }: Props) {
       ev.stopImmediatePropagation();
       const { text, html } = selected();
       ev.clipboardData.setData('text/plain', text);
-      if (html) ev.clipboardData.setData('text/html', html);
+      if (html) ev.clipboardData.setData('text/html', clipboardHtml(html));
     };
     term.element?.addEventListener('copy', onCopy, true);
 
@@ -659,6 +800,17 @@ export function PtyView({ sessionId, target, branch, active = true }: Props) {
       term.focus();
     };
     hidden.current = () => webgl.hidden();
+    // A new font or size changes the grid: refit, and resize the PTY only if its columns or rows changed. Hidden in
+    // the deck, applyGrid does nothing and `shown` refits when it is shown.
+    restyle.current = (s) => {
+      if (s === styled) return;
+      styled = s;
+      term.options.theme = { ...s.theme };
+      term.options.fontFamily = s.fontFamily;
+      term.options.fontSize = s.fontSize;
+      term.options.lineHeight = s.lineHeight;
+      applyGrid();
+    };
     // The terminal you type in sets the size.
     const onFocus = () => applyGrid(true);
     term.textarea?.addEventListener('focus', onFocus);
@@ -672,10 +824,17 @@ export function PtyView({ sessionId, target, branch, active = true }: Props) {
       term.textarea?.removeEventListener('paste', onPaste, true);
       term.element?.removeEventListener('copy', onCopy, true);
       term.textarea?.removeEventListener('focus', onFocus);
+      host.removeEventListener('contextmenu', onContextMenu);
+      host.title = '';
+      pathLinks.dispose();
+      pathCache.clear();
+      hoveredPath.current = null;
+      setPathMenu(null);
       shown.current = null;
       hidden.current = null;
       stopFonts();
       fits.dispose();
+      restyle.current = null;
       observer?.disconnect();
       window.removeEventListener('resize', onWindowResize);
       inputSub.dispose();
@@ -695,6 +854,10 @@ export function PtyView({ sessionId, target, branch, active = true }: Props) {
       term.dispose();
     };
   }, [sessionId, generation]);
+  // After the connect effect: a style that changes while it is open restyles it in place, never reconnects.
+  useEffect(() => {
+    restyle.current?.(style);
+  }, [style]);
 
   // Look again (the panel stays up meanwhile): attaches as soon as the other
   // Claude is gone — by itself every few seconds, or on "Check again".
@@ -781,6 +944,23 @@ export function PtyView({ sessionId, target, branch, active = true }: Props) {
           </div>
         )}
       </div>
+      {/* On the page's body: the terminal deck is a fixed layer of its own, which would keep both under the page. */}
+      {pathMenu &&
+        createPortal(
+          <Menu
+            x={pathMenu.x}
+            y={pathMenu.y}
+            items={pathMenuItems(pathMenu.link.result, platformOf(navigator.userAgent)).map((it, i): MenuItem => ({
+              label: it.label,
+              separated: it.id === 'copy' && i > 0,
+              run: () => runPathAction(sessionId, it.id, pathMenu.link, showToast),
+            }))}
+            footer={pathMenu.link.result.path ?? undefined}
+            onClose={() => setPathMenu(null)}
+          />,
+          document.body,
+        )}
+      {toast && createPortal(<Toast toast={toast} onClose={hideToast} />, document.body)}
     </>
   );
 }

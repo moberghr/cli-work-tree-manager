@@ -11,7 +11,7 @@ import {
   placeForGroup,
   type RailLayout,
 } from '../../../src/core/rail/rail-layout.js';
-import { placeSession, readRailLayout, saveRailSections } from '../../../src/core/rail/rail-store.js';
+import { placeSession, readRailLayout, saveRailSections, saveRailView } from '../../../src/core/rail/rail-store.js';
 import { mountRailRoutes } from '../../../src/server/routes/rail-routes.js';
 import { removeSession, saveHistory } from '../../../src/core/sessions/history.js';
 import { sessionIdFor } from '../../../src/core/sessions/session-id.js';
@@ -181,6 +181,24 @@ describe('the rail routes (state.db)', () => {
     expect((await put(`/api/sessions/${ida}/rail`, { pinned: 'yes' })).status).toBe(400);
     expect((await put(`/api/sessions/${ida}/rail`, { color: 'pink' })).status).toBe(400);
     expect((await post('/api/rail/sections', { op: 'add', id: 'x', name: '' })).status).toBe(400);
+  });
+
+  it('the view picked last: absent until picked, kept in state.db, no window told, anything else refused', async () => {
+    const { app, put, events } = setup();
+    expect((await (await app.request('/api/rail')).json()).view).toBeUndefined();
+    const r = await put('/api/rail/view', { view: 'project' });
+    expect(r.status).toBe(200);
+    expect((await r.json()).view).toBe('project');
+    expect(readRailLayout().view).toBe('project');
+    expect((await (await app.request('/api/rail')).json()).view).toBe('project');
+    // An open window keeps its own view: nothing is broadcast.
+    expect(events).toEqual([]);
+
+    expect((await put('/api/rail/view', { view: 'kanban' })).status).toBe(400);
+    expect((await put('/api/rail/view', {})).status).toBe(400);
+    expect((await put('/api/rail/view', 'project')).status).toBe(400);
+    expect(readRailLayout().view).toBe('project');
+    expect(saveRailView('mine').view).toBe('mine');
   });
 
   it('a color: set on its own, kept when its section is removed, taken off with null', async () => {

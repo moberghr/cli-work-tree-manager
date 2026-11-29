@@ -1,4 +1,6 @@
 import { claudeStartupQuestion } from './startup-question.js';
+import { sessionTempFolders } from './temp-folders.js';
+import { trustSessionFolder } from './folder-trust.js';
 import path from 'node:path';
 import { backgroundWorkSince, listTranscripts, listUsageFiles } from './files.js';
 import { backgroundCommandNames, backgroundCommandsRunning } from './background-commands.js';
@@ -71,6 +73,8 @@ export const claudeAgent: AgentAdapter = {
     // (`write: false`: the dev server names the file the installed work wrote, never its own build.)
     sessionTool: (tool, o) => withSessionSettings(tool, sessionSettingsFile(o)),
     startedWithSessionHooks: startedWithSessionSettings,
+    // Its folder marked trusted on the session's account (`projects[<cwd>].hasTrustDialogAccepted`).
+    trustFolder: (s, cwd) => void trustSessionFolder(s, cwd),
   },
   conversation: {
     files: (s) => listTranscripts(s),
@@ -101,6 +105,8 @@ export const claudeAgent: AgentAdapter = {
   events: claudeEvents,
   // Its transcripts, and the per-process state files (a Claude opened or closed in a terminal tab shows at once), of every account.
   activityRoots: () => [...new Set([...claudeProjectsRoots(), ...claudeSessionsDirs()])],
+  // Its scratch folders for the session (an artifact's HTML before it is published): the pane beside the terminal shows files there.
+  tempFolders: (s) => sessionTempFolders(s),
   live: { running: (table) => readLiveClaudes(undefined, undefined, table) },
   input: {
     submit: typeThenEnter,

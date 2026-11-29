@@ -3,7 +3,107 @@
 Notable changes per release. Releases up to 1.16.0 are described in the
 [GitHub Releases](https://github.com/moberghr/cli-work-tree-manager/releases).
 
-## Unreleased
+## 2.22.5 — 2026-11-29
+
+- **No more "work would like to access files on a network volume".** A path
+  printed in a terminal on a network volume (a CI log's `/home/runner/…`,
+  which is an automount on macOS, or an NFS share like OrbStack's in your
+  home folder) is no longer checked on disk to make it a link, so macOS
+  stops asking.
+
+## 2.22.4 — 2026-11-29
+
+- **No more "do you trust this folder?" for your own sessions.** work marks
+  the folder a session's Claude starts in as trusted on that session's
+  account before starting it: a new worktree, a repo you added, a session
+  moved to another Claude account. (Trusting the folder your repos are in
+  once can't do it: Claude Code looks no higher than each repo's own root.)
+- **A session stopped at Claude Code's trust question shows as needing you**
+  in its newer layout too ("No, exit" listed first, without numbers), where
+  it showed as idle.
+
+## 2.22.3 — 2026-11-28
+
+- **A Claude account switch carries on the turn it interrupted.** When a
+  session's account is switched while it is working or waiting on you, work
+  tells it to `continue` as soon as the restarted Claude is ready, instead of
+  asking you to. An idle session is left alone.
+
+## 2.22.2 — 2026-11-27
+
+- **Project view: a card per project.** Each project in the rail's Project
+  view is a card: its name on top (a click opens the repo's own checkout),
+  that checkout first, marked with a house, then its worktrees. A project's
+  color is the card's edge; a session with a color of its own keeps its bar.
+- **The rail's view switch fits a narrow rail.** Below about 260 px the
+  Mine · State · Project labels become one button naming the view, with a
+  menu of the three, instead of running past the rail's edge.
+- **A path broken over two lines is one link.** When Claude Code wraps a long
+  path early (at a `/`, its size at the end of the next line), the two halves
+  are one link again; and a path printed right after a label, like
+  `[image]/tmp/shot.png`, is found without the label.
+
+## 2.22.1 — 2026-11-27
+
+- **Copied text keeps its characters on macOS.** A copy from a session's
+  terminal (or a reply copied with its formatting) pasted with every
+  character past ASCII mangled where the other app read the formatted copy:
+  `❯` came out as `‚ùØ`, `·` as `¬∑`. The formatted copy now says it is UTF-8.
+- **`work start` restores an archived session.** It brings the session back
+  as it was (worktree, uncommitted work, conversation), then starts its agent.
+  `work send` to an archived session now says to `work start` it, instead of
+  "restore it first", which left Claude trying commands until one worked.
+
+## 2.22.0 — 2026-11-27
+
+- **Diff, Code and Review beside the terminal.** The pane beside a session's
+  terminal now has tabs: the file it shows, and the session's Diff, Code and
+  Review, so you can read the changes while you talk to Claude. Open it with
+  "Open side pane" on the Terminal tab, or "Beside the terminal" on the Diff,
+  Code or Review tab; drag its edge to make it wider or narrower (remembered).
+  Claude can open it too: `work show --diff`, `--review`, or
+  `--code src/file.ts:42` to show the code at a line.
+- **HTML and artifacts beside the terminal.** The pane beside a session's
+  terminal now draws HTML as a page — Claude's artifacts included, read from
+  its scratch folder before they are published — interactive, in a sandbox
+  that keeps it away from work and your terminals. A click on an HTML,
+  Markdown or image path in the terminal opens it there (right-click → Show
+  beside the terminal), and the pane has Open in app and Show in Finder.
+  Published claude.ai artifacts still open in the browser.
+- **Click a file path in the terminal.** A path a session prints in its
+  terminal is a link: a click opens it (Markdown, HTML and images beside the
+  terminal, others in your editor), and right-click has Open, Open in editor,
+  Reveal in Finder and Copy path. A bare file name that several files share
+  opens the code search with it typed in.
+- **The session rail, reshaped.** Every row has one shape: the name and a
+  time, then the project, one status and a dot per PR in its stage's colour.
+  Older sessions fold under an "Older" heading, and / opens the Ctrl+P
+  switcher (the rail's search box is gone). A switch in the rail's header
+  picks the view: **Mine** (your order and sections), **State** (Needs you,
+  Working, Idle, Snoozed, Older, each with its count) or **Project** (one
+  heading per project, with a + for a new worktree in it, and a card with the
+  session's branch, state and PRs when you point at a row).
+- **A turn that ends on an API error ends the turn.** When a rate limit, an
+  overload or a network error stops Claude mid-turn, the session goes idle
+  with a line saying what happened, instead of reading "working" until its
+  next prompt, and a coordinator waiting on it is told how to carry on.
+- **Context shown against 1M for current models.** Fable, Sonnet 5, Haiku 5.5
+  and the other current models read their context against a 1M window, not
+  200k; only older models (Claude 3.x and 4 up to 4.5) count 200k.
+- **A session's branches are its own.** A session on a repo's own checkout no
+  longer lists every branch that checkout ever had: its branches are read
+  from the reflog only since the session began.
+
+## 2.21.1 — 2026-11-25
+
+- **Spinners on macOS keep turning.** A working session's spinner in the
+  desktop app on macOS started over every time its row updated, so it
+  stuttered; it now turns smoothly, and all of them in step.
+
+## 2.10.0 – 2.21.0
+
+Described in the [GitHub Releases](https://github.com/moberghr/cli-work-tree-manager/releases);
+these shipped among them:
 
 - **Color your sessions.** Right-click a session in the rail → Color, and pick
   one of six (red, orange, yellow, green, blue, purple). Its row gets a thin

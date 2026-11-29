@@ -565,6 +565,8 @@ export interface SessionOverlap {
  *  work web and the demo) sends. */
 export interface SessionWire {
   id: string;
+  /** A repo's own checkout, not a worktree work made (session-wire.ts `isBaseCheckout`): first in its Project card. */
+  baseCheckout?: true;
   /** Being archived right now (archiving.ts: the button, Ship, the PR watch, cleanup): shown as Archiving until it's gone. */
   archiving?: true;
   /** Its Claude was stopped by work while idle (idle sleep, `work stop`) and hasn't run since: Asleep —
@@ -634,8 +636,6 @@ export interface SessionWire {
   agent?: SessionAgentWire;
   /** The account (login) its agent runs on, by its config name; absent = the default account. */
   account?: string;
-  /** The account a switch waiting for its turn to end will move it to (kept in work web's memory). */
-  accountPending?: string;
   /** What its archive kept (archived sessions; session-archive.ts). */
   archive?: SessionArchiveInfo;
   /** Its name: the one you gave it, else its first prompt, else its Jira key. */
@@ -1276,6 +1276,29 @@ export interface CodeFileWire {
   reason?: 'binary' | 'too-large';
 }
 
+// ---- paths in a session's terminal (terminal-paths.ts) -----------------------------
+
+/** What a path from the terminal is on disk: `ambiguous` is a bare file name several listed files have. */
+export type TerminalPathKind = 'file' | 'dir' | 'ambiguous' | 'missing';
+/** How a plain click opens it: the system's default app (viewer types only), the editor, the file manager, the code search. */
+export type TerminalPathOpens = 'app' | 'editor' | 'reveal' | 'search';
+
+/** One path from a terminal's text, as the server found it. `path` is the real path on disk (null when missing or ambiguous). */
+export interface TerminalPathWire {
+  /** The text as the terminal showed it, `:line` included. */
+  raw: string;
+  path: string | null;
+  kind: TerminalPathKind;
+  opens: TerminalPathOpens | null;
+  /** A file's line from `:line` / `:line:col`. */
+  line?: number;
+}
+
+/** POST /api/sessions/:id/terminal-paths/resolve — one result per path asked, in the same order. */
+export interface TerminalPathsWire {
+  results: TerminalPathWire[];
+}
+
 // ---- agent usage (core/usage/) -----------------------------------------------------
 
 /** Tokens, with what was read from the prompt cache apart: `input` is the rest of the prompt. */
@@ -1578,12 +1601,16 @@ export interface AccountRefusalWire {
   kind?: 'live' | 'archived';
 }
 
-/** POST /api/sessions/:id/account {to}: `switched` (its Claude restarted on it), `queued` (when its turn ends), `recorded` (not running: its next start). */
+/** POST /api/sessions/:id/account {to}: `switched` (its Claude restarted on it, at once — even mid-turn), `recorded` (not running: its next start). */
 export interface AccountSwitchWire {
   ok: true;
-  outcome: 'switched' | 'queued' | 'recorded';
+  outcome: 'switched' | 'recorded';
   /** How many conversation entries went across to the new account's folders. */
   moved?: number;
+  /** Its Claude was working or waiting on you: that turn was stopped (a switch doesn't wait), so tell it to continue. */
+  interrupted?: boolean;
+  /** The turn it interrupted is continued: work tells it to continue once it is up. */
+  continued?: boolean;
 }
 
 /**
@@ -1960,6 +1987,8 @@ export interface SettingsWire {
   values: Record<string, unknown>;
   /** The user has a status line of their own (an agent's settings): the dashboard doesn't ask about work's (`StatusLineAsk`). */
   ownStatusLine?: boolean;
+  /** config.json's `terminal.colors`, written by hand: the terminal's own colours over its theme — only the ones that fit. */
+  terminalColors?: Record<string, string>;
   /** Where config.json is, for what isn't on the page. */
   configPath: string;
 }
@@ -2019,7 +2048,10 @@ export interface SessionLocalReviewWire {
 
 /** GET /api/sessions/:id/show: the file a session shows beside its terminal (core/sessions/shown-file.ts), or none. */
 export interface SessionShownWire {
-  shown: (import('./sessions/shown-file.js').ShownFile & { kind: import('./sessions/shown-file.js').ShownKind }) | null;
+  /** `abs`: where it is on disk (the pane's Open in app / Show in Finder); absent from an older server. */
+  shown: (import('./sessions/shown-file.js').ShownFile & { kind: import('./sessions/shown-file.js').ShownKind; abs?: string }) | null;
+  /** The pane beside the terminal: which view is on (null: closed). Absent from an older server: open on the file when one is shown. */
+  pane?: import('./sessions/shown-file.js').PaneView | null;
 }
 
 /** GET /api/sessions/:id/review/current: whether the kept review is of the changes as they are now. */

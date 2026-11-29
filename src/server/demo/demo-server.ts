@@ -44,6 +44,7 @@ import type {
   AccountsWire,
   PtyHostRestartWire,
   TerminalTicketWire,
+  TerminalPathsWire,
 } from '../../core/api-types.js';
 import { demoUsage } from './demo-usage.js';
 import { dayKey } from '../../core/conversations/work-time-view.js';
@@ -55,6 +56,7 @@ import { cleanOrder } from '../../core/rail/session-order.js';
 import {
   applyPlacePatch,
   applySectionOp,
+  asRailView,
   cleanPlacePatch,
   cleanSectionOp,
   PLACE_PATCH_EXPECTED,
@@ -246,17 +248,41 @@ export async function startDemoServer(opts: DemoServerOptions): Promise<DiffServ
     return c.json({ events } satisfies TimelineWire);
   });
 
-  // A file a session shows beside its terminal: the demo shows none, and takes a show without drawing one (its files are made up).
+  // The pane beside a session's terminal: its made-up Diff, Code and Review open there (in memory, as work web's);
+  // a file is never shown (its files are made up).
+  // Its own small map: core/sessions/shown-file.ts reads files, which the demo never loads (demo-separation.test.ts).
+  const paneViews = new Map<string, { tab: 'diff' | 'code' | 'review'; at: string }>();
+  const panes = {
+    pane: (id: string) => paneViews.get(id) ?? null,
+    open: (id: string, tab: 'diff' | 'code' | 'review') => void paneViews.set(id, { tab, at: new Date(scenario.clockMs()).toISOString() }),
+    close: (id: string) => void paneViews.delete(id),
+  };
+  const known = (id: string) => scenario.list().some((x) => x.id === id);
   app.get('/api/sessions/:id/show', (c) =>
-    scenario.list().some((x) => x.id === c.req.param('id')) ? c.json({ shown: null }) : notFound(c),
+    known(c.req.param('id')) ? c.json({ shown: null, pane: panes.pane(c.req.param('id')) }) : notFound(c),
   );
-  app.post('/api/sessions/:id/show', (c) =>
-    scenario.list().some((x) => x.id === c.req.param('id')) ? c.json({ error: 'The demo has no files to show.' }, 404) : notFound(c),
-  );
-  app.delete('/api/sessions/:id/show', (c) =>
-    scenario.list().some((x) => x.id === c.req.param('id')) ? c.json({ shown: null }) : notFound(c),
-  );
+  app.post('/api/sessions/:id/show', async (c) => {
+    const id = c.req.param('id');
+    if (!known(id)) return notFound(c);
+    const body = (await c.req.json().catch(() => ({}))) as { view?: unknown; close?: unknown };
+    if (body.close === true) {
+      panes.close(id);
+      return c.json({ shown: null, pane: null });
+    }
+    if (body.view === 'diff' || body.view === 'code' || body.view === 'review') {
+      panes.open(id, body.view);
+      return c.json({ shown: null, pane: panes.pane(id) });
+    }
+    return c.json({ error: 'The demo has no files to show.' }, 404);
+  });
+  app.delete('/api/sessions/:id/show', (c) => {
+    if (!known(c.req.param('id'))) return notFound(c);
+    panes.close(c.req.param('id'));
+    return c.json({ shown: null, pane: null });
+  });
   app.get('/api/sessions/:id/show/image', (c) => c.json({ error: 'it shows no image' }, 404));
+  app.get('/api/sessions/:id/show/text', (c) => c.json({ error: 'it shows no scratch file' }, 404));
+  app.get('/api/sessions/:id/show/page', (c) => c.json({ error: 'it shows no page' }, 404));
   // A session's own changes as a review (made up: the demo's PR review, as local changes), prepared on a click.
   const localReviews = new Set<string>();
   const demoLocalReview = (w: { id: string; branch: string }): SessionReviewWire => {
@@ -759,8 +785,14 @@ export async function startDemoServer(opts: DemoServerOptions): Promise<DiffServ
       const next = p.section && !known.has(p.section) ? applyPlacePatch(p, { section: null }) : p;
       if (next) places[id] = next;
     }
-    rail = { sections, places };
+    rail = { ...rail, sections, places };
     railChanged();
+    return c.json(railView());
+  });
+  app.put('/api/rail/view', async (c) => {
+    const view = asRailView((await json(c)).view);
+    if (!view) return c.json({ error: 'expected {view: mine|state|project}' }, 400);
+    rail = { ...rail, view };
     return c.json(railView());
   });
   app.put('/api/sessions/:id/rail', async (c) => {
@@ -987,6 +1019,14 @@ export async function startDemoServer(opts: DemoServerOptions): Promise<DiffServ
     c.json({ error: 'Demo mode: opening local apps is simulated — there is no real worktree.' }, 501);
   app.post('/api/sessions/:id/open-editor', (c) => noLocalApps(c));
   app.post('/api/sessions/:id/open-terminal', (c) => noLocalApps(c));
+  // No real files behind the demo's terminals: no path in them exists, and none is opened.
+  app.post('/api/sessions/:id/terminal-paths/resolve', async (c) => {
+    const body: unknown = await c.req.json().catch(() => ({}));
+    const asked = body && typeof body === 'object' && 'paths' in body && Array.isArray(body.paths) ? body.paths : [];
+    const paths = asked.filter((p): p is string => typeof p === 'string').slice(0, 50);
+    return c.json({ results: paths.map((raw) => ({ raw, path: null, kind: 'missing', opens: null })) } satisfies TerminalPathsWire);
+  });
+  app.post('/api/sessions/:id/terminal-paths/open', (c) => noLocalApps(c));
   app.get('/api/sessions/:id/terminal/health', (c) => c.json({ ok: true }));
   // Its terminals are pretend ones over its own socket: the tab goes through that, as through work web's relay.
   app.post('/api/terminals/:id/ticket', (c) => c.json({ fallback: true } satisfies TerminalTicketWire));
@@ -1149,10 +1189,6 @@ export async function startDemoServer(opts: DemoServerOptions): Promise<DiffServ
     if (!r) return notFound(c);
     return r.ok ? c.json(r.body) : c.json({ error: r.error }, r.status);
   });
-  // A demo switch is recorded at once: nothing ever waits for its turn.
-  app.delete('/api/sessions/:id/account', (c) =>
-    scenario.sessions.has(c.req.param('id')) ? c.json({ error: 'no switch is waiting for its turn' }, 409) : notFound(c),
-  );
   app.get('/api/updates', (c) => c.json(demoUpdates()));
   app.post('/api/updates/check', (c) => c.json(demoUpdates()));
   app.post('/api/updates/restart', (c) => c.json({ error: 'No downloaded update to restart into.' }, 409));

@@ -41,12 +41,22 @@ export interface RailPlace {
   color?: RailColor;
 }
 
+/** The rail's views (the SPA's `state/rail-views.ts` says what each groups by). */
+export const RAIL_VIEW_IDS = ['mine', 'state', 'project'] as const;
+export type RailViewId = (typeof RAIL_VIEW_IDS)[number];
+
+export function asRailView(v: unknown): RailViewId | null {
+  return typeof v === 'string' && (RAIL_VIEW_IDS as readonly string[]).includes(v) ? (v as RailViewId) : null;
+}
+
 export interface RailLayout {
   sections: RailSection[];
   /** By session id; a session without one is in no section and not pinned. */
   places: Record<string, RailPlace>;
   /** A project's colour (a repo alias or a group's name → colour; config `colors`): its sessions' colour unless one has its own. */
   projectColors?: Record<string, RailColor>;
+  /** The view you picked last, once you picked one: what a window opens in (it is not moved by another window's pick). */
+  view?: RailViewId;
 }
 
 export const EMPTY_RAIL_LAYOUT: RailLayout = { sections: [], places: {} };

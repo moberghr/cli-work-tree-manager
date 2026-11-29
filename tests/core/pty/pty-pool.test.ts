@@ -217,6 +217,22 @@ describe('spawnSpecFor', () => {
   });
 });
 
+describe('the folder a session starts in is trusted on its account first', () => {
+  it('a worktree its account never opened gets its trust entry before the spawn (no "do you trust this folder?")', async () => {
+    const pool = await freshPool();
+    const file = path.join(os.homedir(), '.claude.json');
+    fs.writeFileSync(file, JSON.stringify({ projects: {} }));
+    try {
+      pool.spawnSpecFor(sessions.group as never);
+      expect(JSON.parse(fs.readFileSync(file, 'utf-8')).projects[path.resolve('/wt/shop/feat-y')]).toEqual({
+        hasTrustDialogAccepted: true,
+      });
+    } finally {
+      fs.rmSync(file, { force: true });
+    }
+  });
+});
+
 describe("work's hooks in the spawn spec", () => {
   it('a Claude session carries `--settings <work’s file>` in the spec itself, so a PTY host from before this build starts it with them', async () => {
     const pool = await freshPool();

@@ -56,6 +56,8 @@ const SPA_SHARED = new Set([
   'src/core/api-types.js',
   'src/core/diff/diff-parse.js',
   'src/core/sessions/saved-prompts.js',
+  'src/core/settings/terminal-style.js', // pure, import-free: the terminal's themes and fonts
+  'src/core/settings/app-theme.js', // pure, import-free: the app's themes and the terminal palette each maps to
   'src/core/sessions/process-view.js', // pure: a session's processes in words (sizes, ages)
   'src/core/sessions/branch-view.js', // pure: a session's branches in words (Ship's dialog)
   'src/core/conversations/digest-view.js',
@@ -85,6 +87,7 @@ const SPA_SHARED = new Set([
   'src/core/pty/terminal-replies.js', // pure, import-free: what a terminal sends on its own (a resumed tab answers no query in what it missed)
   'src/core/pty/sync-output.js', // pure, import-free: synchronized output's mode (the Terminal tab keeps the view through a repaint in one)
   'src/core/worktree/repo-rules.js',
+  'src/core/worktree/terminal-path-refs.js', // pure, import-free: path-looking pieces of terminal text (the terminal's links)
   'src/core/pr/pr-stage.js',
   'src/core/pr/branch-work.js',
   'src/core/updates/updates.js',
