@@ -4,6 +4,7 @@
  *
  *   npx tsx scripts/terminal-bench/bench.ts [--runs 3] [--only echo,stream,flood,open,scroll] [--headed]
  *           [--throttle 4] [--out file.json] [--label name] [--quiet-page] [--flood-lines 200000]
+ *           [--browser webkit]   (the macOS desktop app's engine; no --throttle there)
  *
  * Times are taken in the page by wrapping what the app uses, not by the app's own meter, so two builds compare:
  *   sent     the socket's `input` frame leaves
@@ -13,7 +14,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium, type Page } from '@playwright/test';
+import { chromium, webkit, type Page } from '@playwright/test';
 import { WorkEnv } from '../../e2e/fixtures.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -99,13 +100,16 @@ async function main(): Promise<void> {
     (results[name] ??= []).push(value);
     console.log(name, JSON.stringify(value));
   };
-  const browser = await chromium.launch({
-    headless: !flag('headed'),
-    // The full browser's headless mode, not the headless shell: it has the GPU.
-    channel: 'chromium',
-    // A real GPU in headless too: the app refuses WebGL on a software rasterizer (webgl-gate.ts).
-    args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'],
-  });
+  const WEBKIT = arg('browser', 'chromium') === 'webkit';
+  const browser = WEBKIT
+    ? await webkit.launch({ headless: !flag('headed') })
+    : await chromium.launch({
+        headless: !flag('headed'),
+        // The full browser's headless mode, not the headless shell: it has the GPU.
+        channel: 'chromium',
+        // A real GPU in headless too: the app refuses WebGL on a software rasterizer (webgl-gate.ts).
+        args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'],
+      });
   try {
     work.setup(['bench/a', 'bench/b']);
     const config = path.join(work.workDir, 'config.json');
@@ -127,7 +131,7 @@ async function main(): Promise<void> {
       const page = await context.newPage();
       await page.addInitScript({ path: path.join(HERE, 'instrument.js') });
       page.on('pageerror', (e) => console.error('page error:', e.message));
-      if (THROTTLE > 1) {
+      if (THROTTLE > 1 && !WEBKIT) {
         const cdp = await context.newCDPSession(page);
         await cdp.send('Emulation.setCPUThrottlingRate', { rate: THROTTLE });
       }
