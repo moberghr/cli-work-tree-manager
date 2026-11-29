@@ -3,6 +3,17 @@
 Notable changes per release. Releases up to 1.16.0 are described in the
 [GitHub Releases](https://github.com/moberghr/cli-work-tree-manager/releases).
 
+## 2.22.4 — 2026-11-29
+
+- **No more "do you trust this folder?" for your own sessions.** work marks
+  the folder a session's Claude starts in as trusted on that session's
+  account before starting it: a new worktree, a repo you added, a session
+  moved to another Claude account. (Trusting the folder your repos are in
+  once can't do it: Claude Code looks no higher than each repo's own root.)
+- **A session stopped at Claude Code's trust question shows as needing you**
+  in its newer layout too ("No, exit" listed first, without numbers), where
+  it showed as idle.
+
 ## 2.22.3 — 2026-11-28
 
 - **A Claude account switch carries on the turn it interrupted.** When a

@@ -160,6 +160,18 @@ export function sessionToolFor(tool: AiToolSpec, o: { write?: boolean } = {}): A
   }
 }
 
+/**
+ * Before work starts a session's agent in `cwd`: the folder trusted on its account (`AgentLaunch.trustFolder`). One that
+ * can't be written is said in the debug log and the agent starts anyway: at worst it asks, as it would have.
+ */
+export function trustAgentFolder(agent: AgentAdapter, session: Pick<WorktreeSession, 'account'> | null, cwd: string): void {
+  try {
+    agent.launch.trustFolder?.(session, cwd);
+  } catch (e) {
+    logSwallowed(`trust ${cwd} for ${agent.id}`, e);
+  }
+}
+
 /** The agent a new session records: the configured one, when work has an adapter for it (undefined: it follows `aiCommand`). */
 export function agentToRecord(config: ToolConfig): string | undefined {
   const cmd = getAiTool(config ?? {}).cmd;

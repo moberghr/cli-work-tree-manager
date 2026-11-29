@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type { AgentAdapter } from '../agents/types.js';
-import { agentFor, agentSettings, assistantAgent, sessionToolFor } from '../agents/index.js';
+import { agentFor, agentSettings, assistantAgent, sessionToolFor, trustAgentFolder } from '../agents/index.js';
 import { statusFromOutput, type PtyOutput } from './output-status.js';
 import type { SessionAttention } from '../api-types.js';
 import type { HostBeat } from './host-health.js';
@@ -184,7 +184,11 @@ export function spawnSpecFor(session: WorktreeSession): SpawnSpec | null {
   if (!first) return null;
   const cwd = session.isGroup ? path.dirname(first) : first;
   const config = loadConfig();
-  const launch = agentFor(config, session).launch;
+  const agent = agentFor(config, session);
+  const launch = agent.launch;
+  // Its folder trusted on its account before it starts there (a worktree work made, a repo you added): no "do you trust
+  // this folder?" stop for a folder of work's own (claude/folder-trust.ts).
+  trustAgentFolder(agent, session, cwd);
   // The session's account: its agent's folder env, applied by the host over whatever environment it starts with.
   const agentEnv = launch.env?.(session);
   // Its hooks in the spec itself (`--settings`, agents/session-hooks.ts), so a PTY host from before this build — it

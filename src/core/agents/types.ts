@@ -130,6 +130,11 @@ export interface AgentLaunch {
    * before this build, by an older work — still needs the hooks older builds put in its own settings (`AgentEvents.bridge`).
    */
   startedWithSessionHooks?(commandLine: string): boolean;
+  /**
+   * Before work starts a session's agent in `cwd` (a folder work made or you added): tell the agent that folder is
+   * trusted, so it doesn't stop at its own "do you trust this folder?" (Claude: claude/folder-trust.ts). Absent: nothing.
+   */
+  trustFolder?(session: Pick<WorktreeSession, 'account'> | null, cwd: string): void;
 }
 
 /** Whether a keystroke may answer a permission request now (the dialog on its screen is that request's), and if not, why. */
