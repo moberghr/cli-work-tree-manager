@@ -1,6 +1,7 @@
 import { claudeStartupQuestion } from './startup-question.js';
 import { sessionTempFolders } from './temp-folders.js';
 import { trustSessionFolder } from './folder-trust.js';
+import { claudeToolShell } from './tool-shell.js';
 import path from 'node:path';
 import { backgroundWorkSince, listTranscripts, listUsageFiles } from './files.js';
 import { backgroundCommandNames, backgroundCommandsRunning } from './background-commands.js';
@@ -107,7 +108,7 @@ export const claudeAgent: AgentAdapter = {
   activityRoots: () => [...new Set([...claudeProjectsRoots(), ...claudeSessionsDirs()])],
   // Its scratch folders for the session (an artifact's HTML before it is published): the pane beside the terminal shows files there.
   tempFolders: (s) => sessionTempFolders(s),
-  live: { running: (table) => readLiveClaudes(undefined, undefined, table) },
+  live: { running: (table) => readLiveClaudes(undefined, undefined, table), toolShell: claudeToolShell },
   input: {
     submit: typeThenEnter,
     // Before its first turn in a folder it wasn't told to trust: its own question, which no hook reports.

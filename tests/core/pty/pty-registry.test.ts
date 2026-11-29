@@ -923,3 +923,66 @@ describe('restart', () => {
     expect(out).toEqual(['fresh']);
   });
 });
+
+describe('what an agent started ends with it (reported: `dotnet run` a Claude started ran on for days)', () => {
+  const left = (pid: number) => ({ pid, ppid: 1, command: `p${pid}`, startedAt: pid });
+  const leftoversFake = (found: number[]) => {
+    const under = vi.fn(async (_pid: number) => found.map(left));
+    const stop = vi.fn(async (rows: readonly { pid: number }[]) => rows as ReturnType<typeof left>[]);
+    return { under, stop };
+  };
+
+  it('a stop lists what runs under its agent before it goes, and stops those after', async () => {
+    const leftovers = leftoversFake([501, 502]);
+    const reg = new PtyRegistry({ spawner, hasConversation: () => false, sessionsPath, cwdExists: () => true, leftovers });
+    reg.spawn('a', { cwd: '/x', tool });
+    const done = reg.kill('a');
+    await vi.waitFor(() => expect(spawned[0].pty.disposed).toBe(true));
+    expect(leftovers.under).toHaveBeenCalledWith(spawned[0].pty.pty.pid);
+    expect(leftovers.stop).not.toHaveBeenCalled(); // not while it may still be going
+    spawned[0].pty.exit(0);
+    await done;
+    expect(leftovers.stop.mock.calls[0][0].map((p) => p.pid)).toEqual([501, 502]);
+  });
+
+  it('a restart (an account switch too) stops them once the old agent is gone, and starts the new one', async () => {
+    const leftovers = leftoversFake([601]);
+    const reg = new PtyRegistry({ spawner, hasConversation: () => false, sessionsPath, cwdExists: () => true, leftovers });
+    reg.spawn('a', { cwd: '/x', tool });
+    const done = reg.restart('a');
+    await vi.waitFor(() => expect(spawned[0].pty.disposed).toBe(true));
+    spawned[0].pty.exit(0);
+    await done;
+    expect(leftovers.stop.mock.calls[0][0].map((p) => p.pid)).toEqual([601]);
+    expect(spawned).toHaveLength(2);
+  });
+
+  it('an agent that exits while they are listed is still seen to go (no wait for the timeout)', async () => {
+    let release!: () => void;
+    const listed = new Promise<void>((r) => (release = r));
+    const leftovers = {
+      under: vi.fn(async () => {
+        await listed;
+        return [left(701)];
+      }),
+      stop: vi.fn(async (rows: readonly { pid: number }[]) => rows as ReturnType<typeof left>[]),
+    };
+    const reg = new PtyRegistry({ spawner, hasConversation: () => false, sessionsPath, cwdExists: () => true, leftovers });
+    reg.spawn('a', { cwd: '/x', tool });
+    const done = reg.restart('a', 60_000);
+    spawned[0].pty.exit(0);
+    release();
+    await done;
+    expect(spawned).toHaveLength(2);
+    expect(leftovers.stop).toHaveBeenCalled();
+  });
+
+  it('with a fake spawner nothing real is looked at by default: a fake pid may be a real process of yours', async () => {
+    const reg = makeRegistry();
+    reg.spawn('a', { cwd: '/x', tool });
+    const done = reg.kill('a');
+    spawned[0].pty.exit(0);
+    await done; // no listing, no wait
+    expect(spawned[0].pty.disposed).toBe(true);
+  });
+});

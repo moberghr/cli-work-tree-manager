@@ -1,3 +1,4 @@
+import { BackgroundChip } from './BackgroundChip.js';
 import { SessionReviewTab } from './tabs/SessionReviewTab.js';
 import { SIDE_PANE_SPEC, SidePane } from './SidePane.js';
 import { useSessionShown } from '../../hooks/use-shown-file.js';
@@ -565,6 +566,7 @@ function SessionHeader({
         <BlockedByChip session={session} onOpen={onOpenSession} />
         <OverlapChip session={session} onOpen={onOpenSession} />
         <ClaudesChip session={session} quiet />
+        <BackgroundChip session={session} />
         <ContextChip session={session} quiet />
         <AccountChip session={session} onOpen={onAccount} />
         {session.prStage ? <PrStageChip session={session} prs={prs} /> : <PrChips prs={prs} link />}

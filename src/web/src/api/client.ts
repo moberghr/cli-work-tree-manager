@@ -1232,3 +1232,11 @@ export async function askClaudeToFixCi(sessionId: string, prUrl: string): Promis
     throw new Error(body.error ?? `${res.status} ${res.statusText}`);
   }
 }
+
+/** Stop a session's background commands (its agent at its prompt): what was stopped. */
+export async function stopBackgroundCommands(sessionId: string): Promise<import('../../../core/api-types.js').BackgroundStopWire> {
+  const res = await fetch(`/api/sessions/${encodeURIComponent(sessionId)}/background/stop`, { method: 'POST' });
+  const body = (await res.json().catch(() => ({}))) as import('../../../core/api-types.js').BackgroundStopWire & { error?: string };
+  if (!res.ok) throw new Error(body.error ?? `failed (${res.status})`);
+  return body;
+}

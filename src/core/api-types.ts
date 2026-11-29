@@ -116,6 +116,13 @@ export interface SessionClaudes {
   stateAt?: number;
   /** While waiting: what for. */
   waitingFor?: string;
+  /** At its prompt with background commands running for 30 min or more (`LONG_BACKGROUND_MS`): flagged, with a way to stop them. */
+  backgroundLong?: true;
+}
+
+/** `POST /api/sessions/:id/background/stop`: the background commands stopped (`what`: the command, in a line). */
+export interface BackgroundStopWire {
+  stopped: { pid: number; what: string }[];
 }
 
 // ---- merged local branches (Clean up) ---------------------------------------
