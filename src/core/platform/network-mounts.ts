@@ -59,12 +59,16 @@ export function networkMountRoots(platform: NodeJS.Platform = process.platform, 
   return roots;
 }
 
-/** Whether an absolute path is on one of these network volumes (case-insensitive on macOS). Pure. */
+/** Whether an absolute path is on one of these network volumes (case-insensitive on macOS and Windows). Pure. */
 export function onNetworkVolume(p: string, roots: readonly string[], platform: NodeJS.Platform = process.platform): boolean {
-  const fold = (s: string) => (platform === 'darwin' ? s.toLowerCase() : s);
-  const at = fold(path.posix.normalize(p));
+  const win = platform === 'win32';
+  const norm = (s: string) => {
+    const n = win ? path.win32.normalize(s).replace(/\\/g, '/') : path.posix.normalize(s);
+    return win || platform === 'darwin' ? n.toLowerCase() : n;
+  };
+  const at = norm(p);
   return roots.some((root) => {
-    const r = fold(path.posix.normalize(root)).replace(/\/+$/, '');
+    const r = norm(root).replace(/\/+$/, '');
     return r !== '' && (at === r || at.startsWith(r + '/'));
   });
 }

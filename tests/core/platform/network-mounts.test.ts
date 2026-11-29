@@ -32,6 +32,8 @@ describe('network volumes are known, so nothing there is looked at', () => {
     expect(onNetworkVolume('/homework/a', roots, 'darwin')).toBe(false);
     expect(onNetworkVolume('/Users/me/source/repos/warp', roots, 'darwin')).toBe(false);
     expect(onNetworkVolume('/users/me/orbstack/a', roots, 'linux')).toBe(false);
+    expect(onNetworkVolume('C:\\Users\\Me\\Share\\a.txt', ['c:\\users\\me\\share'], 'win32')).toBe(true);
+    expect(onNetworkVolume('C:\\Users\\Me\\Shared\\a.txt', ['C:\\Users\\Me\\Share'], 'win32')).toBe(false);
   });
 
   it('macOS’s automount points count before anything is mounted there; Windows has none here', () => {
