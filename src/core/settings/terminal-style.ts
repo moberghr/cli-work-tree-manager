@@ -183,8 +183,13 @@ export const DEFAULT_TERMINAL_THEME: TerminalThemeId = 'default';
 /** The `terminal.theme` option that takes the palette of the app's theme instead of one of its own. */
 export const TERMINAL_THEME_APP = 'app';
 
-/** Cascadia is Windows Terminal's default — same glyphs, same widths. */
-export const DEFAULT_TERMINAL_FONT_FAMILY = '"Cascadia Code", "Cascadia Mono", SFMono-Regular, Consolas, "Liberation Mono", monospace';
+/**
+ * Cascadia is Windows Terminal's default — same glyphs, same widths. On a Mac none of the Windows names exist, and a
+ * page can't reach SF Mono by name: `ui-monospace` is it in WebKit (the desktop app), Menlo is what Chromium has.
+ * Without them the list ended at `monospace`, which is Courier in both (terminal-rendering.md, "Fonts and the renderer").
+ */
+export const DEFAULT_TERMINAL_FONT_FAMILY =
+  '"Cascadia Code", "Cascadia Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace';
 
 export const DEFAULT_TERMINAL_FONT_SIZE = 13;
 export const TERMINAL_FONT_SIZE_RANGE = { min: 8, max: 32 };

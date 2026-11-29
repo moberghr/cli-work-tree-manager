@@ -76,7 +76,7 @@ process.stdin.on('data', (d) => {
     else if (!busy && b === 0x02) stream(16);
     else if (!busy && b === 0x07) stream(100);
     else if (b === 0x0d) out.write('\r\n> ');
-    else if (b >= 0x20) out.write(String.fromCharCode(b));
+    else if (b >= 0x20) out.write(Buffer.from([b])); // a byte at a time: the terminal puts a UTF-8 character together
   }
 });
 setInterval(() => {}, 1 << 30);
