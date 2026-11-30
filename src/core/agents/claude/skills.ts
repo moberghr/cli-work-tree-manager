@@ -1,7 +1,7 @@
 import { applyEnvDelta, type EnvDelta } from '../../platform/env-delta.js';
 import spawn from '../../platform/spawn.js';
 import { setUpAccounts, type ClaudeAccount } from './accounts.js';
-import { loadConfig } from '../../platform/config.js';
+import { configView } from '../../platform/config-cache.js';
 import type { AgentSkills } from '../types.js';
 
 /**
@@ -22,6 +22,9 @@ export const PLUGIN_SPEC = 'work-tree@moberg-plugins';
 export const DEFAULT_EXTRA_PLUGINS: readonly string[] = ['mtk'];
 /** The same rule as settings-schema.ts SETTING_PATTERNS.pluginName (a test keeps them equal). */
 export const PLUGIN_NAME_PATTERN = '^[a-z0-9][a-z0-9-]*$';
+
+/** The configured plugins, read without making ~/.work (postinstall runs this, and must write nothing there). */
+const configuredSpecs = configView((raw) => pluginSpecs(raw));
 
 /** work's plugin and the configured others, as `name@moberg-plugins`. Pure. */
 export function pluginSpecs(config: { claudePlugins?: unknown } | null | undefined): string[] {
@@ -124,7 +127,7 @@ function installFor(
 export function claudeSkillsWith(
   run: ClaudeRun,
   accounts: () => ClaudeAccount[] = setUpAccounts,
-  specs: () => string[] = () => pluginSpecs(loadConfig()),
+  specs: () => string[] = configuredSpecs,
 ): AgentSkills {
   return {
     async install() {
@@ -145,5 +148,5 @@ export const claudeSkills: AgentSkills = claudeSkillsWith(runClaude);
 
 /** Work's plugin into ONE account's folder: a new account (`work account add`), which the install at setup didn't reach. */
 export function installClaudeSkillsFor(dir: string, run: ClaudeRun = runClaude): { ok: boolean; message: string } {
-  return installFor((args) => run(args, { CLAUDE_CONFIG_DIR: dir }), pluginSpecs(loadConfig()));
+  return installFor((args) => run(args, { CLAUDE_CONFIG_DIR: dir }), configuredSpecs());
 }
