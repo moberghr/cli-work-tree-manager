@@ -247,6 +247,21 @@ export function reportMessage(childLabel: string, text: string): string {
   ].join('\n');
 }
 
+/**
+ * What `work send` sends: from the session that started the one it reaches (reported: a coordinator used plain
+ * `work send` for its children's tasks, which arrived as bare notes, and the children answered in the review UI, so
+ * the coordinator never heard back), the same as `work child send` — who it is from and to answer with `work report`;
+ * from anyone else, as written. `caller`: the session `work send` runs in, if any.
+ */
+export function asCoordinatorSend(
+  caller: { id: string; label: string } | null,
+  targetId: string,
+  text: string,
+  linkOf: (id: string) => ParentLink | null = parentOf,
+): string {
+  return caller && linkOf(targetId)?.parentId === caller.id ? coordinatorMessage(caller.label, text) : text;
+}
+
 /** A coordinator's message to its child (`work child send`): from whom, and how to answer — an adopted child never got the brief. */
 export function coordinatorMessage(parentLabel: string, text: string): string {
   return `From the work session "${parentLabel}", which coordinates this one (answer it with \`work report -m "…"\`, not by your own session messaging):

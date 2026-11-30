@@ -30,7 +30,13 @@ export const readCommand: CommandModule = {
       return;
     }
     if (entries.length === 0) {
-      console.error(chalk.yellow(`No conversation found for ${s.target} · ${s.branch}.`));
+      // Reported: a coordinator read this right after `work child spawn` as "the task was lost" and sent it again.
+      // A Claude that just started writes nothing until its first turn is under way.
+      console.error(
+        chalk.yellow(
+          `No conversation found for ${s.target} · ${s.branch} yet. An agent that just started writes its first messages a little later: wait for its turn (\`work wait\`) before sending it anything again.`,
+        ),
+      );
       return;
     }
     console.log(formatConversation(entries, agent.name));

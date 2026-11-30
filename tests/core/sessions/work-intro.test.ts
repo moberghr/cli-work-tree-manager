@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { workSessionIntro } from '../../../src/core/sessions/work-intro.js';
 import { sessionStartNote } from '../../../src/commands/hook.js';
 import { upsertSession } from '../../../src/core/sessions/history.js';
+import { workSessionsSkillText } from '../../../src/core/agents/skills.js';
 
 describe('what a conversation is told about work when it starts', () => {
   it('which session it is, what work is, and to reach other sessions through work, not its own messaging', () => {
@@ -23,5 +24,28 @@ describe('what a conversation is told about work when it starts', () => {
     await upsertSession('warp', false, 'investigate/acta', [wt]);
     expect(sessionStartNote(path.join(wt, 'src'))).toContain('"warp · investigate/acta"');
     expect(sessionStartNote(path.join(os.homedir(), 'elsewhere'))).toBeNull();
+  });
+
+  it('asked for: every session is given the work-sessions skill itself, not just told it exists', async () => {
+    const skill = workSessionsSkillText();
+    expect(skill).toContain('# The user');
+    expect(skill).not.toMatch(/^---/); // no frontmatter
+    expect(skill).toContain('work child spawn');
+    const wt = path.join(os.homedir(), 'wt', 'warp', 'skill');
+    fs.mkdirSync(wt, { recursive: true });
+    await upsertSession('warp', false, 'feat/skill', [wt]);
+    const note = sessionStartNote(wt)!;
+    expect(note).toContain('"warp · feat/skill"');
+    expect(note).toContain(skill!);
+    expect(workSessionIntro({ target: 'a', branch: 'b' })).not.toContain('given to every work session');
+    expect(workSessionsSkillText(path.join(os.homedir(), 'nowhere'))).toBeNull();
+  });
+
+  it('fits whole: Claude Code shows only a preview of hook output over 10,000 characters (measured), so the skill must stay short', () => {
+    const note = workSessionIntro(
+      { target: 'a-long-repo-or-group-name', branch: 'perf/a-fairly-long-branch-name-for-the-worst-case', title: 'x'.repeat(60) },
+      workSessionsSkillText(),
+    );
+    expect(note.length).toBeLessThan(9_500);
   });
 });

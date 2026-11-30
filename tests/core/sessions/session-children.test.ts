@@ -4,6 +4,7 @@ import {
   childBrief,
   coordinatorMessage,
   childrenOf,
+  asCoordinatorSend,
   coordinatorSince,
   grantedBySetting,
   mayCoordinate,
@@ -158,5 +159,17 @@ describe('adopting a session you already have', () => {
     expect(m).toContain('"warp · feat/issue-crunch"');
     expect(m).toContain('work report');
     expect(m.endsWith('\n\nrun the A/B')).toBe(true);
+  });
+});
+
+describe('work send from a coordinator', () => {
+  it('reported: to its own child it says who it is from and to answer with work report; to anyone else, as written', () => {
+    const link = (id: string) => (id === 'kid' ? { parentId: 'boss', at: '' } : null);
+    const boss = { id: 'boss', label: 'warp · main' };
+    expect(asCoordinatorSend(boss, 'kid', 'Run the A/B', link)).toBe(coordinatorMessage('warp · main', 'Run the A/B'));
+    expect(asCoordinatorSend(boss, 'kid', 'Run the A/B', link)).toContain('work report');
+    expect(asCoordinatorSend(boss, 'other', 'hi', link)).toBe('hi');
+    expect(asCoordinatorSend({ id: 'else', label: 'x' }, 'kid', 'hi', link)).toBe('hi');
+    expect(asCoordinatorSend(null, 'kid', 'hi', link)).toBe('hi');
   });
 });

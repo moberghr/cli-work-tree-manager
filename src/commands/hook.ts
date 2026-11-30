@@ -10,6 +10,7 @@ import {
 import { isInternalRun } from '../core/platform/internal-run.js';
 import { isOwnCheckout, ownCheckoutNote } from '../core/worktree/own-checkout.js';
 import { workSessionIntro } from '../core/sessions/work-intro.js';
+import { workSessionsSkillText } from '../core/agents/skills.js';
 import { loadConfig } from '../core/platform/config.js';
 import { callWorkWeb, readWebUrl } from '../core/platform/web-discovery.js';
 import { childStoppedMessage, parentOf, turnFailedText } from '../core/sessions/session-children.js';
@@ -294,7 +295,7 @@ export async function turnFailed(
 /** What a conversation starting in `cwd` is told about work: null outside a work session. */
 export function sessionStartNote(cwd: string): string | null {
   const session = findSessionForCwd(cwd);
-  return session ? workSessionIntro(session) : null;
+  return session ? workSessionIntro(session, workSessionsSkillText()) : null;
 }
 
 /** The note for a turn starting in a repo's own checkout (the session for that folder), or null. */

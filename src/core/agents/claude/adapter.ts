@@ -76,12 +76,8 @@ export const claudeAgent: AgentAdapter = {
     startedWithSessionHooks: startedWithSessionSettings,
     // Its folder marked trusted on the session's account (`projects[<cwd>].hasTrustDialogAccepted`).
     trustFolder: (s, cwd) => void trustSessionFolder(s, cwd),
-    // `--add-dir <folder>` each, never twice (a restore's stored tool may have them already).
-    withFolders: (tool, folders) => {
-      const have = new Set(tool.baseArgs.flatMap((a, i) => (tool.baseArgs[i - 1] === '--add-dir' ? [a] : [])));
-      const add = folders.filter((f) => !have.has(f));
-      return add.length ? { ...tool, baseArgs: [...tool.baseArgs, ...add.flatMap((f) => ['--add-dir', f])] } : tool;
-    },
+    // `--add-dir=<folder>` each, one argument, never twice (a restore's stored tool may have them already).
+    withFolders: (tool, folders) => claudeWithFolders(tool, folders),
   },
   conversation: {
     files: (s) => listTranscripts(s),
@@ -148,3 +144,32 @@ export const claudeAgent: AgentAdapter = {
   usage: claudeUsage,
   accounts: claudeAccountSwitch,
 };
+
+/**
+ * Claude with more folders: `--add-dir=<folder>` each. Never `--add-dir <folder>`: Claude's `--add-dir` takes any
+ * number of folders, so the session's first prompt, which comes next on the command line, was taken for another
+ * folder and Claude started with no task (reported: every `work child spawn` lost its task; the coordinator re-sent
+ * each one by hand, as a note, and the children answered in the review UI instead of `work report`). A pair of ours
+ * from before (a restored session's stored tool, a folder we add) becomes the one-argument form; never twice. Pure.
+ */
+export function claudeWithFolders<T extends { baseArgs: string[] }>(tool: T, folders: readonly string[]): T {
+  if (!folders.length) return tool;
+  const ours = new Set(folders);
+  const args: string[] = [];
+  const have = new Set<string>();
+  for (let i = 0; i < tool.baseArgs.length; i++) {
+    const a = tool.baseArgs[i];
+    const next = tool.baseArgs[i + 1];
+    if (a === '--add-dir' && next !== undefined && ours.has(next)) {
+      args.push(`--add-dir=${next}`);
+      have.add(next);
+      i++;
+      continue;
+    }
+    if (a.startsWith('--add-dir=')) have.add(a.slice('--add-dir='.length));
+    args.push(a);
+  }
+  const add = folders.filter((f) => !have.has(f));
+  const changed = add.length || args.length !== tool.baseArgs.length;
+  return changed ? { ...tool, baseArgs: [...args, ...add.map((f) => `--add-dir=${f}`)] } : tool;
+}

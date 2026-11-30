@@ -5,6 +5,21 @@ Notable changes per release. Releases up to 1.16.0 are described in the
 
 ## 2.23.3 — 2026-11-30
 
+- **Every work session knows `work`'s commands from the start.** The
+  work-sessions skill (now shorter) comes with the note each session's
+  Claude gets when its conversation starts, instead of waiting for Claude
+  to think of reading it. It is given again after `/clear` and compaction.
+
+- **Fixed: a session a coordinator started lost its task.** Since 2.23.0,
+  Claude took the task for another working folder (`--add-dir` takes any
+  number of them), so every `work child spawn` started an agent with no
+  task. Coordinators re-sent each task by hand; it arrived without "answer
+  with `work report`", so the children answered in the review UI and the
+  coordinator, never told, sat idle next to them.
+
+- **`work send` from a coordinator to its own child** now says who it's
+  from and to answer with `work report`, as `work child send` does.
+
 - **Coordinating without asking per session.** Tick **Coordinate** under
   More options when you start a session, and its Claude may start and drive
   sessions of its own straight away. Or turn on Settings → Agents &
