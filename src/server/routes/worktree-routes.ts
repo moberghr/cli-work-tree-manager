@@ -3,9 +3,6 @@ import fs from 'node:fs';
 import { forgetCatchUp } from '../../core/conversations/catch-up.js';
 import { archiveWaiting } from '../../core/archive/session-archive-deps.js';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
-import { programPath } from '../../core/platform/program-path.js';
-import { whenStarted } from '../../core/platform/started.js';
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
@@ -24,6 +21,7 @@ import { resolvePrToStart, type PrStartResult } from '../../core/pr/pr-start.js'
 import type { PrStartWire } from '../../core/api-types.js';
 import { codeFilePath } from '../../core/worktree/code-browse.js';
 import { startEditor } from '../../core/platform/launch.js';
+import { openTerminal } from '../../core/platform/terminal-launch.js';
 
 export interface WorktreeMutOptions {
   broadcast: (event: string, data: unknown) => void;
@@ -46,7 +44,7 @@ export interface WorktreeMutOptions {
  *   POST   /api/sessions/:id/sync     — git fetch (+ pull where safe)
  *   POST   /api/sessions/:id/rebase   — rebase on detected/recorded parent
  *   POST   /api/sessions/:id/open-editor — spawn `code <path>` ({repo, path, line}: that file, at that line)
- *   POST   /api/sessions/:id/open-terminal — Windows Terminal tab running
+ *   POST   /api/sessions/:id/open-terminal — a terminal window/tab running
  *                                           `work attach` for the session
  *
  * All mutations broadcast `sessions-changed` so the SPA refetches and
@@ -343,40 +341,18 @@ export function mountWorktreeRoutes(app: Hono, opts: WorktreeMutOptions): void {
   });
 
   // -- Open in a real terminal -------------------------------------------
-  // A new Windows Terminal tab (in the most recent window) running
-  // `work attach` from the session's launch dir — attach resolves the
-  // session from its cwd, so no branch name ever reaches wt's parser.
-  // argv array, no shell (§1.1). wt splits its OWN command line on `;`,
-  // so a path or title containing one is refused/stripped rather than
-  // escaped.
+  // A new terminal window or tab (`openTerminal`: Windows Terminal, Terminal.app, the Linux desktop's, or config
+  // `terminalApp`) running `work attach` from the session's launch dir — attach resolves the session from its cwd, so no
+  // branch name ever reaches the terminal's parser. argv array, no shell (§1.1).
   app.post('/api/sessions/:id/open-terminal', async (c) => {
     const id = c.req.param('id');
     const session = findSession(id);
     const spec = session ? spawnSpecFor(session) : null;
     if (!session || !spec) return c.json({ error: 'unknown session' }, 404);
-    if (process.platform !== 'win32') {
-      return c.json({ error: 'Only Windows Terminal is supported so far — run `work attach` in the worktree.' }, 501);
-    }
-    if (spec.cwd.includes(';')) {
-      return c.json({ error: 'worktree path contains ";", which wt.exe cannot take' }, 400);
-    }
+    // `;` stripped: wt splits its own command line on it.
     const title = `${session.target} · ${session.branch || '(base)'}`.replace(/;/g, ' ');
-    let child: ReturnType<typeof spawn>;
-    try {
-      child = spawn(programPath('wt.exe'), ['-w', '0', 'nt', '--title', title, '-d', spec.cwd, process.execPath, getWorkBin(), 'attach'], {
-        stdio: 'ignore',
-        shell: false,
-        windowsHide: false, // a Windows Terminal tab: the window is what was asked for
-        // node's spawn, not work's wrapper: no shellEnv — the shell in the tab is the user's (shell-env.ts).
-      });
-    } catch (err) {
-      return c.json({ error: (err as Error).message }, 500);
-    }
-    // A missing wt.exe fails after spawn() returns: wait for it to start (or not) and answer that, never "ok" for a
-    // window that didn't open. Its later errors are swallowed so they can't crash the server.
-    const why = await whenStarted(child);
-    child.unref();
-    if (why) return c.json({ error: `Windows Terminal didn't start: ${why}` }, 500);
+    const failed = await openTerminal({ cwd: spec.cwd, title, argv: [process.execPath, getWorkBin(), 'attach'] });
+    if (failed) return c.json({ error: failed }, 500);
     return c.json({ ok: true });
   });
 }
