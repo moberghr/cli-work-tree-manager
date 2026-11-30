@@ -142,6 +142,13 @@ export class ScreenMirror {
   private grid: { cols: number; rows: number };
   /** Snapshots waiting for the writes before them to be parsed (`snapshotSettled`). */
   private readonly settling = new Set<() => void>();
+  /**
+   * The last snapshots taken, kept until the screen changes (a write, a resize): attaching again to a session that
+   * printed nothing since — a reload, switching back to it — is then sent the same text without serializing 2000
+   * lines again (~10 ms of the attach, terminal-rendering.md). Only ever kept or used with nothing queued: xterm
+   * parses a long write in slices, and a snapshot between two of them is of a screen that is still changing.
+   */
+  private kept: { full?: string; screen?: string } = {};
   private disposed = false;
 
   /**
@@ -185,6 +192,7 @@ export class ScreenMirror {
    */
   write(data: string, done?: () => void): void {
     this.queued++;
+    this.kept = {};
     const parsed = () => {
       this.queued--;
       done?.();
@@ -230,6 +238,7 @@ export class ScreenMirror {
     // xterm.js sets both buffers' scroll regions back to the whole screen on a resize.
     this.st.normal.scrollRegion = null;
     this.st.alternate.scrollRegion = null;
+    this.kept = {};
     this.terminal.resize(cols, rows);
   }
 
@@ -252,6 +261,15 @@ export class ScreenMirror {
    * cursor, the normal screen's under the alternate one) count from the screen's top, so they are the same either way.
    */
   snapshot(opts: SnapshotOptions = {}): string | null {
+    const which = opts.scrollback === false ? 'screen' : 'full';
+    const kept = this.queued ? undefined : this.kept[which];
+    if (kept !== undefined) return kept;
+    const taken = this.serialize(opts);
+    if (taken !== null && !this.queued) this.kept[which] = taken;
+    return taken;
+  }
+
+  private serialize(opts: SnapshotOptions): string | null {
     let body: string;
     try {
       body = this.serializer.serialize(opts.scrollback === false ? { scrollback: 0 } : undefined);

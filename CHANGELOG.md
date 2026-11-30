@@ -14,6 +14,9 @@ Notable changes per release. Releases up to 1.16.0 are described in the
   second after your last key.
 - **A reloaded page shows its terminal at once.** The terminal of the page you
   reload or open by its address used to wait about 300 ms on an empty pane.
+- **Switching back to a quiet session is quicker.** A session that printed
+  nothing since you last looked is sent its screen without being read out
+  again: its terminal draws in about 15 ms where it took 21.
 
 - **What a session's agent started stops with it.** Stopping, archiving,
   restarting or switching the account of a session now also stops what its
