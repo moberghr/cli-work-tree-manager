@@ -20,6 +20,12 @@ zip = { version = "=8.6.0", default-features = false }
 winreg = "=0.55.0"
 windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
 
+# The window's frame rate on macOS (frame_rate.rs).
+# The versions Tauri already pulls in, so nothing compiles twice.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "=0.6.4"
+objc2-foundation = { version = "=0.3.2", features = ["NSArray", "NSString"] }
+
 [profile.release]
 codegen-units = 1
 lto = true

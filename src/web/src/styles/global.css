@@ -826,3 +826,11 @@ pre {
 .wd-pty-failed p:first-child {
   color: color-mix(in srgb, var(--term-error) 50%, var(--term-fg));
 }
+
+/* While you type in a terminal (state/typing-quiet.ts): every animation waits. One that runs, even off the main
+   thread, makes the browser hand the page a key's echo a frame later. */
+.wd-typing *,
+.wd-typing *::before,
+.wd-typing *::after {
+  animation-play-state: paused !important;
+}
