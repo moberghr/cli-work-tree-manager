@@ -217,6 +217,32 @@ describe('spawnSpecFor', () => {
   });
 });
 
+describe("a child session gets its coordinator's scratch folders as its own", () => {
+  it('reported: a child sat at "read outside the working directories?" over a file in its coordinator’s scratch folder', async () => {
+    const pool = await freshPool();
+    const { setParent } = await import('../../../src/core/sessions/session-children.js');
+    const { claudeAgent } = await import('../../../src/core/agents/claude/adapter.js');
+    const scratch = path.resolve('/tmp/claude-501/-wt-api-main');
+    const was = claudeAgent.tempFolders;
+    sessions.parent = { paths: [path.resolve('/wt/api/main')] };
+    sessions.kid = { paths: [path.resolve('/wt/api/kid')] };
+    Object.assign(sessions.parent, { target: 'parent', branch: 'x' });
+    Object.assign(sessions.kid, { target: 'kid', branch: 'y' });
+    claudeAgent.tempFolders = (s) => (s.paths[0] === path.resolve('/wt/api/main') ? [scratch] : []);
+    try {
+      setParent('kid:y', 'parent');
+      const args = pool.spawnSpecFor(sessions.kid as never)!.tool.baseArgs;
+      expect(args.slice(-2)).toEqual(['--add-dir', scratch]);
+      // A session nobody started gets none.
+      expect(pool.spawnSpecFor(sessions.single as never)!.tool.baseArgs).not.toContain('--add-dir');
+    } finally {
+      claudeAgent.tempFolders = was;
+      delete sessions.parent;
+      delete sessions.kid;
+    }
+  });
+});
+
 describe('the folder a session starts in is trusted on its account first', () => {
   it('a worktree its account never opened gets its trust entry before the spawn (no "do you trust this folder?")', async () => {
     const pool = await freshPool();

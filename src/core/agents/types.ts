@@ -135,6 +135,11 @@ export interface AgentLaunch {
    * trusted, so it doesn't stop at its own "do you trust this folder?" (Claude: claude/folder-trust.ts). Absent: nothing.
    */
   trustFolder?(session: Pick<WorktreeSession, 'account'> | null, cwd: string): void;
+  /**
+   * The tool with more folders it may read and write as its own (Claude: `--add-dir` each): a child session gets its
+   * coordinator's scratch folders, where the task files and what they share are (session-children.ts). Absent: none.
+   */
+  withFolders?(tool: AiToolSpec, folders: readonly string[]): AiToolSpec;
 }
 
 /** Whether a keystroke may answer a permission request now (the dialog on its screen is that request's), and if not, why. */

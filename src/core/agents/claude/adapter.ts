@@ -76,6 +76,12 @@ export const claudeAgent: AgentAdapter = {
     startedWithSessionHooks: startedWithSessionSettings,
     // Its folder marked trusted on the session's account (`projects[<cwd>].hasTrustDialogAccepted`).
     trustFolder: (s, cwd) => void trustSessionFolder(s, cwd),
+    // `--add-dir <folder>` each, never twice (a restore's stored tool may have them already).
+    withFolders: (tool, folders) => {
+      const have = new Set(tool.baseArgs.flatMap((a, i) => (tool.baseArgs[i - 1] === '--add-dir' ? [a] : [])));
+      const add = folders.filter((f) => !have.has(f));
+      return add.length ? { ...tool, baseArgs: [...tool.baseArgs, ...add.flatMap((f) => ['--add-dir', f])] } : tool;
+    },
   },
   conversation: {
     files: (s) => listTranscripts(s),

@@ -176,13 +176,22 @@ export function newBranchCheck(
   return { ok: true };
 }
 
-/** A child's first prompt: its task, who started it, and how to report back. */
-export function childBrief(parentLabel: string, task: string): string {
+/**
+ * A child's first prompt: its task, who started it, and how to report back. `shared`: the coordinator's scratch
+ * folders, which the child may read and write as its own (`--add-dir`, `coordinatorFolders`).
+ */
+export function childBrief(parentLabel: string, task: string, shared: readonly string[] = []): string {
   return [
     `You were started by the work session "${parentLabel}", which coordinates this task and gave you a part of it:`,
     '',
     task.trim(),
     '',
+    ...(shared.length
+      ? [
+          `Its scratch folder${shared.length === 1 ? ' is' : 's are'} yours to read and write too (files it hands you, and what you hand back): ${shared.join(', ')}`,
+          '',
+        ]
+      : []),
     'Work in this folder and commit on this branch. When your part is done, or you are stuck and need a decision, say so with',
     '`work report -m "<what you did, what is left, anything it must decide>"` (it reaches that session as a message), then',
     'stop. Its follow-ups come to you as messages.',

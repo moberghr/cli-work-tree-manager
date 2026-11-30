@@ -1,3 +1,4 @@
+import { agentOf } from '../../core/agents/index.js';
 import fs from 'node:fs';
 import { forgetCatchUp } from '../../core/conversations/catch-up.js';
 import { archiveWaiting } from '../../core/archive/session-archive-deps.js';
@@ -158,7 +159,13 @@ export function mountWorktreeRoutes(app: Hono, opts: WorktreeMutOptions): void {
           try {
             started = await startSession(
               id,
-              parent ? childBrief(parent.title?.trim() || `${parent.target} · ${parent.branch}`, prompt) : prompt.trim(),
+              parent
+                ? childBrief(
+                    parent.title?.trim() || `${parent.target} · ${parent.branch}`,
+                    prompt,
+                    agentOf(parent).tempFolders?.(parent) ?? [],
+                  )
+                : prompt.trim(),
             );
           } catch (err) {
             startError = (err as Error).message;

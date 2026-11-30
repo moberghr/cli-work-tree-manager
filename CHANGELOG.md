@@ -35,6 +35,11 @@ Notable changes per release. Releases up to 1.16.0 are described in the
   branches. Only when all of those are empty does it say the session hasn't
   changed anything. The toolbar says what it switched to, and a pick of yours
   always stays.
+- **A session started by another can use its scratch folder.** A child
+  session gets its coordinator's scratch folder as one of its own folders,
+  so reading the task files and screenshots there no longer stops at
+  "read outside the working directories?", which the coordinator can't
+  answer for it.
 - **Stop dev server works on macOS.** It used to forget the server without
   stopping it, because the shell it starts in replaces itself with the
   server's program.

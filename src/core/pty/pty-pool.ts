@@ -7,6 +7,8 @@ import type { HostBeat } from './host-health.js';
 import { PtyHostBusyError } from './pty-host-client.js';
 import { noClaudeBecause } from '../archive/archiving.js';
 import { findSession, sessionIdFor } from '../sessions/web-state.js';
+import { parentOf } from '../sessions/session-children.js';
+import { bestEffort } from '../platform/best-effort.js';
 import type { WorktreeSession } from '../sessions/history.js';
 import { hostStartLockPath, type SpawnSpec, type HostInfo, type PtyInfo } from './pty-host-protocol.js';
 import { dbPtySessions } from './pty-sessions-file.js';
@@ -187,6 +189,21 @@ export function assistantSpec(): { cwd: string; tool: ReturnType<AgentAdapter['l
   };
 }
 
+/** The scratch folders of the session that started this one (session-children.ts), that exist and are safe to name; none for one nobody started. */
+export function coordinatorFolders(session: WorktreeSession): string[] {
+  return (
+    bestEffort(
+      `coordinator folders of ${session.target}:${session.branch}`,
+      () => {
+        const link = parentOf(sessionIdFor(session));
+        const parent = link ? findSession(link.parentId) : null;
+        return parent ? (agentFor(loadConfig(), parent).tempFolders?.(parent) ?? []) : [];
+      },
+      [],
+    ) ?? []
+  );
+}
+
 export function spawnSpecFor(session: WorktreeSession): SpawnSpec | null {
   const first = session.paths[0];
   if (!first) return null;
@@ -202,7 +219,12 @@ export function spawnSpecFor(session: WorktreeSession): SpawnSpec | null {
   // Its hooks in the spec itself (`--settings`, agents/session-hooks.ts), so a PTY host from before this build — it
   // outlives updates — starts it with them too; a current host replaces the flag with its own, never twice. The dev
   // server names the file the installed work wrote, never its own build (`write: false`).
-  const tool = sessionToolFor(launch.tool(config), { write: mayStartHost });
+  // A child session reads and writes its coordinator's scratch folders as its own (the task files are there, and what
+  // they hand each other): otherwise every read there stops at "read outside the working directories?", which its
+  // coordinator may not answer (reported: a child of grunnur's main session sat at that question).
+  const shared = coordinatorFolders(session);
+  const base = sessionToolFor(launch.tool(config), { write: mayStartHost });
+  const tool = shared.length && launch.withFolders ? launch.withFolders(base, shared) : base;
   return { cwd, tool, port: session.port, ...(hasEnvDelta(agentEnv) ? { agentEnv } : {}) };
 }
 
