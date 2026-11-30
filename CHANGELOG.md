@@ -3,7 +3,12 @@
 Notable changes per release. Releases up to 1.16.0 are described in the
 [GitHub Releases](https://github.com/moberghr/cli-work-tree-manager/releases).
 
-## Unreleased
+## 2.23.1 — 2026-11-30
+
+- **Open in terminal works on macOS and Linux.** It opens the session in
+  Terminal.app or iTerm on macOS, and in `$TERMINAL` or the first terminal
+  found on Linux; Settings → General → Terminal app picks one. It used to work
+  only with Windows Terminal.
 
 - **Text copied in a session pastes with its characters.** A table or any
   text with characters past ASCII (box lines, ð, ó, −) copied with Claude
