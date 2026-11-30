@@ -3,7 +3,7 @@
 Notable changes per release. Releases up to 1.16.0 are described in the
 [GitHub Releases](https://github.com/moberghr/cli-work-tree-manager/releases).
 
-## Unreleased
+## 2.23.0 — 2026-11-30
 
 - **The macOS app draws at your screen's rate.** On a 120 Hz MacBook the app
   drew 60 frames a second where a browser tab draws 120: scrolling, the
@@ -18,6 +18,10 @@ Notable changes per release. Releases up to 1.16.0 are described in the
   nothing since you last looked is sent its screen without being read out
   again: its terminal draws in about 15 ms where it took 21.
 
+- **The rail remembers its view.** Mine, State or Project stays picked across
+  restarts of work web, which used to open in Mine every time.
+- **Rows under Older keep their project.** In the rail's Project view, a
+  session under Older names its project again, instead of only its branch.
 - **What a session's agent started stops with it.** Stopping, archiving,
   restarting or switching the account of a session now also stops what its
   Claude left running: background commands, a `dotnet run` or dev server it
