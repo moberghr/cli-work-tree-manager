@@ -501,19 +501,25 @@ describe('DELETE /api/sessions/:id/worktree', () => {
     expect(((await res.json()) as { error: string }).error).toMatch(/could not start/);
   });
 
-  it("Open in terminal answers that Windows Terminal didn't start, never ok, when it isn't there", async () => {
-    const empty = fs.mkdtempSync(path.join(tmpHome, 'no-wt-'));
+  it("Open in terminal answers that the terminal didn't start, never ok, when it isn't there", async () => {
+    saveConfig({ ...loadConfig()!, terminalApp: 'kitty' });
+    const empty = fs.mkdtempSync(path.join(tmpHome, 'no-term-'));
     const oldPath = process.env.PATH;
-    process.env.PATH = empty; // no wt.exe anywhere: nothing starts
+    process.env.PATH = empty; // no kitty anywhere: nothing starts
     try {
       const res = await app.request(`/api/sessions/${sessionId()}/open-terminal`, { method: 'POST' });
-      if (process.platform === 'win32') {
-        expect(res.status).toBe(500);
-        expect(((await res.json()) as { error: string }).error).toBe("Windows Terminal didn't start: wt.exe not found on PATH");
-      } else expect(res.status).toBe(501);
+      expect(res.status).toBe(500);
+      expect(((await res.json()) as { error: string }).error).toMatch(/^kitty didn't start: /);
     } finally {
       process.env.PATH = oldPath;
     }
+  });
+
+  it('Open in terminal names the terminals it knows when config names one it does not', async () => {
+    saveConfig({ ...loadConfig()!, terminalApp: 'definitely-not-a-terminal' });
+    const res = await app.request(`/api/sessions/${sessionId()}/open-terminal`, { method: 'POST' });
+    expect(res.status).toBe(500);
+    expect(((await res.json()) as { error: string }).error).toMatch(/doesn't know how to start definitely-not-a-terminal.*kitty/);
   });
 
   it('404s for an unknown session', async () => {

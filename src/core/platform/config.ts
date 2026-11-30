@@ -119,6 +119,12 @@ export interface WorkConfig {
   /** Editor command for opening worktrees. Default: "code" */
   editor?: string;
   /**
+   * The terminal app Open in terminal starts (not `terminal`, which is how work's own terminals look) (`core/platform/terminal-launch.ts`): `wt` or `conhost` on Windows,
+   * `Terminal` or `iTerm` on macOS, or a terminal by name (kitty, wezterm, ghostty, konsole, ptyxis, …).
+   * Default: Windows Terminal (a console window without it), Terminal.app, the first known one on PATH on Linux.
+   */
+  terminalApp?: string;
+  /**
    * Range of dev-server ports to allocate to worktrees (inclusive).
    * Each worktree gets a stable port exposed as $PORT to the launched process.
    * Default when unset: { start: 3000, end: 3099 }.
@@ -352,6 +358,7 @@ export function loadConfig(): WorkConfig | null {
       aiCommand: parsed.aiCommand,
       aiCommandFlags: parsed.aiCommandFlags,
       editor: parsed.editor,
+      terminalApp: typeof parsed.terminalApp === 'string' ? parsed.terminalApp : undefined,
       portRange: validatePortRange(parsed.portRange),
       notifications: parsed.notifications === true,
       statusHooks: Array.isArray(parsed.statusHooks) ? parsed.statusHooks : [],

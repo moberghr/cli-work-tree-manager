@@ -113,6 +113,16 @@ export const SETTINGS: readonly SettingField[] = [
     kind: { type: 'text', placeholder: 'code' },
     default: 'code',
   },
+  {
+    path: 'terminalApp',
+    section: 'General',
+    label: 'Terminal app',
+    help:
+      'The terminal Open in terminal starts: a name (ptyxis, gnome-terminal, konsole, kitty, wezterm, ghostty, alacritty, foot, xterm…; ' +
+      'Terminal or iTerm on macOS; wt or conhost on Windows). Empty: Windows Terminal, Terminal.app, or on Linux $TERMINAL, else the first one installed.',
+    kind: { type: 'text', placeholder: 'automatic' },
+    default: null,
+  },
   bool(
     'notifications',
     'General',

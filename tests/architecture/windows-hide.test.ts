@@ -89,13 +89,19 @@ export function unhidden(rel: string, text: string): string[] {
  * `detached: true` as it stands, outside the one place allowed it. On Windows a detached process has no
  * console, so each console program it starts opens a window that `windowsHide` can't stop (measured);
  * background programs use `detached: detachHere()` (POSIX only). spawnDetachedWork keeps it: it starts
- * work's own servers, whose every child is hidden.
+ * work's own servers, whose every child is hidden. Open in terminal without Windows Terminal keeps it too
+ * (`terminalLaunch`'s console window, terminal-launch.ts): there the window is what was asked for.
  */
 export function detachedOnWindows(rel: string, text: string): string[] {
   const out: string[] = [];
   for (const m of text.matchAll(/\bdetached:\s*true\b/g)) {
     const line = text.slice(0, m.index).split('\n').length;
     if (rel === 'src/core/platform/process.ts' && /export function spawnDetachedWork[\s\S]*$/.test(text.slice(0, m.index))) continue;
+    if (
+      rel === 'src/core/platform/terminal-launch.ts' &&
+      /\/\/ A console window of its own[^\n]*\n\s*return \{[^\n]*$/.test(text.slice(0, m.index))
+    )
+      continue;
     out.push(`${rel}:${line}`);
   }
   return out;

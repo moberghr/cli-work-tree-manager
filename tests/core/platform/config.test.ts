@@ -135,6 +135,18 @@ describe('loadConfig', () => {
     expect(loadConfig()?.notifications).toBe(true);
   });
 
+  it('reads terminalApp (a name) beside terminal (how work’s own terminals look), keeping both', () => {
+    const configDir = path.join(tmpDir, '.work');
+    fs.mkdirSync(configDir, { recursive: true });
+    const terminal = { theme: 'dracula', fontSize: 14 };
+    fs.writeFileSync(path.join(configDir, 'config.json'), JSON.stringify({ worktreesRoot: '/wt', terminalApp: 'kitty', terminal }));
+    const c = loadConfig() as WorkConfig & { terminal?: unknown };
+    expect(c.terminalApp).toBe('kitty');
+    expect(c.terminal).toEqual(terminal);
+    fs.writeFileSync(path.join(configDir, 'config.json'), JSON.stringify({ worktreesRoot: '/wt', terminalApp: 3 }));
+    expect(loadConfig()?.terminalApp).toBeUndefined();
+  });
+
   it('coerces notifications to false when absent (opt-in default off)', () => {
     const configDir = path.join(tmpDir, '.work');
     fs.mkdirSync(configDir, { recursive: true });
