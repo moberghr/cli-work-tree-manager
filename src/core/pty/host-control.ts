@@ -4,6 +4,11 @@ import { programPath } from '../platform/program-path.js';
 import { ensureHost, probeHostDetailed } from './pty-host-client.js';
 import { hostInfoPath, readHostInfo } from './pty-host-protocol.js';
 import { isPidAlive, killTree } from '../platform/process.js';
+import { liveAgents } from '../agents/index.js';
+import { interruptedBy, recordInterrupted, unrecordInterrupted } from './restart-carry-on.js';
+import { PtyHostClient } from './pty-host-client.js';
+import type { HostInfo } from './pty-host-protocol.js';
+import { logSwallowed } from '../platform/best-effort.js';
 
 /**
  * Stopping and restarting the PTY host — the CLI's `work pty-host
@@ -43,16 +48,53 @@ export function looksLikeHost(commandLine: string | null): boolean {
 }
 
 /**
+ * Before the host is stopped: which of its sessions are mid-turn or waiting on you, recorded for the next host to tell
+ * them to continue (restart-carry-on.ts). The agents' own states first — none busy (the usual stop): nothing more is
+ * asked —, then the host's terminals (its session ids and their pids), never a guess from folders. Returns the ones
+ * this stop added, to take out again should it fail. Never fails the stop: what can't be read records nothing.
+ */
+export async function noteInterrupted(info: HostInfo): Promise<string[]> {
+  try {
+    const agents = liveAgents().filter((a) => a.state === 'busy' || a.state === 'waiting');
+    if (!agents.length) return [];
+    // A hung host (a forced stop) may not answer: a few seconds, then nothing is recorded.
+    const terminals = await Promise.race([
+      new PtyHostClient(info).list(),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error('the host did not list its terminals in time')), 3000).unref()),
+    ]);
+    const ids = interruptedBy(terminals, agents);
+    if (ids.length) recordInterrupted(ids);
+    return ids;
+  } catch (err) {
+    logSwallowed('note the sessions a host stop interrupts', err);
+    return [];
+  }
+}
+
+/**
  * Kill the running host and its PTYs. Only a PID that proves it's our host gets killed: it answers /health with the
  * discovery file's token and that same PID — or, with `force`, it doesn't answer at all (hung: a ConPTY start that
  * blocked its event loop) but its process is alive and runs `work pty-host` (`looksLikeHost`). The file survives
  * crashes and reboots (TerminateProcess skips cleanup), and Windows reuses PIDs. A stale file is just removed.
+ * What it interrupts is noted first (`noteInterrupted`; tests pass null), and taken out again when the kill fails.
  */
 export async function stopHost(
   kill: (pid: number) => boolean = killTree,
   probeTimeoutMs = 5000,
-  opts: { force?: boolean; isOurHost?: (pid: number) => Promise<boolean> } = {},
+  opts: {
+    force?: boolean;
+    isOurHost?: (pid: number) => Promise<boolean>;
+    noteInterrupted?: ((info: HostInfo) => Promise<string[]>) | null;
+  } = {},
 ): Promise<StopOutcome> {
+  const note = opts.noteInterrupted === undefined ? noteInterrupted : opts.noteInterrupted;
+  const noteThenKill = async (info: HostInfo): Promise<StopOutcome> => {
+    const added = note ? await note(info) : [];
+    const outcome = killAndForget(kill, info.pid);
+    // Not stopped: those sessions weren't interrupted after all.
+    if (outcome !== 'stopped' && added.length) unrecordInterrupted(added);
+    return outcome;
+  };
   const hostInfo = readHostInfo();
   if (!hostInfo) return 'not-running';
   // A busy host (restoring many sessions) can miss a short probe; give it
@@ -65,7 +107,7 @@ export async function stopHost(
     // asked to stop a hung one, and it proves to be ours.
     const ours = opts.isOurHost ?? (async (pid: number) => isPidAlive(pid) && looksLikeHost(await commandLineOf(pid)));
     if (!opts.force || !(await ours(hostInfo.pid))) return 'unresponsive';
-    return killAndForget(kill, hostInfo.pid);
+    return noteThenKill(hostInfo);
   }
   if (probe.kind !== 'host' || probe.pid !== hostInfo.pid) {
     // Nothing listening, or someone else on that port: the file is stale
@@ -73,7 +115,7 @@ export async function stopHost(
     removeInfo();
     return 'stale-file';
   }
-  return killAndForget(kill, hostInfo.pid);
+  return noteThenKill(hostInfo);
 }
 
 function killAndForget(kill: (pid: number) => boolean, pid: number): StopOutcome {

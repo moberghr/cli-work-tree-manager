@@ -788,7 +788,7 @@ export interface TimeDayWire {
   /** Rows whose ticket is a placeholder (`time.hints`): create it in Jira before posting. */
   placeholders: string[];
   /** Whether it can post (a Tempo token and your account id), or why not. Set by the server. */
-  posting?: { ready: boolean; why: string | null };
+  posting?: { ready: boolean; why: string | null; fromApp?: true };
 }
 
 /** GET /api/time/graph: Outlook and Teams for the Time tab (Microsoft Graph). */
@@ -888,7 +888,7 @@ export interface TimeMonthWire {
   gathering?: boolean;
   gatherError?: string | null;
   /** Set by the server: whether it can post (a Tempo token and your account id), or why not. */
-  posting?: { ready: boolean; why: string | null };
+  posting?: { ready: boolean; why: string | null; fromApp?: true };
 }
 
 // ---- start on a PR ---------------------------------------------------------

@@ -959,6 +959,10 @@ export async function startDemoServer(opts: DemoServerOptions): Promise<DiffServ
     if (!monthRange(month, localDay(scenario.clockMs()))) return c.json({ error: 'month: YYYY-MM, one that has started' }, 400);
     return c.json(demoTime.month(month), 202);
   });
+  // Setting Tempo up from the app: the demo keeps nothing, and its days already say posting is ready.
+  app.post('/api/time/tempo', (c) => c.json({ ok: true, accountId: 'demo-account' }));
+  app.delete('/api/time/tempo', (c) => c.json({ ok: true }));
+
   app.get('/api/time/:day', (c) => {
     const day = c.req.param('day');
     if (!isDay(day)) return c.json({ error: 'day: YYYY-MM-DD' }, 400);

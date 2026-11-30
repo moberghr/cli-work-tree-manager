@@ -3,6 +3,25 @@
 Notable changes per release. Releases up to 1.16.0 are described in the
 [GitHub Releases](https://github.com/moberghr/cli-work-tree-manager/releases).
 
+## Unreleased
+
+- **A terminal host restart carries on the turns it cut off.** Sessions that
+  were working or waiting on you when the host restarted (`work pty-host
+  --restart`, Restart it, an update) are told to continue once their Claude
+  is back, as an account switch does. One that waited on a permission
+  question asks it again. Idle sessions are left alone.
+
+- **Set up Tempo from the app.** The Time tab says why posting is off and
+  offers **Set up Tempo**: paste a Tempo API token, and work finds your Jira
+  account id itself, checks the pair with Tempo, and keeps the token for you
+  alone. No environment variable needed, which the desktop app never had.
+- **The Time tab never puts work on your sick/leave ticket.** Its AI step
+  could place unlabelled commits (here, two on a Sunday) on the time-off
+  ticket; leave now comes only from days you mark off.
+- **The Month view's totals count only what you'd log.** A weekend's or
+  holiday's own suggestion (the whole day on the gap ticket) is still shown,
+  but no longer added to the month's per-ticket hours.
+
 ## 2.23.1 — 2026-11-30
 
 - **Open in terminal works on macOS and Linux.** It opens the session in

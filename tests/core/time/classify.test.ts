@@ -205,4 +205,17 @@ describe('the AI step in a day build', () => {
     expect(off.evidence.sessions.find((s) => s.label.includes('pdf'))!.key).toBeNull();
     expect(off.evidence.classifiedFor).toBeUndefined();
   });
+
+  it('reported: two Sunday commits were put on the sick/leave ticket — it is never offered, and an answer naming it is dropped', async () => {
+    const idOf = (prompt: string, text: string) => new RegExp(`\\[(\\w+)\\] [a-z]+: ${text}`).exec(prompt)![1];
+    const leave = (classify: TimeDeps['classify']) => {
+      const d = deps(classify);
+      d.settings = () => ({ ...DEFAULT_TIME_SETTINGS, gapTicket: 'APP-434', timeOffTicket: 'INT-1' });
+      return d;
+    };
+    const classify = vi.fn(async (prompt: string) => `{"place":[{"id":"${idOf(prompt, 'api · chore/pdf-speed')}","key":"INT-1"}]}`);
+    const rec = await buildDay('2026-11-15', leave(classify));
+    expect(classify.mock.calls[0][0]).not.toContain('- INT-1');
+    expect(rec.evidence.sessions.find((s) => s.label.includes('pdf'))!.key).toBeNull();
+  });
 });

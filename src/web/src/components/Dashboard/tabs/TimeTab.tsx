@@ -1,3 +1,4 @@
+import { TempoSetup } from './TempoSetup.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { TimeDaysWire, TimeDayWire, TimeEntryWire, TimeGraphWire, TimePostWire } from '../../../../../core/api-types.js';
 import {
@@ -419,7 +420,7 @@ export function TimeTab({
                 </span>
               )}
             </div>
-            {day.posting && !day.posting.ready && <p className="wd-time-note">{day.posting.why}</p>}
+            <TempoSetup posting={day.posting} />
             {day.posted && (
               <p className="wd-time-note">
                 Posted {new Date(day.posted.at).toLocaleString(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' })}

@@ -1240,3 +1240,21 @@ export async function stopBackgroundCommands(sessionId: string): Promise<import(
   if (!res.ok) throw new Error(body.error ?? `failed (${res.status})`);
   return body;
 }
+
+/** Set Tempo up from the app: the token is tried on Tempo, then kept by work web (never sent back). */
+export async function connectTempo(token: string, accountId?: string): Promise<{ accountId: string }> {
+  const res = await fetch('/api/time/tempo', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(accountId ? { token, accountId } : { token }),
+  });
+  const body = (await res.json().catch(() => ({}))) as { accountId?: string; error?: string; needsAccountId?: boolean };
+  if (!res.ok) throw Object.assign(new Error(body.error ?? `failed (${res.status})`), { needsAccountId: body.needsAccountId === true });
+  return { accountId: body.accountId ?? '' };
+}
+
+/** Forget the Tempo token kept from the app. */
+export async function disconnectTempo(): Promise<void> {
+  const res = await fetch('/api/time/tempo', { method: 'DELETE' });
+  if (!res.ok) throw new Error(`failed (${res.status})`);
+}
