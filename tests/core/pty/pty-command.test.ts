@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { PtySession, resolvePtyCommand, startsAsBatch, terminalEnv } from '../../../src/core/pty/pty-session.js';
+import { PtySession, resolvePtyCommand, startsAsBatch, terminalEnv, utf8Locale } from '../../../src/core/pty/pty-session.js';
 import type { AiToolSpec } from '../../../src/core/platform/ai-launcher.js';
 
 const SHIM = path.resolve(__dirname, '../../functional/fixtures/echo-ai.cmd');
@@ -215,12 +215,33 @@ describe.runIf(win)('the first prompt reaches a batch-file agent intact (Windows
 
 describe('terminalEnv', () => {
   it('says 24-bit colour (what xterm.js draws) unless the environment says something itself', () => {
-    expect(terminalEnv({ TERM: 'xterm-256color' })).toEqual({ TERM: 'xterm-256color', COLORTERM: 'truecolor' });
-    expect(terminalEnv({ COLORTERM: '24bit' })).toEqual({ COLORTERM: '24bit' });
+    const L = { LANG: 'en_US.UTF-8' };
+    expect(terminalEnv({ ...L, TERM: 'xterm-256color' })).toEqual({ ...L, TERM: 'xterm-256color', COLORTERM: 'truecolor' });
+    expect(terminalEnv({ ...L, COLORTERM: '24bit' })).toEqual({ ...L, COLORTERM: '24bit' });
   });
 
   it('keeps the launching terminal\'s identity (terminal-rendering.md, "Terminal identity")', () => {
     const env = { TERM_PROGRAM: 'ghostty', WT_SESSION: 'x' };
     expect(terminalEnv(env)).toMatchObject(env);
+  });
+});
+
+describe('utf8Locale (reported: a copied table pasted as ‚îå‚îÄ Bygg√∞ab√≥l)', () => {
+  it('no locale named: a UTF-8 encoding — macOS `UTF-8`, Linux `C.UTF-8`; only the encoding', () => {
+    expect(utf8Locale({}, 'darwin')).toEqual({ LC_CTYPE: 'UTF-8' });
+    expect(utf8Locale({}, 'linux')).toEqual({ LC_CTYPE: 'C.UTF-8' });
+  });
+  it('a locale of yours wins, whichever it is; Windows has none', () => {
+    expect(utf8Locale({ LANG: 'hr_HR.UTF-8' }, 'darwin')).toEqual({});
+    expect(utf8Locale({ LC_ALL: 'C' }, 'linux')).toEqual({});
+    expect(utf8Locale({ LC_CTYPE: 'is_IS.UTF-8' }, 'darwin')).toEqual({});
+    expect(utf8Locale({}, 'win32')).toEqual({});
+  });
+  it('is part of the terminal environment', () => {
+    expect(terminalEnv({ TERM: 'xterm-256color' }, 'darwin')).toEqual({
+      TERM: 'xterm-256color',
+      COLORTERM: 'truecolor',
+      LC_CTYPE: 'UTF-8',
+    });
   });
 });

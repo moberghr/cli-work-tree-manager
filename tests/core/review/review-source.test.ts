@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { ATTR_CHUNK, diffExtras, dropReviewRef, preparePr, reviewRef } from '../../../src/core/review/review-source.js';
+import { ATTR_CHUNK, diffExtras, dropReviewRef, numstatChanged, preparePr, reviewRef } from '../../../src/core/review/review-source.js';
 import { defaultRunner, type CommandRunner } from '../../../src/core/platform/command-runner.js';
 import type { ParsedFile } from '../../../src/core/diff/diff-parse.js';
 import { kindsOf } from '../../../src/core/review/review-build.js';
@@ -144,4 +144,13 @@ describe('preparePr', () => {
     const r = await preparePr(defaultRunner, clone, { prRef: () => 'refs/heads/nope' }, { number: 13, base: 'main' });
     expect(r).toMatchObject({ ok: false, error: expect.stringContaining("couldn't fetch the PR's code") });
   }, 60_000);
+});
+
+describe('numstatChanged: the files `git diff -w --numstat -z` says changed', () => {
+  it('reported (macOS): Apple git names a whitespace-only file under --name-only -w; numstat leaves it out or counts 0', () => {
+    expect([...numstatChanged('3\t1\tsrc/Logic.cs\0' + '0\t0\tsrc/Spaces.cs\0')]).toEqual(['src/Logic.cs']);
+  });
+  it('a rename by its new path, a binary file as changed', () => {
+    expect([...numstatChanged('2\t0\t\0src/Old.cs\0src/New.cs\0' + '-\t-\timg/logo.png\0')]).toEqual(['src/New.cs', 'img/logo.png']);
+  });
 });

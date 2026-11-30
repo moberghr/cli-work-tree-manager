@@ -138,9 +138,23 @@ export function resolvePtyCommand(
  * of the screen) shows 24-bit colour, so `COLORTERM=truecolor` unless the environment says something itself. Without
  * it Claude Code, under `TERM=xterm-256color`, draws its truecolor theme in 256 colours (and suggests setting it).
  * The launching terminal's identity (TERM_PROGRAM, WT_SESSION …) is kept: terminal-rendering.md, "Terminal identity".
+ * And a UTF-8 encoding when none is named (`utf8Locale`).
  */
-export function terminalEnv(env: Record<string, string>): Record<string, string> {
-  return env.COLORTERM ? env : { ...env, COLORTERM: 'truecolor' };
+export function terminalEnv(env: Record<string, string>, platform: NodeJS.Platform = process.platform): Record<string, string> {
+  const withColour = env.COLORTERM ? env : { ...env, COLORTERM: 'truecolor' };
+  return { ...withColour, ...utf8Locale(withColour, platform) };
+}
+
+/**
+ * A UTF-8 character encoding for a terminal whose environment names no locale (reported: a table copied from a
+ * session pasted as `‚îå‚îÄ Bygg√∞ab√≥l` — the desktop app starts the PTY host from launchd, which sets no `LANG`, and
+ * Claude Code copies with `pbcopy`, which then reads its UTF-8 input as Mac Roman; measured: `env -i pbcopy` mangles,
+ * `env -i LC_CTYPE=UTF-8 pbcopy` doesn't). Only the encoding (`LC_CTYPE`), so dates, numbers and messages stay the
+ * system's; `UTF-8` on macOS (what Terminal sets), `C.UTF-8` on Linux. Any locale already set wins; Windows has none.
+ */
+export function utf8Locale(env: Record<string, string | undefined>, platform: NodeJS.Platform = process.platform): Record<string, string> {
+  if (platform === 'win32' || env.LC_ALL || env.LC_CTYPE || env.LANG) return {};
+  return { LC_CTYPE: platform === 'darwin' ? 'UTF-8' : 'C.UTF-8' };
 }
 
 /** How long a terminal must have been quiet after its first output before a prompt is typed into it. */

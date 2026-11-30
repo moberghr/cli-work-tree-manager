@@ -64,18 +64,30 @@ export async function reviewDiff(run: CommandRunner, repoPath: string, from: str
   return d.code === 0 ? parseGitDiff(d.stdout) : null;
 }
 
+/**
+ * The files `git diff --numstat -z` says changed (a rename by its new path; a binary file's `-` counts as changed).
+ * Not `--name-only`: with `-w` Apple's git (2.50.1) still names a file whose only change is whitespace, while
+ * `--numstat` leaves it out (measured) — every whitespace-only file then read as real on macOS. Pure.
+ */
+export function numstatChanged(stdout: string): Set<string> {
+  const out = new Set<string>();
+  const parts = stdout.split('\0');
+  for (let i = 0; i < parts.length; i++) {
+    const m = /^(-|\d+)\t(-|\d+)\t(.*)$/s.exec(parts[i].replace(/^\n+/, ''));
+    if (!m) continue;
+    // A rename: an empty path, then the old and the new path as fields of their own.
+    const path = m[3] === '' ? parts[(i += 2)] : m[3];
+    const counted = m[1] === '-' || m[2] === '-' || Number(m[1]) + Number(m[2]) > 0;
+    if (path && counted) out.add(path);
+  }
+  return out;
+}
+
 /** Whitespace-only files (absent from `git diff -w`) and those `.gitattributes` marks linguist-generated. */
 export async function diffExtras(run: CommandRunner, repoPath: string, from: string, to: string, files: ParsedFile[]): Promise<DiffExtras> {
   const changed = files.filter((f) => f.added + f.deleted > 0).map((f) => f.path);
-  const w = await git(run, repoPath, 'diff', '--no-color', '--no-ext-diff', '-M', '-w', '--name-only', from, to);
-  const real = new Set(
-    w.code === 0
-      ? w.stdout
-          .split('\n')
-          .map((l) => l.trim())
-          .filter(Boolean)
-      : changed,
-  );
+  const w = await git(run, repoPath, 'diff', '--no-color', '--no-ext-diff', '-M', '-w', '--numstat', '-z', from, to);
+  const real = w.code === 0 ? numstatChanged(w.stdout) : new Set(changed);
   const whitespaceOnly = new Set(w.code === 0 ? changed.filter((p) => !real.has(p)) : []);
   const generated = new Set<string>();
   // The PR's own .gitattributes (git 2.40's --source); an older git says nothing, and no file is marked.

@@ -338,3 +338,25 @@ describe('claimForDelivery', () => {
     expect(new Set(all).size).toBe(all.length);
   }, 90_000);
 });
+
+describe('findSessionForCwd through a link (reported: `work attach` under macOS /var answered "not inside a work session")', () => {
+  it.skipIf(process.platform === 'win32')(
+    'a session recorded by a path through a link is found from its real folder, and the other way',
+    () => {
+      const base = fs.mkdtempSync(path.join(os.tmpdir(), 'cwd-link-'));
+      try {
+        const real = path.join(base, 'real', 'feat-x');
+        fs.mkdirSync(path.join(real, 'src'), { recursive: true });
+        fs.symlinkSync(path.join(base, 'real'), path.join(base, 'via'));
+        const recorded = path.join(base, 'via', 'feat-x');
+        const s = { target: 'api', branch: 'feat/x', isGroup: false, paths: [recorded], createdAt: '', lastAccessedAt: '' };
+        expect(findSessionForCwd(fs.realpathSync.native(path.join(real, 'src')), [s])).toBe(s);
+        const t = { ...s, paths: [fs.realpathSync.native(real)] };
+        expect(findSessionForCwd(path.join(recorded, 'src'), [t])).toBe(t);
+        expect(findSessionForCwd(base, [s])).toBeNull();
+      } finally {
+        fs.rmSync(base, { recursive: true, force: true });
+      }
+    },
+  );
+});

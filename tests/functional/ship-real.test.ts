@@ -59,7 +59,8 @@ const ghCalls = () =>
 /** Someone else pushed to the PR after you looked. */
 function movePrHead(wt: string, sha: string): void {
   const all = JSON.parse(fs.readFileSync(ghState, 'utf-8'));
-  all[wt.toLowerCase()].headRefOid = sha;
+  // The fake gh keys by its cwd, which is the real path (macOS: /var is /private/var).
+  all[fs.realpathSync(wt).toLowerCase()].headRefOid = sha;
   fs.writeFileSync(ghState, JSON.stringify(all));
 }
 

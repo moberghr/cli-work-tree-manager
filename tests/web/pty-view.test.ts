@@ -85,6 +85,7 @@ const h = vi.hoisted(() => {
     clearTextureAtlas() {
       this.atlasCleared += 1;
     }
+    refresh() {}
     /** How many lines a resize moves the scrollback by (a reflow): markers move with it, as xterm's do. */
     reflowShift = 0;
     markers: Array<{ line: number; isDisposed: boolean; dispose(): void }> = [];
@@ -1464,6 +1465,20 @@ describe('PtyView: reconnecting where it left off (terminal-rendering.md, "Reatt
       { type: 'input', data: 'typed' },
     ]);
     expect(overlay()).toBeNull();
+  });
+
+  it('reported (macOS: most characters missing after a host restart): a reconnect draws the glyph atlas again, once; the first screen doesn’t', () => {
+    const { term } = connectedThenDropped(['abc']);
+    act(() => void vi.advanceTimersByTime(1000));
+    expect(term.atlasCleared).toBe(0); // the first screen is drawn on a fresh atlas
+    act(() => void vi.advanceTimersByTime(0));
+    const again = next();
+    again.serverOpen();
+    act(() =>
+      again.control({ type: 'replay', data: 'missed', cols: h.FIT.cols, rows: h.FIT.rows, stream: S, offset: 1009, resumed: true }),
+    );
+    act(() => void vi.advanceTimersByTime(1000));
+    expect(term.atlasCleared).toBe(1);
   });
 
   it('what it missed, sent mid-session (it fell behind and was caught up from the host’s tail), is drawn on the screen it has: scrollback, scroll position and selection kept', () => {

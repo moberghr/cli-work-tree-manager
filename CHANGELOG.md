@@ -3,6 +3,28 @@
 Notable changes per release. Releases up to 1.16.0 are described in the
 [GitHub Releases](https://github.com/moberghr/cli-work-tree-manager/releases).
 
+## Unreleased
+
+- **Text copied in a session pastes with its characters.** A table or any
+  text with characters past ASCII (box lines, ð, ó, −) copied with Claude
+  Code's own copy came out as `‚îå‚îÄ Bygg√∞ab√≥l` where it was pasted: the
+  sessions work runs had no locale, so macOS read the copy as Mac Roman.
+  They now run with a UTF-8 encoding when none is set.
+
+- **A terminal no longer loses its characters on macOS.** After the app was
+  hidden, the Mac slept or the terminal reconnected (a terminal host
+  restart), a terminal could show its colours and layout with most letters
+  missing. Its glyphs are now drawn again at those moments.
+- **Reviews mark whitespace-only files on macOS.** Apple's git still lists a
+  file whose only change is whitespace when asked to ignore whitespace, so on
+  macOS no file was ever marked "whitespace only".
+- **`work attach` finds the session from a folder reached through a link.** A
+  worktree recorded by a path through a symlink (macOS's `/var`, a linked
+  folder of repos) said "not inside a work session".
+- **`work web --stop` doesn't say a stopped server "did not stop".** One left
+  as a zombie by a parent that never collected it counts as stopped on macOS
+  too, as it already did on Linux.
+
 ## 2.23.0 — 2026-11-30
 
 - **The macOS app draws at your screen's rate.** On a 120 Hz MacBook the app

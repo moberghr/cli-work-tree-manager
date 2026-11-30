@@ -7,7 +7,8 @@ import { sendTerminalPerf, showSessionPath } from '../../api/client.js';
 import { onTerminalReconnect } from '../../state/terminal-reconnect.js';
 import { startFailure, startRetryDelay } from '../../state/terminal-start.js';
 import { ask } from '../../state/ask.js';
-import { WebglRenderer } from '../../state/webgl-renderer.js';
+import { WEBGL_RELEASE_MS, WebglRenderer } from '../../state/webgl-renderer.js';
+import { createAtlasHeal } from '../../state/atlas-heal.js';
 import { pageWebglRefusal } from '../../state/webgl-gate.js';
 import { onFontsSettled } from '../../state/font-settle.js';
 import { selectionText, terminalCopy } from '../../state/terminal-copy.js';
@@ -357,6 +358,19 @@ export function PtyView({ sessionId, target, branch, active = true }: Props) {
       activeRef.current,
       pageWebglRefusal(),
     );
+    // The glyph atlas drawn again where it goes stale (atlas-heal.ts): back from hidden or asleep, after a reconnect.
+    const heal = createAtlasHeal({
+      clear: () => {
+        term.clearTextureAtlas();
+        term.refresh(0, term.rows - 1);
+      },
+    });
+    const onVisibility = () => (document.visibilityState === 'hidden' ? heal.pageHidden() : heal.pageVisible());
+    document.addEventListener('visibilitychange', onVisibility);
+    // When this terminal was last hidden in the deck (null: shown).
+    let deckHiddenAt: number | null = null;
+    // Its first screen is drawn on a fresh atlas; each one after (a reconnect) asks for the atlas drawn again.
+    let replays = 0;
     // A web font of the stack that arrives after open(): the cell measured again (xterm does only when the option
     // changes, so through a generic family and back), the atlas redrawn, the grid fitted — shown only (font-settle.ts).
     const stopFonts = onFontsSettled(
@@ -609,6 +623,7 @@ export function PtyView({ sessionId, target, branch, active = true }: Props) {
         return;
       }
       if (msg.type === 'replay') {
+        if (replays++ > 0) heal.redrawn();
         // The host's PTYs are ConPTY's, which reflows lines itself on a resize: xterm.js must not reflow them again
         // (VS Code sets the same; terminal-size.ts). Said by a host on Windows only.
         if (isWindowsPty(msg.windowsPty)) term.options.windowsPty = msg.windowsPty;
@@ -797,10 +812,17 @@ export function PtyView({ sessionId, target, branch, active = true }: Props) {
     shown.current = () => {
       // WebGL back before the fit, so the grid is measured with the renderer that draws it.
       webgl.shown();
+      // Hidden long enough to have let its context go: its new one reads the shared atlas — drawn again (atlas-heal.ts).
+      // A quick flip between sessions clears nothing.
+      if (deckHiddenAt !== null && Date.now() - deckHiddenAt >= WEBGL_RELEASE_MS) heal.redrawn();
+      deckHiddenAt = null;
       applyGrid(true);
       term.focus();
     };
-    hidden.current = () => webgl.hidden();
+    hidden.current = () => {
+      deckHiddenAt ??= Date.now();
+      webgl.hidden();
+    };
     // A new font or size changes the grid: refit, and resize the PTY only if its columns or rows changed. Hidden in
     // the deck, applyGrid does nothing and `shown` refits when it is shown.
     restyle.current = (s) => {
@@ -862,6 +884,8 @@ export function PtyView({ sessionId, target, branch, active = true }: Props) {
       repaint.dispose();
       // Before the terminal goes: its context lost, not left to the garbage collector (webgl-renderer.ts).
       webgl.dispose();
+      heal.dispose();
+      document.removeEventListener('visibilitychange', onVisibility);
       term.dispose();
     };
   }, [sessionId, generation]);

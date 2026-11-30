@@ -332,7 +332,9 @@ describe('work account switch', () => {
       expect(loadHistory()[0].account).toBeUndefined();
     });
 
-    it('an account nobody is logged in to is refused', async () => {
+    // macOS keeps Claude's login in the Keychain: a missing credentials file says nothing there (isLoggedIn → null), so
+    // the switch isn't refused for it — that case is `isLoggedIn`'s own test. CI runs these on Linux and Windows.
+    it.skipIf(process.platform === 'darwin')('an account nobody is logged in to is refused', async () => {
       saveHistory([row()]);
       fs.rmSync(path.join(home, '.claude-work', '.credentials.json'));
       await run({ action: 'switch', name: 'api', folder: 'feat/x', to: 'work' });

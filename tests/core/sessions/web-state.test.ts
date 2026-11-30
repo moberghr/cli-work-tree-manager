@@ -28,7 +28,10 @@ describe('subscribeSession (the Diff tab’s live updates)', () => {
   it('fires for an edit in the worktree, not for one in node_modules, and stops with the last subscriber', async () => {
     const onChange = vi.fn();
     const off = subscribeSession('s1', onChange);
-    await wait(300); // the watch is up
+    // The watch is up — and macOS's FSEvents hands it this test's own setup (the folder made, src/ made) once it
+    // starts, which then fires after the debounce: let that pass before counting.
+    await wait(1200);
+    onChange.mockClear();
     fs.writeFileSync(path.join(h.root, 'node_modules', 'pkg', 'index.js'), 'x');
     await wait(600);
     expect(onChange).not.toHaveBeenCalled();

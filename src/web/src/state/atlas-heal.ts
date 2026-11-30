@@ -1,0 +1,67 @@
+/**
+ * The WebGL renderer's glyph atlas drawn again from the font at the moments it is known to go stale (reported: a
+ * colleague's macOS app showed a terminal with most of its characters missing — `# 8 … 6 2`, `P an` — the layout,
+ * colours and selection right, the glyphs gone: the atlas texture no longer matched what the renderer looked up).
+ * xterm.js (`@xterm/addon-webgl`) keeps one atlas per font and colours, shared by every terminal of the page, and
+ * the macOS webview can lose what a GPU texture held while the window was hidden or the machine slept, without a
+ * context loss the addon would hear. So the atlas is cleared — every terminal sharing it redraws its glyphs — when:
+ *
+ * - the page is visible again after being hidden for HIDDEN_MS or more (app hidden, sleep, a GPU switch);
+ * - a terminal's screen was drawn again after a reconnect (a PTY host restart, a dropped connection);
+ * - a terminal hidden in the deck is shown again.
+ *
+ * Asks close together are one clear (COALESCE_MS): a cold atlas costs a frame of a few hundred ms (measured 339 ms
+ * with 2000 colour pairs), never more than once per moment. Pure apart from the timers it is given.
+ */
+export const HIDDEN_MS = 2_000;
+export const COALESCE_MS = 250;
+
+export interface AtlasHealDeps {
+  /** Clears the atlas and redraws (term.clearTextureAtlas, then a refresh). */
+  clear: () => void;
+  now?: () => number;
+  set?: (fn: () => void, ms: number) => unknown;
+  cancel?: (handle: unknown) => void;
+}
+
+export interface AtlasHeal {
+  /** The page went hidden. */
+  pageHidden(): void;
+  /** The page is visible again: a clear when it was hidden long enough. */
+  pageVisible(): void;
+  /** A reconnect drew the screen again, or the terminal was shown in the deck again. */
+  redrawn(): void;
+  dispose(): void;
+}
+
+export function createAtlasHeal(deps: AtlasHealDeps): AtlasHeal {
+  const now = deps.now ?? (() => Date.now());
+  const set = deps.set ?? ((fn, ms) => setTimeout(fn, ms));
+  const cancel = deps.cancel ?? ((h) => clearTimeout(h as ReturnType<typeof setTimeout>));
+  let hiddenSince: number | null = null;
+  let pending: unknown = null;
+  let disposed = false;
+  const ask = () => {
+    if (disposed || pending !== null) return;
+    pending = set(() => {
+      pending = null;
+      if (!disposed) deps.clear();
+    }, COALESCE_MS);
+  };
+  return {
+    pageHidden() {
+      hiddenSince ??= now();
+    },
+    pageVisible() {
+      const since = hiddenSince;
+      hiddenSince = null;
+      if (since !== null && now() - since >= HIDDEN_MS) ask();
+    },
+    redrawn: ask,
+    dispose() {
+      disposed = true;
+      if (pending !== null) cancel(pending);
+      pending = null;
+    },
+  };
+}
