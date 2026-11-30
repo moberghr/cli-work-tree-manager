@@ -145,7 +145,14 @@ import {
   restartPty,
   terminalTicketUrl,
 } from '../core/pty/pty-pool.js';
-import { busyForRestart, createRestarter, installedAtCache, QUEUE_RECHECK_MS, restartNotesSummary } from '../core/pty/agent-restart.js';
+import {
+  autoRestartIds,
+  busyForRestart,
+  createRestarter,
+  installedAtCache,
+  QUEUE_RECHECK_MS,
+  restartNotesSummary,
+} from '../core/pty/agent-restart.js';
 import { mountAgentRestartRoutes } from './routes/agent-restart-routes.js';
 import { mountAccountRoutes } from './routes/account-routes.js';
 import { defaultAccountLogins } from '../core/sessions/account-login-deps.js';
@@ -1230,6 +1237,44 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
   updatesSchedule?.next(Date.now() + 30_000);
   const updatesTimer = !jobs ? null : setInterval(lookNow, UPDATES_EVERY_MS);
   updatesTimer?.unref?.();
+  // Agents kept up to date (AgentAdapter.selfUpdate; Claude Code: agents/claude/tool-update.ts, setting
+  // claudeCode.autoUpdate, on by default): every hour each is updated the way it was installed when there is a newer
+  // one; then the sessions move onto it between turns — also after an update from elsewhere (Claude's own updater).
+  // Not the dev server's or lean's: the installed work web's.
+  const CLAUDE_UPDATE_EVERY_MS = 3600_000;
+  const claudeSchedule = !jobs ? null : activity.schedule('updates', 'Keeping agents up to date', CLAUDE_UPDATE_EVERY_MS);
+  const claudeInstalledAt = installedAtCache(0);
+  let claudeLooking = false;
+  const keepClaude = async () => {
+    claudeSchedule?.next(Date.now() + CLAUDE_UPDATE_EVERY_MS);
+    if (claudeLooking) return;
+    claudeLooking = true;
+    try {
+      const config = loadConfig();
+      const agents = knownAgents().filter((a) => a.selfUpdate?.enabled(config));
+      if (!agents.length) return;
+      let updated = false;
+      for (const a of agents) {
+        const run = activity.start('updates', `Keeping ${a.name} up to date`);
+        const r = await a.selfUpdate!.run();
+        if (r.failed) run.fail(r.text);
+        else run.done(r.text);
+        updated ||= r.updated;
+      }
+      // Onto the version installed now: idle ones whose terminal has been quiet a while (not one you may be typing in),
+      // the rest when their turn ends (the restarter's queue). Quiet-but-recent ones wait for the next look.
+      const ids = autoRestartIds(await listHostPtys().catch(() => []), claudeInstalledAt, restartBusy, ptyLastOutputMs);
+      if (ids.length) await restarter.request(ids);
+      if (updated) broadcast('agents-changed', { ts: Date.now() });
+    } finally {
+      claudeLooking = false;
+    }
+  };
+  const claudeFirst = !jobs ? null : setTimeout(() => void keepClaude(), 60_000);
+  claudeFirst?.unref?.();
+  claudeSchedule?.next(Date.now() + 60_000);
+  const claudeTimer = !jobs ? null : setInterval(() => void keepClaude(), CLAUDE_UPDATE_EVERY_MS);
+  claudeTimer?.unref?.();
   const desktopFile = desktopUpdatePath();
   const onDesktopUpdate = () => broadcast('updates-changed', { ts: Date.now() });
   if (jobs) fs.watchFile(desktopFile, { interval: 3000 }, onDesktopUpdate); // the installed app's: not the dev server's business

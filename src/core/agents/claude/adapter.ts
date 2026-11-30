@@ -1,3 +1,4 @@
+import { keepClaudeUpdated, updateCheckText } from './tool-update.js';
 import { claudeStartupQuestion } from './startup-question.js';
 import { sessionTempFolders } from './temp-folders.js';
 import { trustSessionFolder } from './folder-trust.js';
@@ -141,6 +142,18 @@ export const claudeAgent: AgentAdapter = {
   instructionsImport: (relPath) => `@${relPath}`,
   workspace: claudeWorkspace,
   skills: claudeSkills,
+  // Claude Code kept up to date the way it was installed (tool-update.ts).
+  selfUpdate: {
+    enabled: (config) => (config as { claudeCode?: { autoUpdate?: boolean } } | null)?.claudeCode?.autoUpdate !== false,
+    run: async () => {
+      const r = await keepClaudeUpdated();
+      return {
+        text: updateCheckText(r),
+        failed: r.kind === 'cannot' || (r.kind === 'not-yet' && r.why.startsWith('the update failed')),
+        updated: r.kind === 'updated',
+      };
+    },
+  },
   usage: claudeUsage,
   accounts: claudeAccountSwitch,
 };

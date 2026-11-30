@@ -5,6 +5,13 @@ Notable changes per release. Releases up to 1.16.0 are described in the
 
 ## 2.23.3 — 2026-11-30
 
+- **work keeps Claude Code up to date.** Every hour it checks for a newer
+  Claude Code and installs it the way you installed it (Homebrew, Claude's
+  own installer or npm). Sessions then restart onto it by themselves: idle
+  ones once their terminal has been quiet for a few minutes, working ones
+  when their turn ends, conversations kept. Settings → Agents & terminals →
+  "Keep Claude Code up to date" turns it off.
+
 - **Every work session knows `work`'s commands from the start.** The
   work-sessions skill (now shorter) comes with the note each session's
   Claude gets when its conversation starts, instead of waiting for Claude

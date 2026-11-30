@@ -446,6 +446,16 @@ export interface AgentAdapter {
   usage?: AgentUsageSource;
   /** Several logins to run sessions on, and moving a session between them; absent: one login. */
   accounts?: AgentAccounts;
+  /** Keeping the installed tool up to date (work web, hourly; setting `claudeCode.autoUpdate`); absent: left as installed. */
+  selfUpdate?: AgentSelfUpdate;
+}
+
+/** Look for a newer version of the tool and install it the way it was installed. */
+export interface AgentSelfUpdate {
+  /** Whether the user turned it off (its setting). */
+  enabled(config: unknown): boolean;
+  /** Look, and update when there is a newer one: one line for Activity, and whether it failed / installed a new one. */
+  run(): Promise<{ text: string; failed: boolean; updated: boolean }>;
 }
 
 /** A background agent at work after its turn ended: what it is, in its own words (its description), when it says. */

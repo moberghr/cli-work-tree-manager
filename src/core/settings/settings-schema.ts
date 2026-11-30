@@ -233,6 +233,13 @@ export const SETTINGS: readonly SettingField[] = [
     'at the next agent start (a running one: restart it)',
   ),
   bool(
+    'claudeCode.autoUpdate',
+    'Agents & terminals',
+    'Keep Claude Code up to date',
+    "work looks for a newer Claude Code every hour and installs it the way you installed it (Homebrew, Claude's installer or npm). Sessions then restart onto it between turns, conversations kept; one you were typing in waits.",
+    true,
+  ),
+  bool(
     'coordinateOwnCheckout',
     'Agents & terminals',
     "A repo's own checkout may coordinate",
