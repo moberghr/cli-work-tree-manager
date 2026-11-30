@@ -681,3 +681,28 @@
 .wd-rail-card-state + .wd-rail-card-note {
   margin-top: var(--space-2);
 }
+
+/* Sessions a coordinator started, under it (rail-views.ts nestUnderCoordinators): indented by depth, a guide line down
+   their left; the line under a coordinator folds them. */
+.wd-rail-child,
+.wd-rail-kids {
+  position: relative;
+  padding-left: calc(var(--rail-depth, 1) * var(--space-4));
+}
+.wd-rail-child::after,
+.wd-rail-kids::after {
+  content: '';
+  position: absolute;
+  left: calc(var(--rail-depth, 1) * var(--space-4) - var(--space-2));
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid var(--border);
+  pointer-events: none;
+}
+.wd-rail-kids-toggle {
+  /* A quiet small Button: where it sits under its coordinator. */
+  margin: 0 0 var(--space-1);
+}
+.wd-rail-kids-needs {
+  color: var(--warn-fg);
+}

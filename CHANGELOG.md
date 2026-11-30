@@ -3,7 +3,13 @@
 Notable changes per release. Releases up to 1.16.0 are described in the
 [GitHub Releases](https://github.com/moberghr/cli-work-tree-manager/releases).
 
-## Unreleased
+## 2.23.2 — 2026-11-30
+
+- **Sessions a coordinator started sit under it in the rail.** The sessions
+  an orchestrating session started (`work child`) are indented right under
+  it, with a line that folds them ("▾ 3 started by it"); folded, it says how
+  many need you. A child in another group (State's Needs you, another
+  section or card) stays there.
 
 - **A terminal host restart carries on the turns it cut off.** Sessions that
   were working or waiting on you when the host restarted (`work pty-host

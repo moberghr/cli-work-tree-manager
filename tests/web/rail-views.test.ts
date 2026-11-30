@@ -8,6 +8,7 @@ import {
   baseFirst,
   cardHome,
   groupsForView,
+  nestUnderCoordinators,
   projectGroups,
   projectOfGroup,
   RAIL_VIEWS,
@@ -173,7 +174,7 @@ describe('stateGroups', () => {
 
   it('groupsForView: Mine is railGroups, as it was', () => {
     const layout: RailLayout = { sections: [{ id: 'x', name: 'Client X' }], places: { idle1: { section: 'x' } } };
-    expect(groupsForView('mine', SESSIONS, { now: NOW, layout })).toEqual(railGroups(SESSIONS, { now: NOW, layout }));
+    expect(groupsForView('mine', SESSIONS, { now: NOW, layout }).groups).toEqual(railGroups(SESSIONS, { now: NOW, layout }).groups);
   });
 });
 
@@ -292,5 +293,60 @@ describe('baseFirst / cardHome', () => {
   it('projectGroups puts it first in its project', () => {
     const { groups } = projectGroups([session('a1'), session('main', { branch: 'main', baseCheckout: true })], { now: NOW });
     expect(groups[0].sessions.map((s) => s.id)).toEqual(['main', 'a1']);
+  });
+});
+
+describe('nestUnderCoordinators (asked for: sessions a coordinator started, grouped under it)', () => {
+  const g = (key: string, ids: string[], all: Record<string, ReturnType<typeof session>>, sectionId?: string) => ({
+    key,
+    title: key,
+    ...(sectionId ? { sectionId } : {}),
+    sessions: ids.map((id) => all[id]),
+  });
+
+  it('a child moves to right after its coordinator in their group, in its order, deeper for its own', () => {
+    const all = {
+      boss: session('boss'),
+      a: session('a', { startedBy: 'boss' }),
+      x: session('x'),
+      b: session('b', { startedBy: 'boss' }),
+      a1: session('a1', { startedBy: 'a' }),
+    };
+    const { groups, nest } = nestUnderCoordinators([g('rest', ['a1', 'x', 'b', 'boss', 'a'], all)]);
+    expect(groups[0].sessions.map((s) => s.id)).toEqual(['x', 'boss', 'b', 'a', 'a1']);
+    expect(Object.fromEntries(nest.depth)).toEqual({ b: 1, a: 1, a1: 2 });
+    expect(nest.kids.get('boss')).toEqual(['b', 'a']);
+  });
+
+  it('review: one in another group stays in its own (a needs-you child out of Older or a folded heading; your section or pin kept)', () => {
+    const all = { boss: session('boss'), k: session('k', { startedBy: 'boss' }) };
+    const groups = [g('state:needs', ['k'], all), g(OLDER_GROUP, ['boss'], all)];
+    const out = nestUnderCoordinators(groups);
+    expect(out.groups.map((x) => [x.key, x.sessions.map((s) => s.id)])).toEqual([
+      ['state:needs', ['k']],
+      [OLDER_GROUP, ['boss']],
+    ]);
+    expect(out.nest.depth.size).toBe(0);
+  });
+
+  it('a coordinator not listed (archived, gone), itself, or a loop: nested nowhere; nothing nested: as it was', () => {
+    const all = {
+      orphan: session('orphan', { startedBy: 'gone' }),
+      self: session('self', { startedBy: 'self' }),
+      x: session('x', { startedBy: 'y' }),
+      y: session('y', { startedBy: 'x' }),
+    };
+    const plain = [g('rest', ['orphan', 'self', 'x', 'y'], all)];
+    const { groups, nest } = nestUnderCoordinators(plain);
+    expect(groups[0].sessions.map((s) => s.id)).toEqual(['orphan', 'self', 'x', 'y']);
+    expect(nest.depth.size).toBe(0);
+    expect(groups).toBe(plain);
+  });
+
+  it('review: groupsForView also gives the order before nesting — what a drag saves', () => {
+    const sessions = [session('k', { startedBy: 'boss' }), session('x'), session('boss')];
+    const v = groupsForView('mine', sessions, { now: NOW, layout: { sections: [], places: {} }, order: ['k', 'x', 'boss'] });
+    expect(v.groups.flatMap((x) => x.sessions.map((s) => s.id))).toEqual(['x', 'boss', 'k']);
+    expect(v.flat.flatMap((x) => x.sessions.map((s) => s.id))).toEqual(['k', 'x', 'boss']);
   });
 });

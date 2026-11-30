@@ -58,6 +58,8 @@ export interface SessionWireOptions {
   prStageFor?: (id: string) => PrStageWire | null;
   /** You have notes on it (session-notes.ts). */
   hasNote?: (id: string) => boolean;
+  /** The session that started it, when one did (session-children.ts). */
+  startedByFor?: (id: string) => string | null;
   /** What it waits on that isn't done yet (session-blocks.ts). */
   blockedByFor?: (id: string) => BlockerWire[];
   /** The running Claudes were read against a real process list, so "none" means none. */
@@ -183,6 +185,8 @@ export function sessionWire(s: WorktreeSession, opts: SessionWireOptions = {}): 
   const branches = s.archivedAt ? null : (opts.branchesFor?.(id, s) ?? null);
   if (branches?.length) wire.branches = branches;
   if (opts.hasNote?.(id)) wire.hasNote = true;
+  const parent = opts.startedByFor?.(id);
+  if (parent && parent !== id) wire.startedBy = parent;
   if (s.keepAfterMerge && !s.archivedAt) wire.keepAfterMerge = true;
   if (isArchiving(id)) wire.archiving = true;
   if (!s.archivedAt && isAsleep(readStatus(id)?.stoppedAt, wire.ptyStatus === 'running', wire.lastActivity ?? 0)) wire.asleep = true;

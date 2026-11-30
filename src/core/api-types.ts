@@ -586,6 +586,8 @@ export interface SessionWire {
   /** Behind its main branch (behind-main.ts, as of the last fetch) — or, when stacked, behind the
    *  session it is stacked on (`stacked`, its local branch): absent when level or unknown. */
   behind?: { base: string; commits: number; conflicts: boolean; stacked?: true };
+  /** The session that started this one (`work child spawn` / adopt, session-children.ts): the rail nests it under it. */
+  startedBy?: string;
   /** The live session it is stacked on (stack.ts): made from that session's branch. */
   stackedOn?: { id: string; branch: string; title?: string };
   /** How many live sessions are stacked on this one. */
