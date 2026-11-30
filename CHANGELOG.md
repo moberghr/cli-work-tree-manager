@@ -3,6 +3,17 @@
 Notable changes per release. Releases up to 1.16.0 are described in the
 [GitHub Releases](https://github.com/moberghr/cli-work-tree-manager/releases).
 
+## 2.23.4 — 2026-12-01
+
+- **The Moberg toolkit (mtk) comes with work.** work installs it into every
+  Claude account next to its own plugin and keeps it up to date. Settings →
+  Agents & terminals → "Claude plugins installed with work" names the
+  plugins from Moberg's marketplace (mtk by default; empty for none).
+
+- **Fixed: work's own Claude plugin was never installed with Homebrew.** The
+  formula runs none of work's install scripts. work web now checks itself a
+  little after it starts, and installs what's missing.
+
 ## 2.23.3 — 2026-11-30
 
 - **work keeps Claude Code up to date.** Every hour it checks for a newer

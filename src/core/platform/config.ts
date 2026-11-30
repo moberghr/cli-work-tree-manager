@@ -45,6 +45,8 @@ export interface WorkConfig {
     /** The Jira field holding story points (`customfield_…`, each site its own): read for tasks, they weigh the day's split. */
     storyPointsField?: string;
   };
+  /** Plugins of the moberg-plugins marketplace installed with work's own, into every Claude account (agents/claude/skills.ts; default `['mtk']`; `[]`: only work's). */
+  claudePlugins?: string[];
   /** Claude Code kept up to date by work (agents/claude/tool-update.ts): `autoUpdate: false` turns it off (default on). */
   claudeCode?: { autoUpdate?: boolean };
   /** A repo's own checkout may coordinate sessions of its own without `work coordinate --on` (session-children.ts `mayCoordinate`). */

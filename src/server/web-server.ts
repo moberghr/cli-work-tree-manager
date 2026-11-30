@@ -1,3 +1,4 @@
+import { lastSkillsRefresh, noteSkillsRefresh, skillsDue, skillsKey } from '../core/agents/skills-refresh.js';
 import { agentOf } from '../core/agents/index.js';
 import { createStartupQuestions } from '../core/status/startup-question.js';
 import type { SessionLocalReviewWire } from '../core/api-types.js';
@@ -21,7 +22,7 @@ import { mountSessionRepoRoutes, scopeReleaser } from './routes/session-repo-rou
 import { noteThroughComments } from './session-note.js';
 import { addRepoInChild } from '../core/worktree/add-repo-child.js';
 import { defaultForkDeps } from '../core/sessions/fork-deps.js';
-import { createInChild, keyedQueue, oneAtATime, type CreateWorktree } from '../core/worktree/setup-child.js';
+import { createInChild, keyedQueue, oneAtATime, type CreateWorktree, runWorkChild, childText } from '../core/worktree/setup-child.js';
 import { removeWorktreeInChild } from '../core/worktree/remove-child.js';
 import { allSnoozes } from '../core/rail/snooze-store.js';
 import { sessionsWithNotes } from '../core/rail/session-notes.js';
@@ -1275,6 +1276,27 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
   claudeSchedule?.next(Date.now() + 60_000);
   const claudeTimer = !jobs ? null : setInterval(() => void keepClaude(), CLAUDE_UPDATE_EVERY_MS);
   claudeTimer?.unref?.();
+  // Work's skills and the plugins shipped with them (mtk by default) into every agent account (agents/skills-refresh.ts):
+  // a child `work install-skills` when work's version or the plugin list changed, else once a day. The install step
+  // can't be trusted to have done it (Homebrew runs no install script of ours).
+  const refreshSkills = async () => {
+    const key = skillsKey(VERSION, loadConfig());
+    if (!skillsDue(lastSkillsRefresh(), key, Date.now())) return;
+    const run = activity.start('updates', "Installing work's skills and plugins");
+    const r = await runWorkChild(getWorkBin(), ['install-skills'], { timeoutMs: 10 * 60_000 });
+    const said = childText(r.stdout) || childText(r.stderr);
+    const failed = r.code !== 0 || !!r.spawnError || r.timedOut || /could not|not installed/i.test(r.stdout);
+    if (failed)
+      run.fail(r.spawnError ? `couldn't start work: ${r.spawnError}` : r.timedOut ? 'it took too long' : said || `exited ${r.code}`);
+    else {
+      noteSkillsRefresh(key, Date.now());
+      run.done(said || 'done');
+    }
+  };
+  const skillsFirst = !jobs ? null : setTimeout(() => void refreshSkills(), 90_000);
+  skillsFirst?.unref?.();
+  const skillsTimer = !jobs ? null : setInterval(() => void refreshSkills(), 3 * 3600_000);
+  skillsTimer?.unref?.();
   const desktopFile = desktopUpdatePath();
   const onDesktopUpdate = () => broadcast('updates-changed', { ts: Date.now() });
   if (jobs) fs.watchFile(desktopFile, { interval: 3000 }, onDesktopUpdate); // the installed app's: not the dev server's business

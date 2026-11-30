@@ -1,6 +1,7 @@
 import { applyEnvDelta, type EnvDelta } from '../../platform/env-delta.js';
 import spawn from '../../platform/spawn.js';
 import { setUpAccounts, type ClaudeAccount } from './accounts.js';
+import { loadConfig } from '../../platform/config.js';
 import type { AgentSkills } from '../types.js';
 
 /**
@@ -14,6 +15,29 @@ import type { AgentSkills } from '../types.js';
 export const MARKETPLACE_REPO = 'moberghr/moberg-plugins';
 export const MARKETPLACE_NAME = 'moberg-plugins';
 export const PLUGIN_SPEC = 'work-tree@moberg-plugins';
+/**
+ * The other plugins of that marketplace work installs with its own (setting `claudePlugins`): by default the Moberg
+ * toolkit, mtk (asked for: "can we make our moberg toolkit be shipped with work?"). Names in moberg-plugins only.
+ */
+export const DEFAULT_EXTRA_PLUGINS: readonly string[] = ['mtk'];
+/** The same rule as settings-schema.ts SETTING_PATTERNS.pluginName (a test keeps them equal). */
+export const PLUGIN_NAME_PATTERN = '^[a-z0-9][a-z0-9-]*$';
+
+/** work's plugin and the configured others, as `name@moberg-plugins`. Pure. */
+export function pluginSpecs(config: { claudePlugins?: unknown } | null | undefined): string[] {
+  const raw = config?.claudePlugins;
+  const names = Array.isArray(raw) ? raw.filter((n): n is string => typeof n === 'string') : [...DEFAULT_EXTRA_PLUGINS];
+  const ok = new RegExp(PLUGIN_NAME_PATTERN);
+  return [
+    ...new Set([
+      PLUGIN_SPEC,
+      ...names
+        .map((n) => n.trim())
+        .filter((n) => ok.test(n) && n !== 'work-tree')
+        .map((n) => `${n}@${MARKETPLACE_NAME}`),
+    ]),
+  ];
+}
 
 /** Runs `claude <args>` (argv only, §1.1), with `env` applied over this process's environment (an account's `CLAUDE_CONFIG_DIR`); injectable for tests. */
 export type ClaudeRun = (args: string[], env?: EnvDelta) => { ok: boolean; stdout: string; stderr?: string };
@@ -38,18 +62,24 @@ const lastLine = (r: { stdout: string; stderr?: string }) =>
     .filter(Boolean)
     .pop() ?? '';
 
-/** Whether `claude plugin list --json` (an array of `{ id: "name@marketplace", … }`) lists work's plugin. */
-export function isInstalled(listJson: string): boolean {
+/** Whether `claude plugin list --json` (an array of `{ id: "name@marketplace", … }`) lists `spec` (default: work's plugin). */
+export function isInstalled(listJson: string, spec: string = PLUGIN_SPEC): boolean {
   try {
     const list = JSON.parse(listJson) as unknown;
-    return Array.isArray(list) && list.some((p) => !!p && typeof p === 'object' && (p as { id?: unknown }).id === PLUGIN_SPEC);
+    return Array.isArray(list) && list.some((p) => !!p && typeof p === 'object' && (p as { id?: unknown }).id === spec);
   } catch {
     return false;
   }
 }
 
-/** Installs the plugin for ONE account: `run` carries that account's environment. */
-function installFor(run: (args: string[]) => ReturnType<ClaudeRun>): { ok: boolean; message: string } {
+/**
+ * Installs the plugins (`specs`: work's first) for ONE account: `run` carries that account's environment. One already
+ * installed is updated to the marketplace's newest (the marketplace's list refreshed first), so mtk stays current.
+ */
+function installFor(
+  run: (args: string[]) => ReturnType<ClaudeRun>,
+  specs: readonly string[] = [PLUGIN_SPEC],
+): { ok: boolean; message: string } {
   if (!run(['--version']).ok) return { ok: false, message: 'Claude Code (the `claude` CLI) is not installed' };
   const list = run(['plugin', 'marketplace', 'list']);
   if (!(list.ok && list.stdout.includes(MARKETPLACE_NAME))) {
@@ -59,32 +89,52 @@ function installFor(run: (args: string[]) => ReturnType<ClaudeRun>): { ok: boole
         ok: false,
         message: `could not register the Claude Code plugin marketplace (run \`claude plugin marketplace add ${MARKETPLACE_REPO}\`)`,
       };
+  } else if (specs.length > 1) run(['plugin', 'marketplace', 'update', MARKETPLACE_NAME]);
+  const said: string[] = [];
+  const failed: string[] = [];
+  let listed: string | null = null;
+  for (const spec of specs) {
+    const install = run(['plugin', 'install', spec, '--scope', 'user']);
+    if (install.ok) {
+      // `install` of one installed before succeeds and changes nothing: `update` brings it to the marketplace's newest.
+      if (spec !== PLUGIN_SPEC) run(['plugin', 'update', spec]);
+      said.push(`installed the Claude Code plugin ${spec}`);
+      continue;
+    }
+    // Installed before is fine (`claude plugin list --json` has it): then brought up to date; anything else (offline, a
+    // timeout, auth) is a failure, with how to do it by hand.
+    listed ??= run(['plugin', 'list', '--json']).stdout;
+    if (isInstalled(listed, spec)) {
+      if (spec !== PLUGIN_SPEC) run(['plugin', 'update', spec]);
+      said.push(`the Claude Code plugin ${spec} is installed`);
+      continue;
+    }
+    const why = lastLine(install);
+    failed.push(
+      `could not install the Claude Code plugin ${spec}${why ? ` (${why})` : ''}: run \`claude plugin install ${spec} --scope user\``,
+    );
   }
-  const install = run(['plugin', 'install', PLUGIN_SPEC, '--scope', 'user']);
-  if (install.ok) return { ok: true, message: `installed the Claude Code plugin ${PLUGIN_SPEC}` };
-  // Installed before is fine (`claude plugin list --json` has it); anything else (offline, a timeout, auth) is a failure, with how to do it by hand.
-  if (isInstalled(run(['plugin', 'list', '--json']).stdout))
-    return { ok: true, message: `the Claude Code plugin ${PLUGIN_SPEC} is installed` };
-  const why = lastLine(install);
-  return {
-    ok: false,
-    message: `could not install the Claude Code plugin${why ? ` (${why})` : ''}: run \`claude plugin install ${PLUGIN_SPEC} --scope user\``,
-  };
+  return failed.length ? { ok: false, message: [...failed, ...said].join('; ') } : { ok: true, message: said.join('; ') };
 }
 
 /**
  * The plugin lives in each account's config folder (`~/.claude/plugins`, or the account's own): installed once per account,
  * with that account's `CLAUDE_CONFIG_DIR`. With no account configured it is the single plain run it always was.
  */
-export function claudeSkillsWith(run: ClaudeRun, accounts: () => ClaudeAccount[] = setUpAccounts): AgentSkills {
+export function claudeSkillsWith(
+  run: ClaudeRun,
+  accounts: () => ClaudeAccount[] = setUpAccounts,
+  specs: () => string[] = () => pluginSpecs(loadConfig()),
+): AgentSkills {
   return {
     async install() {
       const list = accounts();
-      if (list.length <= 1) return installFor((args) => run(args));
+      const all = specs();
+      if (list.length <= 1) return installFor((args) => run(args), all);
       const results = list.map((a) => {
         // The default account takes any inherited folder out, so it never lands in another account's.
         const env: EnvDelta = a.name === 'default' ? { CLAUDE_CONFIG_DIR: null } : { CLAUDE_CONFIG_DIR: a.dir };
-        return { name: a.name, ...installFor((args) => run(args, env)) };
+        return { name: a.name, ...installFor((args) => run(args, env), all) };
       });
       return { ok: results.every((r) => r.ok), message: results.map((r) => `${r.name}: ${r.message}`).join('; ') };
     },
@@ -95,5 +145,5 @@ export const claudeSkills: AgentSkills = claudeSkillsWith(runClaude);
 
 /** Work's plugin into ONE account's folder: a new account (`work account add`), which the install at setup didn't reach. */
 export function installClaudeSkillsFor(dir: string, run: ClaudeRun = runClaude): { ok: boolean; message: string } {
-  return installFor((args) => run(args, { CLAUDE_CONFIG_DIR: dir }));
+  return installFor((args) => run(args, { CLAUDE_CONFIG_DIR: dir }), pluginSpecs(loadConfig()));
 }

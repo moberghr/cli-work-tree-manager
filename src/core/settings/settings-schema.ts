@@ -65,6 +65,8 @@ export const SETTING_PATTERNS = {
   project: '^[A-Z][A-Z0-9]{1,9}$',
   customField: '^customfield_\\d+$',
   agentId: '^[\\w.-]+$',
+  /** A plugin of the moberg-plugins marketplace (agents/claude/skills.ts PLUGIN_NAME_PATTERN). */
+  pluginName: '^[a-z0-9][a-z0-9-]*$',
   envName: '^[A-Za-z_][A-Za-z0-9_]*$',
   /** A font name or several, comma-separated (the terminal's font; it refuses what would end a CSS value). */
   fontFamily: '^[^;{}<>\\\\]+$',
@@ -232,6 +234,20 @@ export const SETTINGS: readonly SettingField[] = [
     false,
     'at the next agent start (a running one: restart it)',
   ),
+  {
+    path: 'claudePlugins',
+    section: 'Agents & terminals',
+    label: 'Claude plugins installed with work',
+    help: "From Moberg's plugin marketplace (moberg-plugins), one name a line: installed into every Claude account beside work's own and kept up to date. mtk is the Moberg toolkit. Empty: only work's.",
+    kind: {
+      type: 'list',
+      placeholder: 'mtk',
+      pattern: SETTING_PATTERNS.pluginName,
+      patternError: 'a plugin name: lower case, digits and dashes (mtk)',
+    },
+    default: ['mtk'],
+    when: 'when work web next starts',
+  },
   bool(
     'claudeCode.autoUpdate',
     'Agents & terminals',
