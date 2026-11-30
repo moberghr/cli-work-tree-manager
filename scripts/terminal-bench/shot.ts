@@ -86,6 +86,9 @@ try {
           firstMessage: Math.round(b.firstMessage!),
           firstScreen: Math.round(b.firstScreen!),
           firstDraw: Math.round(b.firstDraw!),
+          sockets: (b.sockets as unknown as { path: string; made: number; open: number; first: number }[])
+            .map((x) => `${x.path} made@${Math.round(x.made)} open@${Math.round(x.open)} first@${Math.round(x.first)}`)
+            .join(' | '),
           res,
         };
       });

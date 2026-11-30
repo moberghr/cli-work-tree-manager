@@ -14,6 +14,8 @@
     firstScreen: 0,
     firstDraw: 0,
     recording: false,
+    // Every socket the page opens: its path, when it was made, when it opened, when its first message came.
+    sockets: [],
   };
   window.__bench = b;
   let sent = 0;
@@ -41,6 +43,17 @@
   class Wrapped extends Real {
     constructor(url, protocols) {
       super(url, protocols);
+      const rec = {
+        path: String(url)
+          .replace(/^wss?:\/\/[^/]+/, '')
+          .replace(/[?].*$/, ''),
+        made: performance.now(),
+        open: 0,
+        first: 0,
+      };
+      b.sockets.push(rec);
+      this.addEventListener('open', () => (rec.open = performance.now()));
+      this.addEventListener('message', () => (rec.first ||= performance.now()));
       this.addEventListener('message', (e) => {
         const now = performance.now();
         if (!b.firstMessage) b.firstMessage = now;

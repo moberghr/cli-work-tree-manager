@@ -117,6 +117,8 @@ async function main(): Promise<void> {
     cfg.aiCommand = `node ${path.join(HERE, 'bench-ai.cjs')}`;
     fs.writeFileSync(config, JSON.stringify(cfg, null, 2));
     work.env.BENCH_FLOOD_LINES = String(FLOOD_LINES);
+    // --host-prof <dir>: a CPU profile of every node process it starts (the PTY host's is the big one), written as each exits.
+    if (arg('host-prof', '')) work.env.NODE_OPTIONS = `--cpu-prof --cpu-prof-dir=${arg('host-prof', '')}`;
     await work.startWeb();
     const a = work.sessionId('app', 'bench/a');
     const b = work.sessionId('app', 'bench/b');
@@ -204,7 +206,14 @@ async function main(): Promise<void> {
       }
 
       if (ONLY.has('flood')) {
-        await reset(page, true);
+        // --profile: where the main thread's time goes during the flood (self time by function, top 25, and idle).
+        const prof = flag('profile') && !WEBKIT ? await context.newCDPSession(page) : null;
+        if (prof) {
+          await prof.send('Profiler.enable');
+          await prof.send('Profiler.setSamplingInterval', { interval: 200 });
+          await prof.send('Profiler.start');
+        }
+        await reset(page, !flag('no-frames'));
         const started = await page.evaluate(() => performance.now());
         await page.keyboard.press('Control+a');
         // Type through it: the echo is what a flood costs you.
@@ -213,13 +222,31 @@ async function main(): Promise<void> {
           await typeKeys(page, 20, 100);
         })();
         const doneAt = await waitDone(page, 180_000);
+        // Drawn: the first draw after the last frame arrived. (Not "the draws went quiet": the keys typed through the
+        // flood are echoed, and drawn, for two seconds, which once read as a flood that took 2.1 s to draw.)
+        await page.waitForFunction((t) => (window as unknown as { __bench: Bench }).__bench.lastDraw > t, doneAt);
+        const drawnAt = (await bench(page)).lastDraw;
         await typing;
-        // Drawn: the draws went quiet after the last frame arrived.
-        await page.waitForFunction(() => {
-          const x = (window as unknown as { __bench: Bench }).__bench;
-          return performance.now() - x.lastDraw > 250;
-        });
         const s = await bench(page);
+        if (prof) {
+          const { profile } = (await prof.send('Profiler.stop')) as {
+            profile: {
+              nodes: { id: number; callFrame: { functionName: string; url: string; lineNumber: number } }[];
+              samples: number[];
+              timeDeltas: number[];
+            };
+          };
+          const name = new Map(
+            profile.nodes.map((n) => [
+              n.id,
+              `${n.callFrame.functionName || '(anonymous)'} ${n.callFrame.url.split('/').pop() ?? ''}:${n.callFrame.lineNumber}`,
+            ]),
+          );
+          const self = new Map<string, number>();
+          profile.samples.forEach((id, i) => self.set(name.get(id)!, (self.get(name.get(id)!) ?? 0) + (profile.timeDeltas[i] ?? 0) / 1000));
+          const top = [...self.entries()].sort((x, y) => y[1] - x[1]).slice(0, 25);
+          console.log('profile (ms self):\n' + top.map(([k, v]) => `${Math.round(v).toString().padStart(6)}  ${k}`).join('\n'));
+        }
         const heap = await page.evaluate(
           () => (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? 0,
         );
@@ -227,7 +254,7 @@ async function main(): Promise<void> {
           lines: FLOOD_LINES,
           mb: round(s.bytes / 1e6),
           arrivedMs: round(doneAt - started, 0),
-          drawnMs: round(s.lastDraw - started, 0),
+          drawnMs: round(drawnAt - started, 0),
           echo: s.echo.length ? echoStats(s) : null,
           frames: frames(s.frames),
           long: stat(s.long.length ? s.long : [0]),
@@ -250,7 +277,14 @@ async function main(): Promise<void> {
         await page.reload();
         await page.waitForFunction(() => (window as unknown as { __bench: Bench }).__bench.firstDraw > 0 || performance.now() > 8000);
         const re = await bench(page);
-        add('reload', { firstScreen: round(re.firstScreen), firstDraw: round(re.firstDraw), wall: Date.now() - r0 });
+        const sock = (re as unknown as { sockets?: { made: number; open: number; first: number }[] }).sockets?.at(-1);
+        add('reload', {
+          firstScreen: round(re.firstScreen),
+          firstDraw: round(re.firstDraw),
+          // The terminal's socket: made, open, its first frame — the gap from open to first is the host taking the screen.
+          socket: sock ? [round(sock.made), round(sock.open), round(sock.first)] : null,
+          wall: Date.now() - r0,
+        });
       }
       await context.close();
       // A fresh agent for the next run.
