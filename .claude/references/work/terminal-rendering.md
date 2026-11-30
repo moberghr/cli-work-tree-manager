@@ -361,6 +361,8 @@ Left open:
 - **A repaint with no 2026 and a pause in it** longer than `REPAINT_QUIET_MS` is put right where the reprint had come to then; the view stays there, scrolled up, while the rest arrives.
 - **Not seen on Windows**: ConPTY's read sizes, and so the arrival spans there.
 
+On Windows the frame a client is sent is ConPTY's, not the agent's: ConPTY draws the screen again itself and closes frames of its own (seen in CI: an agent's frame arrived as its top half alone, the rest in a later one). So "a client cut inside a frame is sent it whole" is tested on macOS and Linux only (`pty-resume-real.test.ts`); that nothing is lost or sent twice, and that the screens end the same, is tested on Windows too.
+
 ## Fonts and the renderer
 
 The Terminal tab draws with `@xterm/addon-webgl` 0.19 where it can, and with xterm's DOM renderer where it can't. Three pure modules decide, and `PtyView` wires them:

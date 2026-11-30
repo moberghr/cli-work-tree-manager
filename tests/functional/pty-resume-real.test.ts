@@ -212,9 +212,14 @@ describe('reattaching where it left off, on a real PTY through the host', () => 
     expect(b.live).toBe(a.live.slice(b.start - a.start));
     // The frame it was cut in: in what it missed, whole — the host waited for its end — as the other client was sent it,
     // in one piece.
-    expect(missed).toContain(FRAME_START);
-    expect(missed).toContain(BOTTOM);
-    expect(a.frames.some((f) => f.includes(FRAME_START) && f.includes(BOTTOM))).toBe(true);
+    // Not on Windows: ConPTY draws the screen again itself, in frames of its own (seen in CI: the top half alone, in a
+    // frame it had closed before the agent printed the rest), so the agent's frame doesn't arrive as it wrote it. That
+    // nothing is lost or sent twice, and that the screens end the same, holds there too.
+    if (process.platform !== 'win32') {
+      expect(missed).toContain(FRAME_START);
+      expect(missed).toContain(BOTTOM);
+      expect(a.frames.some((f) => f.includes(FRAME_START) && f.includes(BOTTOM))).toBe(true);
+    }
 
     const [screenA, screenB] = await Promise.all([a.serialized(), b.serialized()]);
     expect(screenB).toBe(screenA);
