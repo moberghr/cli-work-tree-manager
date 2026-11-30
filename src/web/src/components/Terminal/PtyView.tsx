@@ -9,6 +9,7 @@ import { startFailure, startRetryDelay } from '../../state/terminal-start.js';
 import { ask } from '../../state/ask.js';
 import { WEBGL_RELEASE_MS, WebglRenderer } from '../../state/webgl-renderer.js';
 import { createAtlasHeal } from '../../state/atlas-heal.js';
+import { glyphCacheReset } from '../../state/webgl-recovery.js';
 import { pageWebglRefusal } from '../../state/webgl-gate.js';
 import { onFontsSettled } from '../../state/font-settle.js';
 import { selectionText, terminalCopy } from '../../state/terminal-copy.js';
@@ -359,12 +360,17 @@ export function PtyView({ sessionId, target, branch, active = true }: Props) {
       pageWebglRefusal(),
     );
     // The glyph atlas drawn again where it goes stale (atlas-heal.ts): back from hidden or asleep, after a reconnect.
-    const heal = createAtlasHeal({
-      clear: () => {
-        term.clearTextureAtlas();
-        term.refresh(0, term.rows - 1);
-      },
+    // The atlas is shared by the page's terminals: a clear asked by one is done for all of them in one go, or it would
+    // empty the atlas under the others (webgl-recovery.ts, GlyphCacheReset).
+    const leaveGlyphCache = glyphCacheReset.add(() => {
+      term.clearTextureAtlas();
+      term.refresh(0, term.rows - 1);
     });
+    const heal = createAtlasHeal({ clear: () => glyphCacheReset.gpuReset() });
+    // A GPU reset while the page stays visible (Chromium blanks the atlas's canvases, then restores the context).
+    // Captured here: the event, fired on xterm's canvas, doesn't bubble.
+    const onGpuRestored = () => glyphCacheReset.gpuReset();
+    term.element?.addEventListener('webglcontextrestored', onGpuRestored, true);
     const onVisibility = () => (document.visibilityState === 'hidden' ? heal.pageHidden() : heal.pageVisible());
     document.addEventListener('visibilitychange', onVisibility);
     // When this terminal was last hidden in the deck (null: shown).
@@ -885,6 +891,8 @@ export function PtyView({ sessionId, target, branch, active = true }: Props) {
       // Before the terminal goes: its context lost, not left to the garbage collector (webgl-renderer.ts).
       webgl.dispose();
       heal.dispose();
+      leaveGlyphCache();
+      term.element?.removeEventListener('webglcontextrestored', onGpuRestored, true);
       document.removeEventListener('visibilitychange', onVisibility);
       term.dispose();
     };

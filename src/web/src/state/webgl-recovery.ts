@@ -23,3 +23,49 @@ export class WebglRecovery {
     return WEBGL_RETRY_MS[this.losses.length - 1] ?? null;
   }
 }
+
+/**
+ * A clear of the glyph atlas, done for every terminal of the page in one go. Terminals with the same font and
+ * colors share ONE atlas (xterm's texture atlas), and `clearTextureAtlas()` on one of them empties it for all while
+ * only that one redraws: the others keep pointing at where their glyphs were, and draw whatever is there now. So
+ * whoever asks for a clear (atlas-heal.ts, a GPU reset) asks here, and every terminal clears and redraws together:
+ * nothing may draw between the first clear and the last, or a later clear would empty the atlas under a terminal
+ * that had already redrawn. Asks of one moment (each terminal hears of a reset by itself) are one clear.
+ *
+ * The GPU reset: Chromium blanks the 2D canvases the atlas is kept in and restores the WebGL context, and xterm
+ * rebuilds the atlas only for a terminal that is its sole user. With two on it, each goes back to the same atlas,
+ * which still lists every glyph as drawn while its image is empty: every character drawn before the reset came out
+ * blank until a reload (measured: Chrome's GPU process killed under two terminals; with this, both redraw).
+ */
+export class GlyphCacheReset {
+  private clears = new Set<() => void>();
+  private pending = false;
+
+  constructor(private later: (run: () => void) => void = (run) => setTimeout(run, 0)) {}
+
+  /** A terminal and how to clear its glyph cache and redraw it; returns how to leave. */
+  add(clear: () => void): () => void {
+    this.clears.add(clear);
+    return () => this.clears.delete(clear);
+  }
+
+  /** The atlas is stale (atlas-heal.ts), or a terminal's GPU context came back: every terminal clears and redraws. */
+  gpuReset(): void {
+    if (this.pending) return;
+    this.pending = true;
+    // Later: xterm's own handling of the same event (its renderer rebuilt) comes first.
+    this.later(() => {
+      this.pending = false;
+      for (const clear of [...this.clears]) {
+        try {
+          clear();
+        } catch {
+          /* a terminal being disposed */
+        }
+      }
+    });
+  }
+}
+
+/** The one for this page: the cache is shared by every terminal on it. */
+export const glyphCacheReset = new GlyphCacheReset();
