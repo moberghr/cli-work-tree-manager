@@ -3,6 +3,19 @@
 Notable changes per release. Releases up to 1.16.0 are described in the
 [GitHub Releases](https://github.com/moberghr/cli-work-tree-manager/releases).
 
+## 2.23.3 — 2026-11-30
+
+- **Coordinating without asking per session.** Tick **Coordinate** under
+  More options when you start a session, and its Claude may start and drive
+  sessions of its own straight away. Or turn on Settings → Agents &
+  terminals → "A repo's own checkout may coordinate" once for all of them.
+  `work coordinate --off` in one still takes it back there.
+
+- **A child's report goes to its coordinator, not your Inbox.** A session a
+  coordinator started that reported back (`work report`) no longer shows as
+  needing you, or notifies you, when its turn ends. Its permission prompts
+  still come to you.
+
 ## 2.23.2 — 2026-11-30
 
 - **Sessions a coordinator started sit under it in the rail.** The sessions

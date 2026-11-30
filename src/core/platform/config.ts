@@ -45,6 +45,8 @@ export interface WorkConfig {
     /** The Jira field holding story points (`customfield_…`, each site its own): read for tasks, they weigh the day's split. */
     storyPointsField?: string;
   };
+  /** A repo's own checkout may coordinate sessions of its own without `work coordinate --on` (session-children.ts `mayCoordinate`). */
+  coordinateOwnCheckout?: boolean;
   /** Stacked sessions (stack-sync.ts): bring a parent's new commits into the sessions stacked on it (default true). */
   stacks?: { autoUpdate?: boolean };
   /** Usage meters: `statusLine: false` leaves Claude's status line alone (work otherwise wraps it to read the rate limits). */

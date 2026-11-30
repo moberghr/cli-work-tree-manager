@@ -12,7 +12,7 @@ vi.mock('../../../src/core/status/status-hooks.js', () => ({ runStatusHooks: (..
 import { mountStatusRoutes } from '../../../src/server/routes/status-routes.js';
 import { saveHistory, type WorktreeSession } from '../../../src/core/sessions/history.js';
 import { sessionIdFor } from '../../../src/core/sessions/web-state.js';
-import { readStatus, recordStatusEvent } from '../../../src/core/status/session-status.js';
+import { markReported, readStatus, recordStatusEvent } from '../../../src/core/status/session-status.js';
 import { createPresence, devPresence, PRESENCE_TTL_MS, type Presence } from '../../../src/server/presence.js';
 import { createSeenStores } from '../../../src/core/pr/pr-watch-store.js';
 import { stageSeenKey } from '../../../src/core/sessions/session-wire.js';
@@ -85,6 +85,26 @@ describe('status routes', () => {
     expect(order).toEqual(['sessions-changed']); // replied: bookkeeping not yet
     await new Promise((r) => setImmediate(r));
     expect(order).toEqual(['sessions-changed', 'bookkeeping']);
+  });
+
+  it("asked for: a child's turn that ended after it reported to its coordinator is not notified; your own hooks still run", async () => {
+    const id = sessionIdFor(session);
+    await recordStatusEvent(id, { kind: 'prompt', prompt: 'your part' });
+    await markReported(id);
+    await recordStatusEvent(id, { kind: 'stop', lastMessage: 'Reported.' });
+    await post('/api/status-changed', { cwd: wt });
+    expect(notifyDesktop).not.toHaveBeenCalled();
+    expect(events).not.toContain('notify');
+    expect(runStatusHooks).toHaveBeenCalledWith('idle', wt, 'api · feat/x', expect.anything());
+  });
+
+  it('review: a turn you interrupted (it ends seen, nothing reported) is still notified as before', async () => {
+    const id = sessionIdFor(session);
+    await recordStatusEvent(id, { kind: 'prompt', prompt: 'go' });
+    await recordStatusEvent(id, { kind: 'notification', type: 'idle_prompt', message: 'waiting' });
+    expect(readStatus(id)).toMatchObject({ state: 'idle', seen: true });
+    await post('/api/status-changed', { cwd: wt });
+    expect(events).toContain('notify');
   });
 
   it('a session snoozed for a while is not notified about; one snoozed until it changes is (this is the change)', async () => {

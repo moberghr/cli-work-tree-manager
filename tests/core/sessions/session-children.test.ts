@@ -5,6 +5,8 @@ import {
   coordinatorMessage,
   childrenOf,
   coordinatorSince,
+  grantedBySetting,
+  mayCoordinate,
   driveCheck,
   MAX_CHILDREN,
   parentOf,
@@ -35,6 +37,22 @@ describe('the parent links and the grant (state.db)', () => {
     expect(coordinatorSince('boss')).toBe('2026-11-23T08:00:00.000Z');
     setCoordinator('boss', false);
     expect(coordinatorSince('boss')).toBeNull();
+  });
+
+  it("asked for: the setting lets a repo's own checkout coordinate; a worktree needs the grant; --off there wins", () => {
+    const config = { repos: { api: '/src/api' }, coordinateOwnCheckout: true };
+    const own = { paths: ['/src/api'] };
+    const tree = { paths: ['/wt/api-feat'] };
+    expect(grantedBySetting(own, config)).toBe(true);
+    expect(grantedBySetting(own, { ...config, coordinateOwnCheckout: false })).toBe(false);
+    expect(mayCoordinate('own', own, config)).toBe(true);
+    expect(mayCoordinate('tree', tree, config)).toBe(false);
+    setCoordinator('tree', true);
+    expect(mayCoordinate('tree', tree, config)).toBe(true);
+    setCoordinator('own', false);
+    expect(mayCoordinate('own', own, config)).toBe(false);
+    setCoordinator('own', true);
+    expect(mayCoordinate('own', own, config)).toBe(true);
   });
 
   it("removing a coordinator unlinks its children: a later session on the same repo and branch (same id) doesn't inherit them", () => {

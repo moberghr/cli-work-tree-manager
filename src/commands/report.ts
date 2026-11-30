@@ -6,6 +6,7 @@ import { sessionIdFor } from '../core/sessions/session-id.js';
 import { findSessionForCwd } from '../core/comments/pending-delivery.js';
 import { parentOf, reportMessage } from '../core/sessions/session-children.js';
 import { sendHowText } from '../core/sessions/session-control.js';
+import { markReported } from '../core/status/session-status.js';
 import type { SendWire } from '../core/api-types.js';
 
 /**
@@ -38,6 +39,8 @@ export const reportCommand: CommandModule = {
     const label = me.title?.trim() || `${me.target} · ${me.branch}`;
     const r = await callWorkWeb<SendWire>('POST', `/api/sessions/${link.parentId}/send`, { text: reportMessage(label, text) });
     if (!r.ok) return fail(r.error);
+    // Its turn's end is now the coordinator's to look at, not the user's (the Inbox, a notification).
+    await markReported(sessionIdFor(me)).catch(() => {});
     console.log(`Reported to ${parent.target} · ${parent.branch}: ${sendHowText(r.body.how)}`);
   },
 };

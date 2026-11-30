@@ -1,4 +1,5 @@
 import { json, tx, withDb } from '../platform/db.js';
+import { isOwnCheckout } from '../worktree/own-checkout.js';
 
 /**
  * A coordinating session and the sessions it starts (`work child …`, `work report`, `work coordinate`).
@@ -72,26 +73,61 @@ export function childrenOf(parentId: string): Array<{ id: string } & ParentLink>
     .sort((a, b) => a.at.localeCompare(b.at));
 }
 
-/** Since when `id` may drive its children without asking (null: not granted). */
-export function coordinatorSince(id: string): string | null {
+type GrantRow = { since: string } | { off: string };
+
+function grantRow(id: string): GrantRow | null {
   const row = withDb(
     (d) => d.prepare('SELECT data FROM session_coordinators WHERE session_id = ?').get(id) as { data: string } | undefined,
   );
-  const v = row ? (json.parse(row.data) as { since?: unknown } | null) : null;
-  return typeof v?.since === 'string' ? v.since : null;
+  const v = row ? (json.parse(row.data) as Record<string, unknown> | null) : null;
+  if (typeof v?.since === 'string') return { since: v.since };
+  if (typeof v?.off === 'string') return { off: v.off };
+  return null;
 }
 
-/** Grant (`on`) or take back the coordinator's say-so. */
+/** Since when `id` was granted it itself (`work coordinate --on`, or Coordinate when you started it); null: not. */
+export function coordinatorSince(id: string): string | null {
+  const g = grantRow(id);
+  return g && 'since' in g ? g.since : null;
+}
+
+/**
+ * Grant (`on`) or take back the coordinator's say-so. Taken back is remembered (`off`), so it beats the setting that
+ * lets a repo's own checkout coordinate (`coordinateOwnCheckout`): you said no to this one.
+ */
 export function setCoordinator(id: string, on: boolean, now = new Date()): void {
   tx((d) => {
-    if (!on) {
-      d.prepare('DELETE FROM session_coordinators WHERE session_id = ?').run(id);
-      return;
-    }
+    const row = d.prepare('SELECT data FROM session_coordinators WHERE session_id = ?').get(id) as { data: string } | undefined;
     // Granted again: since the first time.
-    if (d.prepare('SELECT 1 FROM session_coordinators WHERE session_id = ?').get(id)) return;
-    d.prepare('INSERT INTO session_coordinators (session_id, data) VALUES (?, ?)').run(id, JSON.stringify({ since: now.toISOString() }));
+    if (on && row && typeof (json.parse(row.data) as { since?: unknown } | null)?.since === 'string') return;
+    d.prepare('INSERT OR REPLACE INTO session_coordinators (session_id, data) VALUES (?, ?)').run(
+      id,
+      JSON.stringify(on ? { since: now.toISOString() } : { off: now.toISOString() }),
+    );
   });
+}
+
+/**
+ * May `session` coordinate (start, message and finish sessions of its own without asking)? Its own grant, or —
+ * with the setting `coordinateOwnCheckout` (your say-so once, for all of them) — being a repo's own checkout, where a
+ * coordinator usually lives; a `work coordinate --off` on it wins over the setting. Pure but for the grant's row.
+ */
+export function mayCoordinate(
+  id: string,
+  session: { paths: string[] } | null | undefined,
+  config: { repos: Record<string, string>; coordinateOwnCheckout?: boolean } | null | undefined,
+): boolean {
+  const g = grantRow(id);
+  if (g) return 'since' in g;
+  return grantedBySetting(session, config);
+}
+
+/** The setting covers it: on, and the session is a repo's own checkout. Pure. */
+export function grantedBySetting(
+  session: { paths: string[] } | null | undefined,
+  config: { repos: Record<string, string>; coordinateOwnCheckout?: boolean } | null | undefined,
+): boolean {
+  return !!session && config?.coordinateOwnCheckout === true && isOwnCheckout(session, config.repos);
 }
 
 /**
@@ -132,7 +168,8 @@ export function releaseChild(parentId: string, childId: string): boolean {
 
 // -- The checks (pure) ---------------------------------------------------------------------------------------------
 
-export const GRANT_HINT = 'run `work coordinate --on` in it first (it asks you once)';
+export const GRANT_HINT =
+  'run `work coordinate --on` in it first (it asks you once; for a repo\'s own checkout, the setting "A repo\'s own checkout may coordinate" does it for all of them)';
 
 export type Check = { ok: true } | { ok: false; error: string };
 

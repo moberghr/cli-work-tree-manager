@@ -41,6 +41,10 @@ export interface SessionStatus {
   /** When work itself last stopped its Claude (idle sleep, `work stop`, `markAgentStopped`): signs of a
    *  Claude from before then are that one's, and it's gone — not one open in another terminal. */
   stoppedAt?: string;
+  /** A session a coordinator started said what it did (`work report`) in this turn: its end is the coordinator's to
+   *  look at, not yours — the turn ends seen, with no notification (status-routes checks this, not `seen`: a turn you
+   *  interrupted ends seen too, and is notified). Kept until the next prompt starts a turn. */
+  reportedAt?: string;
 }
 
 export type { StatusEvent } from './status-event.js';
@@ -82,6 +86,8 @@ export function applyStatusEvent(prev: SessionStatus | null, event: StatusEvent,
     summary: summary ?? prev?.summary,
     seen,
     updatedAt: ts,
+    // Lasts the turn (a permission prompt, its answer) and its end: a new prompt starts a turn without it.
+    ...(prev?.reportedAt && event.kind !== 'prompt' ? { reportedAt: prev.reportedAt } : {}),
   });
   switch (event.kind) {
     case 'prompt':
@@ -91,8 +97,13 @@ export function applyStatusEvent(prev: SessionStatus | null, event: StatusEvent,
       // A turn ended now: `since` is now even when no prompt hook marked it
       // working (a `!` command, a background task's result) — "finished 2m ago".
       const ask = event.lastMessage?.match(DECISION_RE);
-      if (ask) return { ...enter('needs_input', oneLine(ask[1]) ?? 'Claude needs a decision', false), since: ts, turnEndedAt: ts };
-      return { ...enter('idle', oneLine(event.lastMessage), false), since: ts, turnEndedAt: ts };
+      if (ask) {
+        // A decision is the user's to make whoever it reported to.
+        const { reportedAt: _reported, ...asking } = enter('needs_input', oneLine(ask[1]) ?? 'Claude needs a decision', false);
+        return { ...asking, since: ts, turnEndedAt: ts };
+      }
+      // It reported to its coordinator this turn: the coordinator has its end; you're not asked to look.
+      return { ...enter('idle', oneLine(event.lastMessage), !!prev?.reportedAt), since: ts, turnEndedAt: ts };
     }
     case 'notification': {
       // Claude Code says what kind (`notification_type`): a permission prompt
@@ -368,6 +379,11 @@ export async function markAgentEnded(sessionId: string, now: Date = new Date()):
 /** Whether a SessionEnd's `reason` means the agent is gone. `clear` and `resume` end a conversation, not the agent. Pure. */
 export function agentEnded(reason: unknown): boolean {
   return reason !== 'clear' && reason !== 'resume';
+}
+
+/** A child session reported to its coordinator (`work report`): the turn it is in ends seen (`reportedAt`). */
+export async function markReported(sessionId: string, now: Date = new Date()): Promise<void> {
+  await updateStatus(sessionId, (prev) => (prev ? { ...prev, reportedAt: now.toISOString() } : prev));
 }
 
 /** The user looked at it (opened it in the dashboard). */

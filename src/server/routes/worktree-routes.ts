@@ -16,7 +16,15 @@ import { detectParentBranch } from '../../core/diff/diff-scope.js';
 import { toBaseSpec } from '../../core/git/base-spec.js';
 import { createInProcess, type CreateWorktree } from '../../core/worktree/setup-child.js';
 import { startSessionWithPrompt, type StartOutcome } from '../../core/sessions/session-start.js';
-import { childBrief, childrenOf, coordinatorSince, newBranchCheck, setParent, spawnCheck } from '../../core/sessions/session-children.js';
+import {
+  childBrief,
+  childrenOf,
+  mayCoordinate,
+  newBranchCheck,
+  setCoordinator,
+  setParent,
+  spawnCheck,
+} from '../../core/sessions/session-children.js';
 import { resolvePrToStart, type PrStartResult } from '../../core/pr/pr-start.js';
 import type { PrStartWire } from '../../core/api-types.js';
 import { codeFilePath } from '../../core/worktree/code-browse.js';
@@ -79,6 +87,11 @@ export function mountWorktreeRoutes(app: Hono, opts: WorktreeMutOptions): void {
     account: z.string().max(64).optional(),
     /** Started by this session (`work child spawn`): a new branch, its first prompt the task (session-children.ts). */
     parentId: z.string().optional(),
+    /**
+     * It may coordinate sessions of its own (`work child`) without asking: the New session dialog's tick, which is your
+     * grant (`work coordinate --on`). Never with `parentId`: a session doesn't grant the one it starts.
+     */
+    coordinate: z.boolean().optional(),
   });
   const startSession = opts.startSession ?? startSessionWithPrompt;
   const create = opts.create ?? createInProcess;
@@ -104,6 +117,8 @@ export function mountWorktreeRoutes(app: Hono, opts: WorktreeMutOptions): void {
     if (!wanted && base?.trim())
       return c.json({ error: 'a base needs a branch to fork (leave both empty to open the repo as it is)' }, 400);
     const parentId = c.req.valid('json').parentId;
+    const coordinate = c.req.valid('json').coordinate === true;
+    if (coordinate && parentId) return c.json({ error: 'a session started by another one is not granted coordinating' }, 400);
     // A coordinator's spawns one at a time: its count of children holds until the new one is linked (MAX_CHILDREN).
     if (parentId) return oneAtATime(parentId, () => createOne());
     return createOne();
@@ -124,7 +139,7 @@ export function mountWorktreeRoutes(app: Hono, opts: WorktreeMutOptions): void {
         );
         if (!fresh.ok) return c.json({ error: fresh.error }, 409);
         const may = spawnCheck(parentId, {
-          coordinator: (id) => coordinatorSince(id) !== null,
+          coordinator: (id) => mayCoordinate(id, parent, config),
           liveChildren: (id) =>
             childrenOf(id).filter((k) => {
               const s = findSession(k.id);
@@ -149,6 +164,8 @@ export function mountWorktreeRoutes(app: Hono, opts: WorktreeMutOptions): void {
         // immediately (it's just sha1(target:branch)).
         const id = sessionIdFor({ target, branch });
         if (parentId && parent) setParent(id, parentId);
+        // Before its agent starts, so its first turn may already start sessions.
+        if (coordinate) setCoordinator(id, true);
         // The worktree exists either way; a failed start is reported, not
         // fatal (the Terminal tab can still start it by hand).
         let started: StartOutcome | undefined;

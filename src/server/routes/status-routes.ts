@@ -86,7 +86,9 @@ export function mountStatusRoutes(app: Hono, opts: StatusRoutesOptions): { notif
         // Snoozed for a while: no notification until then ("until it
         // changes" has just ended — this is the change).
         const snooze = readSnooze(id);
-        const route = snooze?.until && snoozeActive(snooze, { attention: status }) ? 'none' : presence.route(id);
+        // A child's turn that ended after it reported to its coordinator (`reportedAt`): the coordinator's, not yours.
+        const reported = kind === 'idle' && !!status.reportedAt;
+        const route = reported || (snooze?.until && snoozeActive(snooze, { attention: status })) ? 'none' : presence.route(id);
         if (route !== 'none') {
           const event: NotifyEvent = {
             sessionId: id,

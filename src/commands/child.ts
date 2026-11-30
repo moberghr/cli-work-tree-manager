@@ -4,7 +4,8 @@ import { callWorkWeb } from '../core/platform/web-discovery.js';
 import { findSession, findSessionById, loadHistory, type WorktreeSession } from '../core/sessions/history.js';
 import { sessionIdFor } from '../core/sessions/session-id.js';
 import { findSessionForCwd } from '../core/comments/pending-delivery.js';
-import { childrenOf, coordinatorMessage, coordinatorSince, driveCheck, GRANT_HINT, parentOf } from '../core/sessions/session-children.js';
+import { loadConfig } from '../core/platform/config.js';
+import { childrenOf, coordinatorMessage, driveCheck, GRANT_HINT, mayCoordinate, parentOf } from '../core/sessions/session-children.js';
 import { sendHowText } from '../core/sessions/session-control.js';
 import { readStatus } from '../core/status/session-status.js';
 import type { SendWire } from '../core/api-types.js';
@@ -50,6 +51,7 @@ export const childCommand: CommandModule = {
     const me = findSessionForCwd(process.cwd(), sessions);
     if (!me) return fail("This folder is not inside a work session: run `work child` from the coordinating session's folder.");
     const myId = sessionIdFor(me);
+    const coordinates = () => mayCoordinate(myId, me, loadConfig());
     const json = argv.json === true;
 
     if (action === 'list') {
@@ -67,7 +69,7 @@ export const childCommand: CommandModule = {
         };
       });
       if (json) return void process.stdout.write(JSON.stringify(rows, null, 2) + '\n');
-      if (!coordinatorSince(myId)) console.error(chalk.gray(`Not coordinating: ${GRANT_HINT}.`));
+      if (!coordinates()) console.error(chalk.gray(`Not coordinating: ${GRANT_HINT}.`));
       if (!rows.length) return void console.log(chalk.gray('No sessions started from this one.'));
       for (const r of rows)
         console.log(
@@ -108,7 +110,7 @@ export const childCommand: CommandModule = {
     const child = findSession(sessions, target, branch);
     if (!child) return fail(`No session ${target} ${branch}.`);
     const childId = sessionIdFor(child);
-    const may = driveCheck(myId, childId, { parentOf, coordinator: (id) => coordinatorSince(id) !== null });
+    const may = driveCheck(myId, childId, { parentOf, coordinator: (id) => id === myId && coordinates() });
     if (!may.ok) return fail(`${label(child)}: ${may.error}`);
 
     if (action === 'send') {

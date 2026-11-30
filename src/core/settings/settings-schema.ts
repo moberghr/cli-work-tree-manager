@@ -232,6 +232,13 @@ export const SETTINGS: readonly SettingField[] = [
     false,
     'at the next agent start (a running one: restart it)',
   ),
+  bool(
+    'coordinateOwnCheckout',
+    'Agents & terminals',
+    "A repo's own checkout may coordinate",
+    'Its Claude may start, message and finish sessions of its own (work child) without first asking you for work coordinate --on. Their permission prompts still come to you, and work coordinate --off in one takes it back there.',
+    false,
+  ),
   // ---- Theme
   {
     path: 'theme',

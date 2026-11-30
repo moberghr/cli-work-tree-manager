@@ -58,8 +58,13 @@ export function branchNote(check: BranchCheck, suggested: boolean): { text: stri
 }
 
 /** "More options" with what's set in it, so a value folded away is never a surprise. Pure. */
-export function moreLabel(name: string, base: string, account = ''): string {
-  const set = [name.trim() ? `name “${name.trim()}”` : '', base.trim() ? `base ${base.trim()}` : '', accountLabel(account)].filter(Boolean);
+export function moreLabel(name: string, base: string, account = '', coordinate = false): string {
+  const set = [
+    name.trim() ? `name “${name.trim()}”` : '',
+    base.trim() ? `base ${base.trim()}` : '',
+    accountLabel(account),
+    coordinate ? 'coordinates' : '',
+  ].filter(Boolean);
   return set.length ? `More options: ${set.join(' · ')}` : 'More options: name, base branch';
 }
 
@@ -115,6 +120,8 @@ export function NewWorktreeModal({
   const [base, setBase] = useState(initial?.base ?? '');
   const [prompt, setPrompt] = useState(initial?.prompt ?? '');
   const [name, setName] = useState('');
+  // It may start and drive sessions of its own: ticking it is the grant (`work coordinate --on`).
+  const [coordinate, setCoordinate] = useState(false);
   const [more, setMore] = useState(!!initial?.base);
   // Claude accounts: a pick shows only when there is more than one (the default is preselected); with one, a link to add another.
   const [accounts, setAccounts] = useState<AccountsWire | null>(null);
@@ -279,6 +286,7 @@ export function NewWorktreeModal({
         name: name.trim() || undefined,
         // Only a pick other than the configured default is sent: without one the server uses the default.
         account: otherAccount || undefined,
+        ...(coordinate ? { coordinate: true } : {}),
       });
       if (res.startError) {
         setCreatedNoStart({ id: res.sessionId, reason: res.startError });
@@ -406,7 +414,7 @@ export function NewWorktreeModal({
             </p>
           )}
           <Button variant="link" className="wd-modal-more" aria-expanded={more} onClick={() => setMore((m) => !m)}>
-            {more ? '▾' : '▸'} {more ? 'More options: name, base branch' : moreLabel(name, base, otherAccount)}
+            {more ? '▾' : '▸'} {more ? 'More options: name, base branch' : moreLabel(name, base, otherAccount, coordinate)}
           </Button>
           {more && (
             <>
@@ -449,6 +457,13 @@ export function NewWorktreeModal({
                   </span>
                 </p>
               )}
+              <label className="wd-modal-row">
+                <span>Coordinate</span>
+                <span>
+                  <input type="checkbox" checked={coordinate} onChange={(e) => setCoordinate(e.target.checked)} disabled={submitting} /> its
+                  Claude may start, message and finish sessions of its own without asking (their permission prompts still come to you)
+                </span>
+              </label>
               <label className="wd-modal-row">
                 <span>Base branch (optional)</span>
                 <Input

@@ -1,7 +1,16 @@
 import chalk from 'chalk';
 import type { CommandModule } from 'yargs';
+import { loadConfig } from '../core/platform/config.js';
 import { sessionIdFor } from '../core/sessions/session-id.js';
-import { adoptChild, coordinatorSince, MAX_CHILDREN, releaseChild, setCoordinator } from '../core/sessions/session-children.js';
+import {
+  adoptChild,
+  coordinatorSince,
+  grantedBySetting,
+  MAX_CHILDREN,
+  mayCoordinate,
+  releaseChild,
+  setCoordinator,
+} from '../core/sessions/session-children.js';
 import { findSession, loadHistory } from '../core/sessions/history.js';
 import { sessionFromArgs, sessionPositionals } from './shared/session-arg.js';
 
@@ -87,8 +96,14 @@ export const coordinateCommand: CommandModule = {
       return;
     }
     const since = coordinatorSince(id);
-    console.log(
-      since ? `${name} coordinates sessions of its own (since ${since}).` : chalk.gray(`${name} does not coordinate other sessions.`),
-    );
+    const config = loadConfig();
+    if (since) console.log(`${name} coordinates sessions of its own (since ${since}).`);
+    else if (mayCoordinate(id, s, config))
+      console.log(
+        `${name} coordinates sessions of its own: it is a repo's own checkout, and the setting lets those (coordinateOwnCheckout).`,
+      );
+    else if (grantedBySetting(s, config))
+      console.log(chalk.gray(`${name} does not coordinate other sessions: you took it back here (--off).`));
+    else console.log(chalk.gray(`${name} does not coordinate other sessions.`));
   },
 };
