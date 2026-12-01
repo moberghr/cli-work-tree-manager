@@ -62,6 +62,13 @@ interface Props {
   active?: boolean;
 }
 
+/** Cmd+ these keys, as macOS terminals send them: delete the line you are typing (^U), go to its start (^A) or end (^E). */
+const LINE_KEYS: ReadonlyMap<string, string> = new Map([
+  ['Backspace', '\x15'],
+  ['ArrowLeft', '\x01'],
+  ['ArrowRight', '\x05'],
+]);
+
 /** Open a link from the terminal: web addresses only, in a new tab (the
  *  desktop app hands those to the default browser). */
 export function openLink(uri: string): void {
@@ -412,6 +419,9 @@ export function PtyView({ sessionId, target, branch, active = true }: Props) {
     //    Code's /terminal-setup binds) instead of submitting.
     //  - Ctrl+C with a selection → copy, like Windows Terminal; without a
     //    selection it stays an interrupt.
+    //  - Cmd+Backspace / Cmd+← / Cmd+→ → delete the line you are typing (^U),
+    //    go to its start (^A) / end (^E), as macOS terminals do (iTerm2's
+    //    natural text editing, Ghostty): LINE_KEYS.
     // Every copy is put back together first (terminal-copy.ts): Claude Code's
     // wrapping, indent and padding taken out.
     // A table, bold or italic in it goes as HTML too, so Teams or Outlook paste it formatted (rich-copy.ts).
@@ -421,6 +431,12 @@ export function PtyView({ sessionId, target, branch, active = true }: Props) {
       if (e.key === 'Enter' && e.shiftKey && !e.ctrlKey && !e.altKey) {
         e.preventDefault();
         sendInput('\x1b\r');
+        return false;
+      }
+      const line = e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey ? LINE_KEYS.get(e.key) : undefined;
+      if (line) {
+        e.preventDefault();
+        sendInput(line);
         return false;
       }
       if (e.key === 'c' && e.ctrlKey && !e.shiftKey && term.hasSelection()) {
