@@ -835,7 +835,10 @@ export async function startDemoServer(opts: DemoServerOptions): Promise<DiffServ
   );
 
   app.post('/api/sessions/:id/answer', async (c) => {
-    const body = (await c.req.json().catch(() => null)) as Partial<AnswerRequest> | null;
+    const raw = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
+    // The demo's sessions ask no questions: only its permission prompts are answered.
+    if (raw && 'answers' in raw) return c.json({ error: 'No question to answer — it has moved on.' }, 409);
+    const body = raw as Partial<Extract<AnswerRequest, { answer: unknown }>> | null;
     if (!body || (body.answer !== 'allow' && body.answer !== 'deny')) return c.json({ error: 'answer must be allow or deny' }, 400);
     const error = scenario.answer(c.req.param('id'), body.answer, body.request);
     return error ? c.json({ error }, 409) : c.json({ ok: true });

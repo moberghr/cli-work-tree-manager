@@ -42,6 +42,20 @@ export function claudeSessionSettings(o: { statusLine: boolean; invocation?: Wor
   hooks.SessionEnd = [{ hooks: [{ type: 'command', command: workCommand(['hook', 'session-end'], o.invocation), timeout: 10 }] }];
   // …and a turn an API error ended (StopFailure, fired instead of Stop): it isn't working any more (hook.ts turnFailed).
   hooks.StopFailure = [{ hooks: [{ type: 'command', command: workCommand(['hook', 'stop-failure'], o.invocation), timeout: 10 }] }];
+  // …and its question menu as it opens and once it's answered (AskUserQuestion), which no notification says: shown as
+  // waiting on you, answerable with `work answer` — or, for a coordinator's session, kept closed (hook.ts questionOpens).
+  hooks.PreToolUse = [
+    {
+      matcher: 'AskUserQuestion',
+      hooks: [{ type: 'command', command: workCommand(['hook', 'question-open'], o.invocation), timeout: 10 }],
+    },
+  ];
+  hooks.PostToolUse = [
+    {
+      matcher: 'AskUserQuestion',
+      hooks: [{ type: 'command', command: workCommand(['hook', 'question-done'], o.invocation), timeout: 10 }],
+    },
+  ];
   return {
     hooks,
     // A coordinator's own sessions (session-children.ts): `work child` acts only on the sessions the one running it

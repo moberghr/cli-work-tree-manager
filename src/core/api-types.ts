@@ -33,12 +33,32 @@ export interface PermissionRequest {
   detail: string;
 }
 
-/** POST /api/sessions/:id/answer — answer the permission prompt shown. */
-export interface AnswerRequest {
-  answer: 'allow' | 'deny';
-  /** The request the user was shown; refused if the prompt moved on. */
-  request: PermissionRequest;
+/** One question of an agent's question menu (Claude Code's AskUserQuestion), as the session shows it. */
+export interface SessionQuestion {
+  question: string;
+  /** Its short tab label. */
+  header?: string;
+  /** More than one option may be picked (work can't answer those: they're answered in the terminal). */
+  multiSelect: boolean;
+  options: Array<{ label: string; description?: string }>;
 }
+
+/** One question's answer: an option (1-based) or your own words (the menu's "Type something"). */
+export type QuestionAnswer = { option: number } | { text: string };
+
+/** POST /api/sessions/:id/answer — answer the permission prompt shown. */
+export type AnswerRequest =
+  | {
+      answer: 'allow' | 'deny';
+      /** The request the user was shown; refused if the prompt moved on. */
+      request: PermissionRequest;
+    }
+  | {
+      /** Its question menu: one answer per question, in order. */
+      answers: QuestionAnswer[];
+      /** The questions the user was shown; refused if the menu moved on. */
+      questions: SessionQuestion[];
+    };
 
 /** A session's agent on the wire: who, and which of its adapter's capabilities exist (agents/types.ts). */
 export interface SessionAgentWire {

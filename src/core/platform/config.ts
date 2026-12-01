@@ -51,6 +51,11 @@ export interface WorkConfig {
   claudeCode?: { autoUpdate?: boolean };
   /** A repo's own checkout may coordinate sessions of its own without `work coordinate --on` (session-children.ts `mayCoordinate`). */
   coordinateOwnCheckout?: boolean;
+  /**
+   * A coordinator answers its sessions' question menus and permission prompts (`work child answer`): they never come to
+   * you, and its sessions are kept from opening question menus (they report the question instead). Default off.
+   */
+  childPromptsToCoordinator?: boolean;
   /** Stacked sessions (stack-sync.ts): bring a parent's new commits into the sessions stacked on it (default true). */
   stacks?: { autoUpdate?: boolean };
   /** Usage meters: `statusLine: false` leaves Claude's status line alone (work otherwise wraps it to read the rate limits). */

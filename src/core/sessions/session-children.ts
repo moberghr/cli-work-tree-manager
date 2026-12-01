@@ -283,6 +283,38 @@ export function turnFailedText(error: unknown, details?: unknown): string {
  * What work tells a coordinator when a session it started stopped on an API error (asked for: a coordinator waited
  * an hour on a child shown as working, whose turn had ended on a network error). work's own words, not the child's. Pure.
  */
+/**
+ * What a coordinator's session is told instead of opening a question menu (`childPromptsToCoordinator`): the user never
+ * answers its sessions, its coordinator does — by message. Pure.
+ */
+export const CHILD_ASKS_BY_REPORT =
+  'Not asked here: you were started by a coordinating session, which answers for the user. Send the question to it instead — ' +
+  '`work report -m "<the question, each option with what it means, and which you recommend>"` — then end your turn: ' +
+  'its answer comes as a message.';
+
+/**
+ * What work tells a coordinator when a session it started waits on a prompt it answers for the user
+ * (`childPromptsToCoordinator`): what it asks, and how to answer. work's own words around the child's request. Pure.
+ */
+export function childPromptMessage(
+  childLabel: string,
+  target: string,
+  branch: string,
+  prompt: { request: { tool: string; detail: string } } | { questions: string },
+): string {
+  if ('request' in prompt)
+    return (
+      `work: the session "${childLabel}" you started waits on a permission prompt — ${prompt.request.tool}: ${prompt.request.detail}\n` +
+      `You answer it for the user: \`work child answer ${target} ${branch} --allow\` or \`--deny\` (it then waits for a message). ` +
+      `Ask the user first when it's theirs to decide.`
+    );
+  return (
+    `work: the session "${childLabel}" you started asks:\n${prompt.questions}\n` +
+    `You answer it for the user: \`work child answer ${target} ${branch} --choose <option number or your words>\` (one --choose per question, in order). ` +
+    `Ask the user first when it's theirs to decide.`
+  );
+}
+
 export function childStoppedMessage(childLabel: string, target: string, branch: string, failed: string): string {
   return (
     `work: the session "${childLabel}" you started stopped before finishing its turn. ${failed}\n` +

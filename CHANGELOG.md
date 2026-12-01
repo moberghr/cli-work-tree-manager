@@ -5,6 +5,19 @@ Notable changes per release. Releases up to 1.16.0 are described in the
 
 ## 2.23.5 — 2026-12-01
 
+- **A session's question menu now waits on you.** When an agent asks you to
+  pick from options, the session shows "needs input" with the question, in
+  the Inbox and `work sessions`, instead of reading as idle. `work answer`
+  shows it, and `--choose 2` (an option's number, or your own words) answers
+  it, once per question.
+
+- **A coordinator can answer for its sessions.** Settings → Agents &
+  terminals → "A coordinator answers for its sessions" (off by default). The
+  sessions it started then never ask you: their questions go to it as
+  reports, and it answers their permission prompts with
+  `work child answer … --allow | --deny`, asking you in its own conversation
+  when it wants to.
+
 - **Choose which PRs the Reviews tab shows, apart from which it reviews.**
   Your own PRs, drafts, and (in a project that reviews only PRs asking for
   you) the others can each be hidden, listed for you to prepare with a click,
@@ -17,6 +30,8 @@ Notable changes per release. Releases up to 1.16.0 are described in the
   one cleared that set for itself when it reconnected, and the terminals
   that had already redrawn kept pointing at characters that were now gone.
   Now they are all cleared and redrawn together.
+
+- **Security updates** to cross-spawn, hono and @hono/node-server.
 
 ## 2.23.4 — 2026-12-01
 

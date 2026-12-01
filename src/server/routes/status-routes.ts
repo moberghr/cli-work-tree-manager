@@ -14,7 +14,8 @@ import { readPtyScreen, writeToPty } from '../../core/pty/pty-pool.js';
 import { notifyDesktop } from '../../core/status/notifier.js';
 import { runStatusHooks } from '../../core/status/status-hooks.js';
 import { createPresence, type Presence } from '../presence.js';
-import type { AnswerRequest, NotifyEvent, PresenceReport } from '../../core/api-types.js';
+import type { AnswerRequest, NotifyEvent, PresenceReport, SessionQuestion } from '../../core/api-types.js';
+import { checkAnswers } from '../../core/sessions/session-control.js';
 
 export interface StatusRoutesOptions {
   broadcast: (event: string, data: unknown) => void;
@@ -29,9 +30,22 @@ export interface StatusRoutesOptions {
     screen: (sessionId: string) => Promise<string | null>;
     write: (sessionId: string, data: string) => Promise<boolean>;
   };
+  /** The pause between a menu answer's keys (tests: none). */
+  pause?: (ms: number) => Promise<unknown>;
 }
 
 /** Why an answer was not typed, in words for the inbox. */
+const MENU_REFUSALS = {
+  'no-menu': 'The question is no longer on screen — it was answered already.',
+  'other-menu': 'The menu on screen is another question now, or was partly answered in its terminal. Look again before answering.',
+  'multi-select': 'A question there takes several options: answer it in its terminal.',
+} as const;
+
+const sameQuestions = (a: unknown, b: SessionQuestion[]) => JSON.stringify(a) === JSON.stringify(b);
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** Between the keys of a menu's answer: it redraws after each (measured: an answer typed at once lost keys). */
+export const MENU_KEY_GAP_MS = 300;
+
 const DIALOG_REFUSALS = {
   'no-dialog': 'The permission prompt is no longer on screen — it was answered already.',
   'other-request': 'The prompt on screen is about something else now. Look again before answering.',
@@ -88,7 +102,10 @@ export function mountStatusRoutes(app: Hono, opts: StatusRoutesOptions): { notif
         const snooze = readSnooze(id);
         // A child's turn that ended after it reported to its coordinator (`reportedAt`): the coordinator's, not yours.
         const reported = kind === 'idle' && !!status.reportedAt;
-        const route = reported || (snooze?.until && snoozeActive(snooze, { attention: status })) ? 'none' : presence.route(id);
+        // A prompt its coordinator answers for you (`childPromptsToCoordinator`): the coordinator was told, not you.
+        const coordinators = kind === 'needs_input' && status.forCoordinator === true;
+        const route =
+          reported || coordinators || (snooze?.until && snoozeActive(snooze, { attention: status })) ? 'none' : presence.route(id);
         if (route !== 'none') {
           const event: NotifyEvent = {
             sessionId: id,
@@ -156,9 +173,36 @@ export function mountStatusRoutes(app: Hono, opts: StatusRoutesOptions): { notif
   app.post('/api/sessions/:id/answer', async (c) => {
     const id = c.req.param('id');
     if (!findSession(id)) return c.json({ error: 'unknown session' }, 404);
-    const body = (await c.req.json().catch(() => null)) as Partial<AnswerRequest> | null;
+    const raw = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
+    // A question menu: answered by its keys, step by step, once the screen shows that very menu.
+    if (raw && 'answers' in raw) {
+      const status = readStatus(id);
+      const questions = status?.state === 'needs_input' ? status.questions : undefined;
+      if (!questions) return c.json({ error: 'No question to answer — it has moved on.' }, 409);
+      if (!sameQuestions(raw.questions, questions))
+        return c.json({ error: 'The question changed since you saw it. Look again before answering.' }, 409);
+      const checked = checkAnswers(questions, raw.answers);
+      if (!checked.ok) return c.json({ error: checked.error }, 400);
+      const agent = agentOf(findSession(id));
+      const menu = agent.input.questionMenu;
+      if (!menu) return c.json({ error: `work can't answer ${agent.name}'s questions from here: answer it in its terminal.` }, 409);
+      const screen = await pty.screen(id);
+      if (screen === null)
+        return c.json({ error: `This ${agent.name} is not running in the PTY host, so it can only be answered in its own terminal.` }, 409);
+      const check = menu.check(screen, questions);
+      if (!check.ok) return c.json({ error: MENU_REFUSALS[check.reason] }, 409);
+      const keys = menu.keys(questions, checked.answers);
+      for (const [i, k] of keys.entries()) {
+        if (i) await (opts.pause ?? pause)(MENU_KEY_GAP_MS);
+        if (!(await pty.write(id, k))) return c.json({ error: 'Could not reach the session terminal.' }, 409);
+      }
+      await recordStatusEvent(id, { kind: 'answered', answer: 'question' });
+      opts.broadcast('sessions-changed', { ts: Date.now() });
+      return c.json({ ok: true });
+    }
+    const body = raw as Partial<Extract<AnswerRequest, { answer: unknown }>> | null;
     if (!body || (body.answer !== 'allow' && body.answer !== 'deny')) {
-      return c.json({ error: 'answer must be allow or deny' }, 400);
+      return c.json({ error: 'answer must be allow or deny, or answers to its questions' }, 400);
     }
     const status = readStatus(id);
     const req = status?.state === 'needs_input' ? status.request : undefined;

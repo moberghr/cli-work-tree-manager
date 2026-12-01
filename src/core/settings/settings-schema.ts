@@ -269,6 +269,13 @@ export const SETTINGS: readonly SettingField[] = [
     'Its Claude may start, message and finish sessions of its own (work child) without first asking you for work coordinate --on. Their permission prompts still come to you, and work coordinate --off in one takes it back there.',
     false,
   ),
+  bool(
+    'childPromptsToCoordinator',
+    'Agents & terminals',
+    'A coordinator answers for its sessions',
+    'The sessions a coordinator started never ask you: their questions go to it as reports, and it answers their permission prompts itself (work child answer), asking you in its own conversation when it wants to. Off: their prompts come to you.',
+    false,
+  ),
   // ---- Theme
   {
     path: 'theme',

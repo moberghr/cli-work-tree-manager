@@ -387,3 +387,70 @@ describe("the dev server's presence (work web --dev): the real work web, which a
     });
   });
 });
+
+describe('POST /api/sessions/:id/answer — a question menu', () => {
+  const colour = { question: 'Pick a colour', multiSelect: false, options: [{ label: 'Red' }, { label: 'Green' }, { label: 'Blue' }] };
+  const MENU = [
+    'Pick a colour',
+    '❯ 1. Red',
+    '  2. Green',
+    '  3. Blue',
+    '  4. Type something.',
+    'Enter to select · ↑/↓ to navigate · Esc to cancel',
+  ].join('\n');
+  let screen: string | null;
+  let typed: string[];
+  let app2: Hono;
+  let id: string;
+
+  beforeEach(async () => {
+    id = sessionIdFor(session);
+    screen = MENU;
+    typed = [];
+    app2 = new Hono();
+    mountStatusRoutes(app2, {
+      broadcast: (e) => events.push(e),
+      presence,
+      pty: { screen: async () => screen, write: async (_id, d) => (typed.push(d), true) },
+      pause: async () => undefined,
+    });
+    await recordStatusEvent(id, { kind: 'prompt', prompt: 'ask me' });
+    await recordStatusEvent(id, { kind: 'notification', type: 'question', questions: [colour] });
+  });
+  const answer = (body: unknown) =>
+    app2.request(`/api/sessions/${id}/answer`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+
+  it('an option: its number typed, the session working again; your words after "Type something"', async () => {
+    expect((await answer({ answers: [{ option: 2 }], questions: [colour] })).status).toBe(200);
+    expect(typed).toEqual(['2']);
+    expect(readStatus(id)).toMatchObject({ state: 'working', seen: true });
+    await recordStatusEvent(id, { kind: 'notification', type: 'question', questions: [colour] });
+    typed = [];
+    expect((await answer({ answers: [{ text: 'Purple' }], questions: [colour] })).status).toBe(200);
+    expect(typed).toEqual(['4', 'Purple', '\r']);
+  });
+
+  it('types nothing unless the screen shows that very menu, nor for a question that changed or an answer that does not fit', async () => {
+    const refused = async (body: unknown, status: number, why: RegExp) => {
+      const res = await answer(body);
+      expect(res.status).toBe(status);
+      expect(((await res.json()) as { error: string }).error).toMatch(why);
+    };
+    const ok = { answers: [{ option: 1 }], questions: [colour] };
+    screen = '❯ ';
+    await refused(ok, 409, /no longer on screen/);
+    screen = MENU.replace('Pick a colour', 'Pick a shape');
+    await refused(ok, 409, /another question/);
+    screen = null;
+    await refused(ok, 409, /not running in the PTY host/);
+    screen = MENU;
+    await refused({ answers: [{ option: 1 }], questions: [{ ...colour, question: 'Other' }] }, 409, /changed since you saw it/);
+    await refused({ answers: [{ option: 9 }], questions: [colour] }, 400, /options 1 to 3/);
+    expect(typed).toEqual([]);
+    expect(readStatus(id)?.state).toBe('needs_input');
+  });
+});
