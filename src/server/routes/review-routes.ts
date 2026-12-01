@@ -9,7 +9,7 @@ import { settlePrReview, shownReview, submitPrReview, type SubmitFlowDeps } from
 import { fixItMyself, type FixMyselfDeps } from '../../core/review/review-fix.js';
 import type { ReviewFixResultWire } from '../../core/api-types.js';
 import { splitIgnored, summaryOf } from '../../core/review/review-build.js';
-import { isReviewMode } from '../../core/review/review-config.js';
+import { isReviewMode, isShownAs, isShownKind, type ShownAs } from '../../core/review/review-config.js';
 
 /**
  * Prepared PR reviews (#64): the list, a review, its diff, preparing one now,
@@ -35,6 +35,10 @@ export interface ReviewRouteDeps extends SubmitFlowDeps {
   diff: (repoPath: string, from: string, number: number) => Promise<ParsedFile[] | null>;
   settings: () => ReviewSettingsWire;
   setMode: (project: string, mode: 'all' | 'asked' | 'off') => Promise<void>;
+  /** Your own PRs, drafts, those not asking you: hidden, listed or reviewed (config `reviews.own` …). */
+  setShown: (kind: keyof ReviewSettingsWire['shown'], as: ShownAs) => Promise<void>;
+  /** Look at the open PRs again now (a setting changed); absent: at the next sweep. */
+  sweep?: () => void;
   broadcast: (event: string, data: unknown) => void;
   /** Fix it myself's session side (the PR's lookup, the live session on its branch, making one, telling it); absent: refused. */
   fixMyself?: Omit<FixMyselfDeps, 'read' | 'update'>;
@@ -55,15 +59,18 @@ export function mountReviewRoutes(app: Hono, deps: ReviewRouteDeps): void {
 
   app.get('/api/reviews/settings', (c) => c.json(deps.settings()));
   app.put('/api/reviews/settings', async (c) => {
-    const body = (await c.req.json().catch(() => null)) as { project?: unknown; mode?: unknown } | null;
-    if (!body || typeof body.project !== 'string' || !isReviewMode(body.mode))
-      return c.json({ error: 'expected {project, mode: all|asked|off}' }, 400);
+    const body = (await c.req.json().catch(() => null)) as { project?: unknown; mode?: unknown; shown?: unknown; as?: unknown } | null;
+    const shown = body && isShownKind(body.shown) && isShownAs(body.as) ? { kind: body.shown, as: body.as } : null;
+    if (!shown && (!body || typeof body.project !== 'string' || !isReviewMode(body.mode)))
+      return c.json({ error: 'expected {project, mode: all|asked|off} or {shown: own|drafts|notAsked, as: hide|list|review}' }, 400);
     try {
-      await deps.setMode(body.project, body.mode);
+      if (shown) await deps.setShown(shown.kind, shown.as);
+      else await deps.setMode(body!.project as string, body!.mode as 'all' | 'asked' | 'off');
     } catch (err) {
       return c.json({ error: (err as Error).message }, 400);
     }
     deps.broadcast('reviews-changed', { settings: true });
+    deps.sweep?.();
     return c.json(deps.settings());
   });
 

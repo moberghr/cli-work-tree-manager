@@ -34,8 +34,14 @@ function realApp() {
     pid: 1,
     bootedAt: () => 0,
     alive: () => true,
-    settings: () => ({ projects: [], maxPerDay: null, maxLines: 3000 }),
+    settings: () => ({
+      projects: [],
+      maxPerDay: null,
+      maxLines: 3000,
+      shown: { own: 'hide' as const, drafts: 'hide' as const, notAsked: 'hide' as const },
+    }),
     setMode: async () => undefined,
+    setShown: async () => undefined,
     broadcast: () => undefined,
     // Fix it myself as the demo's: every session new, notes go nowhere.
     fixMyself: {

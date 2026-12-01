@@ -576,6 +576,12 @@ export function fetchReviewSettings(): Promise<ReviewSettingsWire> {
 export function saveReviewMode(project: string, mode: 'all' | 'asked' | 'off'): Promise<ReviewSettingsWire> {
   return postJson('/api/reviews/settings', { project, mode }, 'PUT');
 }
+export function saveReviewShown(
+  shown: keyof ReviewSettingsWire['shown'],
+  as: ReviewSettingsWire['shown'][keyof ReviewSettingsWire['shown']],
+): Promise<ReviewSettingsWire> {
+  return postJson('/api/reviews/settings', { shown, as }, 'PUT');
+}
 
 // ---- settings (core/settings) ----
 

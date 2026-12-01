@@ -806,6 +806,8 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
     ...reviewIo,
     runNow: (repo, n, also) => reviewQueue.runNow(repo, n, also),
     refreshDiscussion: (repo, n) => reviewQueue.refreshDiscussion(repo, n),
+    // Which PRs changed (Which PRs…): looked at again now, not in up to 10 minutes. The dev server prepares none.
+    ...(jobs ? { sweep: () => void reviewQueue.sweep() } : {}),
     broadcast,
     // Fix it myself: a session on the PR's branch, made as New worktree makes one, or the live one told by a note.
     fixMyself: realFixIo({ create: makeWorktree, note: noteThroughComments(app), activity }),

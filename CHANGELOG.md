@@ -3,6 +3,21 @@
 Notable changes per release. Releases up to 1.16.0 are described in the
 [GitHub Releases](https://github.com/moberghr/cli-work-tree-manager/releases).
 
+## 2.23.5 — 2026-12-01
+
+- **Choose which PRs the Reviews tab shows, apart from which it reviews.**
+  Your own PRs, drafts, and (in a project that reviews only PRs asking for
+  you) the others can each be hidden, listed for you to prepare with a click,
+  or reviewed automatically: Settings → Reviews, or Which PRs… on the tab.
+  All three stay hidden by default. On GitHub you can only comment on your
+  own PR, so Approve and Request changes are left out there.
+
+- **Fixed: a terminal full of broken characters after the terminal host
+  restarted.** Terminals on a page share one set of drawn characters. Each
+  one cleared that set for itself when it reconnected, and the terminals
+  that had already redrawn kept pointing at characters that were now gone.
+  Now they are all cleared and redrawn together.
+
 ## 2.23.4 — 2026-12-01
 
 - **The Moberg toolkit (mtk) comes with work.** work installs it into every

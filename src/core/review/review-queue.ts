@@ -9,6 +9,7 @@ import { buildReview, kindsOf, linesWorthReading, reviewPrompt, splitIgnored, ty
 import { alsoPoints } from './local-review.js';
 import { attentionItems } from './review-plan.js';
 import { carryForward, isStaleRunning, preparedOn } from './review-submit.js';
+import { narrower, type ReviewShown, type ShownAs } from './review-config.js';
 import { DISCUSSION_OPEN_MIN_MS, discussionDue } from './review-discussion.js';
 
 /**
@@ -85,6 +86,8 @@ export interface ReviewQueueDeps {
   /** What reviews of this project are told to pay attention to (review-focus.ts); absent: nothing. */
   attention?: (alias: string) => string[];
   store: ReviewStore;
+  /** Your own PRs, drafts, and those not asking you: hidden, listed or reviewed (config `reviews.own` …); absent: hidden. */
+  shown?: () => ReviewShown;
   /** `maxPerDay` null: no daily cap. */
   limits: () => { maxPerDay: number | null; maxLines: number };
   /** Something changed: tell the dashboard. */
@@ -167,24 +170,51 @@ export function withStatus(
   };
 }
 
-/** Which of a project's open PRs it reviews, and why the rest aren't. Pure. */
+/** A row that only lists the PR for your click (`held: 'listed'`): nothing prepared in it. */
+const onlyListed = (r: PrReviewWire | null): boolean => r?.status === 'waiting' && r.held === 'listed';
+
+const isMine = (pr: OpenPr, me: string | null) => !!me && pr.author.toLowerCase() === me;
+
+/**
+ * Which of a project's open PRs it reviews by itself (`take`), which it only lists for your click (`list`), and which
+ * it leaves out (`left`), each not taken with why. Your own PRs, drafts and — in a project reviewing only those asking
+ * you — the rest are each as config says (`ReviewShown`, hidden by default); a draft of yours as the narrower of the
+ * two. Pure.
+ */
 export function candidates(
   prs: OpenPr[],
   mode: ReviewMode,
   viewer: string | null,
-): { take: OpenPr[]; left: Array<{ pr: OpenPr; why: string }> } {
+  shown: ReviewShown = { own: 'hide', drafts: 'hide', notAsked: 'hide' },
+): { take: OpenPr[]; list: Array<{ pr: OpenPr; why: string }>; left: Array<{ pr: OpenPr; why: string }> } {
   const me = viewer?.toLowerCase() ?? null;
   const take: OpenPr[] = [];
+  const list: Array<{ pr: OpenPr; why: string }> = [];
   const left: Array<{ pr: OpenPr; why: string }> = [];
   for (const pr of prs) {
-    if (mode === 'off') left.push({ pr, why: 'reviews are off for this project' });
-    else if (pr.isDraft) left.push({ pr, why: 'a draft' });
-    else if (me && pr.author.toLowerCase() === me) left.push({ pr, why: 'your own' });
-    else if (mode === 'asked' && !(me && pr.requested.some((r) => r.toLowerCase() === me)))
-      left.push({ pr, why: "doesn't ask for your review (this project reviews only those)" });
-    else take.push(pr);
+    if (mode === 'off') {
+      left.push({ pr, why: 'reviews are off for this project' });
+      continue;
+    }
+    const mine = isMine(pr, me);
+    const asksMe = !!me && pr.requested.some((r) => r.toLowerCase() === me);
+    // Each thing that holds it back, with what config makes of it; nothing: reviewed as every PR is.
+    const holds: Array<{ as: ShownAs; why: string }> = [];
+    if (mine) holds.push({ as: shown.own, why: 'your own' });
+    else if (mode === 'asked' && !asksMe)
+      holds.push({ as: shown.notAsked, why: "doesn't ask for your review (this project reviews only those)" });
+    if (pr.isDraft) holds.push({ as: shown.drafts, why: 'a draft' });
+    if (!holds.length) {
+      take.push(pr);
+      continue;
+    }
+    const as = holds.map((h) => h.as).reduce(narrower);
+    const why = holds.map((h) => h.why).join(', ');
+    if (as === 'review') take.push(pr);
+    else if (as === 'list') list.push({ pr, why });
+    else left.push({ pr, why });
   }
-  return { take, left };
+  return { take, list, left };
 }
 
 /**
@@ -198,6 +228,8 @@ export function upToDate(was: PrReviewWire | null, pr: OpenPr, now: Date, active
   if (!same) return false;
   if (was.status === 'queued') return false;
   if (was.status === 'waiting' && was.held === 'cap') return false;
+  // Only listed before (config now reviews it by itself): prepared.
+  if (onlyListed(was)) return false;
   // Held for its size by the list alone, never fetched (no files counted: from before the limit counted only the
   // lines worth reading): fetched now, and held again only if those are over it.
   if (was.status === 'waiting' && was.held === 'size' && !was.size.files) return false;
@@ -205,7 +237,7 @@ export function upToDate(was: PrReviewWire | null, pr: OpenPr, now: Date, active
   return true;
 }
 
-const metaOf = (repo: string, host: GitHost, pr: OpenPr): ReviewMeta => ({
+const metaOf = (repo: string, host: GitHost, pr: OpenPr, viewer: string | null): ReviewMeta => ({
   repo,
   number: pr.number,
   title: pr.title,
@@ -216,6 +248,7 @@ const metaOf = (repo: string, host: GitHost, pr: OpenPr): ReviewMeta => ({
   headSha: pr.headSha,
   ...(host.id === 'github' ? {} : { host: host.id }),
   ...(pr.fork ? { fork: true as const } : {}),
+  ...(isMine(pr, viewer?.toLowerCase() ?? null) ? { mine: true as const } : {}),
 });
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -431,8 +464,21 @@ export function createReviewQueue(deps: ReviewQueueDeps): ReviewQueue {
           note(`${project.alias}: couldn't tell who you are on ${host.name}; its PRs wait for the next sweep`, 'warn');
           continue;
         }
-        const { take, left } = candidates(list.prs, project.mode, viewer);
+        const { take, list: listed, left } = candidates(list.prs, project.mode, viewer, deps.shown?.());
         if (left.length) note(`${project.alias}: left out ${left.map((l) => `#${l.pr.number} (${l.why})`).join(', ')}`);
+        // Hidden again (config changed): a row that only listed it goes; a review you had prepared stays until it closes.
+        for (const l of left) if (onlyListed(deps.store.read(project.alias, l.pr.number))) open.delete(key(project.alias, l.pr.number));
+        // Shown, not reviewed by itself: a row that waits for your click. One you prepared, or failed, stays as it is.
+        for (const l of listed) {
+          const k = key(project.alias, l.pr.number);
+          const was = deps.store.read(project.alias, l.pr.number);
+          if (active.has(k) || (was && !(was.status === 'queued' || was.status === 'waiting'))) continue;
+          if (was && onlyListed(was) && (was.listedHead ?? was.headSha) === l.pr.headSha) continue;
+          setStatus(metaOf(project.alias, host, l.pr, viewer), 'waiting', l.why, {
+            size: l.pr,
+            held: 'listed',
+          });
+        }
         for (const pr of take) {
           const was = deps.store.read(project.alias, pr.number);
           if (upToDate(was, pr, now(), active.has(key(project.alias, pr.number)))) {
@@ -440,7 +486,7 @@ export function createReviewQueue(deps: ReviewQueueDeps): ReviewQueue {
             if (was?.status === 'ready' && discussionDue(was.discussion, pr.updatedAt, now())) talk.push({ project, host, pr });
             continue;
           }
-          const meta = metaOf(project.alias, host, pr);
+          const meta = metaOf(project.alias, host, pr, viewer);
           // Over the limit as listed: prepared all the same, and held after the fetch only when the lines worth
           // reading are (generated files — a migration's designer — don't count; the list can't tell them apart).
           // A head held so stays held (`upToDate`): one fetch per push.
@@ -510,9 +556,11 @@ export function createReviewQueue(deps: ReviewQueueDeps): ReviewQueue {
       if (!list.ok) return { ok: false, error: list.error };
       const pr = list.prs.find((p) => p.number === number);
       if (!pr) return { ok: false, error: `#${number} isn't an open pull request of ${repo}` };
+      // Yours as the sweep that listed it found (no wait for who you are here: the click goes in line at once).
+      const meta = { ...metaOf(repo, host, pr, null), ...(deps.store.read(repo, number)?.mine ? { mine: true as const } : {}) };
       const run = deps.activity?.start('reviews', `Preparing the review of ${repo} #${number}`);
       const note = (text: string, level: 'info' | 'action' | 'warn' = 'info') => run?.note(text, { level });
-      const r = await oneAtATime(() => prepareOne(project, metaOf(repo, host, pr), pr, false, note, also));
+      const r = await oneAtATime(() => prepareOne(project, meta, pr, false, note, also));
       if (r.ok) run?.done(`prepared${r.how ? `; ${r.how}` : ''}`);
       else run?.fail(r.error);
       return r.ok ? { ok: true, review: r.review } : { ok: false, error: r.error };
