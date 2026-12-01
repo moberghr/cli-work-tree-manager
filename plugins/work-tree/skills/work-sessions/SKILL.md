@@ -22,7 +22,7 @@ description: Look up and act on the user's `work` worktree sessions — which se
 | What its agent and the user said lately | `work read <alias> <branch> --json` (`--last N`, default 20; `{ at, role: you\|agent\|tool, text, tool? }`) |
 | Its terminal right now | `work screen <alias> <branch>` (needs its agent in the PTY host) |
 | Wait until it finishes or asks something | `work wait <alias> <branch> [--timeout 15m] --json` (exit 2 on timeout) |
-| The permission prompt it waits on | `work answer <alias> <branch>` (prints `Tool: detail`; answers nothing) |
+| The prompt or question it waits on | `work answer <alias> <branch>` (prints it; answers nothing) |
 
 **Your session's review.** "The review" / "work's review" / the Review tab is not among your comments: run `work review session` (`--json` for the whole record) — work's AI reading of your changes (recommendation, stories with verdicts, flows, notes; dismissed notes left out). Weigh each note, say which you agree with, fix those. None prepared: say so (the user prepares one in the Review tab).
 
@@ -47,7 +47,7 @@ Each defaults to the session for this folder (or takes `<alias> <branch>`):
 **Between work sessions use these, never your agent's own messaging (such as a SendMessage tool):** an idle session never reads that inbox, and one work put to sleep isn't listed. These type into an idle session and start a sleeping one. Each takes `<alias> <branch>`:
 - `work send <alias> <branch> -m "…" [--wait] [--timeout 15m]` — a message to its agent now (typed in if idle, started if not running, else on its next turn); `--wait` prints the reply. Send only what the user asked.
 - `work start` / `work stop <alias> <branch>` — start its agent (resuming; an archived session is restored first) or stop it (conversation kept). `work send` refuses an archived one: `work start` it first.
-- `work answer <alias> <branch> --allow | --deny` — answer its permission prompt. Run it without a flag first and show the user the exact request; approve only what they approved. Never pre-allowed; don't work around that.
+- `work answer <alias> <branch> --allow | --deny | --choose <n|words>…` — answer its permission prompt or question menu (one `--choose` per question). Run it without a flag first and show the user exactly what it asks; answer only as they said. Never pre-allowed; don't work around that.
 
 ## Coordinating sessions of your own
 
@@ -59,9 +59,9 @@ When the user asks you to split work across sessions, coordinate from the sessio
 4. **Follow up** with `work child send <alias> <branch> -m "…"` (not `work send`).
 5. **Done** (committed, pushed or in a PR as the user wants): `work child finish <alias> <branch>` archives it (agent stopped, branch and uncommitted work kept).
 
-A child's permission prompts go to the user: never answer them. Tell the user what each child reported and what you decided.
+A child's prompts: if work tells you one waits on you (the user's setting "A coordinator answers for its sessions"), answer it — `work child answer <alias> <branch> --allow | --deny | --choose …` — asking the user in your conversation first when it's theirs to decide. Otherwise they are the user's: never answer them. Tell the user what each child reported and what you decided.
 
-**Started by another session** (your first message says so): do your part on your branch, then `work report -m "<what you did, what is left, what it must decide>"` and stop. Never answer it in the review UI instead. Follow-ups come as messages.
+**Started by another session** (your first message says so): do your part on your branch, then `work report -m "<what you did, what is left, what it must decide>"` and stop. Never answer it in the review UI instead; a question for it goes in `work report` too, never a question menu. Follow-ups come as messages.
 
 ## Don'ts
 

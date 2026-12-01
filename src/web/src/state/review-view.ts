@@ -427,6 +427,8 @@ export function notPreparedLine(r: Pick<PrReviewWire, 'status' | 'held' | 'why'>
     case 'failed':
       return `Preparing it failed${r.why ? ` (${r.why})` : ''}. Prepare it now tries again; you can still approve or comment below.`;
     case 'waiting':
+      if (r.held === 'listed')
+        return `Listed, not reviewed by itself${r.why ? ` (${r.why})` : ''}: Settings → Reviews says so. Prepare it now reads it; you can still comment below.`;
       return r.held === 'cap'
         ? 'Not prepared yet: the day’s automatic reviews are done. Prepare it now reads it anyway; you can still approve or comment below.'
         : 'Not prepared: it changes more lines to read than the size limit lets a sweep take by itself (Settings → Reviews). Prepare it now reads it anyway; you can still approve or comment below.';

@@ -13,10 +13,11 @@ import {
   refreshReviewDiscussion,
   ReviewSubmitError,
   saveReviewMode,
+  saveReviewShown,
   settleReviewInDoubt,
   submitReview,
 } from '../../../api/panes.js';
-import { isStaleRunning, nothingToSubmit, shownDoubt, submitBlocked } from '../../../../../core/review/review-submit.js';
+import { isStaleRunning, nothingToSubmit, shownDoubt, submitBlocked, verdictsBarred } from '../../../../../core/review/review-submit.js';
 import { reviewDraftsApi } from '../../../api/review-drafts-api.js';
 import { useSse } from '../../../api/events.js';
 import { timeAgo } from '../../../utils/time.js';
@@ -656,10 +657,21 @@ function SubmitBar({
   const host = hostName(review.host);
   const inFlight = busy || (!!review.submitting && !review.submitting.stale);
   // One button per verdict, each saying what it sends: Approve needs nothing else, the others a comment or a summary.
+  // Your own PR on GitHub: only Comment (its author can't approve or ask for changes).
+  const barred = verdictsBarred(review);
   const verdicts: Array<{ event: ReviewEvent; label: string; title: string; primary?: boolean }> = [
-    { event: 'comment', label: 'Comment', title: `Post the comments and the summary on ${host}, no verdict` },
-    { event: 'request-changes', label: 'Request changes', title: `Post them on ${host}, asking for changes` },
-    { event: 'approve', label: 'Approve', title: `Approve the PR on ${host}, with whatever comments and summary are here`, primary: true },
+    { event: 'comment', label: 'Comment', title: `Post the comments and the summary on ${host}, no verdict`, primary: barred },
+    ...(barred
+      ? []
+      : [
+          { event: 'request-changes' as const, label: 'Request changes', title: `Post them on ${host}, asking for changes` },
+          {
+            event: 'approve' as const,
+            label: 'Approve',
+            title: `Approve the PR on ${host}, with whatever comments and summary are here`,
+            primary: true,
+          },
+        ]),
   ];
   return (
     <div className="wd-review-submit" aria-label="Submit the review">
@@ -722,12 +734,15 @@ function ReviewSettings() {
     fetchReviewSettings().then(setS, (e: Error) => setError(e.message));
   }, []);
   const set = (project: string, mode: ReviewMode) => saveReviewMode(project, mode).then(setS, (e: Error) => setError(e.message));
+  const setShown = (kind: keyof ReviewSettingsWire['shown'], as: ReviewSettingsWire['shown']['own']) =>
+    saveReviewShown(kind, as).then(setS, (e: Error) => setError(e.message));
   return (
     <section className="wd-review-section wd-review-settings-panel" aria-label="Which PRs are reviewed">
       <h2 className="wd-review-settings-title">Which pull requests get a review prepared</h2>
       <p className="wd-start-note">
-        Every open PR of a project by default (never your own, never drafts); only those asking for your review; or none. A repo&apos;s own
-        setting wins over its group&apos;s. Each review is an AI run on your plan
+        Every open PR of a project by default; only those asking for your review; or none. Your own PRs, drafts, and the PRs not asking for
+        you are each as set below: hidden, listed for you to prepare with a click, or reviewed automatically. A repo&apos;s own setting wins
+        over its group&apos;s. Each review is an AI run on your plan
         {s
           ? `${s.maxPerDay !== null ? `, at most ${s.maxPerDay} a day` : ''}; a PR over ${s.maxLines} changed lines waits for your click.`
           : '.'}
@@ -755,8 +770,31 @@ function ReviewSettings() {
               </td>
             </tr>
           ))}
+          {s &&
+            SHOWN_ROWS.map((row) => (
+              <tr key={row.kind}>
+                <td>{row.label}</td>
+                <td>
+                  <Select
+                    value={s.shown[row.kind]}
+                    onChange={(e) => void setShown(row.kind, e.target.value as ReviewSettingsWire['shown']['own'])}
+                    aria-label={row.label}
+                  >
+                    <option value="hide">hidden</option>
+                    <option value="list">listed, reviewed when I click</option>
+                    <option value="review">reviewed automatically</option>
+                  </Select>
+                </td>
+              </tr>
+            ))}
         </tbody>
       </table>
     </section>
   );
 }
+
+const SHOWN_ROWS: Array<{ kind: keyof ReviewSettingsWire['shown']; label: string }> = [
+  { kind: 'own', label: 'My own PRs' },
+  { kind: 'drafts', label: 'Draft PRs' },
+  { kind: 'notAsked', label: 'PRs not asking for me' },
+];

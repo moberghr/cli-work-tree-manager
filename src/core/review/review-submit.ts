@@ -82,6 +82,13 @@ export function submitBlocked(r: PrReviewWire, now: Date = new Date()): string |
   return null;
 }
 
+/**
+ * Your own PR on GitHub: it refuses an Approve or a Request changes from its author ("Can not approve your own pull
+ * request"), so only Comment goes. Other hosts decide by their own policy: left to them. The SPA reads it too.
+ */
+export const verdictsBarred = (r: Pick<PrReviewWire, 'mine' | 'host'>): boolean => !!r.mine && (!r.host || r.host === 'github');
+export const VERDICT_BARRED = "it's your own pull request: GitHub lets its author only comment, not approve or ask for changes";
+
 /** A submit request as sent, checked; a reason when it can't go. */
 export function submitRefusal(r: PrReviewWire, input: unknown, now: Date = new Date()): string | null {
   const blocked = submitBlocked(r, now);
@@ -89,6 +96,7 @@ export function submitRefusal(r: PrReviewWire, input: unknown, now: Date = new D
   const i = input as Partial<ReviewSubmitInput> | null;
   if (!i || typeof i !== 'object') return 'expected {event, body, drafts}';
   if (!EVENTS.has(i.event as ReviewEvent)) return 'event must be comment, approve or request-changes';
+  if (i.event !== 'comment' && verdictsBarred(r)) return VERDICT_BARRED;
   if (typeof i.body !== 'string' || i.body.length > MAX_DRAFT) return 'the summary is too long';
   if (!Array.isArray(i.drafts)) return 'expected drafts: [{id, body}]';
   const byId = new Map(r.drafts.map((d) => [d.id, d]));

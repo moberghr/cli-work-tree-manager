@@ -8,7 +8,7 @@ import { onTerminalReconnect } from '../../state/terminal-reconnect.js';
 import { startFailure, startRetryDelay } from '../../state/terminal-start.js';
 import { ask } from '../../state/ask.js';
 import { WEBGL_RELEASE_MS, WebglRenderer } from '../../state/webgl-renderer.js';
-import { createAtlasHeal } from '../../state/atlas-heal.js';
+import { createAtlasHeal, pageAtlas } from '../../state/atlas-heal.js';
 import { pageWebglRefusal } from '../../state/webgl-gate.js';
 import { onFontsSettled } from '../../state/font-settle.js';
 import { selectionText, terminalCopy } from '../../state/terminal-copy.js';
@@ -359,12 +359,13 @@ export function PtyView({ sessionId, target, branch, active = true }: Props) {
       pageWebglRefusal(),
     );
     // The glyph atlas drawn again where it goes stale (atlas-heal.ts): back from hidden or asleep, after a reconnect.
-    const heal = createAtlasHeal({
-      clear: () => {
-        term.clearTextureAtlas();
-        term.refresh(0, term.rows - 1);
-      },
+    // The atlas is the page's: this terminal's clear is every terminal's (pageAtlas), or the others keep glyph places
+    // that now hold other glyphs (reported after a PTY host restart: the shown terminal in pieces of wrong glyphs).
+    const leaveAtlas = pageAtlas.join(() => {
+      term.clearTextureAtlas();
+      term.refresh(0, term.rows - 1);
     });
+    const heal = createAtlasHeal({ clear: () => pageAtlas.clearAll() });
     const onVisibility = () => (document.visibilityState === 'hidden' ? heal.pageHidden() : heal.pageVisible());
     document.addEventListener('visibilitychange', onVisibility);
     // When this terminal was last hidden in the deck (null: shown).
@@ -380,7 +381,8 @@ export function PtyView({ sessionId, target, branch, active = true }: Props) {
         const family = term.options.fontFamily;
         term.options.fontFamily = 'monospace';
         term.options.fontFamily = family;
-        term.clearTextureAtlas();
+        // The page's atlas, every terminal's (pageAtlas): one terminal's own clear leaves the others' glyphs wrong.
+        pageAtlas.clearAll();
         fits.request();
       },
     );
@@ -885,6 +887,7 @@ export function PtyView({ sessionId, target, branch, active = true }: Props) {
       // Before the terminal goes: its context lost, not left to the garbage collector (webgl-renderer.ts).
       webgl.dispose();
       heal.dispose();
+      leaveAtlas();
       document.removeEventListener('visibilitychange', onVisibility);
       term.dispose();
     };

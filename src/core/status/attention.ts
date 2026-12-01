@@ -11,6 +11,8 @@ export interface AttentionLike {
   seen: boolean;
   /** When the session entered `state` (ISO). */
   since: string;
+  /** Its prompt is its coordinator's to answer: it waits, but not on you. */
+  forCoordinator?: boolean;
 }
 
 /**
@@ -21,8 +23,10 @@ export interface AttentionLike {
  *   3 idle, seen   — nothing to do
  *   4 no status yet
  */
-export function attentionRank(s: Pick<AttentionLike, 'state' | 'seen'> | null | undefined): number {
+export function attentionRank(s: Pick<AttentionLike, 'state' | 'seen' | 'forCoordinator'> | null | undefined): number {
   if (!s) return 4;
+  // Waiting on its coordinator (it answers for you): busy, as far as you're concerned.
+  if (s.state === 'needs_input' && s.forCoordinator) return 2;
   if (s.state === 'needs_input') return 0;
   if (s.state === 'idle' && !s.seen) return 1;
   if (s.state === 'working') return 2;
@@ -41,7 +45,7 @@ export function compareAttention(a: AttentionLike | null | undefined, b: Attenti
 }
 
 /** Wants the user now — what the inbox count counts. */
-export function needsAttention(s: Pick<AttentionLike, 'state' | 'seen'> | null | undefined): boolean {
+export function needsAttention(s: Pick<AttentionLike, 'state' | 'seen' | 'forCoordinator'> | null | undefined): boolean {
   return attentionRank(s) <= 1;
 }
 

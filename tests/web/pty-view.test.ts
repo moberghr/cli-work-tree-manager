@@ -1,3 +1,4 @@
+import { COALESCE_MS } from '../../src/web/src/state/atlas-heal.js';
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, createElement } from 'react';
@@ -1019,6 +1020,8 @@ describe('PtyView', () => {
       act(() => listeners.forEach((fn) => fn(done('Cascadia Code'))));
       act(() => void vi.advanceTimersByTime(FONT_SETTLE_MS));
       expect(term.fontFamilies).toEqual(['monospace', family]);
+      // The page's atlas, cleared for every terminal on it together (atlas-heal.ts pageAtlas).
+      act(() => void vi.advanceTimersByTime(COALESCE_MS));
       expect(term.atlasCleared).toBe(1);
       act(() => void vi.advanceTimersByTime(FIT_MIN_MS));
       expect(ws.sent).toContainEqual({ type: 'resize', cols: 96, rows: h.FIT.rows });

@@ -9,6 +9,8 @@ function setup(over: Partial<ReviewRouteDeps> = {}, shared?: Map<string, PrRevie
   const broadcast = vi.fn();
   const submit = vi.fn(async () => ({ ok: true as const, url: 'https://example/review/1' }));
   const setMode = vi.fn(async () => undefined);
+  const setShown = vi.fn(async () => undefined);
+  const sweep = vi.fn();
   const deps: ReviewRouteDeps = {
     runNow: async (repo, n) =>
       rows.has(`${repo}#${n}`) ? { ok: true, review: rows.get(`${repo}#${n}`)! } : { ok: false, error: 'not open' },
@@ -32,8 +34,11 @@ function setup(over: Partial<ReviewRouteDeps> = {}, shared?: Map<string, PrRevie
       projects: [{ name: 'api', kind: 'repo', mode: 'all', from: 'default' }],
       maxPerDay: 10,
       maxLines: 3000,
+      shown: { own: 'hide', drafts: 'hide', notAsked: 'hide' },
     }),
     setMode,
+    setShown,
+    sweep,
     broadcast,
     pid: 1,
     bootedAt: () => 0,
@@ -44,7 +49,7 @@ function setup(over: Partial<ReviewRouteDeps> = {}, shared?: Map<string, PrRevie
   mountReviewRoutes(app, deps);
   const req = (method: string, url: string, body?: unknown) =>
     app.request(url, { method, ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}) });
-  return { req, rows, broadcast, submit, setMode };
+  return { req, rows, broadcast, submit, setMode, setShown, sweep };
 }
 
 describe('review routes', () => {
@@ -363,6 +368,16 @@ describe('review routes', () => {
     expect((await req('PUT', '/api/reviews/settings', { project: 'api', mode: 'asked' })).status).toBe(200);
     expect(setMode).toHaveBeenCalledWith('api', 'asked');
     expect((await req('PUT', '/api/reviews/settings', { project: 'api', mode: 'sometimes' })).status).toBe(400);
+  });
+
+  it('settings: your own PRs, drafts, those not asking you — hide, list or review; each change looked at again now', async () => {
+    const { req, setShown, sweep } = setup();
+    expect((await req('PUT', '/api/reviews/settings', { shown: 'own', as: 'list' })).status).toBe(200);
+    expect(setShown).toHaveBeenCalledWith('own', 'list');
+    expect(sweep).toHaveBeenCalledTimes(1);
+    expect((await req('PUT', '/api/reviews/settings', { shown: 'own', as: 'sometimes' })).status).toBe(400);
+    expect((await req('PUT', '/api/reviews/settings', { shown: 'mine', as: 'list' })).status).toBe(400);
+    expect(sweep).toHaveBeenCalledTimes(1);
   });
 
   it("the diff view: the PR's files from the stored merge-base; none prepared is 404", async () => {

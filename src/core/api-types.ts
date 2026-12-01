@@ -33,12 +33,32 @@ export interface PermissionRequest {
   detail: string;
 }
 
-/** POST /api/sessions/:id/answer — answer the permission prompt shown. */
-export interface AnswerRequest {
-  answer: 'allow' | 'deny';
-  /** The request the user was shown; refused if the prompt moved on. */
-  request: PermissionRequest;
+/** One question of an agent's question menu (Claude Code's AskUserQuestion), as the session shows it. */
+export interface SessionQuestion {
+  question: string;
+  /** Its short tab label. */
+  header?: string;
+  /** More than one option may be picked (work can't answer those: they're answered in the terminal). */
+  multiSelect: boolean;
+  options: Array<{ label: string; description?: string }>;
 }
+
+/** One question's answer: an option (1-based) or your own words (the menu's "Type something"). */
+export type QuestionAnswer = { option: number } | { text: string };
+
+/** POST /api/sessions/:id/answer — answer the permission prompt shown. */
+export type AnswerRequest =
+  | {
+      answer: 'allow' | 'deny';
+      /** The request the user was shown; refused if the prompt moved on. */
+      request: PermissionRequest;
+    }
+  | {
+      /** Its question menu: one answer per question, in order. */
+      answers: QuestionAnswer[];
+      /** The questions the user was shown; refused if the menu moved on. */
+      questions: SessionQuestion[];
+    };
 
 /** A session's agent on the wire: who, and which of its adapter's capabilities exist (agents/types.ts). */
 export interface SessionAgentWire {
@@ -1854,8 +1874,11 @@ export interface PrReviewWire {
   /** The host it's on (absent: GitHub). */
   host?: string;
   status: ReviewStatus;
-  /** Why it waits: today's cap (picked up when the day allows), or its size (only your click). */
-  held?: 'cap' | 'size';
+  /**
+   * Why it waits: today's cap (picked up when the day allows), its size (only your click), or `listed` — a kind of PR
+   * config shows without reviewing it by itself (your own, a draft, one not asking you: `reviews.own` …; your click).
+   */
+  held?: 'cap' | 'size' | 'listed';
   /** Why it waits, failed, or was prepared without the AI step. */
   why: string | null;
   /** When the status last changed (ISO). */
@@ -1911,6 +1934,8 @@ export interface PrReviewWire {
   lastDraft?: number;
   /** The PR comes from a fork: its branch isn't on origin, so Fix it myself can't open a session on it. */
   fork?: true;
+  /** Your own PR (config `reviews.own`): its host may not let you approve it or ask for changes, only comment. */
+  mine?: true;
   /** Drafts you took off the review to fix yourself (Fix it myself), each batch with the session it went to. */
   fixingMyself?: ReviewFixWire[];
   /** Fix it myself making its session: a submit, and a second Fix it myself, wait (stale after `FIX_CLAIM_STALE_MS`). */
@@ -1986,6 +2011,8 @@ export interface ReviewSettingsWire {
   /** null: no daily cap. */
   maxPerDay: number | null;
   maxLines: number;
+  /** Your own PRs, drafts, and those not asking you: hidden, listed, or reviewed by themselves (`reviews.own` …). */
+  shown: { own: 'hide' | 'list' | 'review'; drafts: 'hide' | 'list' | 'review'; notAsked: 'hide' | 'list' | 'review' };
 }
 
 // ---- settings (core/settings) ---------------------------------------------

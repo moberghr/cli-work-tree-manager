@@ -50,8 +50,7 @@ describe.runIf(win)('resolvePtyCommand with batch files on PATH and in the worki
   it('another batch file goes through cmd.exe, and only with arguments cmd.exe would leave alone', () => {
     const r = resolvePtyCommand('plainagent', ['--continue', 'fix it'], { env: env(), cwd });
     expect(path.basename(r.file).toLowerCase()).toBe('cmd.exe');
-    // One verbatim command line, as cross-spawn 7.1 writes it for a batch file (quotes, not ^: cmd.exe parses a batch
-    // file's arguments twice): /d /e:on /v:off /s /c ""<the file PATH gave>" "<each argument>"".
+    // One verbatim command line (cross-spawn 7.1.2): /d /e:on /v:off /s /c ""<the file PATH gave>" <each argument quoted>".
     const file = path.join(bin, 'plainagent.cmd');
     expect(file).not.toMatch(/[()\][%!^"`<>&|;, *?]/); // a temp path cmd.exe has nothing to escape in
     expect(r.args).toBe(`/d /e:on /v:off /s /c ""${file}" "--continue" "fix it""`);

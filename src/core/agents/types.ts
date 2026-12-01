@@ -2,7 +2,7 @@ import type { WorktreeSession } from '../sessions/session-types.js';
 import type { AiToolSpec } from '../platform/ai-launcher.js';
 import type { WorkConfig } from '../platform/config.js';
 import type { StatusEvent } from '../status/status-event.js';
-import type { PermissionRequest } from '../api-types.js';
+import type { PermissionRequest, QuestionAnswer, SessionQuestion } from '../api-types.js';
 import type { UsageAccount } from '../usage/usage.js';
 import type { EnvDelta } from '../platform/env-delta.js';
 
@@ -145,6 +145,9 @@ export interface AgentLaunch {
 /** Whether a keystroke may answer a permission request now (the dialog on its screen is that request's), and if not, why. */
 export type DialogCheck = { ok: true } | { ok: false; reason: 'no-dialog' | 'other-request' | 'not-default' };
 
+/** Its question menu on screen: may it be answered by keystroke now. */
+export type MenuCheck = { ok: true } | { ok: false; reason: 'no-menu' | 'other-menu' | 'multi-select' };
+
 /** Typing into its terminal. */
 export interface AgentInput {
   /** Type `text` into its prompt and submit it (`write`: the PTY; `wait`: a pause, for tests). */
@@ -158,6 +161,12 @@ export interface AgentInput {
   permissionDialog?: {
     check(screen: string, req: PermissionRequest): DialogCheck;
     keys: { allow: string; deny: string };
+  };
+  /** Its question menu (Claude's AskUserQuestion) on a terminal screen; absent: its questions are answered in its terminal. */
+  questionMenu?: {
+    check(screen: string, questions: SessionQuestion[]): MenuCheck;
+    /** The keys for these answers, one step each (typed with a pause between). */
+    keys(questions: SessionQuestion[], answers: QuestionAnswer[]): string[];
   };
 }
 
@@ -269,6 +278,16 @@ export interface AgentEvents {
   read(edge: TurnEdge, payload: unknown): { cwd?: string; status: StatusEvent | null };
   /** The hook output that hands `text` (pending notes) to the agent: at a turn's start as more context, at its end as "go on with this". */
   handOver(edge: 'turn-start' | 'turn-end', text: string): string;
+  /**
+   * Its question menu, told by its hook as the menu is about to open (Claude: PreToolUse on AskUserQuestion) and
+   * once it was answered (PostToolUse); absent: found only when its "idle at its prompt" notification comes.
+   */
+  question?: {
+    /** What the menu asks (the hook's payload); null: not one work can read. */
+    read(payload: unknown): SessionQuestion[] | null;
+    /** The hook output that keeps the menu from opening, `reason` going to the agent instead. */
+    refuse(reason: string): string;
+  };
 }
 
 /** A command the agent may run without asking: exactly this, or (`prefix`) this and anything after it. */

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { COALESCE_MS, createAtlasHeal, HIDDEN_MS } from '../../src/web/src/state/atlas-heal.js';
+import { COALESCE_MS, createAtlasHeal, createPageAtlas, HIDDEN_MS } from '../../src/web/src/state/atlas-heal.js';
 
 /** Reported: a terminal in the macOS app with most of its characters missing — a stale glyph atlas. */
 function rig() {
@@ -62,5 +62,32 @@ describe('the glyph atlas drawn again where it goes stale', () => {
     heal.dispose();
     advance(COALESCE_MS * 4);
     expect(clear).not.toHaveBeenCalled();
+  });
+});
+
+describe("the page's atlas: one terminal's clear is every terminal's", () => {
+  it('every terminal on the page cleared together, once for asks close together; one that left is not', () => {
+    const timers: Array<() => void> = [];
+    let t = 0;
+    const page = createPageAtlas({ set: (fn) => void timers.push(fn), now: () => t });
+    const a = vi.fn();
+    const b = vi.fn();
+    const c = vi.fn();
+    page.join(a);
+    page.join(b);
+    const leaveC = page.join(c);
+    leaveC();
+    // Reported: after a PTY host restart each terminal replayed and cleared the shared atlas in turn.
+    page.clearAll();
+    page.clearAll();
+    expect(timers).toHaveLength(1);
+    timers.shift()!();
+    expect([a.mock.calls.length, b.mock.calls.length, c.mock.calls.length]).toEqual([1, 1, 0]);
+    page.clearAll();
+    expect(timers).toHaveLength(1);
+    // Its timer never fired (a frozen page): a later ask isn't held back for good.
+    t += 2 * COALESCE_MS;
+    page.clearAll();
+    expect(timers).toHaveLength(2);
   });
 });

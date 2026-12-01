@@ -1,3 +1,4 @@
+import { checkQuestionMenu, questionMenuKeys } from './questions.js';
 import { keepClaudeUpdated, updateCheckText } from './tool-update.js';
 import { claudeStartupQuestion } from './startup-question.js';
 import { sessionTempFolders } from './temp-folders.js';
@@ -118,6 +119,7 @@ export const claudeAgent: AgentAdapter = {
     startupQuestion: claudeStartupQuestion,
     // Its dialog: "Do you want to …?" over a menu with "❯ 1. Yes"; Enter takes Yes, Esc is "No, and tell Claude what to do differently".
     permissionDialog: { check: checkDialog, keys: { allow: ANSWER_KEYS.allow, deny: ANSWER_KEYS.deny } },
+    questionMenu: { check: checkQuestionMenu, keys: questionMenuKeys },
   },
   // `claude -p --tools "" --strict-mcp-config [--model haiku]` in a neutral folder, tagged internal.
   // Read-only in a folder (a PR's checkout): `claude -p --restricted --tools Read,Grep,Glob --setting-sources user --add-dir <it> …`.

@@ -13,7 +13,14 @@ export const DEFAULT_MAX_LINES = 3000;
 export interface ReviewConfig {
   repos: Record<string, string>;
   groups?: Record<string, string[]>;
-  reviews?: { projects?: Record<string, ReviewMode>; maxPerDay?: number; maxLines?: number };
+  reviews?: {
+    projects?: Record<string, ReviewMode>;
+    maxPerDay?: number;
+    maxLines?: number;
+    own?: ShownAs;
+    drafts?: ShownAs;
+    notAsked?: ShownAs;
+  };
 }
 
 /** A repo's mode, and where it comes from (its own setting, a group's, or the default). */
@@ -39,5 +46,29 @@ export function reviewLimits(config: Pick<ReviewConfig, 'reviews'>): { maxPerDay
     maxLines: config.reviews?.maxLines ?? DEFAULT_MAX_LINES,
   };
 }
+
+/**
+ * What becomes of a kind of PR the Reviews tab leaves out by default: hidden, listed (prepared on your click), or
+ * reviewed by itself like the rest. Showing and reviewing are apart: a PR may be on the tab without spending a run.
+ */
+export type ShownAs = 'hide' | 'list' | 'review';
+export const SHOWN_AS: readonly ShownAs[] = ['hide', 'list', 'review'];
+export const isShownAs = (v: unknown): v is ShownAs => v === 'hide' || v === 'list' || v === 'review';
+export const isShownKind = (v: unknown): v is keyof ReviewShown => v === 'own' || v === 'drafts' || v === 'notAsked';
+
+/** Your own PRs, drafts, and those not asking you (in a project reviewing only those that do): each hidden unless config says. */
+export interface ReviewShown {
+  own: ShownAs;
+  drafts: ShownAs;
+  notAsked: ShownAs;
+}
+
+export function reviewShown(config: Pick<ReviewConfig, 'reviews'>): ReviewShown {
+  const of = (v: unknown): ShownAs => (isShownAs(v) ? v : 'hide');
+  return { own: of(config.reviews?.own), drafts: of(config.reviews?.drafts), notAsked: of(config.reviews?.notAsked) };
+}
+
+/** The narrower of two: a draft of yours is shown as the stricter of the two settings says. */
+export const narrower = (a: ShownAs, b: ShownAs): ShownAs => SHOWN_AS[Math.min(SHOWN_AS.indexOf(a), SHOWN_AS.indexOf(b))];
 
 export const isReviewMode = (v: unknown): v is ReviewMode => v === 'all' || v === 'asked' || v === 'off';

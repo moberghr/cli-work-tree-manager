@@ -1,3 +1,4 @@
+import type { ReviewShown, ShownAs } from '../../../src/core/review/review-config.js';
 import { describe, expect, it, vi } from 'vitest';
 import {
   candidates,
@@ -45,6 +46,80 @@ describe('candidates: which open PRs a project reviews', () => {
     ]);
     expect(off.left[0].why).toBe('reviews are off for this project');
   });
+
+  it('your own, drafts and those not asking you: hidden, listed or reviewed as config says; a draft of yours by the narrower', () => {
+    const prs = [pr(1), pr(2, { isDraft: true }), pr(3, { author: 'Me' }), pr(4, { author: 'me', isDraft: true })];
+    const nums = (xs: Array<OpenPr | { pr: OpenPr }>) => xs.map((x) => ('pr' in x ? x.pr : x).number);
+    const all = (own: ShownAs, drafts: ShownAs, notAsked: ShownAs = 'hide') => candidates(prs, 'all', 'me', { own, drafts, notAsked });
+    expect(nums(all('review', 'hide').take)).toEqual([1, 3]);
+    expect(nums(all('list', 'hide').list)).toEqual([3]);
+    expect(nums(all('hide', 'review').take)).toEqual([1, 2]);
+    expect(nums(all('review', 'list').take)).toEqual([1, 3]);
+    expect(nums(all('review', 'list').list)).toEqual([2, 4]);
+    expect(all('review', 'list').list.find((l) => l.pr.number === 4)?.why).toBe('your own, a draft');
+    expect(nums(all('review', 'review').take)).toEqual([1, 2, 3, 4]);
+    // Only those asking you: yours as its own setting says, the others as notAsked's.
+    const asked = (notAsked: ShownAs) =>
+      candidates([pr(1), pr(3, { author: 'me' }), pr(5, { requested: ['me'] })], 'asked', 'me', { own: 'list', drafts: 'hide', notAsked });
+    expect(nums(asked('hide').take)).toEqual([5]);
+    expect(nums(asked('hide').list)).toEqual([3]);
+    expect(nums(asked('list').list)).toEqual([1, 3]);
+    expect(nums(asked('review').take)).toEqual([1, 5]);
+    expect(candidates(prs, 'off', 'me', { own: 'review', drafts: 'review', notAsked: 'review' }).take).toEqual([]);
+  });
+});
+
+describe('your own PRs in the queue', () => {
+  it('reviewed when config says so, and marked yours; not otherwise', async () => {
+    const off = harness({ prs: [pr(1, { author: 'me' }), pr(2)] });
+    await off.queue.sweep();
+    expect([...off.rows.keys()]).toEqual([reviewKey('api', 2)]);
+
+    const on = harness({ prs: [pr(1, { author: 'Me' }), pr(2)], shown: () => ({ own: 'review', drafts: 'hide', notAsked: 'hide' }) });
+    await on.queue.sweep();
+    expect(on.rows.get(reviewKey('api', 1))?.mine).toBe(true);
+    expect(on.rows.get(reviewKey('api', 1))?.status).toBe('ready');
+    expect(on.rows.get(reviewKey('api', 2))?.mine).toBeUndefined();
+    // Prepared again on a click: still yours.
+    await on.queue.runNow('api', 1);
+    expect(on.rows.get(reviewKey('api', 1))?.mine).toBe(true);
+  });
+
+  it('listed: on the tab waiting for your click, nothing prepared; reviewed once config says so; gone once hidden', async () => {
+    let shown: ReviewShown = { own: 'list', drafts: 'hide', notAsked: 'hide' };
+    const h = harness({ prs: [pr(1, { author: 'me' })], shown: () => shown });
+    await h.queue.sweep();
+    expect(h.prepare).not.toHaveBeenCalled();
+    expect(h.rows.get(reviewKey('api', 1))).toMatchObject({ status: 'waiting', held: 'listed', why: 'your own', mine: true });
+
+    // A new push: the row follows its head, still nothing prepared.
+    h.setOpen([pr(1, { author: 'me', headSha: 'sha1b' })]);
+    await h.queue.sweep();
+    expect(h.prepare).not.toHaveBeenCalled();
+    expect(h.rows.get(reviewKey('api', 1))?.listedHead).toBe('sha1b');
+
+    // Your click prepares it; the next sweep leaves the prepared review alone.
+    await h.queue.runNow('api', 1);
+    expect(h.rows.get(reviewKey('api', 1))?.status).toBe('ready');
+    await h.queue.sweep();
+    expect(h.rows.get(reviewKey('api', 1))?.status).toBe('ready');
+    expect(h.prepare).toHaveBeenCalledTimes(1);
+
+    // Listed only, then hidden: the row that only listed it goes.
+    const g = harness({ prs: [pr(2, { author: 'me' })], shown: () => shown });
+    await g.queue.sweep();
+    expect(g.rows.has(reviewKey('api', 2))).toBe(true);
+    shown = { ...shown, own: 'hide' };
+    await g.queue.sweep();
+    expect(g.rows.has(reviewKey('api', 2))).toBe(false);
+
+    // Listed, then reviewed by itself.
+    shown = { ...shown, own: 'list' };
+    await g.queue.sweep();
+    shown = { ...shown, own: 'review' };
+    await g.queue.sweep();
+    expect(g.rows.get(reviewKey('api', 2))?.status).toBe('ready');
+  });
 });
 
 const DIFF = `diff --git a/src/Refunds.cs b/src/Refunds.cs
@@ -88,6 +163,7 @@ function harness(
     mode?: ReviewProject['mode'];
     viewer?: string | null;
     host?: Partial<GitHost>;
+    shown?: ReviewQueueDeps['shown'];
   } = {},
 ) {
   const rows = new Map<string, PrReviewWire>();
@@ -140,6 +216,7 @@ function harness(
     dropRef,
     ...(opts.agent ? { agent: opts.agent } : {}),
     ...(opts.attention ? { attention: opts.attention } : {}),
+    ...(opts.shown ? { shown: opts.shown } : {}),
     ...(opts.agentInCheckout ? { agentInCheckout: opts.agentInCheckout, checkoutLines: opts.checkoutLines ?? (() => AGENT_LINES) } : {}),
     ...(opts.sweepTrees ? { sweepTrees: opts.sweepTrees } : {}),
     store,

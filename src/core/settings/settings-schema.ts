@@ -96,6 +96,13 @@ const bool = (path: string, section: SettingSection, label: string, help: string
   ...(when ? { when } : {}),
 });
 
+/** What the Reviews tab does with a kind of PR it leaves out by default (review-config.ts `ShownAs`). */
+const SHOWN_OPTIONS = [
+  { value: 'hide', label: 'Hidden' },
+  { value: 'list', label: 'Listed, reviewed when I click' },
+  { value: 'review', label: 'Reviewed automatically' },
+];
+
 export const SETTINGS: readonly SettingField[] = [
   // ---- General
   {
@@ -262,6 +269,13 @@ export const SETTINGS: readonly SettingField[] = [
     'Its Claude may start, message and finish sessions of its own (work child) without first asking you for work coordinate --on. Their permission prompts still come to you, and work coordinate --off in one takes it back there.',
     false,
   ),
+  bool(
+    'childPromptsToCoordinator',
+    'Agents & terminals',
+    'A coordinator answers for its sessions',
+    'The sessions a coordinator started never ask you: their questions go to it as reports, and it answers their permission prompts itself (work child answer), asking you in its own conversation when it wants to. Off: their prompts come to you.',
+    false,
+  ),
   // ---- Theme
   {
     path: 'theme',
@@ -388,6 +402,33 @@ export const SETTINGS: readonly SettingField[] = [
     kind: { type: 'list', placeholder: 'e.g. every new endpoint checks permissions' },
     default: [],
     when: 'the next review prepared',
+  },
+  {
+    path: 'reviews.own',
+    section: 'Reviews',
+    label: 'My own PRs',
+    help: 'Listed: on the Reviews tab, prepared only when you click. On GitHub you can only comment on your own PR, not approve it.',
+    kind: { type: 'choice', options: SHOWN_OPTIONS },
+    default: 'hide',
+    when: 'the next look at open PRs',
+  },
+  {
+    path: 'reviews.drafts',
+    section: 'Reviews',
+    label: 'Draft PRs',
+    help: 'A draft of yours goes by the stricter of this and My own PRs.',
+    kind: { type: 'choice', options: SHOWN_OPTIONS },
+    default: 'hide',
+    when: 'the next look at open PRs',
+  },
+  {
+    path: 'reviews.notAsked',
+    section: 'Reviews',
+    label: 'PRs not asking for me',
+    help: 'Only for a project set to review just the PRs asking for you (Which PRs… on the Reviews tab): what happens to the rest.',
+    kind: { type: 'choice', options: SHOWN_OPTIONS },
+    default: 'hide',
+    when: 'the next look at open PRs',
   },
   {
     path: 'reviews.maxPerDay',

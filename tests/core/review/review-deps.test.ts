@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { getConfigDir, getConfigPath, loadConfig } from '../../../src/core/platform/config.js';
-import { setReviewMode } from '../../../src/core/worktree/repo-admin.js';
+import { setReviewMode, setReviewShown } from '../../../src/core/worktree/repo-admin.js';
 import { realFixIo, realReviewRouteIo, reviewSettings } from '../../../src/core/review/review-deps.js';
 import { sessionIdFor } from '../../../src/core/sessions/session-id.js';
 import { upsertSession } from '../../../src/core/sessions/history.js';
@@ -27,6 +27,8 @@ describe("config's reviews block, read", () => {
     expect(loadConfig()!.reviews).toEqual({ maxPerDay: 3, maxLines: 500, rules: [] });
     seed({ reviews: ['all'] });
     expect(loadConfig()!.reviews).toBeUndefined();
+    seed({ reviews: { own: 'list', drafts: 'review', notAsked: 'sometimes' } });
+    expect(loadConfig()!.reviews).toEqual({ own: 'list', drafts: 'review' });
   });
 });
 
@@ -46,7 +48,16 @@ describe('setting a project’s mode, and the settings the Reviews tab shows', (
       ],
       maxPerDay: null,
       maxLines: 3000,
+      shown: { own: 'hide', drafts: 'hide', notAsked: 'hide' },
     });
+  });
+
+  it('your own PRs, drafts and those not asking you: written in config.json and shown back', async () => {
+    seed({ reviews: { projects: { api: 'asked' } } });
+    await setReviewShown('own', 'list');
+    await setReviewShown('notAsked', 'review');
+    expect(raw().reviews).toEqual({ projects: { api: 'asked' }, own: 'list', notAsked: 'review' });
+    expect(reviewSettings().shown).toEqual({ own: 'list', drafts: 'hide', notAsked: 'review' });
   });
 
   it("the routes' I/O: today's count is the reviews prepared on this local day; a repo's folder by its alias", () => {
