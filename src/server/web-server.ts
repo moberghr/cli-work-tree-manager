@@ -157,7 +157,13 @@ import {
 import { mountAgentRestartRoutes } from './routes/agent-restart-routes.js';
 import { mountAccountRoutes } from './routes/account-routes.js';
 import { defaultAccountLogins } from '../core/sessions/account-login-deps.js';
-import { accountSwitchNote, continueWhenReady, createAccountSwitcher } from '../core/sessions/account-switch.js';
+import {
+  accountSwitchNote,
+  continueWhenReady,
+  createAccountSwitcher,
+  interruptedBySwitch,
+  restartedReady,
+} from '../core/sessions/account-switch.js';
 import { defaultAccountSwitchDeps } from '../core/sessions/account-switch-deps.js';
 import { createAccountSwitchLink } from '../core/sessions/account-switch-link.js';
 import { hostHealth, type HostHealth } from '../core/pty/host-health.js';
@@ -675,7 +681,14 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
   // turn was interrupted). Not in the dev server, which acts on nothing.
   const accountSwitcher = createAccountSwitcher(
     defaultAccountSwitchDeps({
-      busy: restartBusy,
+      // What the agent and its status say, never its terminal printing (`interruptedBySwitch`): an idle Claude prints
+      // when its terminal is opened or loses focus, and a turn counted as interrupted is told to continue.
+      busy: (id) => {
+        const session = findSession(id);
+        const pid = ptyPid(id);
+        const live = pid === null ? null : (liveAgents().find((a) => a.pid === pid)?.state ?? null);
+        return interruptedBySwitch(session ? shownState(session) : null, live);
+      },
       note: accountSwitchNote(activity, (id) => {
         const s = findSession(id);
         return s ? `${s.target} ${s.branch}` : null;
@@ -683,13 +696,11 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
       changed: () => broadcast('sessions-changed', { ts: Date.now() }),
       cancelRestart: accountLink.cancelRestart,
       // The turn a switch interrupted is continued once its Claude is up (an idle session is left alone).
-      carryOn: (id) =>
+      carryOn: (id, since) =>
         continueWhenReady(id, {
-          // Up: the host's own Claude for it says it is at its prompt (Claude Code's state file, as a note's delivery asks).
-          ready: (sid) => {
-            const hostPids = new Set(ptyPids());
-            return (agentsBySession(liveAgents(), loadHistory()).get(sid) ?? []).some((a) => hostPids.has(a.pid) && a.state === 'idle');
-          },
+          // Up: the host's own Claude for it, started after the switch stopped the old one, says it is at its prompt
+          // (Claude Code's state file, as a note's delivery asks; `restartedReady`).
+          ready: (sid) => restartedReady(agentsBySession(liveAgents(), loadHistory()).get(sid) ?? [], ptyPids(), since),
           // As `work send`: a published note, typed in now that it is idle.
           send: async (sid, text) => {
             const res = await app.request(`/api/sessions/${encodeURIComponent(sid)}/comments`, {

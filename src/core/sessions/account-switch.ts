@@ -1,4 +1,4 @@
-import type { AccountInfo } from '../agents/types.js';
+import type { AccountInfo, LiveAgent } from '../agents/types.js';
 import type { WorktreeSession } from './session-types.js';
 import type { ActivityLog } from '../platform/activity.js';
 import { switchRefusal } from './account-switch-rules.js';
@@ -39,7 +39,7 @@ export interface AccountSwitchDeps {
   othersRunningIn?: (session: WorktreeSession, id: string) => string | null;
   /** Why the PTY host can't run it on another account (one from before accounts), or null. Asked before anything stops. */
   hostRefusal?: () => Promise<string | null>;
-  /** Working, or waiting on you: a switch doesn't wait for it, but says the turn it interrupted. */
+  /** Working, or waiting on you: a switch doesn't wait for it, but says the turn it interrupted (`interruptedBySwitch`). */
   busy: (id: string, opts?: { turnEnded?: boolean }) => boolean;
   /** Stop its Claude in the host and keep its session (terminals attached) until `resume`: the files move only after it is stopped.
    *  `stopped`: an older host stopped it the old way; `gone`: nothing was running. */
@@ -52,8 +52,9 @@ export interface AccountSwitchDeps {
   changed?: () => void;
   /** Drop an agent restart waiting for its turn (agent-restart.ts): the switch restarts it anyway. True when one was waiting. */
   cancelRestart?: (id: string) => boolean;
-  /** Tell its restarted Claude to continue, once it is ready for a prompt. Resolves whether it was told. */
-  carryOn?: (id: string) => Promise<boolean>;
+  /** Tell its restarted Claude to continue, once it is ready for a prompt (`since`: when the switch stopped the old one,
+   *  whose word doesn't count — `restartedReady`). Resolves whether it was told. */
+  carryOn?: (id: string, since: number) => Promise<boolean>;
 }
 
 export type SwitchOutcome = 'switched' | 'recorded';
@@ -109,6 +110,8 @@ export function createAccountSwitcher(deps: AccountSwitchDeps) {
       // Stopped first: a running (or just exiting) Claude writes to its transcript, and on Windows holds the file.
       let halted: 'halted' | 'stopped' | null = null;
       let interrupted = false;
+      // A Claude that says it is ready must have started after this: until then, only the old one could.
+      const stoppedAt = Date.now();
       if (deps.hostRuns(id)) {
         interrupted = deps.busy(id);
         let h: 'halted' | 'stopped' | 'gone';
@@ -144,7 +147,7 @@ export function createAccountSwitcher(deps: AccountSwitchDeps) {
         const cut = continued ? CONTINUED : interrupted ? INTERRUPTED : '';
         deps.note?.(id, `moved to the ${to} account: its Claude restarted on it${how ? ` (${how})` : ''}${cut}`, 'action');
         if (continued)
-          void deps.carryOn!(id).then(
+          void deps.carryOn!(id, stoppedAt).then(
             (told) =>
               deps.note?.(
                 id,
@@ -256,6 +259,31 @@ export async function continueWhenReady(
     await sleep(every);
   }
   return false;
+}
+
+/**
+ * The turn a switch interrupts: the agent's own word for its process (mid-turn, or waiting on you) or its status (working,
+ * needing your input). Not its terminal printing, which a restart's wait also counts (`busyForRestart`): an idle Claude
+ * prints too — a resize repaints its screen, a focus change redraws it — so opening its terminal, or the menu the switch
+ * is in, made an idle session "interrupted", and work told it to continue. Pure.
+ */
+export function interruptedBySwitch(state: 'working' | 'needs_input' | 'idle' | null, live: LiveAgent['state']): boolean {
+  return live === 'busy' || live === 'waiting' || state === 'working' || state === 'needs_input';
+}
+
+/**
+ * The restarted Claude is at its prompt: one of the session's agents in the host (`hostPids`) that started after the
+ * switch stopped the old one (`since`) says it is idle. The old one's word doesn't count: the host's process list and the
+ * agents' states are a few seconds old, so right after the restart they still showed the old Claude idle at its prompt,
+ * and the note was typed into a Claude Code still starting up — its Enter lost, the line left in the prompt to go out
+ * with your next message. One that doesn't say when it started can't be told from the old one. Pure.
+ */
+export function restartedReady(
+  agents: ReadonlyArray<Pick<LiveAgent, 'pid' | 'state' | 'startedAt'>>,
+  hostPids: ReadonlySet<number>,
+  since: number,
+): boolean {
+  return agents.some((a) => hostPids.has(a.pid) && a.state === 'idle' && a.startedAt !== null && a.startedAt >= since);
 }
 
 /** The switcher's `note` as Activity runs: one run per note, a failure (`warn`) failing it, so the Activity dot lights. */

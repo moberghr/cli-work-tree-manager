@@ -5,6 +5,8 @@ import {
   continueWhenReady,
   createAccountSwitcher,
   INTERRUPTED,
+  interruptedBySwitch,
+  restartedReady,
   type AccountSwitchDeps,
 } from '../../../src/core/sessions/account-switch.js';
 import type { AccountInfo } from '../../../src/core/agents/types.js';
@@ -403,6 +405,8 @@ describe('the turn a switch interrupted is continued after it', () => {
   const carrying = (over: Parameters<typeof world>[0] & { told?: boolean | Error } = {}) => {
     const { w } = world(over);
     const told: string[] = [];
+    const since: number[] = [];
+    let haltedAt = 0;
     const sw = createAccountSwitcher({
       session: (id) => (w.s && id === ID ? w.s : null),
       beingArchived: () => false,
@@ -414,26 +418,35 @@ describe('the turn a switch interrupted is continued after it', () => {
       hostRuns: () => w.running,
       runningOutside: () => false,
       busy: () => w.busy,
-      halt: async () => 'halted',
+      halt: async () => {
+        haltedAt = Date.now();
+        return 'halted';
+      },
       resume: async () => {
         w.log.push('resume');
       },
       note: (_id, text, level) => w.notes.push([level, text]),
-      carryOn: async (id) => {
+      carryOn: async (id, from) => {
         told.push(`${id} after ${w.log.join(',')}`);
+        since.push(from);
         if (over.told instanceof Error) throw over.told;
         return over.told ?? true;
       },
     });
-    return { w, sw, told };
+    return { w, sw, told, since: () => since, haltedAt: () => haltedAt };
   };
   const settle = () => new Promise((r) => setTimeout(r, 0));
 
   it('interrupted by the switch: told to continue once restarted; the answer says so', async () => {
-    const { w, sw, told } = carrying({ busy: true });
+    const { w, sw, told, since, haltedAt } = carrying({ busy: true });
+    const before = Date.now();
     expect(await sw.switchAccount(ID, 'work')).toEqual({ ok: true, outcome: 'switched', moved: 1, interrupted: true, continued: true });
     await settle();
     expect(told).toEqual([`${ID} after resume`]);
+    // When the old Claude was stopped: only one started after it counts as ready (restartedReady).
+    expect(since()).toHaveLength(1);
+    expect(since()[0]).toBeGreaterThanOrEqual(before);
+    expect(since()[0]).toBeLessThanOrEqual(haltedAt());
     expect(w.notes).toEqual([
       ['action', expect.stringContaining(CONTINUED)],
       ['action', 'told it to continue'],
@@ -491,5 +504,45 @@ describe('continueWhenReady', () => {
     const send = vi.fn();
     expect(await continueWhenReady('x', { ready: () => false, send, sleep: async () => {} }, { everyMs: 10, timeoutMs: 50 })).toBe(false);
     expect(send).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * Reported: "whenever i change claude account, i get a message typed into terminal" — an idle session (its last turn an
+ * hour before) was counted as interrupted, and the note's line was typed 13 ms after its Claude restarted and left in its prompt.
+ */
+describe('interruptedBySwitch', () => {
+  it('a turn going on, or waiting on you, as the agent or its status says', () => {
+    expect(interruptedBySwitch(null, 'busy')).toBe(true);
+    expect(interruptedBySwitch(null, 'waiting')).toBe(true);
+    expect(interruptedBySwitch('working', 'idle')).toBe(true);
+    expect(interruptedBySwitch('needs_input', null)).toBe(true);
+  });
+
+  it('idle, or at its prompt with background commands: not interrupted, whatever its terminal just printed', () => {
+    // It takes no terminal output: opening an idle Claude's terminal (a resize) or the switch's menu (a focus change) makes it print.
+    expect(interruptedBySwitch('idle', 'idle')).toBe(false);
+    expect(interruptedBySwitch('idle', 'shell')).toBe(false);
+    expect(interruptedBySwitch(null, null)).toBe(false);
+  });
+});
+
+describe('restartedReady', () => {
+  const SINCE = 1_000_000;
+  const host = new Set([10, 20]);
+  const old = { pid: 10, state: 'idle' as const, startedAt: SINCE - 3_600_000 };
+
+  it("the old Claude's word doesn't count: still listed idle right after the restart (the lists are seconds old)", () => {
+    expect(restartedReady([old], host, SINCE)).toBe(false);
+  });
+
+  it('the restarted one at its prompt: ready', () => {
+    expect(restartedReady([old, { pid: 20, state: 'idle', startedAt: SINCE + 400 }], host, SINCE)).toBe(true);
+  });
+
+  it('the restarted one still starting, not in the host, or not saying when it started: not ready', () => {
+    expect(restartedReady([{ pid: 20, state: 'busy', startedAt: SINCE + 400 }], host, SINCE)).toBe(false);
+    expect(restartedReady([{ pid: 30, state: 'idle', startedAt: SINCE + 400 }], host, SINCE)).toBe(false);
+    expect(restartedReady([{ pid: 20, state: 'idle', startedAt: null }], host, SINCE)).toBe(false);
   });
 });
