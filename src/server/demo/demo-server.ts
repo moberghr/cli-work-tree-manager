@@ -835,7 +835,10 @@ export async function startDemoServer(opts: DemoServerOptions): Promise<DiffServ
   );
 
   app.post('/api/sessions/:id/answer', async (c) => {
-    const body = (await c.req.json().catch(() => null)) as Partial<AnswerRequest> | null;
+    const raw = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
+    // The demo's sessions ask no questions: only its permission prompts are answered.
+    if (raw && 'answers' in raw) return c.json({ error: 'No question to answer — it has moved on.' }, 409);
+    const body = raw as Partial<Extract<AnswerRequest, { answer: unknown }>> | null;
     if (!body || (body.answer !== 'allow' && body.answer !== 'deny')) return c.json({ error: 'answer must be allow or deny' }, 400);
     const error = scenario.answer(c.req.param('id'), body.answer, body.request);
     return error ? c.json({ error }, 409) : c.json({ ok: true });
@@ -959,6 +962,10 @@ export async function startDemoServer(opts: DemoServerOptions): Promise<DiffServ
     if (!monthRange(month, localDay(scenario.clockMs()))) return c.json({ error: 'month: YYYY-MM, one that has started' }, 400);
     return c.json(demoTime.month(month), 202);
   });
+  // Setting Tempo up from the app: the demo keeps nothing, and its days already say posting is ready.
+  app.post('/api/time/tempo', (c) => c.json({ ok: true, accountId: 'demo-account' }));
+  app.delete('/api/time/tempo', (c) => c.json({ ok: true }));
+
   app.get('/api/time/:day', (c) => {
     const day = c.req.param('day');
     if (!isDay(day)) return c.json({ error: 'day: YYYY-MM-DD' }, 400);

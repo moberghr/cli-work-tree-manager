@@ -17,6 +17,7 @@ import {
   lastTurnEntryMs,
   withLiveClaude,
   markAgentStopped,
+  markReported,
   markSeen,
   notifyKindForTransition,
   oneLine,
@@ -45,6 +46,27 @@ describe('applyStatusEvent', () => {
     const working = applyStatusEvent(null, { kind: 'prompt', prompt: 'x' }, T0);
     const done = applyStatusEvent(working, { kind: 'stop', lastMessage: '## Done\n\nAdded the endpoint.' }, at(60));
     expect(done).toMatchObject({ state: 'idle', seen: false, summary: 'Done', since: at(60).toISOString() });
+  });
+
+  it("asked for: a child that reported to its coordinator this turn ends it seen (the coordinator's, not yours) and isn't notified; the next prompt forgets it", async () => {
+    await recordStatusEvent('kid', { kind: 'prompt', prompt: 'do your part' }, T0);
+    await markReported('kid', at(30));
+    // A permission prompt and its answer in between keep it.
+    await recordStatusEvent('kid', { kind: 'answered', answer: 'allow' }, at(35));
+    await recordStatusEvent('kid', { kind: 'stop', lastMessage: 'Reported.' }, at(40));
+    const done = readStatus('kid')!;
+    expect(done).toMatchObject({ state: 'idle', seen: true });
+    expect(done.reportedAt).toBe(at(30).toISOString()); // the route reads it to skip the notification
+    expect(needsAttention(done)).toBe(false);
+    await recordStatusEvent('kid', { kind: 'prompt', prompt: 'follow-up' }, at(50));
+    await recordStatusEvent('kid', { kind: 'stop', lastMessage: 'Done, no report.' }, at(60));
+    expect(readStatus('kid')).toMatchObject({ state: 'idle', seen: false });
+    expect(readStatus('kid')!.reportedAt).toBeUndefined();
+    // Review: a decision it asks for is yours, reported or not.
+    await markReported('kid', at(70));
+    await recordStatusEvent('kid', { kind: 'stop', lastMessage: 'DECISION NEEDED: v1 or v2?' }, at(80));
+    expect(readStatus('kid')).toMatchObject({ state: 'needs_input', seen: false });
+    expect(readStatus('kid')!.reportedAt).toBeUndefined();
   });
 
   it('a finished turn that asks for a decision → needs_input with the question', () => {
@@ -507,5 +529,38 @@ describe("withLiveClaude (Claude Code's own state over the hooks, when newer)", 
     expect(withLiveClaude(rec('working'), null, { known: true, hosted: true }).state).toBe('working');
     expect(withLiveClaude(rec('working'), null, { known: false, hosted: false }).state).toBe('working');
     expect(withLiveClaude({ ...rec('idle'), seen: false }, null, known)).toMatchObject({ state: 'idle', seen: false });
+  });
+});
+
+describe('a question menu (AskUserQuestion)', () => {
+  const colour = { question: 'Pick a colour', multiSelect: false, options: [{ label: 'Red' }, { label: 'Green' }] };
+  const working = () => applyStatusEvent(null, { kind: 'prompt', prompt: 'go' }, at(0));
+
+  it('waits on you with what it asks — told by the "idle at its prompt" nudge too, never read as an interrupted turn', () => {
+    // Reported: a child's question sat an hour as "Idle (quiet)" — the nudge was taken for an Esc.
+    const asked = applyStatusEvent(
+      working(),
+      { kind: 'notification', type: 'question', message: 'Pick a colour', questions: [colour] },
+      at(60),
+    );
+    expect(asked).toMatchObject({ state: 'needs_input', seen: false, summary: 'Pick a colour', questions: [colour] });
+  });
+
+  it('answered from outside: working again, seen; its questions dropped', () => {
+    const asked = applyStatusEvent(working(), { kind: 'notification', type: 'question', questions: [colour] }, at(5));
+    const answered = applyStatusEvent(asked, { kind: 'answered', answer: 'question' }, at(9));
+    expect(answered).toMatchObject({ state: 'working', seen: true, summary: 'Answered: Pick a colour' });
+    expect(answered.questions).toBeUndefined();
+  });
+
+  it("one its coordinator answers for you: waiting, but seen and marked the coordinator's", () => {
+    const bash = { tool: 'Bash', detail: 'npm test' };
+    const blocked = applyStatusEvent(
+      working(),
+      { kind: 'notification', type: 'permission_prompt', request: bash, forCoordinator: true },
+      at(5),
+    );
+    expect(blocked).toMatchObject({ state: 'needs_input', seen: true, forCoordinator: true, request: bash });
+    expect(applyStatusEvent(blocked, { kind: 'answered', answer: 'allow' }, at(9)).forCoordinator).toBeUndefined();
   });
 });

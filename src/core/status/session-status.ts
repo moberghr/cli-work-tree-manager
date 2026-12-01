@@ -11,7 +11,7 @@ import type { ConversationEntry } from '../agents/types.js';
  */
 
 import type { AgentState } from './attention.js';
-import type { PermissionRequest } from '../api-types.js';
+import type { PermissionRequest, SessionQuestion } from '../api-types.js';
 
 export type { AgentState } from './attention.js';
 export { attentionRank, compareAttention, needsAttention } from './attention.js';
@@ -34,6 +34,10 @@ export interface SessionStatus {
   /** While needs_input on a permission prompt: the tool call it is about
    *  (from the transcript), so the inbox can show it and answer it. */
   request?: PermissionRequest;
+  /** While needs_input on a question menu (Claude's AskUserQuestion): what it asks, so it can be shown and answered. */
+  questions?: SessionQuestion[];
+  /** Its prompt is its coordinator's to answer (`childPromptsToCoordinator`): not in your Inbox, nor notified. */
+  forCoordinator?: boolean;
   /** When the last turn ended (the Stop hook). `since` doesn't move on an
    *  idle → idle stop, and `updatedAt` moves on seen and on the idle nudge;
    *  this is what transcript activity is compared with (effectiveStatus). */
@@ -41,6 +45,10 @@ export interface SessionStatus {
   /** When work itself last stopped its Claude (idle sleep, `work stop`, `markAgentStopped`): signs of a
    *  Claude from before then are that one's, and it's gone — not one open in another terminal. */
   stoppedAt?: string;
+  /** A session a coordinator started said what it did (`work report`) in this turn: its end is the coordinator's to
+   *  look at, not yours — the turn ends seen, with no notification (status-routes checks this, not `seen`: a turn you
+   *  interrupted ends seen too, and is notified). Kept until the next prompt starts a turn. */
+  reportedAt?: string;
 }
 
 export type { StatusEvent } from './status-event.js';
@@ -82,6 +90,8 @@ export function applyStatusEvent(prev: SessionStatus | null, event: StatusEvent,
     summary: summary ?? prev?.summary,
     seen,
     updatedAt: ts,
+    // Lasts the turn (a permission prompt, its answer) and its end: a new prompt starts a turn without it.
+    ...(prev?.reportedAt && event.kind !== 'prompt' ? { reportedAt: prev.reportedAt } : {}),
   });
   switch (event.kind) {
     case 'prompt':
@@ -91,8 +101,13 @@ export function applyStatusEvent(prev: SessionStatus | null, event: StatusEvent,
       // A turn ended now: `since` is now even when no prompt hook marked it
       // working (a `!` command, a background task's result) — "finished 2m ago".
       const ask = event.lastMessage?.match(DECISION_RE);
-      if (ask) return { ...enter('needs_input', oneLine(ask[1]) ?? 'Claude needs a decision', false), since: ts, turnEndedAt: ts };
-      return { ...enter('idle', oneLine(event.lastMessage), false), since: ts, turnEndedAt: ts };
+      if (ask) {
+        // A decision is the user's to make whoever it reported to.
+        const { reportedAt: _reported, ...asking } = enter('needs_input', oneLine(ask[1]) ?? 'Claude needs a decision', false);
+        return { ...asking, since: ts, turnEndedAt: ts };
+      }
+      // It reported to its coordinator this turn: the coordinator has its end; you're not asked to look.
+      return { ...enter('idle', oneLine(event.lastMessage), !!prev?.reportedAt), since: ts, turnEndedAt: ts };
     }
     case 'notification': {
       // Claude Code says what kind (`notification_type`): a permission prompt
@@ -100,6 +115,12 @@ export function applyStatusEvent(prev: SessionStatus | null, event: StatusEvent,
       // after it stopped). The message text is the fallback for older
       // versions: it missed "Claude needs your input" and the like.
       const blocks = event.type ? WAITS_ON_YOU.has(event.type) : !!event.message && NEEDS_INPUT_RE.test(event.message);
+      const mine = (s: SessionStatus): SessionStatus => (event.forCoordinator ? { ...s, forCoordinator: true, seen: true } : s);
+      // A question menu open — told when it opens, or found in its transcript when the "idle at its prompt" nudge
+      // comes (that nudge used to read it as an interrupted turn: reported, a child's question sat an hour unseen).
+      if (event.questions?.length) {
+        return mine({ ...enter('needs_input', oneLine(event.questions[0].question), false), questions: event.questions });
+      }
       if (event.type === 'idle_prompt' && prev && (prev.state === 'working' || prev.state === 'needs_input')) {
         // Waiting at its prompt with no Stop: the turn was interrupted (Esc,
         // a denied permission) — by you, so nothing to flag.
@@ -107,7 +128,7 @@ export function applyStatusEvent(prev: SessionStatus | null, event: StatusEvent,
       }
       if (blocks) {
         const next = enter('needs_input', oneLine(event.message), false);
-        return event.request ? { ...next, request: event.request } : next;
+        return mine(event.request ? { ...next, request: event.request } : next);
       }
       // The idle nudge: nothing new happened, don't re-flag it as unseen.
       if (prev) return { ...prev, updatedAt: ts };
@@ -116,6 +137,8 @@ export function applyStatusEvent(prev: SessionStatus | null, event: StatusEvent,
     case 'continue':
       return enter('working', oneLine(event.what) ?? prev?.summary, prev?.seen ?? true);
     case 'answered': {
+      if (event.answer === 'question')
+        return enter('working', oneLine(`Answered: ${prev?.questions?.[0]?.question ?? 'its question'}`), true);
       // Allowed: the tool runs, the turn goes on. Denied: Claude stops and
       // waits for you to say what to do instead.
       const what = prev?.request ? `${prev.request.tool}: ${prev.request.detail}` : 'the request';
@@ -368,6 +391,11 @@ export async function markAgentEnded(sessionId: string, now: Date = new Date()):
 /** Whether a SessionEnd's `reason` means the agent is gone. `clear` and `resume` end a conversation, not the agent. Pure. */
 export function agentEnded(reason: unknown): boolean {
   return reason !== 'clear' && reason !== 'resume';
+}
+
+/** A child session reported to its coordinator (`work report`): the turn it is in ends seen (`reportedAt`). */
+export async function markReported(sessionId: string, now: Date = new Date()): Promise<void> {
+  await updateStatus(sessionId, (prev) => (prev ? { ...prev, reportedAt: now.toISOString() } : prev));
 }
 
 /** The user looked at it (opened it in the dashboard). */

@@ -287,6 +287,18 @@ describe('what Claude should do, and the branch it suggests', () => {
     expect(branchInput().value).toBe('feat/PAY-12');
   });
 
+  it('asked for: ticking Coordinate is the grant, sent with the create (off by default)', async () => {
+    await open({ initial: { target: 'jobly' } });
+    await act(async () => button(/More options/).click());
+    const tick = [...container.querySelectorAll<HTMLLabelElement>('.wd-modal-row')]
+      .find((l) => l.textContent?.startsWith('Coordinate'))!
+      .querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    expect(tick.checked).toBe(false);
+    await act(async () => tick.click());
+    await submit();
+    expect(api.createWorktree).toHaveBeenCalledWith(expect.objectContaining({ coordinate: true }));
+  });
+
   it('name and base wait under More options (open when a pick gave a base)', async () => {
     await open({ initial: { target: 'jobly' } });
     expect(container.textContent).not.toContain('Base branch');
@@ -415,6 +427,7 @@ describe('branchNote and moreLabel', () => {
   it('names what a folded More options holds', () => {
     expect(moreLabel('', '')).toBe('More options: name, base branch');
     expect(moreLabel('PDF speed', 'dev')).toBe('More options: name “PDF speed” · base dev');
+    expect(moreLabel('', '', '', true)).toBe('More options: coordinates');
   });
 });
 

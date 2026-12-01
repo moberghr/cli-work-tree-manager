@@ -107,7 +107,7 @@ export function startsAsBatch(
  * would start for it (`C:\npm\claude` is `claude.cmd` beside it: that is what's started, and judged). A real .exe is spawned
  * directly with normal argv quoting. A batch file that starts a Node script — npm's `claude.cmd` — or a Python
  * module is skipped: its interpreter is spawned on the script, the arguments as argv, no cmd.exe. Any other batch
- * file goes through `cmd.exe /d /s /c "…"` (cross-spawn's escaping, a verbatim command line), and only with
+ * file goes through `cmd.exe /d /e:on /v:off /s /c "…"` (cross-spawn's escaping: each argument quoted, a verbatim command line), and only with
  * arguments free of cmd's special characters: cmd.exe parses them twice, so `"&echo X&"` would run and a line break
  * cut the rest; such arguments throw (the caller types a prompt in after the start instead). Never a bare
  * `cmd.exe /c cmd args` (§1.1). Elsewhere: as given.

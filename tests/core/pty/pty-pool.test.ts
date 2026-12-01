@@ -232,9 +232,9 @@ describe("a child session gets its coordinator's scratch folders as its own", ()
     try {
       setParent('kid:y', 'parent');
       const args = pool.spawnSpecFor(sessions.kid as never)!.tool.baseArgs;
-      expect(args.slice(-2)).toEqual(['--add-dir', scratch]);
+      expect(args.slice(-1)).toEqual([`--add-dir=${scratch}`]);
       // A session nobody started gets none.
-      expect(pool.spawnSpecFor(sessions.single as never)!.tool.baseArgs).not.toContain('--add-dir');
+      expect(pool.spawnSpecFor(sessions.single as never)!.tool.baseArgs.some((a) => a.startsWith('--add-dir'))).toBe(false);
     } finally {
       claudeAgent.tempFolders = was;
       delete sessions.parent;

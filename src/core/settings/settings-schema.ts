@@ -65,6 +65,8 @@ export const SETTING_PATTERNS = {
   project: '^[A-Z][A-Z0-9]{1,9}$',
   customField: '^customfield_\\d+$',
   agentId: '^[\\w.-]+$',
+  /** A plugin of the moberg-plugins marketplace (agents/claude/skills.ts PLUGIN_NAME_PATTERN). */
+  pluginName: '^[a-z0-9][a-z0-9-]*$',
   envName: '^[A-Za-z_][A-Za-z0-9_]*$',
   /** A font name or several, comma-separated (the terminal's font; it refuses what would end a CSS value). */
   fontFamily: '^[^;{}<>\\\\]+$',
@@ -93,6 +95,13 @@ const bool = (path: string, section: SettingSection, label: string, help: string
   default: def,
   ...(when ? { when } : {}),
 });
+
+/** What the Reviews tab does with a kind of PR it leaves out by default (review-config.ts `ShownAs`). */
+const SHOWN_OPTIONS = [
+  { value: 'hide', label: 'Hidden' },
+  { value: 'list', label: 'Listed, reviewed when I click' },
+  { value: 'review', label: 'Reviewed automatically' },
+];
 
 export const SETTINGS: readonly SettingField[] = [
   // ---- General
@@ -232,6 +241,41 @@ export const SETTINGS: readonly SettingField[] = [
     false,
     'at the next agent start (a running one: restart it)',
   ),
+  {
+    path: 'claudePlugins',
+    section: 'Agents & terminals',
+    label: 'Claude plugins installed with work',
+    help: "From Moberg's plugin marketplace (moberg-plugins), one name a line: installed into every Claude account beside work's own and kept up to date. mtk is the Moberg toolkit. Empty: only work's.",
+    kind: {
+      type: 'list',
+      placeholder: 'mtk',
+      pattern: SETTING_PATTERNS.pluginName,
+      patternError: 'a plugin name: lower case, digits and dashes (mtk)',
+    },
+    default: ['mtk'],
+    when: 'when work web next starts',
+  },
+  bool(
+    'claudeCode.autoUpdate',
+    'Agents & terminals',
+    'Keep Claude Code up to date',
+    "work looks for a newer Claude Code every hour and installs it the way you installed it (Homebrew, Claude's installer or npm). Sessions then restart onto it between turns, conversations kept; one you were typing in waits.",
+    true,
+  ),
+  bool(
+    'coordinateOwnCheckout',
+    'Agents & terminals',
+    "A repo's own checkout may coordinate",
+    'Its Claude may start, message and finish sessions of its own (work child) without first asking you for work coordinate --on. Their permission prompts still come to you, and work coordinate --off in one takes it back there.',
+    false,
+  ),
+  bool(
+    'childPromptsToCoordinator',
+    'Agents & terminals',
+    'A coordinator answers for its sessions',
+    'The sessions a coordinator started never ask you: their questions go to it as reports, and it answers their permission prompts itself (work child answer), asking you in its own conversation when it wants to. Off: their prompts come to you.',
+    false,
+  ),
   // ---- Theme
   {
     path: 'theme',
@@ -358,6 +402,33 @@ export const SETTINGS: readonly SettingField[] = [
     kind: { type: 'list', placeholder: 'e.g. every new endpoint checks permissions' },
     default: [],
     when: 'the next review prepared',
+  },
+  {
+    path: 'reviews.own',
+    section: 'Reviews',
+    label: 'My own PRs',
+    help: 'Listed: on the Reviews tab, prepared only when you click. On GitHub you can only comment on your own PR, not approve it.',
+    kind: { type: 'choice', options: SHOWN_OPTIONS },
+    default: 'hide',
+    when: 'the next look at open PRs',
+  },
+  {
+    path: 'reviews.drafts',
+    section: 'Reviews',
+    label: 'Draft PRs',
+    help: 'A draft of yours goes by the stricter of this and My own PRs.',
+    kind: { type: 'choice', options: SHOWN_OPTIONS },
+    default: 'hide',
+    when: 'the next look at open PRs',
+  },
+  {
+    path: 'reviews.notAsked',
+    section: 'Reviews',
+    label: 'PRs not asking for me',
+    help: 'Only for a project set to review just the PRs asking for you (Which PRs… on the Reviews tab): what happens to the rest.',
+    kind: { type: 'choice', options: SHOWN_OPTIONS },
+    default: 'hide',
+    when: 'the next look at open PRs',
   },
   {
     path: 'reviews.maxPerDay',
@@ -528,7 +599,7 @@ export const SETTINGS: readonly SettingField[] = [
     path: 'time.tempo.accountId',
     section: 'Time',
     label: 'Your Jira account id (Tempo)',
-    help: 'Else JIRA_ACCOUNT_ID.',
+    help: 'Filled in by itself when you set up Tempo on the Time tab; else JIRA_ACCOUNT_ID.',
     kind: { type: 'text' },
     default: null,
   },
@@ -536,7 +607,7 @@ export const SETTINGS: readonly SettingField[] = [
     path: 'time.tempo.tokenEnv',
     section: 'Time',
     label: 'Environment variable with the Tempo token',
-    help: 'The token itself is never stored here.',
+    help: 'Set up Tempo on the Time tab instead, or set this variable for work web (it wins). The token is never stored in config.',
     kind: { type: 'text', placeholder: 'TEMPO_API_TOKEN' },
     default: 'TEMPO_API_TOKEN',
   },

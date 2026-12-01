@@ -285,6 +285,8 @@ export interface CreateWorktreeRequest {
   name?: string;
   /** The Claude account it runs on (absent: the default one). */
   account?: string;
+  /** It may start and drive sessions of its own without asking (`work child`): your tick is the grant. */
+  coordinate?: boolean;
 }
 
 export interface CreateWorktreeResponse {
@@ -573,6 +575,12 @@ export function fetchReviewSettings(): Promise<ReviewSettingsWire> {
 }
 export function saveReviewMode(project: string, mode: 'all' | 'asked' | 'off'): Promise<ReviewSettingsWire> {
   return postJson('/api/reviews/settings', { project, mode }, 'PUT');
+}
+export function saveReviewShown(
+  shown: keyof ReviewSettingsWire['shown'],
+  as: ReviewSettingsWire['shown'][keyof ReviewSettingsWire['shown']],
+): Promise<ReviewSettingsWire> {
+  return postJson('/api/reviews/settings', { shown, as }, 'PUT');
 }
 
 // ---- settings (core/settings) ----

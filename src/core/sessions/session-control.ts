@@ -1,5 +1,5 @@
 import type { AgentState } from '../status/attention.js';
-import type { PermissionRequest, SendHow } from '../api-types.js';
+import type { PermissionRequest, QuestionAnswer, SendHow, SessionQuestion } from '../api-types.js';
 import { stillUnsafeMessage, type LegacyUnsafe } from './legacy-unsafe.js';
 
 /**
@@ -128,4 +128,65 @@ export function parseDuration(text: string): number | null {
   const n = Number(m[1]);
   const unit = (m[2] ?? 's').toLowerCase();
   return Math.round(n * (unit === 'h' ? 3_600_000 : unit === 'm' ? 60_000 : 1000));
+}
+
+/** The question menu it waits on, if any (what `work answer` shows, and must send back). */
+export function pendingQuestions(status: { state: AgentState; questions?: SessionQuestion[] } | null): SessionQuestion[] | null {
+  return status?.state === 'needs_input' && status.questions?.length ? status.questions : null;
+}
+
+export const MAX_ANSWER_CHARS = 2000;
+
+type Answers = { ok: true; answers: QuestionAnswer[] } | { ok: false; error: string };
+
+/**
+ * What `--choose` says, one per question in order: a number among its options picks that option; anything else is
+ * your own words (the menu's "Type something"). Pure.
+ */
+export function answersFromChoices(questions: SessionQuestion[], choices: readonly string[]): Answers {
+  return checkAnswers(
+    questions,
+    choices.map((c, i) => {
+      const n = /^\s*(\d+)\s*$/.exec(c);
+      const opts = questions[i]?.options.length ?? 0;
+      return n && Number(n[1]) >= 1 && Number(n[1]) <= opts ? { option: Number(n[1]) } : { text: c };
+    }),
+  );
+}
+
+/** Answers as sent (the route's body, unknown), checked against the questions: one each, an option it has or words. Pure. */
+export function checkAnswers(questions: SessionQuestion[], answers: unknown): Answers {
+  if (questions.some((q) => q.multiSelect))
+    return { ok: false, error: 'a question there takes several options: answer it in its terminal' };
+  if (!Array.isArray(answers) || answers.length !== questions.length)
+    return {
+      ok: false,
+      error: `it asks ${questions.length} question${questions.length === 1 ? '' : 's'}: give one answer for each, in order`,
+    };
+  const out: QuestionAnswer[] = [];
+  for (const [i, a] of (answers as unknown[]).entries()) {
+    const q = questions[i];
+    const option = (a as { option?: unknown } | null)?.option;
+    const text = (a as { text?: unknown } | null)?.text;
+    if (typeof option === 'number') {
+      if (!Number.isInteger(option) || option < 1 || option > q.options.length)
+        return { ok: false, error: `"${q.question}" has options 1 to ${q.options.length}` };
+      out.push({ option });
+    } else if (typeof text === 'string' && text.trim()) {
+      if (text.length > MAX_ANSWER_CHARS) return { ok: false, error: `an answer is over ${MAX_ANSWER_CHARS} characters` };
+      out.push({ text: text.replace(/[\r\n]+/g, ' ').trim() });
+    } else return { ok: false, error: `no answer for "${q.question}"` };
+  }
+  return { ok: true, answers: out };
+}
+
+/** The questions as `work answer` prints them: each with its numbered options. */
+export function questionsText(questions: SessionQuestion[]): string {
+  return questions
+    .map((q, i) => {
+      const head = `${questions.length > 1 ? `${i + 1}. ` : ''}${q.question}${q.multiSelect ? ' (several may be picked: answer it in its terminal)' : ''}`;
+      const opts = q.options.map((o, j) => `   ${j + 1}. ${o.label}${o.description ? ` — ${o.description}` : ''}`);
+      return [head, ...opts, `   or your own words`].join('\n');
+    })
+    .join('\n');
 }

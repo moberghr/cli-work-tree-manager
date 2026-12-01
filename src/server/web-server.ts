@@ -1,3 +1,4 @@
+import { lastSkillsRefresh, noteSkillsRefresh, skillsDue, skillsKey } from '../core/agents/skills-refresh.js';
 import { agentOf } from '../core/agents/index.js';
 import { createStartupQuestions } from '../core/status/startup-question.js';
 import type { SessionLocalReviewWire } from '../core/api-types.js';
@@ -21,7 +22,7 @@ import { mountSessionRepoRoutes, scopeReleaser } from './routes/session-repo-rou
 import { noteThroughComments } from './session-note.js';
 import { addRepoInChild } from '../core/worktree/add-repo-child.js';
 import { defaultForkDeps } from '../core/sessions/fork-deps.js';
-import { createInChild, keyedQueue, oneAtATime, type CreateWorktree } from '../core/worktree/setup-child.js';
+import { createInChild, keyedQueue, oneAtATime, type CreateWorktree, runWorkChild, childText } from '../core/worktree/setup-child.js';
 import { removeWorktreeInChild } from '../core/worktree/remove-child.js';
 import { allSnoozes } from '../core/rail/snooze-store.js';
 import { sessionsWithNotes } from '../core/rail/session-notes.js';
@@ -81,6 +82,7 @@ import { onArchived } from '../core/archive/session-archive.js';
 import { isRestoring, onArchivingChange } from '../core/archive/archiving.js';
 import { defaultArchiveDeps, archiveMergedSession } from '../core/archive/session-archive-deps.js';
 import { agentsBySession, summarizeAgents } from '../core/sessions/live-agents.js';
+import { allParents } from '../core/sessions/session-children.js';
 import { liveAgents, activityRoots, knownAgents } from '../core/agents/index.js';
 import { branchCheckedOut, shadowedSessions } from '../core/worktree/shared-folders.js';
 import { sessionIdFor } from '../core/sessions/session-id.js';
@@ -144,7 +146,14 @@ import {
   restartPty,
   terminalTicketUrl,
 } from '../core/pty/pty-pool.js';
-import { busyForRestart, createRestarter, installedAtCache, QUEUE_RECHECK_MS, restartNotesSummary } from '../core/pty/agent-restart.js';
+import {
+  autoRestartIds,
+  busyForRestart,
+  createRestarter,
+  installedAtCache,
+  QUEUE_RECHECK_MS,
+  restartNotesSummary,
+} from '../core/pty/agent-restart.js';
 import { mountAgentRestartRoutes } from './routes/agent-restart-routes.js';
 import { mountAccountRoutes } from './routes/account-routes.js';
 import { defaultAccountLogins } from '../core/sessions/account-login-deps.js';
@@ -429,6 +438,8 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
       const drafts = draftCounts();
       const snoozes = allSnoozes();
       const noted = sessionsWithNotes();
+      // Who started whom (session-children.ts): one read for the whole list; the rail nests a child under it.
+      const parents = bestEffort('read who started which session', () => allParents(), new Map()) ?? new Map();
       const blocks = allBlocks();
       const branchRecords = allSessionBranches();
       const live = new Set(history.filter((x) => !x.archivedAt).map((x) => sessionIdFor(x)));
@@ -467,6 +478,7 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
                 branchesFor: (id, s) => sessionBranches.wire(s, branchRecords.get(id), prWatch.state(id)),
                 replyDraftsFor: (id) => drafts.get(id) ?? 0,
                 hasNote: (id) => noted.has(id),
+                startedByFor: (id) => parents.get(id)?.parentId ?? null,
                 blockedByFor: (id) =>
                   (blocks.get(id)?.by ?? [])
                     .filter((b) => !blockerDone(b, (x) => !live.has(x)))
@@ -794,6 +806,8 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
     ...reviewIo,
     runNow: (repo, n, also) => reviewQueue.runNow(repo, n, also),
     refreshDiscussion: (repo, n) => reviewQueue.refreshDiscussion(repo, n),
+    // Which PRs changed (Which PRs…): looked at again now, not in up to 10 minutes. The dev server prepares none.
+    ...(jobs ? { sweep: () => void reviewQueue.sweep() } : {}),
     broadcast,
     // Fix it myself: a session on the PR's branch, made as New worktree makes one, or the live one told by a note.
     fixMyself: realFixIo({ create: makeWorktree, note: noteThroughComments(app), activity }),
@@ -1226,6 +1240,65 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
   updatesSchedule?.next(Date.now() + 30_000);
   const updatesTimer = !jobs ? null : setInterval(lookNow, UPDATES_EVERY_MS);
   updatesTimer?.unref?.();
+  // Agents kept up to date (AgentAdapter.selfUpdate; Claude Code: agents/claude/tool-update.ts, setting
+  // claudeCode.autoUpdate, on by default): every hour each is updated the way it was installed when there is a newer
+  // one; then the sessions move onto it between turns — also after an update from elsewhere (Claude's own updater).
+  // Not the dev server's or lean's: the installed work web's.
+  const CLAUDE_UPDATE_EVERY_MS = 3600_000;
+  const claudeSchedule = !jobs ? null : activity.schedule('updates', 'Keeping agents up to date', CLAUDE_UPDATE_EVERY_MS);
+  const claudeInstalledAt = installedAtCache(0);
+  let claudeLooking = false;
+  const keepClaude = async () => {
+    claudeSchedule?.next(Date.now() + CLAUDE_UPDATE_EVERY_MS);
+    if (claudeLooking) return;
+    claudeLooking = true;
+    try {
+      const config = loadConfig();
+      const agents = knownAgents().filter((a) => a.selfUpdate?.enabled(config));
+      if (!agents.length) return;
+      let updated = false;
+      for (const a of agents) {
+        const run = activity.start('updates', `Keeping ${a.name} up to date`);
+        const r = await a.selfUpdate!.run();
+        if (r.failed) run.fail(r.text);
+        else run.done(r.text);
+        updated ||= r.updated;
+      }
+      // Onto the version installed now: idle ones whose terminal has been quiet a while (not one you may be typing in),
+      // the rest when their turn ends (the restarter's queue). Quiet-but-recent ones wait for the next look.
+      const ids = autoRestartIds(await listHostPtys().catch(() => []), claudeInstalledAt, restartBusy, ptyLastOutputMs);
+      if (ids.length) await restarter.request(ids);
+      if (updated) broadcast('agents-changed', { ts: Date.now() });
+    } finally {
+      claudeLooking = false;
+    }
+  };
+  const claudeFirst = !jobs ? null : setTimeout(() => void keepClaude(), 60_000);
+  claudeFirst?.unref?.();
+  claudeSchedule?.next(Date.now() + 60_000);
+  const claudeTimer = !jobs ? null : setInterval(() => void keepClaude(), CLAUDE_UPDATE_EVERY_MS);
+  claudeTimer?.unref?.();
+  // Work's skills and the plugins shipped with them (mtk by default) into every agent account (agents/skills-refresh.ts):
+  // a child `work install-skills` when work's version or the plugin list changed, else once a day. The install step
+  // can't be trusted to have done it (Homebrew runs no install script of ours).
+  const refreshSkills = async () => {
+    const key = skillsKey(VERSION, loadConfig());
+    if (!skillsDue(lastSkillsRefresh(), key, Date.now())) return;
+    const run = activity.start('updates', "Installing work's skills and plugins");
+    const r = await runWorkChild(getWorkBin(), ['install-skills'], { timeoutMs: 10 * 60_000 });
+    const said = childText(r.stdout) || childText(r.stderr);
+    const failed = r.code !== 0 || !!r.spawnError || r.timedOut || /could not|not installed/i.test(r.stdout);
+    if (failed)
+      run.fail(r.spawnError ? `couldn't start work: ${r.spawnError}` : r.timedOut ? 'it took too long' : said || `exited ${r.code}`);
+    else {
+      noteSkillsRefresh(key, Date.now());
+      run.done(said || 'done');
+    }
+  };
+  const skillsFirst = !jobs ? null : setTimeout(() => void refreshSkills(), 90_000);
+  skillsFirst?.unref?.();
+  const skillsTimer = !jobs ? null : setInterval(() => void refreshSkills(), 3 * 3600_000);
+  skillsTimer?.unref?.();
   const desktopFile = desktopUpdatePath();
   const onDesktopUpdate = () => broadcast('updates-changed', { ts: Date.now() });
   if (jobs) fs.watchFile(desktopFile, { interval: 3000 }, onDesktopUpdate); // the installed app's: not the dev server's business

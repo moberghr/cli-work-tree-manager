@@ -16,6 +16,8 @@ import { replyParts } from './terminal-replies.js';
 import { CATCH_UP_PARAM, FLOW_PARAM } from './flow-control.js';
 import { gridFromParams, validGrid, windowsPtyFor } from './terminal-size.js';
 import { resumeFromParams } from './resume.js';
+import { carryOn, doneInterrupted, pendingInterrupted } from './restart-carry-on.js';
+import { agentById } from '../agents/index.js';
 
 const ATTACH_PATH = /^\/ptys\/([^/?]+)\/attach(?:\?|$)/;
 const PTY_PATH = /^\/ptys\/([^/?]+)(\/write|\/screen|\/restart|\/halt|\/resume)?$/;
@@ -314,6 +316,44 @@ export async function startPtyHost(opts: { registry?: PtyRegistry; restore?: boo
         report('info', `[pty-host] adopted ${adopted} session(s) from an older host's pty-sessions.json`);
     }
     await registry.restore();
+    // The turns the last host's stop cut off (restart-carry-on.ts): each told to continue once its agent is ready.
+    // Not on a registry a test hands in.
+    if (!opts.registry) {
+      // Read, not taken: each is taken out once dealt with, so a host stopped again first leaves the rest to the next.
+      const interrupted = bestEffort('read the interrupted sessions', () => pendingInterrupted(), []) ?? [];
+      if (interrupted.length) {
+        report('info', `[pty-host] ${interrupted.length} session(s) were mid-turn when the last host stopped: telling them to continue`);
+        void carryOn(interrupted, {
+          // Not restored, or its terminal ended meanwhile: nothing to wait for.
+          pidOf: (id) => {
+            const p = registry.get(id);
+            return p && !p.exited ? p.pid : null;
+          },
+          ready: (id, pid) => {
+            const tool = registry.get(id)?.tool ?? 'claude';
+            return (
+              agentById(tool)
+                .live?.running()
+                .some((a) => a.pid === pid && a.state === 'idle') ?? false
+            );
+          },
+          submit: (id, text) => {
+            const tool = registry.get(id)?.tool ?? 'claude';
+            return agentById(tool).input.submit((data) => Promise.resolve(registry.write(id, data)), text);
+          },
+          done: (id) => bestEffort(`mark ${id} carried on`, () => doneInterrupted(id)),
+        }).then(
+          (out) =>
+            report(
+              'info',
+              `[pty-host] carried on: ${Object.entries(out)
+                .map(([id, how]) => `${id} ${how}`)
+                .join(', ')}`,
+            ),
+          () => {},
+        );
+      }
+    }
   }
 
   return {

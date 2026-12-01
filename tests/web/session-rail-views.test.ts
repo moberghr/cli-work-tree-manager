@@ -694,3 +694,58 @@ describe("the view picked last is the server's (work web's address changes, so t
     expect(checked()).toContain('State');
   });
 });
+
+describe('sessions a coordinator started, under it (asked for: grouped like in a repo)', () => {
+  const FAMILY = [
+    session('boss', { attention: attention('idle') }),
+    session('k1', { startedBy: 'boss', attention: attention('working') }),
+    session('k2', { startedBy: 'boss', attention: attention('needs_input') }),
+    session('lone'),
+  ];
+  const kidsLine = () => container.querySelector('.wd-rail-kids-toggle');
+
+  it('in Mine and Project each child sits right after its coordinator, indented, under a line that says how many it started', () => {
+    for (const view of ['Mine', 'Project']) {
+      render({ sessions: FAMILY, layout: { sections: [], places: {} } });
+      choose(view);
+      const rows = shown().filter((x) => !x!.startsWith('#'));
+      const at = rows.indexOf('feat/boss');
+      expect(rows.slice(at, at + 3)).toEqual(['feat/boss', 'feat/k1', 'feat/k2']);
+      expect(container.querySelectorAll('li.wd-rail-child')).toHaveLength(2);
+      expect(kidsLine()!.textContent).toContain('2 started by it');
+    }
+  });
+
+  it('review: State keeps each where its state puts it — the one that needs you under Needs you, not under its idle coordinator', () => {
+    render({ sessions: FAMILY, layout: { sections: [], places: {} } });
+    choose('State');
+    const all = shown();
+    expect(all.indexOf('feat/k2')).toBeLessThan(all.indexOf('# Working'));
+    expect(all.indexOf('feat/k1')).toBeLessThan(all.indexOf('# Idle'));
+    expect(kidsLine()).toBeNull();
+  });
+
+  it('review: dragging saves the order as you set it, never the nested one', () => {
+    const p = render({ sessions: FAMILY, layout: { sections: [], places: {} }, order: ['k1', 'lone', 'k2', 'boss'] });
+    const lone = [...container.querySelectorAll<HTMLButtonElement>('.wd-dash-rail-item')].find((b) =>
+      b.textContent?.includes('feat/lone'),
+    )!;
+    act(() => {
+      lone.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true }));
+    });
+    const saved = (p.onReorder as ReturnType<typeof vi.fn>).mock.calls.at(-1)?.[0] as string[];
+    expect(saved.indexOf('k1')).toBeLessThan(saved.indexOf('boss'));
+  });
+
+  it('folding the coordinator hides them, says how many need you, and remembers; the open one stays shown', () => {
+    render({ sessions: FAMILY, layout: { sections: [], places: {} } });
+    act(() => (kidsLine() as HTMLButtonElement).click());
+    expect(shown()).not.toContain('feat/k1');
+    expect(kidsLine()!.textContent).toContain('1 needs you');
+    remount({ sessions: FAMILY, layout: { sections: [], places: {} } });
+    expect(shown()).not.toContain('feat/k1');
+    remount({ sessions: FAMILY, layout: { sections: [], places: {} }, activeSessionId: 'k2' });
+    expect(shown()).toContain('feat/k2');
+    expect(shown()).not.toContain('feat/k1');
+  });
+});

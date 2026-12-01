@@ -17,6 +17,8 @@ import {
   settleInDoubt,
   submitComments,
   submitRefusal,
+  verdictsBarred,
+  VERDICT_BARRED,
   summaryToSend,
 } from '../../../src/core/review/review-submit.js';
 import { buildReview, rightLines } from '../../../src/core/review/review-build.js';
@@ -71,6 +73,19 @@ describe('the lines a comment can go on', () => {
     );
     expect(r).toMatchObject({ aiStep: 'failed', why: 'the AI step named no story: stories are by folder' });
     expect(r.stories.every((s) => s.by === 'folder')).toBe(true);
+  });
+});
+
+describe('submit: your own PR', () => {
+  it('on GitHub only Comment goes (its author cannot approve or ask for changes); other hosts decide themselves', () => {
+    const mine = { ...review(), mine: true as const };
+    const input = (event: ReviewSubmitInput['event']): ReviewSubmitInput => ({ event, body: 'x', drafts: [{ id: 'd1', body: 'x' }] });
+    expect(submitRefusal(mine, input('comment'))).toBeNull();
+    expect(submitRefusal(mine, input('approve'))).toBe(VERDICT_BARRED);
+    expect(submitRefusal(mine, input('request-changes'))).toBe(VERDICT_BARRED);
+    expect(verdictsBarred({ mine: true, host: 'azure' })).toBe(false);
+    expect(verdictsBarred({ host: undefined })).toBe(false);
+    expect(submitRefusal(review(), input('approve'))).toBeNull();
   });
 });
 

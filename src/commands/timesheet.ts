@@ -1,4 +1,5 @@
 import chalk from 'chalk';
+import { readStoredTempoToken } from '../core/time/tempo-connect.js';
 import type { CommandModule } from 'yargs';
 import type { TimeDayWire, TimeMonthWire, TimePostWire } from '../core/api-types.js';
 import { loadConfig } from '../core/platform/config.js';
@@ -168,7 +169,7 @@ export const timesheetCommand: CommandModule = {
           if (r.ok) out = r.body;
           else if (r.status !== 0) fail(r.error);
           else {
-            const s = tempoSetup(loadConfig()?.time?.tempo, process.env);
+            const s = tempoSetup(loadConfig()?.time?.tempo, process.env, readStoredTempoToken());
             if (!s.ready) fail(s.why);
             out = await postStoredDay(day, defaultTimeDeps(), { api: tempoClient(s.token), accountId: s.accountId }).catch((err: Error) =>
               fail(err.message),

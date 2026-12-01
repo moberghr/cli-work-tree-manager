@@ -1,3 +1,4 @@
+import { COALESCE_MS } from '../../src/web/src/state/atlas-heal.js';
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, createElement } from 'react';
@@ -1019,6 +1020,8 @@ describe('PtyView', () => {
       act(() => listeners.forEach((fn) => fn(done('Cascadia Code'))));
       act(() => void vi.advanceTimersByTime(FONT_SETTLE_MS));
       expect(term.fontFamilies).toEqual(['monospace', family]);
+      // The page's atlas, cleared for every terminal on it together (atlas-heal.ts pageAtlas).
+      act(() => void vi.advanceTimersByTime(COALESCE_MS));
       expect(term.atlasCleared).toBe(1);
       act(() => void vi.advanceTimersByTime(FIT_MIN_MS));
       expect(ws.sent).toContainEqual({ type: 'resize', cols: 96, rows: h.FIT.rows });
@@ -1465,6 +1468,25 @@ describe('PtyView: reconnecting where it left off (terminal-rendering.md, "Reatt
       { type: 'input', data: 'typed' },
     ]);
     expect(overlay()).toBeNull();
+  });
+
+  it('a restored GPU context on a child canvas clears every terminal once, after xterm handles the event', () => {
+    const { term: first } = mount();
+    const { term: second } = mount();
+    const canvas = document.createElement('canvas');
+    first.element.append(canvas);
+    act(() => {
+      canvas.dispatchEvent(new Event('webglcontextrestored'));
+      second.element.dispatchEvent(new Event('webglcontextrestored'));
+    });
+    expect([first.atlasCleared, second.atlasCleared]).toEqual([0, 0]);
+    act(() => void vi.advanceTimersByTime(COALESCE_MS));
+    expect([first.atlasCleared, second.atlasCleared]).toEqual([1, 1]);
+    act(() => {
+      canvas.dispatchEvent(new Event('webglcontextrestored'));
+    });
+    act(() => void vi.advanceTimersByTime(COALESCE_MS));
+    expect([first.atlasCleared, second.atlasCleared]).toEqual([2, 2]);
   });
 
   it('reported (macOS: most characters missing after a host restart): a reconnect draws the glyph atlas again, once; the first screen doesn’t', () => {

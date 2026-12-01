@@ -4,7 +4,10 @@ import {
   childBrief,
   coordinatorMessage,
   childrenOf,
+  asCoordinatorSend,
   coordinatorSince,
+  grantedBySetting,
+  mayCoordinate,
   driveCheck,
   MAX_CHILDREN,
   parentOf,
@@ -35,6 +38,22 @@ describe('the parent links and the grant (state.db)', () => {
     expect(coordinatorSince('boss')).toBe('2026-11-23T08:00:00.000Z');
     setCoordinator('boss', false);
     expect(coordinatorSince('boss')).toBeNull();
+  });
+
+  it("asked for: the setting lets a repo's own checkout coordinate; a worktree needs the grant; --off there wins", () => {
+    const config = { repos: { api: '/src/api' }, coordinateOwnCheckout: true };
+    const own = { paths: ['/src/api'] };
+    const tree = { paths: ['/wt/api-feat'] };
+    expect(grantedBySetting(own, config)).toBe(true);
+    expect(grantedBySetting(own, { ...config, coordinateOwnCheckout: false })).toBe(false);
+    expect(mayCoordinate('own', own, config)).toBe(true);
+    expect(mayCoordinate('tree', tree, config)).toBe(false);
+    setCoordinator('tree', true);
+    expect(mayCoordinate('tree', tree, config)).toBe(true);
+    setCoordinator('own', false);
+    expect(mayCoordinate('own', own, config)).toBe(false);
+    setCoordinator('own', true);
+    expect(mayCoordinate('own', own, config)).toBe(true);
   });
 
   it("removing a coordinator unlinks its children: a later session on the same repo and branch (same id) doesn't inherit them", () => {
@@ -140,5 +159,17 @@ describe('adopting a session you already have', () => {
     expect(m).toContain('"warp · feat/issue-crunch"');
     expect(m).toContain('work report');
     expect(m.endsWith('\n\nrun the A/B')).toBe(true);
+  });
+});
+
+describe('work send from a coordinator', () => {
+  it('reported: to its own child it says who it is from and to answer with work report; to anyone else, as written', () => {
+    const link = (id: string) => (id === 'kid' ? { parentId: 'boss', at: '' } : null);
+    const boss = { id: 'boss', label: 'warp · main' };
+    expect(asCoordinatorSend(boss, 'kid', 'Run the A/B', link)).toBe(coordinatorMessage('warp · main', 'Run the A/B'));
+    expect(asCoordinatorSend(boss, 'kid', 'Run the A/B', link)).toContain('work report');
+    expect(asCoordinatorSend(boss, 'other', 'hi', link)).toBe('hi');
+    expect(asCoordinatorSend({ id: 'else', label: 'x' }, 'kid', 'hi', link)).toBe('hi');
+    expect(asCoordinatorSend(null, 'kid', 'hi', link)).toBe('hi');
   });
 });

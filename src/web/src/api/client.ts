@@ -154,6 +154,8 @@ export interface SessionSummary {
   snoozed?: { until: string | null };
   /** Behind its main branch, as of the last fetch (absent when level). */
   behind?: { base: string; commits: number; conflicts: boolean; stacked?: true };
+  /** The session that started this one (a coordinator's child): the rail nests it under it. */
+  startedBy?: string;
   /** The live session it is stacked on (stack.ts). */
   stackedOn?: { id: string; branch: string; title?: string };
   /** How many live sessions are stacked on this one. */
@@ -1239,4 +1241,22 @@ export async function stopBackgroundCommands(sessionId: string): Promise<import(
   const body = (await res.json().catch(() => ({}))) as import('../../../core/api-types.js').BackgroundStopWire & { error?: string };
   if (!res.ok) throw new Error(body.error ?? `failed (${res.status})`);
   return body;
+}
+
+/** Set Tempo up from the app: the token is tried on Tempo, then kept by work web (never sent back). */
+export async function connectTempo(token: string, accountId?: string): Promise<{ accountId: string }> {
+  const res = await fetch('/api/time/tempo', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(accountId ? { token, accountId } : { token }),
+  });
+  const body = (await res.json().catch(() => ({}))) as { accountId?: string; error?: string; needsAccountId?: boolean };
+  if (!res.ok) throw Object.assign(new Error(body.error ?? `failed (${res.status})`), { needsAccountId: body.needsAccountId === true });
+  return { accountId: body.accountId ?? '' };
+}
+
+/** Forget the Tempo token kept from the app. */
+export async function disconnectTempo(): Promise<void> {
+  const res = await fetch('/api/time/tempo', { method: 'DELETE' });
+  if (!res.ok) throw new Error(`failed (${res.status})`);
 }

@@ -4,10 +4,12 @@ import { callWorkWeb } from '../core/platform/web-discovery.js';
 import { findSession, findSessionById, loadHistory, type WorktreeSession } from '../core/sessions/history.js';
 import { sessionIdFor } from '../core/sessions/session-id.js';
 import { findSessionForCwd } from '../core/comments/pending-delivery.js';
-import { childrenOf, coordinatorMessage, coordinatorSince, driveCheck, GRANT_HINT, parentOf } from '../core/sessions/session-children.js';
+import { loadConfig } from '../core/platform/config.js';
+import { childrenOf, coordinatorMessage, driveCheck, GRANT_HINT, mayCoordinate, parentOf } from '../core/sessions/session-children.js';
 import { sendHowText } from '../core/sessions/session-control.js';
 import { readStatus } from '../core/status/session-status.js';
 import type { SendWire } from '../core/api-types.js';
+import { answerSession } from './shared/answer-session.js';
 
 /**
  * `work child` — a coordinating session's own sessions (session-children.ts): `spawn` one on a new branch with its
@@ -16,7 +18,7 @@ import type { SendWire } from '../core/api-types.js';
  * it — so work's session settings can allow `work child` without asking each time.
  */
 
-const ACTIONS = ['spawn', 'list', 'send', 'finish'] as const;
+const ACTIONS = ['spawn', 'list', 'send', 'answer', 'finish'] as const;
 type Action = (typeof ACTIONS)[number];
 
 const label = (s: WorktreeSession) => `${s.target} · ${s.branch}`;
@@ -33,16 +35,23 @@ function text(argv: Record<string, unknown>): string | null {
 
 export const childCommand: CommandModule = {
   command: 'child <action> [target] [branch]',
-  describe: "A coordinating session's own sessions: spawn, list, send, finish (run from the coordinator's folder)",
+  describe: "A coordinating session's own sessions: spawn, list, send, answer, finish (run from the coordinator's folder)",
   builder: (yargs) =>
     yargs
-      .positional('action', { choices: ACTIONS, describe: 'spawn | list | send | finish' })
+      .positional('action', { choices: ACTIONS, describe: 'spawn | list | send | answer | finish' })
       .positional('target', { type: 'string', describe: 'Repo alias or group of the child' })
       .positional('branch', { type: 'string', describe: "The child's branch (spawn: a new one)" })
       .option('message', { alias: 'm', type: 'string', describe: 'spawn: its task; send: the message' })
       .option('base', { type: 'string', describe: 'spawn: the branch to start from (default: the repo’s base)' })
       .option('name', { type: 'string', describe: 'spawn: a name for it' })
       .option('account', { type: 'string', describe: 'spawn: the Claude account it runs on' })
+      .option('allow', { type: 'boolean', default: false, describe: 'answer: approve the permission prompt it waits on' })
+      .option('deny', { type: 'boolean', default: false, describe: 'answer: refuse it' })
+      .option('choose', {
+        type: 'string',
+        array: true,
+        describe: 'answer: its question — an option number or your words, once per question',
+      })
       .option('json', { type: 'boolean', default: false, describe: 'Print the result as JSON' }),
   handler: async (argv) => {
     const action = argv.action as Action;
@@ -50,6 +59,7 @@ export const childCommand: CommandModule = {
     const me = findSessionForCwd(process.cwd(), sessions);
     if (!me) return fail("This folder is not inside a work session: run `work child` from the coordinating session's folder.");
     const myId = sessionIdFor(me);
+    const coordinates = () => mayCoordinate(myId, me, loadConfig());
     const json = argv.json === true;
 
     if (action === 'list') {
@@ -67,7 +77,7 @@ export const childCommand: CommandModule = {
         };
       });
       if (json) return void process.stdout.write(JSON.stringify(rows, null, 2) + '\n');
-      if (!coordinatorSince(myId)) console.error(chalk.gray(`Not coordinating: ${GRANT_HINT}.`));
+      if (!coordinates()) console.error(chalk.gray(`Not coordinating: ${GRANT_HINT}.`));
       if (!rows.length) return void console.log(chalk.gray('No sessions started from this one.'));
       for (const r of rows)
         console.log(
@@ -108,7 +118,7 @@ export const childCommand: CommandModule = {
     const child = findSession(sessions, target, branch);
     if (!child) return fail(`No session ${target} ${branch}.`);
     const childId = sessionIdFor(child);
-    const may = driveCheck(myId, childId, { parentOf, coordinator: (id) => coordinatorSince(id) !== null });
+    const may = driveCheck(myId, childId, { parentOf, coordinator: (id) => id === myId && coordinates() });
     if (!may.ok) return fail(`${label(child)}: ${may.error}`);
 
     if (action === 'send') {
@@ -119,6 +129,21 @@ export const childCommand: CommandModule = {
       });
       if (!r.ok) return fail(r.error);
       console.log(`${label(child)}: ${sendHowText(r.body.how)}`);
+      return;
+    }
+
+    if (action === 'answer') {
+      // Only when the user said a coordinator answers for its sessions: otherwise their prompts are the user's.
+      if (loadConfig()?.childPromptsToCoordinator !== true)
+        return fail(
+          `${label(child)}: its prompts are the user's to answer (the setting "A coordinator answers for its sessions" is off): tell the user what it waits on.`,
+        );
+      const r = await answerSession(childId, label(child), {
+        allow: argv.allow === true,
+        deny: argv.deny === true,
+        choose: (argv.choose as string[] | undefined) ?? [],
+      });
+      if (!r.ok) process.exitCode = 1;
       return;
     }
 

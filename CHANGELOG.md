@@ -3,6 +3,107 @@
 Notable changes per release. Releases up to 1.16.0 are described in the
 [GitHub Releases](https://github.com/moberghr/cli-work-tree-manager/releases).
 
+## 2.23.5 — 2026-12-01
+
+- **A session's question menu now waits on you.** When an agent asks you to
+  pick from options, the session shows "needs input" with the question, in
+  the Inbox and `work sessions`, instead of reading as idle. `work answer`
+  shows it, and `--choose 2` (an option's number, or your own words) answers
+  it, once per question.
+
+- **A coordinator can answer for its sessions.** Settings → Agents &
+  terminals → "A coordinator answers for its sessions" (off by default). The
+  sessions it started then never ask you: their questions go to it as
+  reports, and it answers their permission prompts with
+  `work child answer … --allow | --deny`, asking you in its own conversation
+  when it wants to.
+
+- **Choose which PRs the Reviews tab shows, apart from which it reviews.**
+  Your own PRs, drafts, and (in a project that reviews only PRs asking for
+  you) the others can each be hidden, listed for you to prepare with a click,
+  or reviewed automatically: Settings → Reviews, or Which PRs… on the tab.
+  All three stay hidden by default. On GitHub you can only comment on your
+  own PR, so Approve and Request changes are left out there.
+
+- **Fixed: a terminal full of broken characters after the terminal host
+  restarted.** Terminals on a page share one set of drawn characters. Each
+  one cleared that set for itself when it reconnected, and the terminals
+  that had already redrawn kept pointing at characters that were now gone.
+  Now they are all cleared and redrawn together.
+
+- **Security updates** to cross-spawn, hono and @hono/node-server.
+
+## 2.23.4 — 2026-12-01
+
+- **The Moberg toolkit (mtk) comes with work.** work installs it into every
+  Claude account next to its own plugin and keeps it up to date. Settings →
+  Agents & terminals → "Claude plugins installed with work" names the
+  plugins from Moberg's marketplace (mtk by default; empty for none).
+
+- **Fixed: work's own Claude plugin was never installed with Homebrew.** The
+  formula runs none of work's install scripts. work web now checks itself a
+  little after it starts, and installs what's missing.
+
+## 2.23.3 — 2026-11-30
+
+- **work keeps Claude Code up to date.** Every hour it checks for a newer
+  Claude Code and installs it the way you installed it (Homebrew, Claude's
+  own installer or npm). Sessions then restart onto it by themselves: idle
+  ones once their terminal has been quiet for a few minutes, working ones
+  when their turn ends, conversations kept. Settings → Agents & terminals →
+  "Keep Claude Code up to date" turns it off.
+
+- **Every work session knows `work`'s commands from the start.** The
+  work-sessions skill (now shorter) comes with the note each session's
+  Claude gets when its conversation starts, instead of waiting for Claude
+  to think of reading it. It is given again after `/clear` and compaction.
+
+- **Fixed: a session a coordinator started lost its task.** Since 2.23.0,
+  Claude took the task for another working folder (`--add-dir` takes any
+  number of them), so every `work child spawn` started an agent with no
+  task. Coordinators re-sent each task by hand; it arrived without "answer
+  with `work report`", so the children answered in the review UI and the
+  coordinator, never told, sat idle next to them.
+
+- **`work send` from a coordinator to its own child** now says who it's
+  from and to answer with `work report`, as `work child send` does.
+
+- **Coordinating without asking per session.** Tick **Coordinate** under
+  More options when you start a session, and its Claude may start and drive
+  sessions of its own straight away. Or turn on Settings → Agents &
+  terminals → "A repo's own checkout may coordinate" once for all of them.
+  `work coordinate --off` in one still takes it back there.
+
+- **A child's report goes to its coordinator, not your Inbox.** A session a
+  coordinator started that reported back (`work report`) no longer shows as
+  needing you, or notifies you, when its turn ends. Its permission prompts
+  still come to you.
+
+## 2.23.2 — 2026-11-30
+
+- **Sessions a coordinator started sit under it in the rail.** The sessions
+  an orchestrating session started (`work child`) are indented right under
+  it, with a line that folds them ("▾ 3 started by it"); folded, it says how
+  many need you. A child in another group (State's Needs you, another
+  section or card) stays there.
+
+- **A terminal host restart carries on the turns it cut off.** Sessions that
+  were working or waiting on you when the host restarted (`work pty-host
+  --restart`, Restart it, an update) are told to continue once their Claude
+  is back, as an account switch does. One that waited on a permission
+  question asks it again. Idle sessions are left alone.
+
+- **Set up Tempo from the app.** The Time tab says why posting is off and
+  offers **Set up Tempo**: paste a Tempo API token, and work finds your Jira
+  account id itself, checks the pair with Tempo, and keeps the token for you
+  alone. No environment variable needed, which the desktop app never had.
+- **The Time tab never puts work on your sick/leave ticket.** Its AI step
+  could place unlabelled commits (here, two on a Sunday) on the time-off
+  ticket; leave now comes only from days you mark off.
+- **The Month view's totals count only what you'd log.** A weekend's or
+  holiday's own suggestion (the whole day on the gap ticket) is still shown,
+  but no longer added to the month's per-ticket hours.
+
 ## 2.23.1 — 2026-11-30
 
 - **Open in terminal works on macOS and Linux.** It opens the session in

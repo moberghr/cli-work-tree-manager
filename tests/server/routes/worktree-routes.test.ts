@@ -27,7 +27,14 @@ import { loadConfig, saveConfig, type WorkConfig } from '../../../src/core/platf
 import { loadHistory, upsertSession } from '../../../src/core/sessions/history.js';
 import { createSingleWorktree } from '../../../src/core/worktree/worktree.js';
 import { sessionIdFor } from '../../../src/core/sessions/web-state.js';
-import { childBrief, MAX_CHILDREN, parentOf, setCoordinator, setParent } from '../../../src/core/sessions/session-children.js';
+import {
+  childBrief,
+  coordinatorSince,
+  MAX_CHILDREN,
+  parentOf,
+  setCoordinator,
+  setParent,
+} from '../../../src/core/sessions/session-children.js';
 
 let tmpHome: string;
 let repoDir: string;
@@ -267,6 +274,28 @@ describe('POST /api/worktrees for a coordinating session (work child spawn)', ()
       ['feat/a', 'feat/b'].map((b) => create({ target: 'repo', branch: b, prompt: 'x', parentId: sessionId() })),
     );
     expect(both.map((r) => r.status).sort()).toEqual([200, 403]);
+  });
+
+  it("asked for: with the setting, a repo's own checkout coordinates without the grant; one taken back (--off) doesn't", async () => {
+    const own = sessionIdFor({ target: 'repo', branch: 'main' });
+    await upsertSession('repo', false, 'main', [repoDir]);
+    saveConfig({ ...loadConfig()!, coordinateOwnCheckout: true });
+    const res = await create({ target: 'repo', branch: 'feat/kid', prompt: 'x', parentId: own });
+    expect(res.status).toBe(200);
+    // Not a worktree: the setting doesn't cover it.
+    expect((await create({ target: 'repo', branch: 'feat/kid2', prompt: 'x', parentId: sessionId() })).status).toBe(403);
+    setCoordinator(own, false);
+    expect((await create({ target: 'repo', branch: 'feat/kid3', prompt: 'x', parentId: own })).status).toBe(403);
+  });
+
+  it("asked for: the New session dialog's Coordinate is the grant, given before its agent starts; never for a child", async () => {
+    const res = await create({ target: 'repo', branch: 'feat/boss', prompt: 'split it', coordinate: true });
+    expect(res.status).toBe(200);
+    expect(coordinatorSince(sessionIdFor({ target: 'repo', branch: 'feat/boss' }))).not.toBeNull();
+    setCoordinator(sessionId(), true);
+    const kid = await create({ target: 'repo', branch: 'feat/kid', prompt: 'x', parentId: sessionId(), coordinate: true });
+    expect(kid.status).toBe(400);
+    expect(coordinatorSince(kidId())).toBeNull();
   });
 
   it('at most MAX_CHILDREN live children', async () => {

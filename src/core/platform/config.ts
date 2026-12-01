@@ -45,6 +45,17 @@ export interface WorkConfig {
     /** The Jira field holding story points (`customfield_…`, each site its own): read for tasks, they weigh the day's split. */
     storyPointsField?: string;
   };
+  /** Plugins of the moberg-plugins marketplace installed with work's own, into every Claude account (agents/claude/skills.ts; default `['mtk']`; `[]`: only work's). */
+  claudePlugins?: string[];
+  /** Claude Code kept up to date by work (agents/claude/tool-update.ts): `autoUpdate: false` turns it off (default on). */
+  claudeCode?: { autoUpdate?: boolean };
+  /** A repo's own checkout may coordinate sessions of its own without `work coordinate --on` (session-children.ts `mayCoordinate`). */
+  coordinateOwnCheckout?: boolean;
+  /**
+   * A coordinator answers its sessions' question menus and permission prompts (`work child answer`): they never come to
+   * you, and its sessions are kept from opening question menus (they report the question instead). Default off.
+   */
+  childPromptsToCoordinator?: boolean;
   /** Stacked sessions (stack-sync.ts): bring a parent's new commits into the sessions stacked on it (default true). */
   stacks?: { autoUpdate?: boolean };
   /** Usage meters: `statusLine: false` leaves Claude's status line alone (work otherwise wraps it to read the rate limits). */
@@ -68,6 +79,14 @@ export interface WorkConfig {
     projects?: Record<string, 'all' | 'asked' | 'off'>;
     maxPerDay?: number;
     maxLines?: number;
+    /**
+     * What the Reviews tab does with your own open PRs, drafts, and (in a project that reviews only those asking
+     * you) the PRs that don't: `hide` (the default), `list` (shown, prepared on your click) or `review` (prepared
+     * by themselves, as the rest). review-config.ts `reviewShown`.
+     */
+    own?: 'hide' | 'list' | 'review';
+    drafts?: 'hide' | 'list' | 'review';
+    notAsked?: 'hide' | 'list' | 'review';
     rules?: unknown[];
     /** What every review's AI step is told to pay attention to (your words: instructions to it), and per repo alias besides. */
     focus?: string[];
@@ -407,6 +426,11 @@ export function loadConfig(): WorkConfig | null {
                 : {}),
               ...(typeof parsed.reviews.maxLines === 'number' && parsed.reviews.maxLines > 0 ? { maxLines: parsed.reviews.maxLines } : {}),
               ...(Array.isArray(parsed.reviews.rules) ? { rules: parsed.reviews.rules as unknown[] } : {}),
+              ...Object.fromEntries(
+                (['own', 'drafts', 'notAsked'] as const)
+                  .map((k) => [k, (parsed.reviews as Record<string, unknown>)[k]] as const)
+                  .filter(([, v]) => v === 'hide' || v === 'list' || v === 'review'),
+              ),
               ...(Array.isArray(parsed.reviews.focus)
                 ? { focus: (parsed.reviews.focus as unknown[]).filter((x): x is string => typeof x === 'string' && !!x.trim()) }
                 : {}),

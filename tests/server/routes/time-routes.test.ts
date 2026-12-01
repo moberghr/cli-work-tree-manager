@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Hono } from 'hono';
 import { mountTimeRoutes } from '../../../src/server/routes/time-routes.js';
+import type { TempoConnectDeps } from '../../../src/core/time/tempo-connect.js';
 import { DEFAULT_TIME_SETTINGS } from '../../../src/core/time/allocate.js';
 import type { TimeDeps } from '../../../src/core/time/time-days.js';
 import type { TimeDaysWire, TimeDayWire, TimeGraphWire, TimeMonthWire, TimePostWire } from '../../../src/core/api-types.js';
@@ -398,5 +399,62 @@ describe('the Month view routes', () => {
     expect((await a.request('/api/time/month/october')).status).toBe(400);
     expect((await a.request('/api/time/month/2099-01')).status).toBe(400);
     expect((await send(a, 'POST', '/api/time/month/2099-01/gather')).status).toBe(400);
+  });
+});
+
+describe('setting Tempo up from the app (POST / DELETE /api/time/tempo)', () => {
+  const connectDeps = (over: Partial<TempoConnectDeps> = {}): TempoConnectDeps => ({
+    configured: () => '557058:me',
+    detect: async () => null,
+    client: () => ({ list: async () => [], create: async () => 1, remove: async () => {} }),
+    store: vi.fn(),
+    saveAccountId: vi.fn(async () => {}),
+    today: () => '2026-11-30',
+    ...over,
+  });
+
+  it('connects with a token Tempo accepts, tells the tab, and never sends the token back', async () => {
+    const a = new Hono();
+    const broadcast = vi.fn();
+    const connect = connectDeps();
+    mountTimeRoutes(a, { deps, broadcast, connect });
+    const res = await send(a, 'POST', '/api/time/tempo', { token: 'secret-token' });
+    expect(res.status).toBe(200);
+    const body = await res.text();
+    expect(JSON.parse(body)).toEqual({ ok: true, accountId: '557058:me' });
+    expect(body).not.toContain('secret-token');
+    expect(connect.store).toHaveBeenCalledWith('secret-token');
+    expect(broadcast).toHaveBeenCalledWith('time-changed', expect.anything());
+  });
+
+  it('a refused token or a missing account id: 400 with why (and needsAccountId), nothing kept', async () => {
+    const a = new Hono();
+    const store = vi.fn();
+    const fail = async () => {
+      throw new Error('Tempo list: 401');
+    };
+    mountTimeRoutes(a, {
+      deps,
+      broadcast: vi.fn(),
+      connect: connectDeps({ store, client: () => ({ list: fail, create: async () => 1, remove: async () => {} }) }),
+    });
+    const res = await send(a, 'POST', '/api/time/tempo', { token: 't' });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ error: expect.stringContaining('refused the token') });
+    const b = new Hono();
+    mountTimeRoutes(b, { deps, broadcast: vi.fn(), connect: connectDeps({ store, configured: () => null }) });
+    expect(await (await send(b, 'POST', '/api/time/tempo', { token: 't' })).json()).toMatchObject({ needsAccountId: true });
+    expect(store).not.toHaveBeenCalled();
+  });
+
+  it('DELETE forgets the token kept from the app; a day says when the app’s token is the one in use', async () => {
+    const a = new Hono();
+    const forget = vi.fn();
+    const api = { list: async () => [], create: async () => 1, remove: async () => {} };
+    mountTimeRoutes(a, { deps, broadcast: vi.fn(), forget, tempo: () => ({ api, accountId: 'x', fromApp: true }) });
+    expect((await send(a, 'DELETE', '/api/time/tempo')).status).toBe(200);
+    expect(forget).toHaveBeenCalled();
+    const day = (await (await a.request('/api/time/2026-11-30')).json()) as { posting: unknown };
+    expect(day.posting).toEqual({ ready: true, why: null, fromApp: true });
   });
 });

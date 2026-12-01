@@ -50,10 +50,10 @@ describe.runIf(win)('resolvePtyCommand with batch files on PATH and in the worki
   it('another batch file goes through cmd.exe, and only with arguments cmd.exe would leave alone', () => {
     const r = resolvePtyCommand('plainagent', ['--continue', 'fix it'], { env: env(), cwd });
     expect(path.basename(r.file).toLowerCase()).toBe('cmd.exe');
-    // One verbatim command line: /d /s /c "<the file PATH gave> <each argument quoted, cmd's characters ^-escaped>".
+    // One verbatim command line (cross-spawn 7.1.2): /d /e:on /v:off /s /c ""<the file PATH gave>" <each argument quoted>".
     const file = path.join(bin, 'plainagent.cmd');
     expect(file).not.toMatch(/[()\][%!^"`<>&|;, *?]/); // a temp path cmd.exe has nothing to escape in
-    expect(r.args).toBe(`/d /s /c "${file} ^"--continue^" ^"fix^ it^""`);
+    expect(r.args).toBe(`/d /e:on /v:off /s /c ""${file}" "--continue" "fix it""`);
     expect(startsAsBatch('plainagent', env())).toBe(true);
     expect(() => resolvePtyCommand('plainagent', [NASTY], { env: env(), cwd })).toThrow(/refused: an argument has/);
   });
@@ -68,7 +68,7 @@ describe.runIf(win)('resolvePtyCommand with batch files on PATH and in the worki
     expect(startsAsBatch(agent, env())).toBe(true);
     const r = resolvePtyCommand(agent, ['--continue'], { env: env(), cwd });
     expect(path.basename(r.file).toLowerCase()).toBe('cmd.exe');
-    expect(r.args).toBe(`/d /s /c "${path.join(bin, 'plainagent.cmd')} ^"--continue^""`);
+    expect(r.args).toBe(`/d /e:on /v:off /s /c ""${path.join(bin, 'plainagent.cmd')}" "--continue""`);
     expect(() => resolvePtyCommand(agent, [NASTY], { env: env(), cwd })).toThrow(/refused: an argument has/);
   });
 });

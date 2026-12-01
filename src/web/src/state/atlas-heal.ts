@@ -65,3 +65,49 @@ export function createAtlasHeal(deps: AtlasHealDeps): AtlasHeal {
     },
   };
 }
+
+/**
+ * Every terminal of the page that shares the atlas, cleared together (reported: after a PTY host restart the shown
+ * terminal filled with pieces of the wrong glyphs). `clearTextureAtlas` empties the SHARED atlas but drops only its
+ * own terminal's cached glyph positions: each terminal replaying after the restart cleared it in turn, and the ones
+ * that had already redrawn kept pointing at places now holding other glyphs. So one terminal's clear is every
+ * terminal's, in the same task — before any of them draws again — and asks close together are one (COALESCE_MS).
+ */
+export interface PageAtlas {
+  /** A terminal on the page: its clear (term.clearTextureAtlas, then a refresh); the returned function takes it off. */
+  join(clear: () => void): () => void;
+  /** Clear the atlas for every terminal on the page, once for asks within COALESCE_MS. */
+  clearAll(): void;
+}
+
+export function createPageAtlas(deps: Pick<AtlasHealDeps, 'set' | 'now'> = {}): PageAtlas {
+  const set = deps.set ?? ((fn, ms) => setTimeout(fn, ms));
+  const now = deps.now ?? (() => Date.now());
+  const members = new Set<() => void>();
+  // When the clear waiting now was asked; a timer that never fired (a page frozen, a test's timers dropped) doesn't
+  // hold every later clear back: after twice the wait, asking again schedules another.
+  let pendingAt: number | null = null;
+  return {
+    join(clear) {
+      members.add(clear);
+      return () => void members.delete(clear);
+    },
+    clearAll() {
+      if (pendingAt !== null && Math.abs(now() - pendingAt) < 2 * COALESCE_MS) return;
+      pendingAt = now();
+      set(() => {
+        pendingAt = null;
+        for (const clear of [...members]) {
+          try {
+            clear();
+          } catch {
+            /* a terminal being disposed */
+          }
+        }
+      }, COALESCE_MS);
+    },
+  };
+}
+
+/** The page's one (the atlas is shared by the page's terminals). */
+export const pageAtlas: PageAtlas = createPageAtlas();

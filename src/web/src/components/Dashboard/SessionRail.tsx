@@ -28,12 +28,21 @@ import {
   type RailCard,
   type RailPrMark,
 } from '../../state/rail-row.js';
-import { cardHome, groupsForView, projectOfGroup, RAIL_VIEWS, readRailView, writeRailView, type RailView } from '../../state/rail-views.js';
+import {
+  cardHome,
+  groupsForView,
+  projectOfGroup,
+  RAIL_VIEWS,
+  readRailView,
+  stateGroupOf,
+  writeRailView,
+  type RailView,
+} from '../../state/rail-views.js';
 import { moveSession } from '../../../../core/rail/session-order.js';
 import { modalOpen } from '../../state/modal-open.js';
 import { accountLabel } from '../../state/accounts.js';
 import { snoozeLabel } from '../../../../core/rail/snooze.js';
-import { Badge, Input, Menu, Segmented, type MenuItem } from '../../ui/index.js';
+import { Badge, Button, Input, Menu, Segmented, type MenuItem } from '../../ui/index.js';
 
 interface Props {
   sessions: SessionSummary[];
@@ -204,14 +213,43 @@ export function SessionRail({
   }, [cardShown]);
   // Mine: every current session in its group (the selected one and the pinned ones too, however old), then the rest
   // of the older ones under Older. State: the same rows by what they need.
-  const { groups } = useMemo(
+  const { groups, nest, flat } = useMemo(
     () => groupsForView(view, sessions, { order, layout, activeId: activeSessionId }),
     [view, sessions, order, layout, activeSessionId],
   );
   const anySessions = groups.some((g) => g.sessions.length > 0);
   const folded = (key: string) => isFolded(collapsed, key);
-  // A folded group still shows the selected row.
-  const rowsOf = (g: RailGroup<SessionSummary>) => (folded(g.key) ? g.sessions.filter((s) => s.id === activeSessionId) : g.sessions);
+  // A coordinator's children under it (rail-views.ts nestUnderCoordinators), folded with it (`kids:<id>`, as a heading is).
+  const parentRow = useMemo(() => new Map([...nest.kids].flatMap(([p, ks]) => ks.map((k) => [k, p] as const))), [nest]);
+  const kidsKey = (id: string) => `kids:${id}`;
+  const underFolded = (id: string): boolean => {
+    for (let p = parentRow.get(id); p; p = parentRow.get(p)) if (folded(kidsKey(p))) return true;
+    return false;
+  };
+  // A folded group, or coordinator, still shows the selected row.
+  const rowsOf = (g: RailGroup<SessionSummary>) =>
+    (folded(g.key) ? g.sessions.filter((s) => s.id === activeSessionId) : g.sessions).filter(
+      (s) => s.id === activeSessionId || !underFolded(s.id),
+    );
+  const byId = useMemo(() => new Map(sessions.map((s) => [s.id, s])), [sessions]);
+  /** How many sessions a coordinator started itself (the label), and how many under it, all the way down, want you. */
+  const familyOf = (id: string): { started: number; needs: number } => {
+    let needs = 0;
+    const walk = (p: string) => {
+      for (const k of nest.kids.get(p) ?? []) {
+        const ks = byId.get(k);
+        if (ks && stateGroupOf(ks) === 'needs') needs++;
+        walk(k);
+      }
+    };
+    walk(id);
+    return { started: nest.kids.get(id)?.length ?? 0, needs };
+  };
+  /** A row's place in a Project card: its classes and its edge's color (renderRow and the kids line share it). */
+  const cardPiece = (inCard: { color?: RailColor; end: boolean } | undefined) => ({
+    cls: inCard ? ` wd-rail-pcard${inCard.end ? ' wd-rail-pcard-end' : ''}` : '',
+    style: inCard?.color ? { ['--rail-pcard' as string]: `var(--tag-${inCard.color})` } : {},
+  });
   const visible = groups.flatMap(rowsOf);
   const groupOf = new Map(groups.flatMap((g) => g.sessions.map((s) => [s.id, g] as const)));
   // Older is not a section: a row is never placed into it or out of it, and moves only among its own kind.
@@ -293,8 +331,10 @@ export function SessionRail({
   useEffect(() => {
     onShownChange?.(shownKey ? shownKey.split(',') : []);
   }, [shownKey, onShownChange]);
+  // The order saved is the view's own, before nesting: a child shown under its coordinator isn't stored there (review).
+  const flatIds = useMemo(() => flat.flatMap((g) => g.sessions.map((x) => x.id)), [flat]);
   const move = (id: string, beforeId: string | null) => {
-    if (canReorder) onReorder?.(moveSession(shownIds, id, beforeId, order ?? []));
+    if (canReorder) onReorder?.(moveSession(flatIds, id, beforeId, order ?? []));
   };
   // Dropped into another group: it moves there (pinned, a section, or out of one). Never into or out of Older.
   const moveToGroup = (id: string, g: RailGroup<SessionSummary> | undefined) => {
@@ -341,6 +381,8 @@ export function SessionRail({
    * color is the card's edge, so a row draws its own bar only for a color of its own.
    */
   const renderRow = (s: SessionSummary, index: number, oneLine: boolean, inCard?: { color?: RailColor; end: boolean }) => {
+    // Under its coordinator: indented, a guide line down its left (rail-views.ts nestUnderCoordinators).
+    const depth = nest.depth.get(s.id) ?? 0;
     const kind = displayStatus(s);
     const isActive = s.id === activeSessionId;
     // Your name for it, when you gave one; else its branch (its `feat/` apart, drawn muted).
@@ -354,9 +396,9 @@ export function SessionRail({
     // Your color for it: a bar down the row's edge (its own spot, so never read as a status), one block with its neighbours of that color.
     const own = layout.places[s.id]?.color;
     const color = inCard ? (own && own !== inCard.color ? own : undefined) : sessionColor(layout, s);
-    const piece = inCard ? ` wd-rail-pcard${inCard.end ? ' wd-rail-pcard-end' : ''}` : '';
-    const pieceStyle = inCard?.color ? ({ ['--rail-pcard' as string]: `var(--tag-${inCard.color})` } as React.CSSProperties) : undefined;
-    const colored = (color ? ` wd-dash-rail-colored ${tagClass(color)}` : '') + piece;
+    const { cls: piece, style: cardStyle } = cardPiece(inCard);
+    const pieceStyle = { ...cardStyle, ...(depth ? { ['--rail-depth' as string]: String(depth) } : {}) } as React.CSSProperties;
+    const colored = (color ? ` wd-dash-rail-colored ${tagClass(color)}` : '') + piece + (depth ? ' wd-rail-child' : '');
     if (onRename && renamingId === s.id) {
       return (
         <li key={s.id} className={colored.trim() || undefined} style={pieceStyle}>
@@ -685,9 +727,47 @@ export function SessionRail({
                     )}
                   </li>
                 )),
-              ...rows.map((s, i) =>
-                renderRow(s, index++, compact && !older, project !== null ? { color: cardColor, end: i === rows.length - 1 } : undefined),
-              ),
+              ...(() => {
+                // Each row, and under a coordinator the line that folds its sessions: the last of them ends the card.
+                // No kids line in a folded group: only the open row shows there (review: it drew "▾" with nothing under it).
+                const items = rows.flatMap((s) => [
+                  { kind: 'row' as const, s },
+                  ...(!isFoldedNow && (nest.kids.get(s.id)?.length ?? 0) > 0 ? [{ kind: 'kids' as const, s }] : []),
+                ]);
+                return items.map((it, i) => {
+                  const inCard = project !== null ? { color: cardColor, end: i === items.length - 1 } : undefined;
+                  if (it.kind === 'row') return renderRow(it.s, index++, compact && !older, inCard);
+                  const key = kidsKey(it.s.id);
+                  const shut = folded(key);
+                  const fam = familyOf(it.s.id);
+                  const depth = (nest.depth.get(it.s.id) ?? 0) + 1;
+                  const piece = cardPiece(inCard);
+                  return (
+                    <li
+                      key={`k:${it.s.id}`}
+                      className={'wd-rail-kids' + piece.cls}
+                      style={{ ['--rail-depth' as string]: String(depth), ...piece.style } as React.CSSProperties}
+                    >
+                      <Button
+                        variant="quiet"
+                        size="sm"
+                        className="wd-rail-kids-toggle"
+                        aria-expanded={!shut}
+                        onClick={() => toggle(key)}
+                        title={shut ? 'Show the sessions it started' : 'Fold the sessions it started'}
+                      >
+                        <span aria-hidden="true">{shut ? '▸' : '▾'}</span> {fam.started} started by it
+                        {shut && fam.needs > 0 && (
+                          <span className="wd-rail-kids-needs">
+                            {' '}
+                            · {fam.needs} need{fam.needs === 1 ? 's' : ''} you
+                          </span>
+                        )}
+                      </Button>
+                    </li>
+                  );
+                });
+              })(),
               mine && !isFoldedNow && g.sessions.length === 0 && (
                 <li key={`e:${g.key}`} className="wd-dash-rail-group-empty">
                   {g.sectionId

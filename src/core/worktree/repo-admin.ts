@@ -215,3 +215,15 @@ export async function setReviewMode(project: string, mode: 'all' | 'asked' | 'of
     raw.reviews = reviews;
   });
 }
+
+/** What the Reviews tab does with your own PRs, drafts, or those not asking you (`reviews.own` …): hide, list or review. */
+export async function setReviewShown(kind: 'own' | 'drafts' | 'notAsked', as: 'hide' | 'list' | 'review'): Promise<void> {
+  await editConfig((raw) => {
+    const reviews = (raw.reviews && typeof raw.reviews === 'object' && !Array.isArray(raw.reviews) ? raw.reviews : {}) as Record<
+      string,
+      unknown
+    >;
+    reviews[kind] = as;
+    raw.reviews = reviews as typeof raw.reviews;
+  });
+}

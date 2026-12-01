@@ -184,17 +184,22 @@ export function tempoClient(token: string, fetchImpl: typeof fetch = fetch): Tem
   };
 }
 
-/** Where posting stands: ready, or why not (said in the tab). Pure over config and env. */
+/**
+ * Where posting stands: ready, or why not (said in the tab). Pure over config, env and the token kept from the app
+ * (`stored`, tempo-connect.ts): the environment's wins; `fromApp` says the app's is the one used (it can be removed there).
+ */
 export function tempoSetup(
   cfg: { tokenEnv?: string; accountId?: string } | undefined,
   env: Record<string, string | undefined>,
-): { ready: true; token: string; accountId: string } | { ready: false; why: string } {
+  stored: string | null = null,
+): { ready: true; token: string; accountId: string; fromApp: boolean } | { ready: false; why: string } {
   const tokenEnv = cfg?.tokenEnv ?? 'TEMPO_API_TOKEN';
-  const token = env[tokenEnv]?.trim();
+  const fromEnv = env[tokenEnv]?.trim();
+  const token = fromEnv || stored?.trim();
   const accountId = cfg?.accountId?.trim() || env.JIRA_ACCOUNT_ID?.trim();
-  if (!token) return { ready: false, why: `No Tempo token: set ${tokenEnv} (a Tempo API token with "Worklogs — Manage") for work web.` };
-  if (!accountId) return { ready: false, why: 'No Jira account id: set time.tempo.accountId in config.json (or JIRA_ACCOUNT_ID).' };
-  return { ready: true, token, accountId };
+  if (!token) return { ready: false, why: `Tempo isn't set up: add your Tempo API token (Set up Tempo), or set ${tokenEnv} for work web.` };
+  if (!accountId) return { ready: false, why: 'No Jira account id: set up Tempo again, or set time.tempo.accountId in Settings.' };
+  return { ready: true, token, accountId, fromApp: !fromEnv };
 }
 
 export interface PostResult {

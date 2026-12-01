@@ -132,11 +132,70 @@ export function cardHome(sessions: SessionSummary[]): SessionSummary | null {
   return base.sort((a, b) => b.lastAccessedAt.localeCompare(a.lastAccessedAt))[0] ?? null;
 }
 
-/** The rail's groups in a view: what the rail draws and what j/k walk before the rail has said what it shows. */
+/** Which rows sit under another (a session a coordinator started) and how deep, and each coordinator's children. */
+export interface RailNest {
+  depth: ReadonlyMap<string, number>;
+  /** A coordinator's id → its children's ids, in the rail's order. */
+  kids: ReadonlyMap<string, readonly string[]>;
+}
+
+/** How deep a chain of coordinators may go before it is taken as a loop (a record that names itself, two each other). */
+const MAX_NEST = 8;
+
+/**
+ * Sessions a coordinator started, under it (asked for: "group sessions when they are created by orchestrator, so they
+ * are grouped under it, kinda like in repo"): in every view, a child moves to right after its coordinator — when the two
+ * are in the same group. One in another group stays where its own group put it (review: pulled across, a child that
+ * needs you went into a folded Older or a folded heading and out of sight, lost the section or pin you gave it, and a
+ * group it left could empty), as does one whose coordinator isn't listed, names itself, or is in a loop. In the rail's
+ * order, deeper for a child's own children. Pure.
+ */
+export function nestUnderCoordinators(groups: RailGroup<SessionSummary>[]): { groups: RailGroup<SessionSummary>[]; nest: RailNest } {
+  const groupOf = new Map(groups.flatMap((g) => g.sessions.map((s) => [s.id, g.key] as const)));
+  const listed = new Map(groups.flatMap((g) => g.sessions.map((s) => [s.id, s] as const)));
+  const parentOf = (s: SessionSummary): string | null => {
+    const p = s.startedBy;
+    if (!p || p === s.id || groupOf.get(p) !== groupOf.get(s.id)) return null;
+    // A chain that comes back round, or goes deeper than anything real: nested nowhere.
+    let at: string | undefined = p;
+    for (let i = 0; i < MAX_NEST && at; i++) {
+      if (at === s.id) return null;
+      at = listed.get(at)?.startedBy;
+    }
+    return at && listed.has(at) ? null : p;
+  };
+  const kids = new Map<string, string[]>();
+  for (const g of groups)
+    for (const s of g.sessions) {
+      const p = parentOf(s);
+      if (p) kids.set(p, [...(kids.get(p) ?? []), s.id]);
+    }
+  const depth = new Map<string, number>();
+  if (!kids.size) return { groups, nest: { depth, kids } };
+  const under = (s: SessionSummary, d: number, out: SessionSummary[], seen: Set<string>) => {
+    if (seen.has(s.id)) return;
+    seen.add(s.id);
+    out.push(s);
+    if (d > 0) depth.set(s.id, d);
+    for (const k of kids.get(s.id) ?? []) under(listed.get(k)!, d + 1, out, seen);
+  };
+  const out = groups.map((g) => {
+    const rows: SessionSummary[] = [];
+    const seen = new Set<string>();
+    for (const s of g.sessions) if (!parentOf(s)) under(s, 0, rows, seen);
+    return { ...g, sessions: rows };
+  });
+  return { groups: out, nest: { depth, kids } };
+}
+
+/** The rail's groups in a view, children under their coordinators: what the rail draws and what j/k walk before the rail has said what it shows. */
 export function groupsForView(
   view: RailView,
   sessions: SessionSummary[],
   opts: { now?: number; order?: readonly string[]; layout: RailLayout; activeId?: string | null },
-): { groups: RailGroup<SessionSummary>[] } {
-  return view === 'state' ? stateGroups(sessions, opts) : view === 'project' ? projectGroups(sessions, opts) : railGroups(sessions, opts);
+): { groups: RailGroup<SessionSummary>[]; nest: RailNest; flat: RailGroup<SessionSummary>[] } {
+  const { groups } =
+    view === 'state' ? stateGroups(sessions, opts) : view === 'project' ? projectGroups(sessions, opts) : railGroups(sessions, opts);
+  // `flat`: as the view had them, before nesting — what a drag saves (review: the nested order went into your stored order).
+  return { ...nestUnderCoordinators(groups), flat: groups };
 }
