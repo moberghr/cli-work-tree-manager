@@ -505,7 +505,8 @@ export interface TerminalPerfWire {
   stalls: { at: number; ms: number; blocking: number | null; what: string }[];
 }
 
-export type TerminalTicketWire = { url: string } | { fallback: true } | { elsewhere: TerminalElsewhere } | { error: string };
+/** `final` on an error: a start that can't succeed until something outside work changes (core/pty/start-refused.ts). */
+export type TerminalTicketWire = { url: string } | { fallback: true } | { elsewhere: TerminalElsewhere } | { error: string; final?: true };
 
 export interface TerminalElsewhere {
   type: 'elsewhere';

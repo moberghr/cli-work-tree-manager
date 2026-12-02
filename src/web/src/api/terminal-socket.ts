@@ -142,7 +142,7 @@ export function openTerminalSocket(sessionId: string, opts: TerminalSocketOption
       return end();
     }
     if (answer && 'error' in answer) {
-      message(JSON.stringify({ type: 'error', message: answer.error }));
+      message(JSON.stringify({ type: 'error', message: answer.error, ...(answer.final ? { final: true } : {}) }));
       return end();
     }
     connect(opts.relayUrl, false);

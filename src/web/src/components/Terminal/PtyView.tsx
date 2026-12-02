@@ -488,6 +488,8 @@ export function PtyView({ sessionId, target, branch, active = true }: Props) {
     let live: TerminalSocket | null = null;
     // The server's reason when a start fails (said before it closes), and the timer of the try again.
     let failReason: string | null = null;
+    /** The server said the start can't succeed as things are (`final`): no try again on its own. */
+    let failFinal = false;
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
     // A reconnect in place under way (the point it asked from), how many tries so far, the next try's timer, and the
     // "Connecting…" cover's — shown only if it takes a while.
@@ -631,6 +633,7 @@ export function PtyView({ sessionId, target, branch, active = true }: Props) {
         type?: string;
         code?: number;
         message?: string;
+        final?: unknown;
         data?: string;
         cols?: number;
         rows?: number;
@@ -676,6 +679,7 @@ export function PtyView({ sessionId, target, branch, active = true }: Props) {
         term.write(`\r\n\x1b[33m[session exited${msg.code ? ` with code ${msg.code}` : ''} — press Enter to start it again]\x1b[0m\r\n`);
       } else if (msg.type === 'error') {
         failReason = msg.message ?? null;
+        failFinal = msg.final === true;
         // A reconnect in place writes nothing on the screen it kept: if it doesn't get through, that is said once.
         if (!resuming) term.write(`\r\n\x1b[31m[${msg.message ?? 'error'}]\x1b[0m\r\n`);
       } else if (msg.type === 'elsewhere') {
@@ -718,7 +722,8 @@ export function PtyView({ sessionId, target, branch, active = true }: Props) {
         // It never started: say why over the pane (the "Starting…" cover would hide it for good) and try again
         // by itself — a PTY host that was busy or replaced is usually back within seconds.
         clearTimeout(slowStart);
-        const delay = startRetryDelay(retries.current);
+        // A final one (its folder is gone: core/pty/start-refused.ts) would fail every time: only the button tries again.
+        const delay = failFinal ? null : startRetryDelay(retries.current);
         setFailed({ reason: startFailure(failReason), retryAt: delay === null ? null : Date.now() + delay });
         if (delay !== null)
           retryTimer = setTimeout(() => {
@@ -750,6 +755,7 @@ export function PtyView({ sessionId, target, branch, active = true }: Props) {
       ws = sock;
       live = sock;
       failReason = null;
+      failFinal = false;
       const acks = new AckCounter((chars) => {
         if (!exited && ws === sock) sock.send(ackFrame(chars));
       });

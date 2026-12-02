@@ -5,11 +5,15 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 // ---- fakes for the pool's collaborators -----------------------------------
 
+// Real folders: a session whose folder is gone is refused before the host is asked.
+const WT = fs.mkdtempSync(path.join(os.tmpdir(), 'pty-pool-wt-'));
 const sessions: Record<string, { paths: string[]; isGroup?: boolean; port?: number; archivedAt?: string }> = {
-  single: { paths: [path.resolve('/wt/api/feat-x')], port: 4100 },
-  archived: { paths: [path.resolve('/wt/api/old')], archivedAt: '2026-10-01T10:33:03Z' },
-  group: { paths: [path.resolve('/wt/shop/feat-y/backend'), path.resolve('/wt/shop/feat-y/frontend')], isGroup: true },
+  single: { paths: [path.join(WT, 'api', 'feat-x')], port: 4100 },
+  archived: { paths: [path.join(WT, 'api', 'old')], archivedAt: '2026-10-01T10:33:03Z' },
+  group: { paths: [path.join(WT, 'shop', 'feat-y', 'backend'), path.join(WT, 'shop', 'feat-y', 'frontend')], isGroup: true },
+  removed: { paths: [path.join(WT, 'api', 'removed-by-hand')] },
 };
+for (const p of [...sessions.single.paths, ...sessions.group.paths]) fs.mkdirSync(p, { recursive: true });
 
 const host = {
   spawned: [] as Array<{ id: string; spec: { cwd: string; port?: number } }>,
@@ -200,7 +204,7 @@ describe('spawnSpecFor', () => {
     const pool = await freshPool();
     expect(pool.spawnSpecFor(sessions.single as never)?.cwd).toBe(sessions.single.paths[0]);
     expect(pool.spawnSpecFor(sessions.single as never)?.port).toBe(4100);
-    expect(pool.spawnSpecFor(sessions.group as never)?.cwd).toBe(path.resolve('/wt/shop/feat-y'));
+    expect(pool.spawnSpecFor(sessions.group as never)?.cwd).toBe(path.join(WT, 'shop', 'feat-y'));
     expect(pool.spawnSpecFor({ paths: [] } as never)).toBeNull();
   });
 
@@ -258,7 +262,7 @@ describe('the folder a session starts in is trusted on its account first', () =>
     fs.writeFileSync(file, JSON.stringify({ projects: {} }));
     try {
       pool.spawnSpecFor(sessions.group as never);
-      expect(JSON.parse(fs.readFileSync(file, 'utf-8')).projects[path.resolve('/wt/shop/feat-y')]).toEqual({
+      expect(JSON.parse(fs.readFileSync(file, 'utf-8')).projects[path.join(WT, 'shop', 'feat-y')]).toEqual({
         hasTrustDialogAccepted: true,
       });
     } finally {
@@ -409,6 +413,23 @@ describe('ensurePty', () => {
     expect(during).toBe('This session is being archived.');
     expect(host.spawned).toEqual([]);
     expect(await pool.ensurePty('single')).toBe('ws://host/single'); // after: as before
+  });
+
+  it('a session whose folder is gone is refused plainly and for good, the host never asked (reported: "cwd does not exist", tried again and again)', async () => {
+    const pool = await freshPool();
+    const err = await pool.ensurePty('removed').catch((e: unknown) => e);
+    expect((err as Error).message).toBe(`its folder is gone (${sessions.removed.paths[0]}); Clean up can forget the session`);
+    const { isFinalStart } = await import('../../../src/core/pty/start-refused.js');
+    expect(isFinalStart(err)).toBe(true);
+    expect(ensureHost).not.toHaveBeenCalled();
+    expect(host.spawned).toEqual([]);
+    // Put back (a drive mounted again, the worktree made again): it starts.
+    fs.mkdirSync(sessions.removed.paths[0], { recursive: true });
+    try {
+      expect(await pool.ensurePty('removed')).toBe('ws://host/removed');
+    } finally {
+      fs.rmSync(sessions.removed.paths[0], { recursive: true, force: true });
+    }
   });
 
   it('retries once with a fresh host connection when the cached one is stale', async () => {
