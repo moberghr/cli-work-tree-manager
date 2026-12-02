@@ -24,7 +24,7 @@ pub struct Runtime {
 }
 
 const NODE: &str = if cfg!(windows) { "node.exe" } else { "node" };
-/// Old copies kept besides the current one (a PTY host started weeks ago may still run one).
+/// Old copies kept besides the current one and those something still runs from.
 const KEEP_OLD: usize = 2;
 
 /// The CLI the package carries, next to the app's executable: `cli.zip` with
@@ -181,9 +181,28 @@ pub fn prunable(entries: &[(String, SystemTime)], current: &str, now: SystemTime
     out
 }
 
+/// The copies a running process was started from: those whose folder is in a
+/// command line of `ps` (`<root>/<version>/node <root>/<version>/dist/bin.js
+/// pty-host`). Pure.
+pub fn in_use(names: &[String], root: &str, ps: &str) -> Vec<String> {
+    let root = root.trim_end_matches('/');
+    names.iter().filter(|n| ps.contains(&format!("{root}/{n}/"))).cloned().collect()
+}
+
+/// Every running process's command line, or None when `ps` can't say.
+#[cfg(unix)]
+fn command_lines() -> Option<String> {
+    let out = std::process::Command::new("ps").args(["-axww", "-o", "args="]).output().ok()?;
+    out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
 /// Remove old copies nothing runs from. On Windows a folder with a file open
-/// in it can't be renamed, so the rename is the test; elsewhere only copies
-/// past the newest few go.
+/// in it can't be renamed, so the rename is the test. Elsewhere a folder in
+/// use can be removed all the same, and was: a PTY host outlives updates (it
+/// owns every Claude), and three updates in a day took the copy it ran from,
+/// so no terminal could start ("posix_spawnp failed": its node-pty's
+/// spawn-helper was gone) until the host was restarted. So there the running
+/// processes are asked first, and when they can't be, no version goes.
 fn prune(root: &Path, current: &str) {
     let Ok(read) = fs::read_dir(root) else { return };
     let entries: Vec<(String, SystemTime)> = read
@@ -191,7 +210,17 @@ fn prune(root: &Path, current: &str) {
         .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
         .map(|e| (e.file_name().to_string_lossy().into_owned(), e.metadata().and_then(|m| m.modified()).unwrap_or(SystemTime::UNIX_EPOCH)))
         .collect();
-    for name in prunable(&entries, current, SystemTime::now()) {
+    let remove = prunable(&entries, current, SystemTime::now());
+    #[cfg(unix)]
+    let remove: Vec<String> = match command_lines() {
+        Some(ps) => {
+            let busy = in_use(&remove, &root.to_string_lossy(), &ps);
+            remove.into_iter().filter(|n| !busy.contains(n)).collect()
+        }
+        // Not known what runs: only the temporary copies go.
+        None => remove.into_iter().filter(|n| !valid_version(n)).collect(),
+    };
+    for name in remove {
         let dir = root.join(&name);
         if cfg!(windows) {
             let gone = root.join(format!("{name}.old-{}", std::process::id()));
@@ -234,6 +263,49 @@ mod tests {
         let mut out = prunable(&entries, "1.4.0", now);
         out.sort();
         assert_eq!(out, vec!["1.0.0", "1.1.0", "1.3.0.tmp-9"]);
+    }
+
+    #[test]
+    fn a_copy_something_runs_from_is_in_use() {
+        let names: Vec<String> = ["2.23.0", "2.23.1", "2.2", "2.23.0.tmp-9"].iter().map(|s| s.to_string()).collect();
+        let ps = "/sbin/launchd\n\
+                  /Users/me/.work/runtime/2.23.0/node /Users/me/.work/runtime/2.23.0/dist/bin.js pty-host\n\
+                  /Users/me/.work/runtime/2.23.4/node /Users/me/.work/runtime/2.23.4/dist/bin.js web --no-open\n\
+                  vim /Users/me/notes/runtime/2.23.1/x\n";
+        // The host's copy; not one only named in part (2.2 in 2.23.0), nor one under another root.
+        assert_eq!(in_use(&names, "/Users/me/.work/runtime", ps), vec!["2.23.0"]);
+        assert_eq!(in_use(&names, "/Users/me/.work/runtime/", ps), vec!["2.23.0"]);
+        assert!(in_use(&names, "/Users/me/.work/runtime", "").is_empty());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn pruning_leaves_a_copy_a_process_runs_from() {
+        let root = scratch("work-runtime-prune");
+        for v in ["1.0.0", "1.1.0", "1.2.0", "1.3.0", "1.4.0"] {
+            fs::create_dir_all(root.join(v)).unwrap();
+        }
+        // A process whose command line names the oldest copy, as the PTY host's does.
+        let script = root.join("1.0.0").join("wait.sh");
+        fs::write(&script, "sleep 30\n").unwrap();
+        // Oldest first (after the write, which touches its folder).
+        let old = |v: &str, secs: u64| {
+            let f = fs::File::open(root.join(v)).unwrap();
+            f.set_modified(SystemTime::now() - Duration::from_secs(secs)).unwrap();
+        };
+        old("1.0.0", 500);
+        old("1.1.0", 400);
+        old("1.2.0", 300);
+        old("1.3.0", 200);
+        let mut child = std::process::Command::new("sh").arg(&script).spawn().unwrap();
+        prune(&root, "1.4.0");
+        let _ = child.kill();
+        let _ = child.wait();
+        let left = |v: &str| root.join(v).is_dir();
+        assert!(left("1.0.0"), "the copy in use stays");
+        assert!(!left("1.1.0"), "an old copy nothing runs from goes");
+        assert!(left("1.2.0") && left("1.3.0") && left("1.4.0"));
+        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]
