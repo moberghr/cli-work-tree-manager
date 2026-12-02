@@ -1315,6 +1315,33 @@
   min-height: 0;
   background: var(--term-bg);
 }
+/* A session whose folder is gone (FolderGone.tsx): in the terminal's place, why and Forget — read like the terminal's
+   failed-start cover (global.css .wd-pty-failed), on the terminal's own background. */
+.wd-folder-gone {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 16px;
+  text-align: center;
+  font-size: 13px;
+  background: var(--term-bg);
+  color: color-mix(in srgb, var(--term-dim) 50%, var(--term-fg));
+}
+.wd-folder-gone p {
+  margin: 0;
+  max-width: 64ch;
+}
+.wd-folder-gone code {
+  overflow-wrap: anywhere;
+}
+.wd-folder-gone-title {
+  color: color-mix(in srgb, var(--term-error) 50%, var(--term-fg));
+}
 .wd-term-deck {
   position: fixed;
   z-index: 1;

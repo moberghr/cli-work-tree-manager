@@ -99,6 +99,13 @@ const GLYPH: Record<DisplayKind, ReactElement> = {
       strokeLinejoin="round"
     />
   ),
+  // Its folder is gone: a folder, struck through, grey — it can't start until the folder is back.
+  gone: (
+    <>
+      <path d="M1.8 3.8h4.3l1.5 1.6h6.6v7.4H1.8z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+      <path d="M2.4 14.2 13.6 2.4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </>
+  ),
   // Finished and seen: an empty ring.
   quiet: <circle cx="8" cy="8" r="5.4" fill="none" stroke="currentColor" strokeWidth="1.8" />,
   // Writing right now, no hook status: a pulse line.

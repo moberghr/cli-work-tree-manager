@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { PtyView } from './LazyPtyView.js';
+import { showsFolderGone } from './FolderGone.js';
 import type { SessionSummary } from '../../api/client.js';
 
 /** How many terminals stay connected in the background. Each holds a
@@ -54,7 +55,8 @@ export function TerminalDeck({ activeId, slot, sessions }: Props) {
   const [rect, setRect] = useState<{ top: number; left: number; width: number; height: number } | null>(null);
 
   useEffect(() => {
-    const alive = new Set(sessions.filter((s) => !s.archivedAt).map((s) => s.id));
+    // One whose folder is gone has no terminal to keep: its tab says why (FolderGone.tsx), and nothing tries to start it.
+    const alive = new Set(sessions.filter((s) => !s.archivedAt && !showsFolderGone(s)).map((s) => s.id));
     setIds((prev) => {
       const next = nextDeck(prev, activeId, alive);
       return next.length === prev.length && next.every((id, i) => id === prev[i]) ? prev : next;

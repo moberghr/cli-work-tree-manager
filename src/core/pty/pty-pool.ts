@@ -1,5 +1,3 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import type { AgentAdapter } from '../agents/types.js';
 import { agentFor, agentSettings, assistantAgent, sessionToolFor, trustAgentFolder } from '../agents/index.js';
 import { statusFromOutput, type PtyOutput } from './output-status.js';
@@ -8,6 +6,7 @@ import type { HostBeat } from './host-health.js';
 import { PtyHostBusyError } from './pty-host-client.js';
 import { noClaudeBecause } from '../archive/archiving.js';
 import { folderGoneReason, StartRefusedError } from './start-refused.js';
+import { sessionFolder, sessionFolderGone } from '../sessions/session-folder.js';
 import { findSession, sessionIdFor } from '../sessions/web-state.js';
 import { parentOf } from '../sessions/session-children.js';
 import { bestEffort } from '../platform/best-effort.js';
@@ -207,9 +206,8 @@ export function coordinatorFolders(session: WorktreeSession): string[] {
 }
 
 export function spawnSpecFor(session: WorktreeSession): SpawnSpec | null {
-  const first = session.paths[0];
-  if (!first) return null;
-  const cwd = session.isGroup ? path.dirname(first) : first;
+  const cwd = sessionFolder(session);
+  if (!cwd) return null;
   const config = loadConfig();
   const agent = agentFor(config, session);
   const launch = agent.launch;
@@ -268,7 +266,7 @@ export async function ensurePty(
   if (extra.attachOnly) return attachToRunning(sessionId);
   // Its folder removed outside work (by hand, `git worktree remove`) or on a drive that isn't there: the host would
   // refuse it ("cwd does not exist", reported), and so would every try after — said plainly, and final (start-refused.ts).
-  if (session && !fs.existsSync(base.cwd)) throw new StartRefusedError(folderGoneReason(base.cwd));
+  if (session && sessionFolderGone(session)) throw new StartRefusedError(folderGoneReason(base.cwd));
   // The first prompt only applies to a fresh spawn (the host ignores the
   // spec when the session's PTY is already running), and so does the grid: the Terminal tab's that starts it
   // (terminal-size.ts), so its agent doesn't start at another size and paint again a moment later. None (a start

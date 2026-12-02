@@ -131,6 +131,24 @@ describe('TerminalDeck', () => {
     expect(life.unmounts).toEqual(['a', 'b']);
   });
 
+  it('starts no terminal for a session whose folder is gone, and closes it when its folder goes — unless its agent still runs', () => {
+    const gone = sessions.map((s) => (s.id === 'a' ? { ...s, folderGone: true } : s));
+    render('a', gone);
+    expect(life.mounts).toEqual([]); // nothing connects, nothing tries to start it
+    render('b', sessions);
+    render(
+      'b',
+      gone.map((s) => (s.id === 'b' ? { ...s, folderGone: true } : s)),
+    );
+    expect(life.unmounts).toEqual(['b']);
+    // A Claude still running in the removed folder keeps its terminal.
+    render(
+      'c',
+      sessions.map((s) => (s.id === 'c' ? { ...s, folderGone: true, ptyStatus: 'running' as const } : s)),
+    );
+    expect(life.mounts).toContain('c');
+  });
+
   it('only the shown terminal is active (the others must not resize the shared PTY)', () => {
     render('a', sessions);
     render('b', sessions);

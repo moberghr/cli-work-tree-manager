@@ -7,6 +7,7 @@ import { snoozeActive, type Snooze } from '../rail/snooze.js';
 import { idleFrom, withLiveClaude } from '../status/session-status.js';
 import path from 'node:path';
 import { readSessionMeta } from './session-meta.js';
+import { sessionFolderGone } from './session-folder.js';
 import { checkedOutBranch } from '../git/git-head.js';
 import { sessionIdFor } from './web-state.js';
 import { readContextUsage } from '../conversations/context-usage.js';
@@ -190,6 +191,7 @@ export function sessionWire(s: WorktreeSession, opts: SessionWireOptions = {}): 
   if (s.keepAfterMerge && !s.archivedAt) wire.keepAfterMerge = true;
   if (isArchiving(id)) wire.archiving = true;
   if (!s.archivedAt && isAsleep(readStatus(id)?.stoppedAt, wire.ptyStatus === 'running', wire.lastActivity ?? 0)) wire.asleep = true;
+  if (!s.archivedAt && sessionFolderGone(s)) wire.folderGone = true;
   const blockers = s.archivedAt ? [] : (opts.blockedByFor?.(id) ?? []);
   if (blockers.length) wire.blockedBy = blockers;
   return wire;

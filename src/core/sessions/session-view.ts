@@ -21,6 +21,8 @@ export interface SessionLike {
   restoring?: boolean;
   /** Its Claude was stopped while idle and hasn't run since (SessionWire.asleep). */
   asleep?: boolean;
+  /** Its folder isn't on disk: its Claude can't start (SessionWire.folderGone). */
+  folderGone?: boolean;
 }
 
 /**
@@ -42,6 +44,9 @@ export interface SessionLike {
  *                 with a background command it started still running
  *   asleep      — its Claude was stopped while idle (idle sleep, `work stop`)
  *                 and hasn't run since: opening it starts it again
+ *   gone        — its folder isn't on disk (removed outside work, a drive
+ *                 not mounted): its Claude can't start; in place of asleep
+ *                 and idle, never over a Claude still at work or asking you
  *   quiet       — finished, and you've seen it
  *   active/open/recent/stale — no hook status yet (its Claude has not
  *     taken a turn since the dashboard's hooks went in, or runs a tool
@@ -56,6 +61,7 @@ export type DisplayKind =
   | 'working'
   | 'background'
   | 'asleep'
+  | 'gone'
   | 'quiet'
   | 'active'
   | 'open'
@@ -85,6 +91,8 @@ export function displayStatus(s: SessionLike, now: number = Date.now()): Display
   }
   // A finished turn you haven't looked at is yours to review, not Claude's state: the blue "review" badge says it
   // (owedToYou's 'turn'); the icon says what its Claude is — idle, or asleep.
+  // Its folder gone: it can't start again however it stopped (reported: "Asleep", and its tab tried and failed).
+  if (s.folderGone) return 'gone';
   if (s.asleep) return 'asleep';
   if (a) return 'quiet';
   if (s.activityState === 'active') return 'active';
@@ -100,6 +108,7 @@ export const DISPLAY_LABEL: Record<DisplayKind, string> = {
   working: 'Working',
   background: 'In background',
   asleep: 'Asleep',
+  gone: 'Folder gone',
   quiet: 'Idle',
   active: 'Active',
   open: 'Open',
@@ -120,6 +129,7 @@ export const DISPLAY_MEANING: Record<DisplayKind, string> = {
     'Its Claude finished its turn, and something it started is still at work: a background agent, or a background command (a build, tests, a dev server). Its prompt is free: you can talk to it. The result comes back as a new turn.',
   asleep:
     'Its Claude was stopped to free memory: idle for a while, nothing attached, nothing of it still running. Opening the session starts it again, where it left off.',
+  gone: "Its folder isn't on disk any more (removed outside work, or on a drive that isn't there now), so its Claude can't start. Put the folder back, or forget the session from its Terminal tab.",
   quiet: "Its Claude finished, and you've seen it. Nothing to do.",
   active: "Its Claude wrote in the last 30 seconds (it isn't reporting its status, so this is from its transcript).",
   open: 'Its Claude wrote in the last 5 minutes, or is open and idle at its prompt.',
@@ -134,6 +144,7 @@ export const LEGEND_KINDS: readonly DisplayKind[] = [
   'working',
   'background',
   'asleep',
+  'gone',
   'archiving',
   'restoring',
   'active',
@@ -203,6 +214,7 @@ export function statusBucket(kind: DisplayKind): StatusBucket {
     case 'recent':
       return 'idle';
     case 'stale':
+    case 'gone': // nothing to do in it until its folder is back: clean-up material
       return 'stale';
     default: {
       // Every kind is named above: a new one fails the type check here instead of landing in "stale" unasked.

@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import type { WorktreeSession } from '../../../src/core/sessions/history.js';
 
@@ -50,6 +53,19 @@ describe('sessionWire', () => {
     expect(sessionWire(s)).not.toHaveProperty('account');
     expect(sessionWire({ ...s, account: 'default' })).not.toHaveProperty('account');
     expect(sessionWire({ ...s, account: 'work' }).account).toBe('work');
+  });
+
+  it('says its folder is gone (its agent cannot start), never for an archived one (its worktree goes on purpose)', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'wire-folder-'));
+    try {
+      const there = { ...s, paths: [root] } as WorktreeSession;
+      expect(sessionWire(there)).not.toHaveProperty('folderGone');
+      const removed = { ...s, paths: [path.join(root, 'removed-by-hand')] } as WorktreeSession;
+      expect(sessionWire(removed).folderGone).toBe(true);
+      expect(sessionWire({ ...removed, archivedAt: '2026-10-01T10:00:00Z' } as WorktreeSession)).not.toHaveProperty('folderGone');
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it('says when it is being archived, only while it is', async () => {
