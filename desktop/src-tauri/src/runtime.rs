@@ -183,10 +183,25 @@ pub fn prunable(entries: &[(String, SystemTime)], current: &str, now: SystemTime
 
 /// The copies a running process was started from: those whose folder is in a
 /// command line of `ps` (`<root>/<version>/node <root>/<version>/dist/bin.js
-/// pty-host`). Pure.
-pub fn in_use(names: &[String], root: &str, ps: &str) -> Vec<String> {
-    let root = root.trim_end_matches('/');
-    names.iter().filter(|n| ps.contains(&format!("{root}/{n}/"))).cloned().collect()
+/// pty-host`), under any of `roots` (the root as the app has it and with its
+/// links resolved: the launcher spells it from `$HOME`). Doubled slashes count
+/// as one (`HOME=/Users/me/` gives `/Users/me//.work/…`): a copy in use missed
+/// is a copy removed under its running host. Pure.
+pub fn in_use(names: &[String], roots: &[String], ps: &str) -> Vec<String> {
+    let ps = single_slashes(ps);
+    let roots: Vec<String> = roots.iter().map(|r| single_slashes(r.trim_end_matches('/'))).collect();
+    names.iter().filter(|n| roots.iter().any(|r| ps.contains(&format!("{r}/{n}/")))).cloned().collect()
+}
+
+/// `a//b` as `a/b`. Pure.
+fn single_slashes(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        if !(c == '/' && out.ends_with('/')) {
+            out.push(c);
+        }
+    }
+    out
 }
 
 /// Every running process's command line, or None when `ps` can't say.
@@ -214,7 +229,11 @@ fn prune(root: &Path, current: &str) {
     #[cfg(unix)]
     let remove: Vec<String> = match command_lines() {
         Some(ps) => {
-            let busy = in_use(&remove, &root.to_string_lossy(), &ps);
+            let mut roots = vec![root.to_string_lossy().into_owned()];
+            if let Ok(real) = fs::canonicalize(root) {
+                roots.push(real.to_string_lossy().into_owned());
+            }
+            let busy = in_use(&remove, &roots, &ps);
             remove.into_iter().filter(|n| !busy.contains(n)).collect()
         }
         // Not known what runs: only the temporary copies go.
@@ -273,9 +292,18 @@ mod tests {
                   /Users/me/.work/runtime/2.23.4/node /Users/me/.work/runtime/2.23.4/dist/bin.js web --no-open\n\
                   vim /Users/me/notes/runtime/2.23.1/x\n";
         // The host's copy; not one only named in part (2.2 in 2.23.0), nor one under another root.
-        assert_eq!(in_use(&names, "/Users/me/.work/runtime", ps), vec!["2.23.0"]);
-        assert_eq!(in_use(&names, "/Users/me/.work/runtime/", ps), vec!["2.23.0"]);
-        assert!(in_use(&names, "/Users/me/.work/runtime", "").is_empty());
+        let root = |r: &str| vec![r.to_string()];
+        assert_eq!(in_use(&names, &root("/Users/me/.work/runtime"), ps), vec!["2.23.0"]);
+        assert_eq!(in_use(&names, &root("/Users/me/.work/runtime/"), ps), vec!["2.23.0"]);
+        assert!(in_use(&names, &root("/Users/me/.work/runtime"), "").is_empty());
+        // HOME with a trailing slash: the launcher's `$HOME/.work/runtime` doubles it.
+        let doubled = "/Users/me//.work/runtime/2.23.1/node /Users/me//.work/runtime/2.23.1/dist/bin.js pty-host\n";
+        assert_eq!(in_use(&names, &root("/Users/me/.work/runtime"), doubled), vec!["2.23.1"]);
+        // Started through a link to the root: matched by the root with its links resolved.
+        let linked = "/home/me/.work/runtime/2.23.1/node /home/me/.work/runtime/2.23.1/dist/bin.js pty-host\n";
+        let both = vec!["/data/me/.work/runtime".to_string(), "/home/me/.work/runtime".to_string()];
+        assert_eq!(in_use(&names, &both, linked), vec!["2.23.1"]);
+        assert!(in_use(&names, &root("/data/me/.work/runtime"), linked).is_empty());
     }
 
     #[cfg(unix)]

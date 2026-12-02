@@ -98,10 +98,12 @@ export function createPageAtlas(deps: Pick<AtlasHealDeps, 'set' | 'now'> = {}): 
       set(() => {
         pendingAt = null;
         for (const clear of [...members]) {
+          // One terminal's failure doesn't keep the others from clearing, but it is said, never hidden: a terminal
+          // leaves before it is disposed (synchronously), so whatever throws here is a real fault.
           try {
             clear();
-          } catch {
-            /* a terminal being disposed */
+          } catch (err) {
+            console.warn('work: a terminal could not clear its glyph atlas', err);
           }
         }
       }, COALESCE_MS);

@@ -366,6 +366,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   act(() => root.unmount());
   container.remove();
   (globalThis as { WebSocket: unknown }).WebSocket = realWebSocket;
@@ -383,6 +384,12 @@ function mount(sessionId = 's1') {
 }
 
 const key = (init: KeyboardEventInit) => new KeyboardEvent('keydown', init);
+
+// The browser's system, as the terminal reads it when it starts (the Cmd keys are a Mac's).
+const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36';
+const WINDOWS = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36';
+const LINUX = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36';
+const asPlatform = (ua: string) => vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(ua);
 
 describe('PtyView', () => {
   it('connects to the session terminal endpoint', () => {
@@ -734,6 +741,7 @@ describe('PtyView', () => {
 
   // Asked for: "i want cmd+backspace to delete the whole row, like in other terminals".
   it('Cmd+Backspace deletes the line being typed (^U, as macOS terminals send) and swallows the key', () => {
+    asPlatform(MAC);
     const { ws, term } = mount();
     ws.serverOpen();
     act(() => ws.control({ type: 'replay', data: '', cols: 0, rows: 0 }));
@@ -747,6 +755,7 @@ describe('PtyView', () => {
 
   // Asked for: Cmd+Left/Right too.
   it('Cmd+← / Cmd+→ go to the start / end of the line being typed (^A / ^E) and swallow the key', () => {
+    asPlatform(MAC);
     const { ws, term } = mount();
     ws.serverOpen();
     act(() => ws.control({ type: 'replay', data: '', cols: 0, rows: 0 }));
@@ -763,6 +772,7 @@ describe('PtyView', () => {
   });
 
   it('Backspace and arrows without Cmd, with Option, or with Cmd+Shift (select) pass through to xterm', () => {
+    asPlatform(MAC);
     const { term } = mount();
     for (const k of ['Backspace', 'ArrowLeft', 'ArrowRight']) {
       expect(term.keyHandler!(key({ key: k }))).toBe(true);
@@ -770,6 +780,14 @@ describe('PtyView', () => {
       expect(term.keyHandler!(key({ key: k, metaKey: true, shiftKey: true }))).toBe(true);
     }
     expect(term.keyHandler!(key({ key: 'ArrowUp', metaKey: true }))).toBe(true);
+  });
+
+  it('off a Mac the Windows / Super key with Backspace or an arrow is left alone', () => {
+    for (const [i, ua] of [WINDOWS, LINUX].entries()) {
+      asPlatform(ua);
+      const { term } = mount(`s-${i}`);
+      for (const k of ['Backspace', 'ArrowLeft', 'ArrowRight']) expect(term.keyHandler!(key({ key: k, metaKey: true }))).toBe(true);
+    }
   });
 
   it('Ctrl+C with a selection copies instead of interrupting', () => {

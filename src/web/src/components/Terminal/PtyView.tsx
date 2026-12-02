@@ -62,7 +62,8 @@ interface Props {
   active?: boolean;
 }
 
-/** Cmd+ these keys, as macOS terminals send them: delete the line you are typing (^U), go to its start (^A) or end (^E). */
+/** Cmd+ these keys, as macOS terminals send them: delete the line you are typing (^U), go to its start (^A) or end (^E).
+ *  On a Mac only: elsewhere `metaKey` is the Windows / Super key, which means nothing of the kind there. */
 const LINE_KEYS: ReadonlyMap<string, string> = new Map([
   ['Backspace', '\x15'],
   ['ArrowLeft', '\x01'],
@@ -430,6 +431,7 @@ export function PtyView({ sessionId, target, branch, active = true }: Props) {
     // wrapping, indent and padding taken out.
     // A table, bold or italic in it goes as HTML too, so Teams or Outlook paste it formatted (rich-copy.ts).
     const selected = () => terminalCopy(selectionText(term), term.cols, term.getSelectionPosition()?.start.x ?? 0);
+    const onMac = platformOf(navigator.userAgent) === 'mac';
     term.attachCustomKeyEventHandler((e) => {
       if (e.type !== 'keydown') return true;
       if (e.key === 'Enter' && e.shiftKey && !e.ctrlKey && !e.altKey) {
@@ -437,7 +439,7 @@ export function PtyView({ sessionId, target, branch, active = true }: Props) {
         sendInput('\x1b\r');
         return false;
       }
-      const line = e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey ? LINE_KEYS.get(e.key) : undefined;
+      const line = onMac && e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey ? LINE_KEYS.get(e.key) : undefined;
       if (line) {
         e.preventDefault();
         sendInput(line);

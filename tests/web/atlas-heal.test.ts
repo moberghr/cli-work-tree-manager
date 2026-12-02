@@ -66,7 +66,8 @@ describe('the glyph atlas drawn again where it goes stale', () => {
 });
 
 describe("the page's atlas: one terminal's clear is every terminal's", () => {
-  it('a terminal that throws does not stop the others from clearing', () => {
+  it('a terminal that throws does not stop the others from clearing, and its failure is said', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const timers: Array<() => void> = [];
     const page = createPageAtlas({ set: (fn) => void timers.push(fn) });
     const clear = vi.fn();
@@ -81,6 +82,9 @@ describe("the page's atlas: one terminal's clear is every terminal's", () => {
     page.clearAll();
     timers.shift()!();
     expect(clear).toHaveBeenCalledTimes(2);
+    expect(warn).toHaveBeenCalledTimes(2);
+    expect(String(warn.mock.calls[0]![1])).toContain('disposed');
+    warn.mockRestore();
   });
 
   it('every terminal on the page cleared together, once for asks close together; one that left is not', () => {

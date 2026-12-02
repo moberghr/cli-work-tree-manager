@@ -638,12 +638,16 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
   };
   // Not restarted until its turn ends: the status as the dashboard shows it (a missed Stop decays), or a terminal
   // still printing (all the assistant and a tool with no hooks have).
+  // Claude Code's own word for the process in a session's terminal (null: none runs there, or it says nothing).
+  const liveStateOf = (id: string) => {
+    const pid = ptyPid(id);
+    return pid === null ? null : (liveAgents().find((a) => a.pid === pid)?.state ?? null);
+  };
   const restartBusy = (id: string, opts?: { turnEnded?: boolean }) => {
     const session = findSession(id);
     // Right after its Stop, the final message it just printed isn't work going on.
-    const pid = ptyPid(id);
     // Claude Code's own word for its process: the assistant has no hook status, and a permission dialog prints nothing.
-    const live = pid === null ? null : (liveAgents().find((a) => a.pid === pid)?.state ?? null);
+    const live = liveStateOf(id);
     return busyForRestart(session ? shownState(session) : null, opts?.turnEnded ? null : ptyLastOutputMs(id), Date.now(), live);
   };
   // Restarting agents (agent-restart.ts): after their tool updated, or when asked; never mid-turn. The waiting ones
@@ -685,9 +689,7 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
       // when its terminal is opened or loses focus, and a turn counted as interrupted is told to continue.
       busy: (id) => {
         const session = findSession(id);
-        const pid = ptyPid(id);
-        const live = pid === null ? null : (liveAgents().find((a) => a.pid === pid)?.state ?? null);
-        return interruptedBySwitch(session ? shownState(session) : null, live);
+        return interruptedBySwitch(session ? shownState(session) : null, liveStateOf(id));
       },
       note: accountSwitchNote(activity, (id) => {
         const s = findSession(id);

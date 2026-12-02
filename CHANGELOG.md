@@ -3,6 +3,29 @@
 Notable changes per release. Releases up to 1.16.0 are described in the
 [GitHub Releases](https://github.com/moberghr/cli-work-tree-manager/releases).
 
+## 2.23.6 — 2026-12-02
+
+- **Cmd+Backspace, Cmd+← and Cmd+→ in a terminal** (on a Mac) delete the
+  line you are typing, or go to its start or end, as macOS terminals do.
+
+- **Fixed: no terminal could start after a few desktop app updates in a
+  day** ("posix_spawnp failed"). The app removed old copies of work it had
+  unpacked, including the one the terminal host still ran from. It now
+  keeps any copy a running process was started from.
+
+- **Fixed: an idle session told to continue after an account switch.**
+  Opening its terminal made it look busy, so the switch counted a turn as
+  interrupted. The note to continue is also no longer typed in before the
+  restarted Claude is ready for it.
+
+- **Fixed: terminals full of broken characters after a GPU reset**, while
+  the page stayed open. Every terminal's characters are drawn again.
+
+- **Token counts keep a decimal up to 100M** (13.7M and 14.1M both read
+  "14M").
+
+- **Security update** to ws.
+
 ## 2.23.5 — 2026-12-01
 
 - **A session's question menu now waits on you.** When an agent asks you to
