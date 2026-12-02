@@ -94,6 +94,17 @@ describe('formatTokens', () => {
     expect(formatTokens(1000)).toBe('1k');
     expect(formatTokens(999_900)).toBe('1M');
   });
+
+  it('keeps a decimal below 100M, so close totals stay apart', () => {
+    expect([13_657_082, 14_091_776, 14_124_340, 99_940_000, 99_960_000, 152_978_291].map(formatTokens)).toEqual([
+      '13.7M',
+      '14.1M',
+      '14.1M',
+      '99.9M',
+      '100M',
+      '153M',
+    ]);
+  });
 });
 
 describe('resetPhrase', () => {

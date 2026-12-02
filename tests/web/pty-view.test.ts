@@ -732,6 +732,46 @@ describe('PtyView', () => {
     expect(term.keyHandler!(key({ key: 'Enter' }))).toBe(true);
   });
 
+  // Asked for: "i want cmd+backspace to delete the whole row, like in other terminals".
+  it('Cmd+Backspace deletes the line being typed (^U, as macOS terminals send) and swallows the key', () => {
+    const { ws, term } = mount();
+    ws.serverOpen();
+    act(() => ws.control({ type: 'replay', data: '', cols: 0, rows: 0 }));
+    let handled: boolean | undefined;
+    act(() => {
+      handled = term.keyHandler!(key({ key: 'Backspace', metaKey: true }));
+    });
+    expect(handled).toBe(false);
+    expect(ws.sent.at(-1)).toEqual({ type: 'input', data: '\x15' });
+  });
+
+  // Asked for: Cmd+Left/Right too.
+  it('Cmd+← / Cmd+→ go to the start / end of the line being typed (^A / ^E) and swallow the key', () => {
+    const { ws, term } = mount();
+    ws.serverOpen();
+    act(() => ws.control({ type: 'replay', data: '', cols: 0, rows: 0 }));
+    const handled: boolean[] = [];
+    act(() => {
+      handled.push(term.keyHandler!(key({ key: 'ArrowLeft', metaKey: true })));
+    });
+    expect(ws.sent.at(-1)).toEqual({ type: 'input', data: '\x01' });
+    act(() => {
+      handled.push(term.keyHandler!(key({ key: 'ArrowRight', metaKey: true })));
+    });
+    expect(ws.sent.at(-1)).toEqual({ type: 'input', data: '\x05' });
+    expect(handled).toEqual([false, false]);
+  });
+
+  it('Backspace and arrows without Cmd, with Option, or with Cmd+Shift (select) pass through to xterm', () => {
+    const { term } = mount();
+    for (const k of ['Backspace', 'ArrowLeft', 'ArrowRight']) {
+      expect(term.keyHandler!(key({ key: k }))).toBe(true);
+      expect(term.keyHandler!(key({ key: k, altKey: true }))).toBe(true);
+      expect(term.keyHandler!(key({ key: k, metaKey: true, shiftKey: true }))).toBe(true);
+    }
+    expect(term.keyHandler!(key({ key: 'ArrowUp', metaKey: true }))).toBe(true);
+  });
+
   it('Ctrl+C with a selection copies instead of interrupting', () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
