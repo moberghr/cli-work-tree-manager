@@ -60,6 +60,10 @@ export interface SpawnSpec {
   fresh?: boolean;
   /** `--prompt` / `--prompt-file` contents. First spawn only. */
   initialPrompt?: string;
+  /** Images pasted with the first prompt: their files (core/sessions/pasted-images.ts), pasted in before the prompt is
+   *  typed (pty-session.ts `pasteImagesThenType`). First spawn only, never persisted. Additive: a host from before
+   *  ignores it and starts with the text alone. */
+  pasteImages?: string[];
   /** The launching shell's environment. First spawn only and never
    *  persisted — it can hold secrets; a restore after reboot uses the
    *  host's own environment. */

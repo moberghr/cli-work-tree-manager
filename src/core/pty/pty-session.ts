@@ -17,6 +17,7 @@ import type { StreamSignal } from './stream-status.js';
 import { windowsPtyFor, type WindowsPty } from './terminal-size.js';
 import { SyncScanner, cutAtFrameEnds } from './sync-output.js';
 import type { TerminalColors } from './terminal-colors.js';
+import { removePastedImages } from '../sessions/pasted-images.js';
 
 type Fork = typeof childProcess.fork;
 const HIDDEN = Symbol.for('work.forkHidesConsole');
@@ -75,6 +76,9 @@ export interface PtyAiOptions {
   /** Initial prompt: on the command line as an argument of its own; for a batch-file agent on Windows that cmd.exe
    *  would parse (its `&`, `%`, quotes, line breaks), typed in once the agent is up instead (resolvePtyCommand). */
   initialPrompt?: string;
+  /** Images pasted with the first prompt (their files, pasted-images.ts): pasted in once the agent is up, then the
+   *  prompt typed (`pasteImagesThenType`); the files removed after. Only with `initialPrompt`. */
+  pasteImages?: string[];
   /** Dev-server port exposed to the launched process as $PORT. */
   port?: number;
   /** Environment for the process instead of this process's own — the PTY
@@ -162,6 +166,14 @@ export const PROMPT_SETTLE_MS = 800;
 /** The longest a prompt waits for that quiet before it is typed anyway. */
 export const PROMPT_WAIT_MS = 20_000;
 
+/** After an image's path is pasted, the longest the next step waits for the agent to show it before going on anyway. */
+export const IMAGE_WAIT_MS = 5_000;
+/** How long the pasted images' files are kept after the prompt went in: the agent has read them by then. */
+export const IMAGE_KEEP_MS = 60_000;
+
+/** A bracketed paste of `text`: what a terminal sends for a paste, so the agent takes it as one (an image's path → the image). */
+export const bracketedPaste = (text: string): string => `\x1b[200~${text}\x1b[201~`;
+
 /** What `typeWhenSettled` watches: a terminal's output and its end (node-pty's `IPty`, or a stand-in in tests). */
 export interface SettleTarget {
   onData(listener: (data: string) => void): { dispose(): void };
@@ -202,6 +214,48 @@ export function typeWhenSettled(
   target.onExit(() => {
     if (!typed) stop();
   });
+}
+
+/**
+ * The New worktree dialog's pasted images, then its prompt: each image's file pasted as its path (bracketed), which
+ * Claude Code takes in as `[Image #N]` as it does a file dragged onto the terminal; after each, the agent's redraw and
+ * quiet (at most `waitMs`) before the next; then `text`, submitted. `done` once the text went in (or nothing will).
+ */
+export function pasteImagesThenType(
+  target: SettleTarget,
+  files: readonly string[],
+  text: string,
+  opts: {
+    exited: () => boolean;
+    write: (data: string) => void;
+    submit: (text: string) => Promise<unknown>;
+    done?: () => void;
+    settleMs?: number;
+    waitMs?: number;
+  },
+): void {
+  const [file, ...rest] = files;
+  if (opts.exited()) return opts.done?.();
+  if (file === undefined) {
+    opts.submit(text).then(
+      () => opts.done?.(),
+      () => opts.done?.(),
+    );
+    return;
+  }
+  opts.write(bracketedPaste(file));
+  // Its first output after the paste is the image (or its error): the next waits for that, then quiet.
+  typeWhenSettled(target, '', {
+    exited: opts.exited,
+    submit: () => {
+      pasteImagesThenType(target, rest, text, opts);
+      return Promise.resolve();
+    },
+    settleMs: opts.settleMs,
+    waitMs: opts.waitMs ?? IMAGE_WAIT_MS,
+  });
+  // A terminal that ends before the next step: nothing more will be typed.
+  target.onExit(() => opts.done?.());
 }
 
 /** Config `useBundledConpty`, read at each start (off when config can't be read). */
@@ -340,10 +394,11 @@ export class PtySession {
       ({ cmd: rawCmd, args: rawArgs } = buildAiLaunchArgs(aiOptions.tool, { ...launchOpts, initialPrompt: aiOptions.initialPrompt }));
       // A batch-file agent (not a Node or Python shim) on Windows: cmd.exe would parse the prompt — its `&` runs,
       // a line break cuts it. Never on its command line: typed in once it's up, as any note to a session is.
+      // With pasted images the same: they go in once the agent is up, so the text must follow them.
       if (
         aiOptions.initialPrompt &&
-        batchArgProblem([aiOptions.initialPrompt]) &&
-        startsAsBatch(aiOptions.tool.cmd, aiOptions.env, process.platform, cwd)
+        (aiOptions.pasteImages?.length ||
+          (batchArgProblem([aiOptions.initialPrompt]) && startsAsBatch(aiOptions.tool.cmd, aiOptions.env, process.platform, cwd)))
       ) {
         ({ cmd: rawCmd, args: rawArgs } = buildAiLaunchArgs(aiOptions.tool, launchOpts));
         typeLater = aiOptions.initialPrompt;
@@ -434,14 +489,30 @@ export class PtySession {
 
     if (typeLater !== undefined) {
       const agent = agentById(aiOptions?.tool.cmd ?? 'claude');
+      const exited = () => this._exited;
+      const submit = (text: string) =>
+        agent.input.submit((d) => {
+          this.write(d);
+          return Promise.resolve(!this._exited);
+        }, text);
+      const images = aiOptions?.pasteImages ?? [];
+      // Once the prompt went in (or never will), the images' files go: the agent has read them in by then.
+      let removing = false;
+      const removeImages = () => {
+        if (removing || !images.length) return;
+        removing = true;
+        setTimeout(() => removePastedImages(images), IMAGE_KEEP_MS).unref?.();
+      };
       typeWhenSettled(this.pty, typeLater, {
-        exited: () => this._exited,
-        submit: (text) =>
-          agent.input.submit((d) => {
-            this.write(d);
-            return Promise.resolve(!this._exited);
-          }, text),
+        exited,
+        submit: images.length
+          ? (text) => {
+              pasteImagesThenType(this.pty, images, text, { exited, write: (d) => this.write(d), submit, done: removeImages });
+              return Promise.resolve();
+            }
+          : submit,
       });
+      if (images.length) this.pty.onExit(removeImages);
     }
 
     this.pty.onExit(({ exitCode }) => {

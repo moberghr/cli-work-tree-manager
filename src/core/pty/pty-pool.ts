@@ -235,7 +235,7 @@ export function spawnSpecFor(session: WorktreeSession): SpawnSpec | null {
  */
 export async function ensurePty(
   sessionId: string,
-  extra: { initialPrompt?: string; grid?: Grid; attachOnly?: boolean } = {},
+  extra: { initialPrompt?: string; pasteImages?: string[]; grid?: Grid; attachOnly?: boolean } = {},
 ): Promise<string | null> {
   // An account's login terminal (the Accounts page) is no session: the agent's own CLI on that account (account-login.ts).
   const loginFor = accountOfLoginId(sessionId);
@@ -267,6 +267,7 @@ export async function ensurePty(
   const spec = {
     ...base,
     ...(extra.initialPrompt ? { initialPrompt: extra.initialPrompt } : {}),
+    ...(extra.initialPrompt && extra.pasteImages?.length ? { pasteImages: extra.pasteImages } : {}),
     ...(extra.grid ? { cols: extra.grid.cols, rows: extra.grid.rows } : {}),
   };
 
