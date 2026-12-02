@@ -14,7 +14,7 @@
         var d = document.documentElement;
         try {
           var t = localStorage.getItem('wd:theme');
-          if (t === 'midnight' || t === 'dracula' || t === 'tokyo-night') {
+          if (t === 'midnight' || t === 'dracula' || t === 'tokyo-night' || t === 'kanagawa') {
             d.dataset.appTheme = t;
             t = 'dark';
           } else if (t !== 'light' && t !== 'dark') {

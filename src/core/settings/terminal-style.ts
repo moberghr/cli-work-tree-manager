@@ -7,7 +7,7 @@
  * A bad value never breaks a terminal: each field falls back to its own default and keeps the others.
  */
 
-export type TerminalThemeId = 'default' | 'midnight' | 'dracula' | 'tokyo-night' | 'github-light';
+export type TerminalThemeId = 'default' | 'midnight' | 'dracula' | 'tokyo-night' | 'kanagawa' | 'github-light';
 
 /** The colours of a terminal, named as xterm's own theme names them (so a palette is its `theme` as it is). */
 export const TERMINAL_COLOR_KEYS = [
@@ -147,6 +147,33 @@ export const TERMINAL_THEMES: readonly { id: TerminalThemeId; label: string; pal
       brightMagenta: '#bb9af7',
       brightCyan: '#7dcfff',
       brightWhite: '#c0caf5',
+    },
+  },
+  {
+    id: 'kanagawa',
+    label: 'Kanagawa',
+    palette: {
+      background: '#1f1f28',
+      foreground: '#dcd7ba',
+      cursor: '#c8c093',
+      cursorAccent: '#1f1f28',
+      selectionBackground: '#2d4f67',
+      black: '#16161d',
+      red: '#c34043',
+      green: '#76946a',
+      yellow: '#c0a36e',
+      blue: '#7e9cd8',
+      magenta: '#957fb8',
+      cyan: '#6a9589',
+      white: '#c8c093',
+      brightBlack: '#727169',
+      brightRed: '#e82424',
+      brightGreen: '#98bb6c',
+      brightYellow: '#e6c384',
+      brightBlue: '#7fb4ca',
+      brightMagenta: '#938aa9',
+      brightCyan: '#7aa89f',
+      brightWhite: '#dcd7ba',
     },
   },
   {

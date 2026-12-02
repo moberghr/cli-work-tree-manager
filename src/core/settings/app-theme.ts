@@ -6,7 +6,7 @@
  * `system` follows the computer's light or dark mode. Anything unknown is `system`: a bad value never breaks the page.
  */
 
-export type AppThemeId = 'system' | 'light' | 'dark' | 'midnight' | 'dracula' | 'tokyo-night';
+export type AppThemeId = 'system' | 'light' | 'dark' | 'midnight' | 'dracula' | 'tokyo-night' | 'kanagawa';
 
 /** The themes with a look of their own, in the order the Settings page lists them (`system` comes before them). */
 export const APP_THEMES: readonly { id: Exclude<AppThemeId, 'system'>; label: string; base: 'light' | 'dark'; terminal: string }[] = [
@@ -15,6 +15,7 @@ export const APP_THEMES: readonly { id: Exclude<AppThemeId, 'system'>; label: st
   { id: 'midnight', label: 'Midnight', base: 'dark', terminal: 'midnight' },
   { id: 'dracula', label: 'Dracula', base: 'dark', terminal: 'dracula' },
   { id: 'tokyo-night', label: 'Tokyo Night', base: 'dark', terminal: 'tokyo-night' },
+  { id: 'kanagawa', label: 'Kanagawa', base: 'dark', terminal: 'kanagawa' },
 ];
 
 export const DEFAULT_APP_THEME: AppThemeId = 'system';

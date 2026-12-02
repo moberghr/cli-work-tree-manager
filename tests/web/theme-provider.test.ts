@@ -131,7 +131,7 @@ describe('ThemeMenu', () => {
     await flush();
     expect(document.documentElement.dataset.appTheme).toBe('dracula');
     open();
-    expect(labels()).toEqual(['System', 'Light', 'Dark', 'Midnight', 'Dracula', 'Tokyo Night', 'More in Settings…']);
+    expect(labels()).toEqual(['System', 'Light', 'Dark', 'Midnight', 'Dracula', 'Tokyo Night', 'Kanagawa', 'More in Settings…']);
     expect(checked()).toEqual(['Dracula']);
 
     pick('Tokyo Night');
@@ -152,7 +152,7 @@ describe('ThemeMenu', () => {
     expect(m.fetchSettings).toHaveBeenCalledTimes(1);
     expect(document.documentElement.dataset.appTheme).toBe('midnight');
     open();
-    expect(labels()).toEqual(['System', 'Light', 'Dark', 'Midnight', 'Dracula', 'Tokyo Night']);
+    expect(labels()).toEqual(['System', 'Light', 'Dark', 'Midnight', 'Dracula', 'Tokyo Night', 'Kanagawa']);
 
     pick('Light');
     expect(m.saveSetting).toHaveBeenCalledWith('theme', 'light');

@@ -3,7 +3,7 @@
    Two base themes, selected by `data-theme` on <html>:
      - light  → Primer "light default"
      - dark   → Primer "dark default"
-   and three named themes (midnight, dracula, tokyo-night), dark-based: the store sets `data-theme="dark"` plus
+   and four named themes (midnight, dracula, tokyo-night, kanagawa), dark-based: the store sets `data-theme="dark"` plus
    `data-app-theme="<id>"`, whose block below redefines every colour token the dark block defines.
 
    The choice is Settings → Theme (config.json, `theme`; System follows the OS, `prefers-color-scheme`), cached
@@ -121,11 +121,11 @@
 :root[data-app-theme='midnight'] {
   --bg: #0d0d10;
   --fg: #e4e4e7;
-  --border: #27272a;
+  --border: #3a3a40;
   --muted: #a1a1aa;
   --sidebar-bg: #131316;
   --header-bg: #131316;
-  --hover: #1f1f23;
+  --hover: #26262b;
   --current: rgba(96, 165, 250, 0.14);
   --accent: #60a5fa;
   --add-fg: #4ade80;
@@ -168,7 +168,7 @@
   --muted: #a6accd;
   --sidebar-bg: #21222c;
   --header-bg: #21222c;
-  --hover: #343746;
+  --hover: #393b4c;
   --current: rgba(189, 147, 249, 0.18);
   --accent: #bd93f9;
   --add-fg: #50fa7b;
@@ -206,11 +206,11 @@
 :root[data-app-theme='tokyo-night'] {
   --bg: #1a1b26;
   --fg: #c0caf5;
-  --border: #292e42;
+  --border: #3b4261;
   --muted: #9099c2;
   --sidebar-bg: #16161e;
   --header-bg: #16161e;
-  --hover: #292e42;
+  --hover: #2a2f45;
   --current: rgba(122, 162, 247, 0.15);
   --accent: #7aa2f7;
   --add-fg: #9ece6a;
@@ -242,4 +242,46 @@
   --syn-tag: #f7768e;
   --syn-section: #89ddff;
   --syn-bullet: #e0af68;
+}
+
+/* Kanagawa (Wave): ink and old paper, after Hokusai. */
+:root[data-app-theme='kanagawa'] {
+  --bg: #1f1f28;
+  --fg: #dcd7ba;
+  --border: #45455a;
+  --muted: #a09f93;
+  --sidebar-bg: #16161d;
+  --header-bg: #16161d;
+  --hover: #2f2f3d;
+  --current: rgba(126, 156, 216, 0.15);
+  --accent: #7e9cd8;
+  --add-fg: #98bb6c;
+  --del-fg: #e46876;
+  --warn-fg: #e6c384;
+  --code-bg: #16161d;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --claude-fg: #a48ec7;
+  --claude-bg: rgba(149, 127, 184, 0.14);
+  --review-fg: #ffa066;
+  --background-fg: #7aa89f;
+  --tag-red: #e5625c;
+  --tag-orange: #dc8b52;
+  --tag-yellow: #d1ac53;
+  --tag-green: #4cac5a;
+  --tag-blue: #6aa7ed;
+  --tag-purple: #be99f2;
+  --term-bg: #1f1f28;
+  --term-fg: #dcd7ba;
+  --term-dim: #727169;
+  --term-error: #c34043;
+  --syn-fg: #dcd7ba;
+  --syn-keyword: #a48ec7;
+  --syn-title: #7e9cd8;
+  --syn-constant: #ffa066;
+  --syn-string: #98bb6c;
+  --syn-builtin: #7fb4ca;
+  --syn-comment: #8a8980;
+  --syn-tag: #e46876;
+  --syn-section: #7aa89f;
+  --syn-bullet: #e6c384;
 }
