@@ -1470,6 +1470,25 @@ describe('PtyView: reconnecting where it left off (terminal-rendering.md, "Reatt
     expect(overlay()).toBeNull();
   });
 
+  it('a restored GPU context on a child canvas clears every terminal once, after xterm handles the event', () => {
+    const { term: first } = mount();
+    const { term: second } = mount();
+    const canvas = document.createElement('canvas');
+    first.element.append(canvas);
+    act(() => {
+      canvas.dispatchEvent(new Event('webglcontextrestored'));
+      second.element.dispatchEvent(new Event('webglcontextrestored'));
+    });
+    expect([first.atlasCleared, second.atlasCleared]).toEqual([0, 0]);
+    act(() => void vi.advanceTimersByTime(COALESCE_MS));
+    expect([first.atlasCleared, second.atlasCleared]).toEqual([1, 1]);
+    act(() => {
+      canvas.dispatchEvent(new Event('webglcontextrestored'));
+    });
+    act(() => void vi.advanceTimersByTime(COALESCE_MS));
+    expect([first.atlasCleared, second.atlasCleared]).toEqual([2, 2]);
+  });
+
   it('reported (macOS: most characters missing after a host restart): a reconnect draws the glyph atlas again, once; the first screen doesn’t', () => {
     const { term } = connectedThenDropped(['abc']);
     act(() => void vi.advanceTimersByTime(1000));

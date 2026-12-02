@@ -66,6 +66,23 @@ describe('the glyph atlas drawn again where it goes stale', () => {
 });
 
 describe("the page's atlas: one terminal's clear is every terminal's", () => {
+  it('a terminal that throws does not stop the others from clearing', () => {
+    const timers: Array<() => void> = [];
+    const page = createPageAtlas({ set: (fn) => void timers.push(fn) });
+    const clear = vi.fn();
+    page.join(() => {
+      throw new Error('disposed');
+    });
+    page.join(clear);
+    page.clearAll();
+    expect(clear).not.toHaveBeenCalled();
+    timers.shift()!();
+    expect(clear).toHaveBeenCalledTimes(1);
+    page.clearAll();
+    timers.shift()!();
+    expect(clear).toHaveBeenCalledTimes(2);
+  });
+
   it('every terminal on the page cleared together, once for asks close together; one that left is not', () => {
     const timers: Array<() => void> = [];
     let t = 0;

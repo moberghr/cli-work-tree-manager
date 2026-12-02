@@ -366,6 +366,10 @@ export function PtyView({ sessionId, target, branch, active = true }: Props) {
       term.refresh(0, term.rows - 1);
     });
     const heal = createAtlasHeal({ clear: () => pageAtlas.clearAll() });
+    // A GPU reset while the page stays visible (Chromium blanks the atlas's canvases, then restores the context).
+    // Captured here: the event, fired on xterm's canvas, doesn't bubble. The clear waits for xterm to rebuild.
+    const onGpuRestored = () => pageAtlas.clearAll();
+    term.element?.addEventListener('webglcontextrestored', onGpuRestored, true);
     const onVisibility = () => (document.visibilityState === 'hidden' ? heal.pageHidden() : heal.pageVisible());
     document.addEventListener('visibilitychange', onVisibility);
     // When this terminal was last hidden in the deck (null: shown).
@@ -888,6 +892,7 @@ export function PtyView({ sessionId, target, branch, active = true }: Props) {
       webgl.dispose();
       heal.dispose();
       leaveAtlas();
+      term.element?.removeEventListener('webglcontextrestored', onGpuRestored, true);
       document.removeEventListener('visibilitychange', onVisibility);
       term.dispose();
     };

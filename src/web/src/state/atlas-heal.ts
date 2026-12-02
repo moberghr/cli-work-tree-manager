@@ -97,7 +97,13 @@ export function createPageAtlas(deps: Pick<AtlasHealDeps, 'set' | 'now'> = {}): 
       pendingAt = now();
       set(() => {
         pendingAt = null;
-        for (const clear of [...members]) clear();
+        for (const clear of [...members]) {
+          try {
+            clear();
+          } catch {
+            /* a terminal being disposed */
+          }
+        }
       }, COALESCE_MS);
     },
   };
