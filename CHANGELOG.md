@@ -3,7 +3,7 @@
 Notable changes per release. Releases up to 1.16.0 are described in the
 [GitHub Releases](https://github.com/moberghr/cli-work-tree-manager/releases).
 
-## Unreleased
+## 2.23.7 — 2026-12-02
 
 - **A session you ask to start another one for a task makes it its own.**
   Asked to "create a work session and fix X", an agent ran `work tree`, and
