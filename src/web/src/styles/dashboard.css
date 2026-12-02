@@ -2204,6 +2204,12 @@ td.wd-st-col-when {
 /* ---- The Jira watch on the Issues page (JiraTab): styles/pages/issues.css ---- */
 
 /* The New worktree dialog: the hint under "What should Claude do?", the suggested branch, More options. */
+/* Its width is set, not its content's: shrink-to-fit (between .wd-modal's min-width and review.css's 460px cap)
+   made it grow as you typed — the branch note appearing, "Create" turning "Create and start". */
+.wd-modal.wd-new-worktree {
+  width: min(460px, calc(100vw - 24px));
+  min-width: 0;
+}
 .wd-modal-hint {
   font-size: 12px;
   font-weight: 400;

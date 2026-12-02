@@ -313,7 +313,7 @@ export function NewWorktreeModal({
         if (e.key === 'Escape') onClose();
       }}
     >
-      <form className="wd-modal" onSubmit={submit} ref={formRef}>
+      <form className="wd-modal wd-new-worktree" onSubmit={submit} ref={formRef}>
         <header className="wd-modal-header">
           <h2>{title}</h2>
           <Button variant="quiet" icon className="wd-modal-close" onClick={onClose} aria-label="Close">
