@@ -41,6 +41,14 @@ describe('what a conversation is told about work when it starts', () => {
     expect(workSessionsSkillText(path.join(os.homedir(), 'nowhere'))).toBeNull();
   });
 
+  // Reported: asked to "create a work session and fix this handler", an agent ran `work tree`, and the session it made
+  // wasn't its child: not under it in the rail, no report back. Nothing it read tied a task's session to `work child`.
+  it('a session started for a task is a child (`work child spawn`), never `work tree`', () => {
+    const intro = workSessionIntro({ target: 'a', branch: 'b' });
+    expect(intro).toContain('A session you start for a task: `work child spawn`, never `work tree`');
+    expect(workSessionsSkillText()).toMatch(/start a session for a task[^\n]*`work child spawn`, never `work tree`/);
+  });
+
   it('fits whole: Claude Code shows only a preview of hook output over 10,000 characters (measured), so the skill must stay short', () => {
     const note = workSessionIntro(
       { target: 'a-long-repo-or-group-name', branch: 'perf/a-fairly-long-branch-name-for-the-worst-case', title: 'x'.repeat(60) },

@@ -51,7 +51,7 @@ Each defaults to the session for this folder (or takes `<alias> <branch>`):
 
 ## Coordinating sessions of your own
 
-When the user asks you to split work across sessions, coordinate from the session you are in (often a repo's own checkout on main — don't commit there; children commit on their own branches).
+When the user asks you to start a session for a task ("create a work session and fix X") or to split work across sessions, it is yours: `work child spawn`, never `work tree` (whose session isn't yours: no report back, no follow-up). Coordinate from the session you are in (often a repo's own checkout on main — don't commit there; children commit on their own branches).
 
 1. **The grant:** `work coordinate` (no flag) says whether this session already coordinates (granted at its start, or by the setting for a repo's own checkout). If not, `work coordinate --on` — it asks the user; say what it allows. To drive a session that already exists: `work coordinate --adopt <alias> <branch>` (`--release` lets it go).
 2. **Start each part:** `work child spawn <alias> <new-branch> -m "<what to change, where, how to know it is done>" [--base <branch>]` — a new worktree and agent, given its task and told to report back. Don't resend the task because `work read` shows nothing yet: a new agent writes its first messages a little later. At most 6 at a time; check `work overlaps --json` first.

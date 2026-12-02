@@ -3,6 +3,14 @@
 Notable changes per release. Releases up to 1.16.0 are described in the
 [GitHub Releases](https://github.com/moberghr/cli-work-tree-manager/releases).
 
+## Unreleased
+
+- **A session you ask to start another one for a task makes it its own.**
+  Asked to "create a work session and fix X", an agent ran `work tree`, and
+  the new session stood alone: not under it in the sessions list, and with
+  no way to report back. Agents are now told to use `work child spawn` for
+  that (asking you for the grant if they need it), never `work tree`.
+
 ## 2.23.6 — 2026-12-02
 
 - **Cmd+Backspace, Cmd+← and Cmd+→ in a terminal** (on a Mac) delete the
