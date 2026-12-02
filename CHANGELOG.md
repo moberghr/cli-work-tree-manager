@@ -3,6 +3,15 @@
 Notable changes per release. Releases up to 1.16.0 are described in the
 [GitHub Releases](https://github.com/moberghr/cli-work-tree-manager/releases).
 
+## 2.23.8 — 2026-12-02
+
+- **Fixed: a session started by another one stuck at "Adding a new
+  directory".** It shares its coordinator's scratch folder, and Claude Code
+  now asks whether you trust that folder before it starts, with "No, exit"
+  selected. work now marks that folder trusted, as it already did the
+  session's own. The question, should it show anyway, now reads as needing
+  you instead of Idle.
+
 ## 2.23.7 — 2026-12-02
 
 - **A session you ask to start another one for a task makes it its own.**

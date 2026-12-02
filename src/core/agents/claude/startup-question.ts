@@ -7,11 +7,12 @@
  *     2. No, exit
  *
  * (older versions: "Do you trust the files in this folder?" over "1. Yes, proceed"; 2.1.3xx: unnumbered, "No, exit" first
- * and the cursor on "❯ Yes, I trust this folder"). Recognised by its two answers being the last thing on the screen, in
+ * and the cursor on "❯ Yes, I trust this folder"; 2.1.33x also asks of each folder it is started with besides its own,
+ * `--add-dir`, as "Adding a new directory: … Is this a directory you trust?" over "No, exit" and "Yes, add it"). Recognised by its two answers being the last thing on the screen, in
  * either order: a conversation that only mentions the question (a resumed one repaints its history) ends with
  * Claude's prompt, not with them. Pure.
  */
-const YES = /^\s*[❯>]?\s*(?:1\.\s+)?Yes, (?:I trust this folder|proceed)\s*$/;
+const YES = /^\s*[❯>]?\s*(?:1\.\s+)?Yes, (?:I trust this folder|proceed|add it)\s*$/;
 const NO = /^\s*[❯>]?\s*(?:\d\.\s+)?No, exit\s*$/;
 /** How many of the screen's last lines the answers must be among (the answers, then "Enter to confirm · Esc to cancel"). */
 const TAIL_LINES = 6;

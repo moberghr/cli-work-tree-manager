@@ -223,6 +223,10 @@ export function spawnSpecFor(session: WorktreeSession): SpawnSpec | null {
   // they hand each other): otherwise every read there stops at "read outside the working directories?", which its
   // coordinator may not answer (reported: a child of grunnur's main session sat at that question).
   const shared = coordinatorFolders(session);
+  // Trusted too, as its own folder is (reported: children sat at Claude Code's "Adding a new directory: … Is this a
+  // directory you trust?", default "No, exit", from 2.1.33x on; measured: a folder trusted on the account skips it). Each
+  // is its coordinator's own scratch folder under a root only you can write to or read (`sessionTempFolders`).
+  for (const folder of shared) trustAgentFolder(agent, session, folder);
   const base = sessionToolFor(launch.tool(config), { write: mayStartHost });
   const tool = shared.length && launch.withFolders ? launch.withFolders(base, shared) : base;
   return { cwd, tool, port: session.port, ...(hasEnvDelta(agentEnv) ? { agentEnv } : {}) };

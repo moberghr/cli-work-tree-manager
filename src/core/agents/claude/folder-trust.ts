@@ -15,7 +15,8 @@ import type { WorktreeSession } from '../../sessions/session-types.js';
  * entry has to be the folder's own: `projects[<folder>].hasTrustDialogAccepted` in the account's global config
  * (`~/.claude.json` for the default folder, `<dir>/.claude.json` for another).
  *
- * Only a folder work starts a session in: its worktree, a repo you added, or a group's root over them. Written only
+ * Only a folder work starts a session in: its worktree, a repo you added, or a group's root over them; or one it adds to
+ * it (a child's coordinator's scratch folders, `--add-dir`: pty-pool.ts). Written only
  * when missing, under the config's lock with the rest of the file as Claude Code left it; never a file that doesn't
  * exist yet (an account never started is set up by Claude Code itself) or can't be read.
  */

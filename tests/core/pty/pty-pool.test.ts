@@ -229,13 +229,21 @@ describe("a child session gets its coordinator's scratch folders as its own", ()
     Object.assign(sessions.parent, { target: 'parent', branch: 'x' });
     Object.assign(sessions.kid, { target: 'kid', branch: 'y' });
     claudeAgent.tempFolders = (s) => (s.paths[0] === path.resolve('/wt/api/main') ? [scratch] : []);
+    const trustWas = claudeAgent.launch.trustFolder;
+    const trusted: string[] = [];
+    claudeAgent.launch.trustFolder = (_s, folder) => void trusted.push(folder);
     try {
       setParent('kid:y', 'parent');
       const args = pool.spawnSpecFor(sessions.kid as never)!.tool.baseArgs;
       expect(args.slice(-1)).toEqual([`--add-dir=${scratch}`]);
+      // Reported: it then sat at "Adding a new directory: … Is this a directory you trust?". Trusted with its own folder.
+      expect(trusted).toEqual([path.resolve('/wt/api/kid'), scratch]);
       // A session nobody started gets none.
+      trusted.length = 0;
       expect(pool.spawnSpecFor(sessions.single as never)!.tool.baseArgs.some((a) => a.startsWith('--add-dir'))).toBe(false);
+      expect(trusted).not.toContain(scratch);
     } finally {
+      claudeAgent.launch.trustFolder = trustWas;
       claudeAgent.tempFolders = was;
       delete sessions.parent;
       delete sessions.kid;
