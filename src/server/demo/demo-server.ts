@@ -1,6 +1,6 @@
 import type { IssuesWire } from '../../core/api-types.js';
 import { demoReview, demoReviewFiles } from './demo-reviews.js';
-import type { SessionReviewWire } from '../../core/api-types.js';
+import type { SessionLocalReviewWire, SessionReviewWire } from '../../core/api-types.js';
 import { stopRefusal } from '../../core/sessions/process-stop.js';
 import { switchAllSummary } from '../../core/sessions/account-switch-all.js';
 import type { SessionProcessesWire } from '../../core/api-types.js';
@@ -284,7 +284,8 @@ export async function startDemoServer(opts: DemoServerOptions): Promise<DiffServ
   app.get('/api/sessions/:id/show/text', (c) => c.json({ error: 'it shows no scratch file' }, 404));
   app.get('/api/sessions/:id/show/page', (c) => c.json({ error: 'it shows no page' }, 404));
   // A session's own changes as a review (made up: the demo's PR review, as local changes), prepared on a click.
-  const localReviews = new Set<string>();
+  // One session's review is ready before you look (no PR yet): what its Needs-you bar says, and where it points.
+  const localReviews = new Set<string>(['demo-api-feat-invoice-export']);
   const demoLocalReview = (w: { id: string; branch: string }): SessionReviewWire => {
     if (!localReviews.has(w.id)) return { status: 'none', repo: null, repos: [] };
     const r = demoReview(new Date(scenario.clockMs()));
@@ -305,13 +306,29 @@ export async function startDemoServer(opts: DemoServerOptions): Promise<DiffServ
     if (!w) return notFound(c);
     if (w.archivedAt) return c.json({ error: 'It is archived: restore it first.' }, 409);
     localReviews.add(w.id);
+    localReviewsSeen.delete(w.id);
     broadcast({ event: 'session-review-changed', data: { sessionId: w.id } } as DemoEvent);
+    broadcast({ event: 'sessions-changed', data: { ts: Date.now() } } as DemoEvent);
     return c.json(demoLocalReview(w));
   });
-  // The demo's review is ready at once: nothing waits to be seen.
-  app.post('/api/sessions/:id/review/seen', (c) =>
-    scenario.list().some((x) => x.id === c.req.param('id')) ? c.json({ ok: true }) : notFound(c),
-  );
+  // Ready at once, and it waits on you (its row's line, the Needs-you bar) until its Review tab is opened.
+  const localReviewsSeen = new Set<string>();
+  const demoLocalReviewRow = (w: { id: string; branch: string }): SessionLocalReviewWire | undefined => {
+    const r = demoLocalReview(w).review;
+    if (!r) return undefined;
+    const notes = r.drafts.filter((d) => d.state === 'draft').length;
+    const line = `Review ready: ${r.stories.length} ${r.stories.length === 1 ? 'story' : 'stories'} · ${notes} note${notes === 1 ? '' : 's'}`;
+    return { status: 'ready', seen: localReviewsSeen.has(w.id), line };
+  };
+  app.post('/api/sessions/:id/review/seen', (c) => {
+    const id = c.req.param('id');
+    if (!scenario.list().some((x) => x.id === id)) return notFound(c);
+    if (localReviews.has(id) && !localReviewsSeen.has(id)) {
+      localReviewsSeen.add(id);
+      broadcast({ event: 'sessions-changed', data: { ts: Date.now() } } as DemoEvent);
+    }
+    return c.json({ ok: true });
+  });
   // A note dismissed (or brought back): kept for the demo's run.
   const demoDismissed = new Map<string, Set<string>>();
   app.post('/api/sessions/:id/review/dismiss', async (c) => {
@@ -456,7 +473,9 @@ export async function startDemoServer(opts: DemoServerOptions): Promise<DiffServ
         .list()
         .filter((w) => c.req.query('archived') === '1' || !w.archivedAt)
         .map((w) => {
-          const out = draftsFor(w.id) ? { ...w, replyDrafts: draftsFor(w.id) } : { ...w };
+          const drafted = draftsFor(w.id) ? { ...w, replyDrafts: draftsFor(w.id) } : { ...w };
+          const reviewRow = demoLocalReviewRow(w);
+          const out = reviewRow ? { ...drafted, localReview: reviewRow } : drafted;
           const z = snoozes.get(w.id);
           const waiting = (blocks.get(w.id) ?? []).filter(
             (b) => b.kind === 'pr' || scenario.list().some((x) => x.id === b.sessionId && !x.archivedAt),

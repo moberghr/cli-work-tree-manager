@@ -234,6 +234,15 @@ export function prNeedsLine(s: SessionPrFacts): string | null {
   return parts.length ? parts.join(' · ') : null;
 }
 
+/**
+ * Where the Needs-you bar's button goes: the Review tab when its own review is
+ * all that waits (no PR may exist yet), else the PR tab, where the rest is.
+ */
+export function needsYouTab(s: SessionPrFacts): 'pr' | 'review' {
+  const owed = owedToYou(s).filter((o) => o.kind !== 'turn');
+  return owed.length > 0 && owed.every((o) => o.kind === 'review') ? 'review' : 'pr';
+}
+
 /** A line of the code a review thread is on, as the PR tab draws it. */
 export interface ThreadCodeLine {
   kind: 'add' | 'del' | 'ctx';
