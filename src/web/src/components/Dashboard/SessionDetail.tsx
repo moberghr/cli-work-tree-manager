@@ -45,7 +45,7 @@ import { BranchesChip } from './BranchesChip.js';
 import { BranchesTab } from './BranchesTab.js';
 import { branchesChip } from '../../state/branches.js';
 import { PrTab } from './PrTab.js';
-import { prNeedsLine, prTabButton } from '../../state/pr-tab.js';
+import { needsYouTab, prNeedsLine, prTabButton } from '../../state/pr-tab.js';
 import { DiffView } from '../Diff/DiffView.js';
 import { PtyView } from '../Terminal/LazyPtyView.js';
 import type { SessionSubTab } from '../../state/dashboard-route.js';
@@ -198,7 +198,7 @@ export function SessionDetail({
         onKeep={onKeep}
         onShipped={onShipped}
         onOpenSession={onOpenSession}
-        onOpenPr={subTab === 'pr' ? undefined : () => onSelectSubTab('pr')}
+        onOpenTab={(t) => (subTab === t ? undefined : () => onSelectSubTab(t))}
         onShowTerminal={() => onSelectSubTab('term')}
         onShowTimeline={() => onSelectSubTab('timeline')}
         onShowBranch={showBranch}
@@ -358,8 +358,8 @@ interface HeaderProps {
   onKeep?: (keep: boolean) => void;
   onShipped?: () => void;
   onOpenSession?: (id: string) => void;
-  /** Open the PR tab (absent while it's the one shown). */
-  onOpenPr?: () => void;
+  /** Open the PR or Review tab (undefined while it's the one shown). */
+  onOpenTab?: (tab: 'pr' | 'review') => (() => void) | undefined;
   /** Show the Terminal tab (Reconnect terminal). */
   onShowTerminal?: () => void;
   /** Show its timeline (⋯ → Timeline). */
@@ -380,7 +380,7 @@ function SessionHeader({
   onKeep,
   onShipped,
   onOpenSession,
-  onOpenPr,
+  onOpenTab,
   onShowTerminal,
   onShowTimeline,
   onShowBranch,
@@ -403,6 +403,7 @@ function SessionHeader({
   const catchUp = useCatchUp(session.id);
   // One line from what the session's row says (no fetch): the PR tab has the rest.
   const needs = prNeedsLine(session);
+  const needsTab = needsYouTab(session);
 
   // On the Terminal tab, then a new connection: a terminal not mounted any more (another tab,
   // let go by the deck) connects afresh when shown; a mounted one hears the request.
@@ -576,7 +577,7 @@ function SessionHeader({
       <CatchUpPanel catchUp={catchUp} />
       {notesOpen && <SessionNotes session={session} onClose={() => setNotesOpen(false)} />}
       {processesOpen && <SessionProcesses session={session} onClose={() => setProcessesOpen(false)} />}
-      {needs && <NeedsYouBar text={needs} onOpen={onOpenPr} />}
+      {needs && <NeedsYouBar text={needs} tab={needsTab === 'review' ? 'Review' : 'PR'} onOpen={onOpenTab?.(needsTab)} />}
       {shipOpen && (
         <ShipPanel
           session={session}

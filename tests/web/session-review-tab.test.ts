@@ -146,6 +146,15 @@ describe('the Review tab’s mark, and the row’s words (asked for: nothing sai
     expect(reviewTabMeta(undefined)).toBeUndefined();
   });
 
+  it('the Needs-you bar opens the Review tab when the review is all that waits', async () => {
+    const { needsYouTab } = await import('../../src/web/src/state/pr-tab.js');
+    const review = { status: 'ready', seen: false, line: 'Review ready' };
+    expect(needsYouTab({ localReview: review })).toBe('review');
+    // Something on its PR too: the PR tab, where the rest is.
+    expect(needsYouTab({ replyDrafts: 1, localReview: review })).toBe('pr');
+    expect(needsYouTab({ openReviewThreads: 2 })).toBe('pr');
+  });
+
   it('the Inbox row of a session whose review waits says the review’s line', async () => {
     const { prNeedsLine } = await import('../../src/web/src/state/pr-tab.js');
     expect(prNeedsLine({ localReview: { status: 'ready', seen: false, line: 'Review ready: Fix first · 3 stories · 7 notes' } })).toBe(
