@@ -3,9 +3,9 @@ import { APP_THEMES, DEFAULT_APP_THEME, isAppThemeId, resolveAppTheme } from '..
 import { TERMINAL_THEMES } from '../../../src/core/settings/terminal-style.js';
 
 describe('the app themes', () => {
-  it('are the five, in order, with unique ids', () => {
-    expect(APP_THEMES.map((t) => t.id)).toEqual(['light', 'dark', 'midnight', 'dracula', 'tokyo-night']);
-    expect(APP_THEMES.map((t) => t.label)).toEqual(['Light', 'Dark', 'Midnight', 'Dracula', 'Tokyo Night']);
+  it('are the six, in order, with unique ids', () => {
+    expect(APP_THEMES.map((t) => t.id)).toEqual(['light', 'dark', 'midnight', 'dracula', 'tokyo-night', 'kanagawa']);
+    expect(APP_THEMES.map((t) => t.label)).toEqual(['Light', 'Dark', 'Midnight', 'Dracula', 'Tokyo Night', 'Kanagawa']);
     expect(DEFAULT_APP_THEME).toBe('system');
   });
 
@@ -23,6 +23,7 @@ describe('resolveAppTheme', () => {
       midnight: ['dark', 'midnight'],
       dracula: ['dark', 'dracula'],
       'tokyo-night': ['dark', 'tokyo-night'],
+      kanagawa: ['dark', 'kanagawa'],
     } as const;
     for (const t of APP_THEMES)
       for (const osDark of [true, false])

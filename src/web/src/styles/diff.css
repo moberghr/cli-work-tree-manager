@@ -47,6 +47,28 @@
   --status-binary-fg: #8b949e;
 }
 
+/* A named theme (Midnight, Dracula, Tokyo Night, Kanagawa) colours its diffs from its own palette: GitHub Dark's
+   opaque greens and reds are tuned for #0d1117, and on a lighter ink they were as dark as the page itself, so a
+   changed line barely showed. Mixed over transparent, they tint whatever the row sits on. */
+:root[data-app-theme] {
+  --add-bg: color-mix(in srgb, var(--add-fg) 16%, transparent);
+  --add-line-bg: color-mix(in srgb, var(--add-fg) 34%, transparent);
+  --del-bg: color-mix(in srgb, var(--del-fg) 16%, transparent);
+  --del-line-bg: color-mix(in srgb, var(--del-fg) 34%, transparent);
+  --hunk-bg: color-mix(in srgb, var(--accent) 14%, transparent);
+  --hunk-fg: var(--accent);
+  --ln-fg: var(--muted);
+  --status-added-bg: color-mix(in srgb, var(--add-fg) 18%, transparent);
+  --status-added-fg: var(--add-fg);
+  --status-deleted-bg: color-mix(in srgb, var(--del-fg) 18%, transparent);
+  --status-deleted-fg: var(--del-fg);
+  --status-modified-bg: color-mix(in srgb, var(--warn-fg) 18%, transparent);
+  --status-modified-fg: var(--warn-fg);
+  --status-renamed-bg: color-mix(in srgb, var(--accent) 18%, transparent);
+  --status-renamed-fg: var(--accent);
+  --status-binary-fg: var(--muted);
+}
+
 .wd-web-diff {
   padding: 0;
 }

@@ -29,7 +29,7 @@ const contrast = (a: string, b: string): number => {
 };
 
 const dark = block(":root[data-theme='dark']");
-const named = ['midnight', 'dracula', 'tokyo-night'] as const;
+const named = ['midnight', 'dracula', 'tokyo-night', 'kanagawa'] as const;
 const palette = (id: string) => TERMINAL_THEMES.find((t) => t.id === id)!.palette;
 const READABLE = ['--fg', '--muted', '--accent', '--add-fg', '--del-fg', '--warn-fg', '--claude-fg', '--review-fg', '--background-fg'];
 
@@ -77,5 +77,24 @@ describe('tokens.css themes', () => {
     expect(dark['--term-fg']).toBe(palette('default').foreground);
     expect(dark['--term-dim']).toBe(palette('default').brightBlack);
     expect(dark['--term-error']).toBe(palette('default').red);
+  });
+});
+
+describe('diff.css under a named theme', () => {
+  const diff = fs.readFileSync(path.join(__dirname, '../../src/web/src/styles/diff.css'), 'utf8');
+  const at = diff.indexOf('\n:root[data-app-theme] {');
+  const body = at < 0 ? '' : diff.slice(at, diff.indexOf('}', at));
+  const darkAt = diff.indexOf(":root[data-theme='dark'] {");
+
+  it("tints changed lines from the theme's own green and red, not GitHub Dark's fixed ones", () => {
+    expect(at, 'the named-theme block').toBeGreaterThan(darkAt); // after the dark block, so it wins at equal specificity
+    for (const [name, from] of [
+      ['--add-bg', '--add-fg'],
+      ['--add-line-bg', '--add-fg'],
+      ['--del-bg', '--del-fg'],
+      ['--del-line-bg', '--del-fg'],
+      ['--hunk-bg', '--accent'],
+    ])
+      expect(body, name).toMatch(new RegExp(`${name}: color-mix\\(in srgb, var\\(${from}\\) \\d+%, transparent\\);`));
   });
 });
