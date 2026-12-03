@@ -3,6 +3,18 @@
 Notable changes per release. Releases up to 1.16.0 are described in the
 [GitHub Releases](https://github.com/moberghr/cli-work-tree-manager/releases).
 
+## Unreleased
+
+- **Reviews from the command line.** `work review session` takes a
+  session (`[alias] [branch]`, so a coordinator can read a child's) and
+  gains `prepare` (`--wait` until it is ready, then prints it), `send`,
+  `dismiss` and `recommendation` — the Review tab's buttons. A PR review's
+  actions have commands too: `work review draft add|edit|delete` (a draft's
+  text can now be edited), `clear-dropped`, `in-doubt`, `fix` (Fix it
+  myself) and `submit`. `submit` posts in your name: without `--yes` it
+  prints exactly what would be posted and posts nothing, and an agent adds
+  `--yes` only once you said yes to it.
+
 ## 2.23.9 — 2026-12-03
 
 - **A Kanagawa theme.** Kanagawa (Wave) joins Midnight, Dracula and Tokyo

@@ -24,8 +24,17 @@ work pr reply <thread> "<text>" [--body-file f]   # For a session's Claude: draf
 work pr post <thread...> [--all] [--no-resolve]   # For a session's Claude, once the user said yes in the conversation: post the drafts as they stand (dashboard edits included) and resolve each thread (--no-resolve: left open for a person's answer). A posted reply takes its thread out of the PR watch's last check at once (`markPostedAnswered`), so the session stops saying it waits on you
 work review list [--json]                          # The Reviews tab's prepared PR reviews, newest first (read from state.db: no work web needed). Read only (pre-allowed for the Ctrl+K assistant)
 work review show <repo> <number> [--json]          # One review in full: its stories, what changed in each file, the PR's discussion, each draft comment (core/review/review-text.ts). Read only (pre-allowed)
-work review session [--json]                       # This folder's session's own review (its Review tab), read from state.db: for its agent, when asked about "the review"
-work review prepare <repo> <number>                # Prepare one now, whatever its size — through a running work web (its queue), minutes; never pre-allowed. Nothing in `work review` posts on the host: that is the tab's Submit
+work review session [target] [branch] [--json]    # A session's own review (its Review tab; default: this folder's session, else e.g. a coordinator's child), read from state.db: for its agent, when asked about "the review"
+work review session prepare [target] [branch] [--repo r] [--also "…"] [--wait [--timeout 15m]] [--json]  # Prepare it now (POST /api/sessions/:id/review, through work web); --wait polls its GET until ready, then prints it as the read does (exit 2 on timeout). Never pre-allowed
+work review session send [target] [branch] [--id <note>...]   # Hand its notes (all not dismissed, or these) to the session's agent (…/review/send). Never pre-allowed
+work review session dismiss <note> [target] [branch] [--undo]  # Dismiss a note (…/review/dismiss); --undo brings it back. Never pre-allowed
+work review session recommendation [target] [branch] [-m "what you decided"]  # Hand its recommendation to the session's agent, with your decision (…/review/recommendation). Never pre-allowed
+work review prepare <repo> <number>                # Prepare one now, whatever its size — through a running work web (its queue), minutes; never pre-allowed
+work review draft add|edit|delete <repo> <number> [id] [--path f --line n] [-m "…"]  # A draft comment of a PR review: add one on a diff line, edit its text (PUT …/drafts/:id), delete it. Nothing is posted. Never pre-allowed
+work review clear-dropped <repo> <number>          # Forget the drafts it set aside (DELETE …/dropped)
+work review in-doubt <repo> <number> --went|--no-went  # After a submit that may have gone out: say whether it did (…/in-doubt), once you looked at the PR
+work review fix <repo> <number> --draft <id>...|--all  # Fix it myself: those drafts go to a session on the PR's branch (made, or the live one told; …/fix-myself). Never pre-allowed
+work review submit <repo> <number> [--event comment|approve|request-changes] [-m summary] [--yes]  # Posts on the git host in the user's name (…/submit), every draft still on it. Without --yes prints exactly what would be posted and posts nothing; an agent runs --yes only once the user said yes to that in the conversation (the `work pr post` rule, security.md §1.7). Never pre-allowed
 work pr replies [--json]                           # The review threads handed to this session, and their drafts
 work update [target] [branch]                      # Bring a session's branch up to date: from main, from the session it is stacked on, or onto main once that one merged (core/stacks/session-update.ts, the dashboard's buttons)
 work catchup [target] [branch]                     # A few sentences on where a session stands (core/conversations/catch-up.ts)

@@ -14,6 +14,7 @@ import {
   withClaim,
   preparedOn,
   removeDraft,
+  editDraft,
   settleInDoubt,
   submitComments,
   submitRefusal,
@@ -224,6 +225,18 @@ describe('drafts: add, remove, carry over', () => {
     const posted = { ...r, drafts: r.drafts.map((d) => ({ ...d, state: 'posted' as const })) };
     expect(removeDraft(posted, 'd1')).toEqual({ error: 'it was posted: it stays as a record', status: 409 });
     expect(removeDraft(r, 'zz')).toEqual({ error: 'no such draft', status: 404 });
+  });
+
+  it('edited: its text, trimmed, whose it was kept; never a posted one, an empty body, or an unknown one', () => {
+    const r = review();
+    const out = editDraft(r, 'd2', '  Say why.  ');
+    const d2 = 'review' in out ? out.review.drafts.find((d) => d.id === 'd2') : undefined;
+    expect(d2?.body).toBe('Say why.');
+    expect(d2?.by).toBe(r.drafts.find((d) => d.id === 'd2')?.by);
+    const posted = { ...r, drafts: r.drafts.map((d) => ({ ...d, state: 'posted' as const })) };
+    expect(editDraft(posted, 'd1', 'x')).toEqual({ error: 'it was posted: it stays as a record', status: 409 });
+    expect(editDraft(r, 'd1', '   ')).toEqual({ error: 'the comment is empty or too long', status: 400 });
+    expect(editDraft(r, 'zz', 'x')).toEqual({ error: 'no such draft', status: 404 });
   });
 
   it('carried over: posted ones, yours on the new diff, what you submitted and a doubt; yours off it set aside; AI ids never reused', () => {
