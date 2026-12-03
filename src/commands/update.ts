@@ -2,35 +2,31 @@ import path from 'node:path';
 import chalk from 'chalk';
 import type { CommandModule } from 'yargs';
 import { updateRefusal, updateSession } from '../core/stacks/session-update.js';
-import { fetchAndPull, rebaseOnParent } from '../core/worktree/session-pull.js';
+import { fetchAndPull } from '../core/worktree/session-pull.js';
 import type { WorktreeSession } from '../core/sessions/history.js';
 import { sessionFromArgs, sessionPositionals } from './shared/session-arg.js';
 
 /**
  * `work update` — the dashboard's Update from main / Update from <parent> /
  * Move onto main (session-update.ts): whichever the session needs.
- * `--pull` / `--rebase` are the session header's Sync and Rebase instead
- * (session-pull.ts): fetch + fast-forward pull of its own branch, or
- * `git rebase <parent>`. All three are refused while its agent works.
+ * `--pull` is the session header's old Sync instead (session-pull.ts): fetch
+ * + fast-forward pull of its own branch. Both are refused while its agent
+ * works. (No `--rebase`: Update from <parent> covers it, and aborts a
+ * conflict instead of leaving one in the agent's folder.)
  */
 export const updateCommand: CommandModule = {
   command: 'update [target] [branch]',
   describe:
     "Bring a session's branch up to date: from main, from the session it is stacked on, or onto main once that one merged; " +
-    '--pull: fetch and fast-forward its own branch; --rebase: rebase it onto its parent branch',
+    '--pull: only fetch and fast-forward its own branch',
   builder: (yargs) =>
     sessionPositionals(yargs)
       .option('pull', { type: 'boolean', describe: 'Only fetch and pull its branch from its remote (fast-forward only: never a merge)' })
-      .option('rebase', {
-        type: 'boolean',
-        describe: 'Rebase it onto its parent branch (its recorded base, else the one git history shows)',
-      })
-      .option('json', { type: 'boolean', describe: 'With --pull or --rebase: the result per folder as JSON' })
-      .conflicts('pull', 'rebase'),
+      .option('json', { type: 'boolean', describe: 'With --pull: the result per folder as JSON' }),
   handler: async (argv) => {
     const s = sessionFromArgs(argv);
     if (!s) return;
-    if (argv.pull || argv.rebase) return pullOrRebase(s, argv.rebase === true ? 'rebase' : 'pull', argv.json === true);
+    if (argv.pull) return pull(s, argv.json === true);
     const r = await updateSession(s);
     if (!r.ok) {
       console.error(chalk.red(r.error));
@@ -53,7 +49,7 @@ export const updateCommand: CommandModule = {
   },
 };
 
-function pullOrRebase(s: WorktreeSession, how: 'pull' | 'rebase', json: boolean): void {
+function pull(s: WorktreeSession, json: boolean): void {
   const no = updateRefusal(s);
   if (no) {
     console.error(chalk.red(no));
@@ -61,32 +57,13 @@ function pullOrRebase(s: WorktreeSession, how: 'pull' | 'rebase', json: boolean)
     return;
   }
   const name = (p: string) => path.basename(p);
-  if (how === 'pull') {
-    const results = fetchAndPull(s);
-    if (json) console.log(JSON.stringify({ results }, null, 2));
-    else
-      for (const r of results) {
-        if (r.pulled) console.log(chalk.green(`  ${name(r.path)}: ${r.fetched ? 'fetched and pulled' : 'pulled (the fetch failed)'}`));
-        else
-          console.log(
-            chalk.red(`  ${name(r.path)}: ${r.fetched ? 'fetched' : 'fetch failed'}; not pulled: ${r.pullError || 'git refused'}`),
-          );
-      }
-    if (results.some((r) => !r.pulled)) process.exitCode = 1;
-    return;
-  }
-  const results = rebaseOnParent(s);
+  const results = fetchAndPull(s);
   if (json) console.log(JSON.stringify({ results }, null, 2));
   else
     for (const r of results) {
-      if (r.ok) console.log(chalk.green(`  ${name(r.path)}: rebased onto ${r.parent}`));
+      if (r.pulled) console.log(chalk.green(`  ${name(r.path)}: ${r.fetched ? 'fetched and pulled' : 'pulled (the fetch failed)'}`));
       else
-        console.log(
-          chalk.red(
-            `  ${name(r.path)}: ${r.parent ? `rebase onto ${r.parent} stopped` : 'not rebased'}: ${r.error || 'git refused'}` +
-              (r.parent ? ' (stopped on a conflict: `git rebase --abort` there undoes it)' : ''),
-          ),
-        );
+        console.log(chalk.red(`  ${name(r.path)}: ${r.fetched ? 'fetched' : 'fetch failed'}; not pulled: ${r.pullError || 'git refused'}`));
     }
-  if (results.some((r) => !r.ok)) process.exitCode = 1;
+  if (results.some((r) => !r.pulled)) process.exitCode = 1;
 }

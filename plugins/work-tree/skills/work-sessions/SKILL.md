@@ -40,7 +40,7 @@ Each defaults to the session for this folder (or takes `<alias> <branch>`):
 - `work snooze [--for 2h|tomorrow|change] [--until 14:00|fri|+3h|2026-10-03] [--off]` — out of the Inbox for a while.
 - `work pin [--off]`, `work section --to <name> | --none | --list`, `work color --set <red|orange|yellow|green|blue|purple> | --off` — the rail's pins, sections, colors.
 - `work block --on <alias> --on-branch <branch> | --pr <url> | --off` — it waits on other work (out of the Inbox meanwhile).
-- `work update` — bring the branch up to date (from main, from the session it is stacked on, or onto main once that merged); `--pull` only fetches and fast-forwards it, `--rebase` rebases it onto its parent. Refused while its agent works.
+- `work update` — bring the branch up to date (from main, from the session it is stacked on, or onto main once that merged); `--pull` only fetches and fast-forwards it. Refused while its agent works.
 - `work dev start | stop`, `work processes --stop <pid> | --stop-all | --background` — start/stop its dev server; stop what it left running (never its agent).
 - `work revert <repo> <file> [--lines a-b]` — discards that uncommitted change (back to HEAD): only when the user asked for exactly that.
 - `work config repo <alias> [--set key=value] [--unset key]`, `work config ignore | root <folder> [--off]` — a repo's settings (devCommand, requiredChecks, reviews, reviewFocus, color); the Repos page's Ignore and folders to scan.

@@ -3,7 +3,7 @@ import { detectParentBranch } from '../diff/diff-scope.js';
 import type { WorktreeSession } from '../sessions/history.js';
 
 /**
- * The session header's Sync and Rebase (POST /api/sessions/:id/sync, …/rebase) and `work update --pull` / `--rebase`:
+ * The session header's Sync and Rebase (POST /api/sessions/:id/sync, …/rebase) and `work update --pull` (the pull only):
  * each of the session's folders, one git step each, reported per folder. Nothing is refused here: a pull is
  * fast-forward only (it never merges), and a rebase that stops on a conflict is left as git leaves it, its error said.
  */

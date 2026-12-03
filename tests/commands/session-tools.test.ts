@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CommandModule } from 'yargs';
 
-/** `work dev | processes | revert | update --pull/--rebase`: a session's processes and git from a terminal. work web is faked. */
+/** `work dev | processes | revert | update --pull`: a session's processes and git from a terminal. work web is faked. */
 
 const calls: Array<{ method: string; route: string; body: unknown }> = [];
 let answer: (route: string, body: unknown) => unknown = () => ({ ok: true, body: {} });
@@ -15,10 +15,9 @@ vi.mock('../../src/core/platform/web-discovery.js', async (orig) => ({
     return answer(route, body);
   }),
 }));
-const pulls = { fetchAndPull: vi.fn(), rebaseOnParent: vi.fn() };
+const pulls = { fetchAndPull: vi.fn() };
 vi.mock('../../src/core/worktree/session-pull.js', () => ({
   fetchAndPull: (...a: unknown[]) => pulls.fetchAndPull(...a) as unknown,
-  rebaseOnParent: (...a: unknown[]) => pulls.rebaseOnParent(...a) as unknown,
 }));
 
 const { upsertSession } = await import('../../src/core/sessions/history.js');
@@ -47,7 +46,6 @@ beforeEach(async () => {
   calls.length = 0;
   answer = () => ({ ok: true, body: {} });
   pulls.fetchAndPull.mockReset();
-  pulls.rebaseOnParent.mockReset();
   wt = path.join(home, 'wt', 'api', 'feat-x');
   fs.mkdirSync(wt, { recursive: true });
   saveConfig({ worktreesRoot: path.join(home, 'wt'), repos: { api: path.join(home, 'repos', 'api') }, groups: {}, copyFiles: [] });
@@ -202,7 +200,7 @@ describe('work revert', () => {
   });
 });
 
-describe('work update --pull / --rebase', () => {
+describe('work update --pull', () => {
   it('--pull fetches and pulls each folder; --json gives the results', async () => {
     pulls.fetchAndPull.mockReturnValue([{ path: wt, fetched: true, pulled: true }]);
     await run(updateCommand, { pull: true, json: true });
@@ -210,17 +208,10 @@ describe('work update --pull / --rebase', () => {
     expect(JSON.parse(out.join(''))).toEqual({ results: [{ path: wt, fetched: true, pulled: true }] });
   });
 
-  it('--rebase that stops is said, exit 1', async () => {
-    pulls.rebaseOnParent.mockReturnValue([{ path: wt, ok: false, parent: 'main', error: 'CONFLICT' }]);
-    await run(updateCommand, { rebase: true });
-    expect(out.join('\n')).toContain('rebase onto main stopped: CONFLICT');
-    expect(process.exitCode).toBe(1);
-  });
-
   it('refused while its agent works', async () => {
     await recordStatusEvent(id, { kind: 'prompt', prompt: 'Add the export' });
-    await run(updateCommand, { rebase: true });
-    expect(pulls.rebaseOnParent).not.toHaveBeenCalled();
+    await run(updateCommand, { pull: true });
+    expect(pulls.fetchAndPull).not.toHaveBeenCalled();
     expect(errors.join('\n')).toContain('Not now');
     expect(process.exitCode).toBe(1);
   });
