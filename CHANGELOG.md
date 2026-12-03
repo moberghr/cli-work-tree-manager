@@ -3,7 +3,13 @@
 Notable changes per release. Releases up to 1.16.0 are described in the
 [GitHub Releases](https://github.com/moberghr/cli-work-tree-manager/releases).
 
-## Unreleased
+## 2.24.0 — 2026-12-03
+
+- **Fixed: a table copied from a session fell apart when pasted into
+  Teams.** A plain drag over Claude Code selects in Claude Code, which
+  copies plain text only. Now Cmd+C right after the drag copies it again
+  with the table as a real table beside the text, so Teams, Outlook and
+  Word paste it as one.
 
 - **Reviews from the command line.** `work review session` takes a
   session (`[alias] [branch]`, so a coordinator can read a child's) and

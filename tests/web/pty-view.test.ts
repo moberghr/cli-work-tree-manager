@@ -60,7 +60,18 @@ const h = vi.hoisted(() => {
         this.escHooks.unshift(hook);
         return { dispose: () => void (this.escHooks = this.escHooks.filter((x) => x !== hook)) };
       },
+      registerOscHandler: (ident: number, cb: (data: string) => boolean) => {
+        const hook = { ident, cb };
+        this.oscHooks.unshift(hook);
+        return { dispose: () => void (this.oscHooks = this.oscHooks.filter((x) => x !== hook)) };
+      },
     };
+    private oscHooks: Array<{ ident: number; cb: (data: string) => boolean }> = [];
+    /** An OSC sequence from the program: returns whether xterm's own handler got it too. */
+    osc(ident: number, data: string): boolean {
+      for (const hook of this.oscHooks) if (hook.ident === ident && hook.cb(data)) return false;
+      return true;
+    }
     /** Returns whether xterm's own handler got the sequence too (no hook claimed it). */
     csi(final: string, params: number[], prefix?: string): boolean {
       for (const hook of this.csiHooks) if (hook.id.final === final && hook.id.prefix === prefix && hook.cb(params)) return false;
@@ -838,6 +849,50 @@ describe('PtyView', () => {
     );
     expect(data.get('text/html')).toMatch(/^<meta charset="utf-8">/);
     expect(data.get('text/html')).toContain('a · b');
+  });
+
+  it('a plain drag over Claude Code (its own selection, told by OSC 52): Cmd+C copies it again with the table as HTML, only right after your drag', () => {
+    const { term } = mount();
+    const table = ['┌───┬───┐', '│ a │ b │', '├───┼───┤', '│ 1 │ 2 │', '└───┴───┘'].join('\n');
+    const osc = `c;${Buffer.from(table, 'utf8').toString('base64')}`;
+    const copy = () => {
+      const data = new Map<string, string>();
+      const ev = Object.assign(new Event('copy', { bubbles: true, cancelable: true }), {
+        clipboardData: { setData: (t: string, v: string) => data.set(t, v) },
+      });
+      term.element.dispatchEvent(ev);
+      return { prevented: ev.defaultPrevented, data };
+    };
+    const drag = () => {
+      term.element.dispatchEvent(new MouseEvent('mousedown', { button: 0 }));
+      term.element.dispatchEvent(new MouseEvent('mouseup', { button: 0 }));
+    };
+
+    // Sent with no drag of yours: never copied, and the browser's copy is left alone.
+    expect(term.osc(52, osc)).toBe(false);
+    expect(copy().prevented).toBe(false);
+
+    drag();
+    term.osc(52, osc);
+    const got = copy();
+    expect(got.prevented).toBe(true);
+    expect(got.data.get('text/plain')).toBe(table);
+    expect(got.data.get('text/html')).toMatch(/^<meta charset="utf-8">.*<table/s);
+
+    // Typing moves on: the next Cmd+C has nothing of Claude Code's to copy.
+    term.textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'x' }));
+    expect(copy().prevented).toBe(false);
+
+    // Cmd itself (the Cmd+C) keeps it.
+    drag();
+    term.osc(52, osc);
+    term.textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', metaKey: true }));
+    expect(copy().data.get('text/plain')).toBe(table);
+
+    // A selection of the terminal's own still wins.
+    term.selection = 'mine';
+    term.selectionStart = { x: 0, y: 0 };
+    expect(copy().data.get('text/plain')).toBe('mine');
   });
 
   it('leaves Ctrl+V to the browser (it pastes; xterm would have sent ^V and swallowed the key)', () => {

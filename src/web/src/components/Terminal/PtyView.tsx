@@ -13,6 +13,7 @@ import { pageWebglRefusal } from '../../state/webgl-gate.js';
 import { onFontsSettled } from '../../state/font-settle.js';
 import { selectionText, terminalCopy } from '../../state/terminal-copy.js';
 import { clipboardHtml, writeRich } from '../../state/rich-copy.js';
+import { AgentCopy, osc52Text } from '../../state/agent-copy.js';
 import { openTerminalPath, resolveTerminalPaths, type TerminalPathHow } from '../../api/panes.js';
 import {
   bareName,
@@ -465,12 +466,34 @@ export function PtyView({ sessionId, target, branch, active = true }: Props) {
       sendInput('\x16');
     };
     term.textarea?.addEventListener('paste', onPaste, true);
-    // The browser's own copy (Ctrl+Shift+C, the menu's Copy, the desktop app's): the same text.
+    // A plain drag over Claude Code selects in Claude Code (it takes the mouse), which copies plain text and tells us
+    // with OSC 52: kept right after your mouse-up, for your Cmd+C to copy again with its HTML (agent-copy.ts).
+    const agentCopy = new AgentCopy();
+    const osc52 = term.parser.registerOscHandler(52, (data) => {
+      const text = osc52Text(data);
+      if (text) agentCopy.received(text, Date.now());
+      return true;
+    });
+    const onMouseDown = (e: MouseEvent) => {
+      if (e.button === 0) agentCopy.mouseDown();
+    };
+    const onMouseUp = (e: MouseEvent) => {
+      if (e.button === 0) agentCopy.mouseUp(Date.now());
+    };
+    const onTyped = (e: KeyboardEvent) => {
+      if (!e.metaKey) agentCopy.forget();
+    };
+    term.element?.addEventListener('mousedown', onMouseDown, true);
+    term.element?.addEventListener('mouseup', onMouseUp, true);
+    term.textarea?.addEventListener('keydown', onTyped, true);
+    // The browser's own copy (Cmd+C, Ctrl+Shift+C, the menu's Copy, the desktop app's): the same text.
     const onCopy = (ev: ClipboardEvent) => {
-      if (!term.hasSelection() || !ev.clipboardData) return;
+      if (!ev.clipboardData) return;
+      const agents = term.hasSelection() ? null : agentCopy.current(Date.now());
+      if (!term.hasSelection() && agents === null) return;
       ev.preventDefault();
       ev.stopImmediatePropagation();
-      const { text, html } = selected();
+      const { text, html } = agents === null ? selected() : terminalCopy(agents, term.cols);
       ev.clipboardData.setData('text/plain', text);
       if (html) ev.clipboardData.setData('text/html', clipboardHtml(html));
     };
@@ -877,6 +900,10 @@ export function PtyView({ sessionId, target, branch, active = true }: Props) {
       clearTimeout(coverTimer);
       term.textarea?.removeEventListener('paste', onPaste, true);
       term.element?.removeEventListener('copy', onCopy, true);
+      term.element?.removeEventListener('mousedown', onMouseDown, true);
+      term.element?.removeEventListener('mouseup', onMouseUp, true);
+      term.textarea?.removeEventListener('keydown', onTyped, true);
+      osc52.dispose();
       term.textarea?.removeEventListener('focus', onFocus);
       term.textarea?.removeEventListener('keydown', onKeyDown, true);
       term.textarea?.removeEventListener('blur', onBlur);
