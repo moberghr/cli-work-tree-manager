@@ -45,6 +45,7 @@ Each defaults to the session for this folder (or takes `<alias> <branch>`):
 - `work ship --push | --open-pr [--draft] | --merge --head <repo>=<sha>…` — writes to the git host: only after the user's yes; merge only the `--head`s `work ship` printed and they saw.
 - `work revert <repo> <file> [--lines a-b]` — discards that uncommitted change: only when asked for exactly that.
 - `work config repo <alias> --set k=v | --unset k`, `work config ignore|root <folder> [--off]` — a repo's settings; the Repos page's Ignore and folders to scan.
+- `work review session prepare|send|dismiss|recommendation`; PRs: `work review draft|fix|in-doubt|submit <repo> <n>` (posts: `--yes <token>` only on the user's yes).
 
 `work cleanup --json` candidates have a `verdict`: `merged` (safe to remove, branch kept), `gone` (only the entry left), `work` / `dirty` (work of its own: never remove). To act: `work cleanup --apply <sessionId>… --action delete|archive|forget --json` (each checked again first). Show the user the list and reasons and get a yes first. Never `--force` (discards uncommitted changes) unless asked for exactly that.
 

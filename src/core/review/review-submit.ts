@@ -352,6 +352,26 @@ export function removeDraft(r: PrReviewWire, id: string): { review: PrReviewWire
 }
 
 /**
+ * A draft's text changed (yours or the AI step's; it stays whose it was): never one already posted, one a submit may
+ * have sent, or one Fix it myself is taking — as removing it. A reason when it can't be.
+ */
+export function editDraft(
+  r: PrReviewWire,
+  id: string,
+  body: unknown,
+): { review: PrReviewWire } | { error: string; status: 400 | 404 | 409 } {
+  const d = r.drafts.find((x) => x.id === id);
+  if (!d) return { error: 'no such draft', status: 404 };
+  if (d.state === 'posted') return { error: 'it was posted: it stays as a record', status: 409 };
+  if (heldIds(r).has(id)) return { error: 'a submit may have sent it: say whether it went out first', status: 409 };
+  if (fixClaimActive(r, new Date()) && r.fixing?.drafts.includes(id))
+    return { error: 'Fix it myself is taking it to a session: once that is done', status: 409 };
+  if (typeof body !== 'string' || !body.trim() || body.length > MAX_DRAFT)
+    return { error: 'the comment is empty or too long', status: 400 };
+  return { review: { ...r, drafts: r.drafts.map((x) => (x.id === id ? { ...x, body: body.trim() } : x)) } };
+}
+
+/**
  * A review prepared again (a new push, or Prepare again) keeps what is yours: your drafts that still go on a line of
  * the new diff (the rest set aside in `dropped` with their text and why), what you posted (as a record), what you
  * submitted, a submit in doubt or under way (and every draft it names, as it is: it may be posted), the drafts a Fix it
