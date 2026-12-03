@@ -24,6 +24,8 @@ description: Look up and act on the user's `work` worktree sessions — which se
 | Wait until it finishes or asks something | `work wait <alias> <branch> [--timeout 15m] --json` (exit 2 on timeout) |
 | The prompt or question it waits on | `work answer <alias> <branch>` (prints it; answers nothing) |
 | Its PRs, their checks, and what a Ship would push / open / merge | `work ci --json`, `work ship --json` (no action flag: the preflight) |
+| Its dev server: running? its URL | `work dev [<alias> <branch>] --json` |
+| What it runs, and the memory each holds | `work processes [<alias> <branch>] --json` |
 
 **Your session's review.** "The review" / "work's review" / the Review tab is not among your comments: run `work review session` (`--json` for the whole record) — work's AI reading of your changes (recommendation, stories with verdicts, flows, notes; dismissed notes left out). Weigh each note, say which you agree with, fix those. None prepared: say so (the user prepares one in the Review tab).
 
@@ -39,10 +41,13 @@ Each defaults to the session for this folder (or takes `<alias> <branch>`):
 - `work snooze [--for 2h|tomorrow|change] [--until 14:00|fri|+3h|2026-10-03] [--off]` — out of the Inbox for a while.
 - `work pin [--off]`, `work section --to <name> | --none | --list`, `work color --set <red|orange|yellow|green|blue|purple> | --off` — the rail's pins, sections, colors.
 - `work block --on <alias> --on-branch <branch> | --pr <url> | --off` — it waits on other work (out of the Inbox meanwhile).
-- `work update` — bring the branch up to date (from main, from the session it is stacked on, or onto main once that merged). Refused while its agent works.
+- `work update` — bring the branch up to date (from main, from the session it is stacked on, or onto main once that merged); `--pull` only fetches and fast-forwards it. Refused while its agent works.
 - `work title --set "…" | --off` — its name. `work archive [--force] | --off [--stop-holders]` — archive it (branch and work kept) or restore it; refused with what still waits: show the user before `--force`.
 - `work ci fix [--pr <url>]` — send the failing checks to its agent.
 - `work ship --push | --open-pr [--draft] | --merge --head <repo>=<sha>… [--method squash|merge|rebase]` — writes to the git host: only once the user said yes in the conversation; for a merge, show them `work ship` first and pass the `--head`s it printed (a merged session is archived unless `work keep`).
+- `work dev start | stop`, `work processes --stop <pid> | --stop-all | --background` — start/stop its dev server; stop what it left running (never its agent).
+- `work revert <repo> <file> [--lines a-b]` — discards that uncommitted change (back to HEAD): only when the user asked for exactly that.
+- `work config repo <alias> [--set key=value] [--unset key]`, `work config ignore | root <folder> [--off]` — a repo's settings (devCommand, requiredChecks, reviews, reviewFocus, color); the Repos page's Ignore and folders to scan.
 
 `work cleanup --json` candidates have a `verdict`: `merged` (nothing uncommitted or missing from main: safe to remove, branch kept), `gone` (folder gone, only the entry left), `work` / `dirty` (work of its own: never remove; archiving is suggested after a quiet week). To act: `work cleanup --apply <sessionId>… --action delete|archive|forget --json` — each is checked again first and refused with the reason if it no longer qualifies. Show the user the list and reasons and get a yes first. Never `--force` (discards uncommitted changes) unless asked for exactly that.
 

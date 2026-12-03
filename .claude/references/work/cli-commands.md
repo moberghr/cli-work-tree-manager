@@ -28,6 +28,10 @@ work review session [--json]                       # This folder's session's own
 work review prepare <repo> <number>                # Prepare one now, whatever its size — through a running work web (its queue), minutes; never pre-allowed. Nothing in `work review` posts on the host: that is the tab's Submit
 work pr replies [--json]                           # The review threads handed to this session, and their drafts
 work update [target] [branch]                      # Bring a session's branch up to date: from main, from the session it is stacked on, or onto main once that one merged (core/stacks/session-update.ts, the dashboard's buttons)
+work update [target] [branch] --pull [--json]      # Only fetch + `pull --ff-only` its branch in each folder (never a merge) — core/worktree/session-pull.ts, the route POST …/sync (the dashboard no longer offers it). Refused while its agent works or waits on you (`updateRefusal`). No --rebase: plain `work update` brings it up from its parent and aborts a conflict
+work dev [start|stop] [target] [branch] [--json]   # Its dev server on its $PORT (no action: where it stands, with its URL) / start it / stop it — through work web (dev-routes.ts). Never pre-allowed
+work processes [target] [branch] [--stop <pid>…|--stop-all] [--background] [--json]  # What its agent and what it started hold in memory (GET …/processes); stop one/all but the agent (each with its listed start time, so a reused pid isn't stopped); --background: its agent's background commands (POST …/background/stop). Through work web; never pre-allowed
+work revert <repo> <file> [--lines a-b] [--no-tell] [--target t --branch b]  # DISCARDS a session's uncommitted change to a file (or those new-side lines), back to HEAD: the Diff tab's Revert (POST …/revert), its agent told not to put it back. Says what it discards first; never pre-allowed
 work catchup [target] [branch]                     # A few sentences on where a session stands (core/conversations/catch-up.ts)
 work snooze [target] [branch] [--for 2h|tomorrow|change] [--until <time>] [--off]  # Out of the Inbox (core/rail/snooze.ts; --until 14:00 | fri | "fri 14:00" | +3h | 2026-10-03 14:00)
 work pin [target] [branch] [--off]                 # Pin to the top of the dashboard's rail
@@ -81,6 +85,9 @@ work config group remove <name>                    # Remove a group
 work config group regen <name>                     # Regenerate group CLAUDE.md
 work config show                                   # Show raw config JSON
 work config edit                                   # Open config in editor
+work config repo <alias> [--set key=value]… [--unset key]… [--json]  # A repo's settings — devCommand, requiredChecks, reviews, reviewFocus, color — as the Repos page's Settings panel (settings-admin.ts, no work web needed); a list is a JSON array or one entry
+work config ignore <folder> [--off]                # Leave a repo out of the Repos page's new repos (config ignoredRepos), or take it back
+work config root <folder> [--off]                  # A folder to scan for repos (config scanRoots), or stop scanning it
 
 wd                                                 # DEFAULT: opens a diff route on the singleton `work web` server. Registers as a scope (POST /api/scopes), opens <webUrl>/diff/<hash>. Auto-starts a lean work web in the background if none is running.
 wd <base>                                          # Diff vs an explicit ref

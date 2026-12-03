@@ -15,6 +15,15 @@ Notable changes per release. Releases up to 1.16.0 are described in the
   can do what the dashboard's buttons do; anything that writes to the git
   host still waits for your yes.
 
+- **More of the dashboard from the command line.** `work dev [start|stop]`
+  (a session's dev server and its URL), `work processes` (what a session
+  runs, `--stop <pid>`, `--stop-all`, `--background`), `work revert <repo>
+  <file> [--lines a-b]` (the Diff tab's Revert: discards that uncommitted
+  change), `work update --pull` (fetch and fast-forward only), and `work config repo <alias>
+  [--set key=value]`, `work config ignore` and `work config root` (a repo's
+  settings, the Repos page's Ignore and folders to scan). An agent can now do
+  these for you, each behind Claude Code's permission prompt.
+
 ## 2.23.9 — 2026-12-03
 
 - **A Kanagawa theme.** Kanagawa (Wave) joins Midnight, Dracula and Tokyo
