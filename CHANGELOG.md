@@ -3,6 +3,18 @@
 Notable changes per release. Releases up to 1.16.0 are described in the
 [GitHub Releases](https://github.com/moberghr/cli-work-tree-manager/releases).
 
+## Unreleased
+
+- **A session's lifecycle from the CLI.** `work ship` shows the Ship
+  panel's preflight per repo and pushes (`--push`), opens PRs (`--open-pr
+  [--draft]`) and merges (`--merge --head <repo>=<sha>`: only at the PR heads
+  `work ship` showed you). `work archive` archives a
+  session (`--off` restores it), saying what still waits in it and how to
+  go ahead. `work ci` shows its PRs' checks and `work ci fix` sends the
+  failing ones to its agent. `work title --set "…"` renames it. So an agent
+  can do what the dashboard's buttons do; anything that writes to the git
+  host still waits for your yes.
+
 ## 2.23.9 — 2026-12-03
 
 - **A Kanagawa theme.** Kanagawa (Wave) joins Midnight, Dracula and Tokyo
