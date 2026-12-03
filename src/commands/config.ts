@@ -8,6 +8,7 @@ import { openInEditor } from '../core/platform/launch.js';
 import { enrollRepo, RepoAdminError, repoInventory } from '../core/worktree/repo-admin.js';
 import { scanForRepos } from '../core/worktree/repo-scan.js';
 import { loadHistory } from '../core/sessions/history.js';
+import { handleIgnoreOrRoot, handleRepoSettings } from './shared/config-repo.js';
 
 export const configCommand: CommandModule = {
   command: 'config <action>',
@@ -17,11 +18,14 @@ export const configCommand: CommandModule = {
       .showHelpOnFail(true)
       .positional('action', {
         describe: 'Config action to perform',
-        choices: ['add', 'remove', 'list', 'group', 'scan', 'show', 'edit'] as const,
+        choices: ['add', 'remove', 'list', 'group', 'scan', 'show', 'edit', 'repo', 'ignore', 'root'] as const,
         type: 'string',
         demandOption: true,
       })
       .option('json', { type: 'boolean', describe: 'scan: the inventory as JSON (the Repos page’s /api/repos)' })
+      .option('set', { type: 'array', string: true, describe: 'repo: change a setting, key=value (repeatable)' })
+      .option('unset', { type: 'array', string: true, describe: 'repo: take a setting out (repeatable)' })
+      .option('off', { type: 'boolean', describe: 'ignore / root: undo it (unignore; stop scanning that folder)' })
       .option('args', {
         type: 'array',
         string: true,
@@ -48,6 +52,17 @@ export const configCommand: CommandModule = {
         break;
       case 'group':
         handleGroup(extra);
+        break;
+      case 'repo':
+        await handleRepoSettings(extra, {
+          set: (argv.set as string[] | undefined) ?? [],
+          unset: (argv.unset as string[] | undefined) ?? [],
+          json: argv.json === true,
+        });
+        break;
+      case 'ignore':
+      case 'root':
+        await handleIgnoreOrRoot(action, extra, argv.off === true);
         break;
       case 'show':
         handleShow();
@@ -325,6 +340,9 @@ function showConfigHelp(): void {
   console.log('  remove <alias>                        - Remove a repository');
   console.log('  list                                  - List all configured repositories and groups');
   console.log('  group <sub>                           - Manage groups (add, remove, regen)');
+  console.log("  repo <alias> [--set k=v] [--unset k]  - A repo's settings (devCommand, requiredChecks, reviews, reviewFocus, color)");
+  console.log("  ignore <folder> [--off]               - Leave a repo out of the Repos page's new repos (or take it back)");
+  console.log('  root <folder> [--off]                 - Scan a folder for repos (or stop)');
   console.log('  show                                  - Show configuration file contents');
   console.log('  edit                                  - Open configuration file in editor');
 }

@@ -16,6 +16,25 @@ Notable changes per release. Releases up to 1.16.0 are described in the
   `--yes <token>` posts only if what would go out is still exactly that,
   and an agent adds it only once you said yes to it.
 
+- **A session's lifecycle from the CLI.** `work ship` shows the Ship
+  panel's preflight per repo and pushes (`--push`), opens PRs (`--open-pr
+  [--draft]`) and merges (`--merge --head <repo>=<sha>`: only at the PR heads
+  `work ship` showed you). `work archive` archives a
+  session (`--off` restores it), saying what still waits in it and how to
+  go ahead. `work ci` shows its PRs' checks and `work ci fix` sends the
+  failing ones to its agent. `work title --set "…"` renames it. So an agent
+  can do what the dashboard's buttons do; anything that writes to the git
+  host still waits for your yes.
+
+- **More of the dashboard from the command line.** `work dev [start|stop]`
+  (a session's dev server and its URL), `work processes` (what a session
+  runs, `--stop <pid>`, `--stop-all`, `--background`), `work revert <repo>
+  <file> [--lines a-b]` (the Diff tab's Revert: discards that uncommitted
+  change), `work update --pull` (fetch and fast-forward only), and `work config repo <alias>
+  [--set key=value]`, `work config ignore` and `work config root` (a repo's
+  settings, the Repos page's Ignore and folders to scan). An agent can now do
+  these for you, each behind Claude Code's permission prompt.
+
 ## 2.23.9 — 2026-12-03
 
 - **A Kanagawa theme.** Kanagawa (Wave) joins Midnight, Dracula and Tokyo

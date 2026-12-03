@@ -12,7 +12,7 @@ import { removeSession } from '../../core/sessions/history.js';
 import { disposeSessionWatcher, findSession, sessionIdFor } from '../../core/sessions/web-state.js';
 import { disposePty, getWorkBin, spawnSpecFor } from '../../core/pty/pty-pool.js';
 import { git } from '../../core/git/git.js';
-import { detectParentBranch } from '../../core/diff/diff-scope.js';
+import { fetchAndPull, rebaseOnParent } from '../../core/worktree/session-pull.js';
 import { toBaseSpec } from '../../core/git/base-spec.js';
 import { createInProcess, type CreateWorktree } from '../../core/worktree/setup-child.js';
 import { startSessionWithPrompt, type StartOutcome } from '../../core/sessions/session-start.js';
@@ -284,41 +284,18 @@ export function mountWorktreeRoutes(app: Hono, opts: WorktreeMutOptions): void {
 
   // -- Sync (fetch + try to pull) ---------------------------------------
   app.post('/api/sessions/:id/sync', (c) => {
-    const id = c.req.param('id');
-    const session = findSession(id);
+    const session = findSession(c.req.param('id'));
     if (!session) return c.json({ error: 'unknown session' }, 404);
-    const results = session.paths.map((p) => {
-      const fetch = git(['fetch', '--all', '--prune', '--quiet'], p);
-      const pull = git(['pull', '--ff-only', '--quiet'], p);
-      return {
-        path: p,
-        fetched: fetch.exitCode === 0,
-        pulled: pull.exitCode === 0,
-        pullError: pull.exitCode === 0 ? undefined : pull.stderr.trim(),
-      };
-    });
+    const results = fetchAndPull(session);
     opts.broadcast('sessions-changed', { ts: Date.now() });
     return c.json({ results });
   });
 
   // -- Rebase on parent --------------------------------------------------
   app.post('/api/sessions/:id/rebase', (c) => {
-    const id = c.req.param('id');
-    const session = findSession(id);
+    const session = findSession(c.req.param('id'));
     if (!session) return c.json({ error: 'unknown session' }, 404);
-    const results = session.paths.map((p) => {
-      const parent = session.baseBranch ?? detectParentBranch(p);
-      if (!parent) {
-        return { path: p, ok: false, error: 'no parent branch detected' };
-      }
-      const r = git(['rebase', parent], p);
-      return {
-        path: p,
-        ok: r.exitCode === 0,
-        parent,
-        error: r.exitCode === 0 ? undefined : r.stderr.trim(),
-      };
-    });
+    const results = rebaseOnParent(session);
     opts.broadcast('sessions-changed', { ts: Date.now() });
     return c.json({ results });
   });
