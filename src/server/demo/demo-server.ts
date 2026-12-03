@@ -923,6 +923,10 @@ export async function startDemoServer(opts: DemoServerOptions): Promise<DiffServ
     return c.json(r.wire satisfies AddRepoWire);
   });
 
+  // New worktree's pasted images: taken and forgotten (nothing is written; the demo's sessions run no agent).
+  let demoImages = 0;
+  app.post('/api/pasted-images', (c) => c.json({ id: `00000000-0000-4000-8000-${String(++demoImages).padStart(12, '0')}` }));
+  app.delete('/api/pasted-images/:id', (c) => c.json({ ok: true }));
   app.post('/api/worktrees', async (c) => {
     const body = await json(c);
     if (typeof body.target !== 'string' || !body.target) return c.json({ error: 'target is required' }, 400);

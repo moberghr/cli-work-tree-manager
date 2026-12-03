@@ -5,6 +5,12 @@ Notable changes per release. Releases up to 1.16.0 are described in the
 
 ## 2.24.0 — 2026-12-03
 
+- **Paste images into a new session's prompt.** In the New worktree
+  dialog, pasting a screenshot into "What should Claude do?" puts
+  `[Image #N]` at the cursor and a thumbnail under the box, as in Claude
+  Code; the session's agent gets the images with the prompt. The dialog
+  also no longer gets wider as you type.
+
 - **Fixed: a table copied from a session fell apart when pasted into
   Teams.** A plain drag over Claude Code selects in Claude Code, which
   copies plain text only. Now Cmd+C right after the drag copies it again

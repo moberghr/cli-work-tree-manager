@@ -144,6 +144,7 @@ export const defaultSpawner: PtySpawner = (spec) =>
     resume: spec.resume,
     port: spec.port,
     initialPrompt: spec.initialPrompt,
+    pasteImages: spec.pasteImages,
     env: spec.env,
   });
 
