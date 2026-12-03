@@ -9,8 +9,8 @@ import { sessionFromArgs, sessionPositionals } from './shared/session-arg.js';
  * `work ship` — the dashboard's Ship (work web's GET/POST …/ship, ship-routes.ts). With no action: the preflight, per
  * repo (what is uncommitted, what a push sends, its PR, its checks, what keeps a merge back). `--push`, `--open-pr
  * [--draft]` and `--merge [--method]` act. A merge names the PR heads the user saw (the route merges nothing else):
- * `--head <repo>=<sha>` each, or else the heads of a preflight this run prints first — never "whatever is there now"
- * unseen. Each writes to the git host: run it only once the user said yes in the conversation (security.md §1.7).
+ * `--head <repo>=<sha>` for each, as `work ship` printed them and the user saw them before saying yes — required, so a
+ * merge never takes "whatever is there now". Each writes to the git host: run it only once the user said yes in the conversation (security.md §1.7).
  */
 
 const METHODS: MergeMethod[] = ['squash', 'merge', 'rebase'];
@@ -51,13 +51,6 @@ export function preflightLines(pre: ShipPreflight): string[] {
   return lines;
 }
 
-/** The repos a merge without `--head` takes: each open PR with nothing keeping it back, at the head just shown. */
-export function mergeableHeads(pre: ShipPreflight): MergeSelection[] {
-  return pre.repos
-    .filter((r) => !r.done && r.pr?.state === 'OPEN' && !r.mergeBlockers.length)
-    .map((r) => ({ name: r.name, headSha: r.pr!.headSha }));
-}
-
 /** `--head api=abc123` → {name, headSha}, or the reason it isn't one. */
 export function parseHeads(values: string[]): MergeSelection[] | string {
   const out: MergeSelection[] = [];
@@ -89,7 +82,7 @@ export const shipCommand: CommandModule = {
       .option('merge', {
         type: 'boolean',
         default: false,
-        describe: 'Merge the PRs at the heads you saw (--head), else at the heads it prints first',
+        describe: 'Merge the PRs at the heads the user saw (--head for each, from `work ship`)',
       })
       .option('method', { type: 'string', choices: METHODS, default: 'squash', describe: '--merge: squash, merge or rebase' })
       .option('head', {
@@ -150,23 +143,13 @@ export const shipCommand: CommandModule = {
       return;
     }
 
-    // Merge: at the heads the user saw — given, or shown by this run before it merges.
-    let selection: MergeSelection[];
-    if (heads.length) {
-      const parsed = parseHeads(heads);
-      if (typeof parsed === 'string') return fail(parsed);
-      selection = parsed;
-    } else {
-      const pre = await preflight();
-      if (!pre) return;
-      if (!json) showPreflight(pre);
-      selection = mergeableHeads(pre);
-      if (!selection.length) {
-        if (json) print({ results: [], archived: false, preflight: pre });
-        return fail(`${name}: nothing to merge — no open PR is ready (see what keeps each back above).`);
-      }
-      if (!json) console.log(chalk.gray(`Merging ${selection.map((x) => `${x.name} at ${x.headSha.slice(0, 12)}`).join(', ')}…`));
-    }
+    // Merge: only at the heads the user saw before saying yes — never ones this run would fetch and merge at once.
+    if (!heads.length)
+      return fail(
+        '--merge needs --head <repo>=<sha> for each repo to merge: run `work ship` (it prints each ready PR’s --head), show the user, then merge at those heads.',
+      );
+    const selection = parseHeads(heads);
+    if (typeof selection === 'string') return fail(selection);
     const r = await callWorkWeb<ShipResponse>(
       'POST',
       `/api/sessions/${id}/ship`,

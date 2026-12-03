@@ -42,7 +42,7 @@ Each defaults to the session for this folder (or takes `<alias> <branch>`):
 - `work update` — bring the branch up to date (from main, from the session it is stacked on, or onto main once that merged). Refused while its agent works.
 - `work title --set "…" | --off` — its name. `work archive [--force] | --off [--stop-holders]` — archive it (branch and work kept) or restore it; refused with what still waits: show the user before `--force`.
 - `work ci fix [--pr <url>]` — send the failing checks to its agent.
-- `work ship --push | --open-pr [--draft] | --merge [--head <repo>=<sha>…] [--method squash|merge|rebase]` — writes to the git host: only once the user said yes in the conversation, merging the heads they saw (a merged session is archived unless `work keep`).
+- `work ship --push | --open-pr [--draft] | --merge --head <repo>=<sha>… [--method squash|merge|rebase]` — writes to the git host: only once the user said yes in the conversation; for a merge, show them `work ship` first and pass the `--head`s it printed (a merged session is archived unless `work keep`).
 
 `work cleanup --json` candidates have a `verdict`: `merged` (nothing uncommitted or missing from main: safe to remove, branch kept), `gone` (folder gone, only the entry left), `work` / `dirty` (work of its own: never remove; archiving is suggested after a quiet week). To act: `work cleanup --apply <sessionId>… --action delete|archive|forget --json` — each is checked again first and refused with the reason if it no longer qualifies. Show the user the list and reasons and get a yes first. Never `--force` (discards uncommitted changes) unless asked for exactly that.
 

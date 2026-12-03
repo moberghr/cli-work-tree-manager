@@ -20,7 +20,7 @@ vi.mock('../../src/core/platform/web-discovery.js', async (orig) => ({
 const { setSessionArchived, upsertSession, loadHistory } = await import('../../src/core/sessions/history.js');
 const { sessionIdFor } = await import('../../src/core/sessions/session-id.js');
 const { archiveCommand } = await import('../../src/commands/archive.js');
-const { shipCommand, parseHeads, mergeableHeads } = await import('../../src/commands/ship.js');
+const { shipCommand, parseHeads } = await import('../../src/commands/ship.js');
 const { ciCommand } = await import('../../src/commands/ci.js');
 const { titleCommand } = await import('../../src/commands/title.js');
 
@@ -179,41 +179,31 @@ describe('work ship', () => {
     expect(out.join('\n')).toContain('archived, as a merged session is');
   });
 
-  it('--merge without --head prints the preflight first and merges the ready repos at the heads it printed', async () => {
-    answer = (method) =>
-      method === 'GET'
-        ? { ok: true, body: pre }
-        : { ok: true, body: { results: [{ repo: 'api', ok: true, merged: true, message: 'merged' }], archived: false, allDone: false } };
+  it('--merge without --head is refused, pointing at `work ship`: nothing is asked or merged', async () => {
+    answer = () => ({ ok: true, body: pre });
     await run(shipCommand, { merge: true, method: 'squash' });
-    expect(calls.map((c) => c.method)).toEqual(['GET', 'POST']);
-    expect(calls[1]!.body).toEqual({ action: 'merge', method: 'squash', repos: [{ name: 'api', headSha: 'abc1234def' }] });
-    const text = out.join('\n');
-    expect(text.indexOf('PR #12 open')).toBeLessThan(text.indexOf('Merging api at abc1234def'));
-    expect(text).toContain('not archived');
+    expect(calls).toEqual([]);
+    expect(errors.at(-1)).toContain('--merge needs --head');
+    expect(errors.at(-1)).toContain('work ship');
+    expect(process.exitCode).toBe(1);
   });
 
-  it('nothing ready to merge: merges nothing (exit 1); a bad --head or --head without --merge is refused', async () => {
-    answer = () => ({ ok: true, body: { repos: [pre.repos[1]] } });
-    await run(shipCommand, { merge: true, method: 'squash' });
-    expect(calls.map((c) => c.method)).toEqual(['GET']);
-    expect(errors.at(-1)).toContain('nothing to merge');
+  it('a bad --head, or --head without --merge, is refused before work web is asked', async () => {
     await run(shipCommand, { merge: true, head: ['api'] });
     expect(errors.at(-1)).toContain('<repo>=<sha>');
     await run(shipCommand, { head: ['api=abc1234'] });
     expect(errors.at(-1)).toContain('--head goes with --merge');
-    expect(calls).toHaveLength(1);
+    expect(calls).toEqual([]);
     expect(process.exitCode).toBe(1);
   });
 
-  it('parseHeads and mergeableHeads', () => {
+  it('parseHeads', () => {
     expect(parseHeads(['api=abc1234', 'a=b=ffffff0'])).toEqual([
       { name: 'api', headSha: 'abc1234' },
       { name: 'a=b', headSha: 'ffffff0' },
     ]);
     expect(parseHeads(['api=abc1234', 'api=abc1235'])).toContain('twice');
     expect(parseHeads(['api=nothex!'])).toContain('<repo>=<sha>');
-    expect(mergeableHeads(pre)).toEqual([{ name: 'api', headSha: 'abc1234def' }]);
-    expect(mergeableHeads({ repos: [repo({ done: true, doneReason: 'merged' })] })).toEqual([]);
   });
 });
 
