@@ -122,6 +122,7 @@ import { mountRevertRoutes } from './routes/revert-routes.js';
 import { mountDevRoutes } from './routes/dev-routes.js';
 import { mountCiRoutes } from './routes/ci-routes.js';
 import { sweepOldDiffArtifacts } from '../core/diff/diffs-sweep.js';
+import { sweepPastedImages } from '../core/sessions/pasted-images.js';
 import { revision } from '../core/platform/db.js';
 import { disposeAllScopes, findScope, listScopes, scopesToSweep, suppressScopeWatch } from '../core/diff/scope-manager.js';
 import { computeSessionRange } from '../core/diff/session-history.js';
@@ -354,6 +355,8 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
   // (16 MB on one machine). Sweep them off the startup path.
   const sweepTimer = setTimeout(() => {
     bestEffort('sweep old diff artifacts', () => sweepOldDiffArtifacts(), null);
+    // Images pasted into New worktree that no session took (a dialog closed, a start that failed).
+    bestEffort('sweep pasted images', () => sweepPastedImages(), null);
   }, 5_000);
   sweepTimer.unref?.();
 

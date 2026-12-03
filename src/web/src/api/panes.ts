@@ -281,6 +281,8 @@ export interface CreateWorktreeRequest {
   issueKey?: string;
   /** Start Claude with this as its first message. */
   prompt?: string;
+  /** Images pasted with the prompt (`uploadPastedImage` ids), in order: pasted into Claude before the prompt is typed. */
+  images?: string[];
   /** A name for the session, shown instead of the branch. */
   name?: string;
   /** The Claude account it runs on (absent: the default one). */
@@ -300,6 +302,23 @@ export interface CreateWorktreeResponse {
   startError?: string;
   /** What setting it up warned about (a repo not in your config any more, a pull that failed…). */
   warnings?: string[];
+}
+
+/** Keep an image pasted into New worktree's prompt until its session starts; its id. */
+export async function uploadPastedImage(image: Blob): Promise<string> {
+  const res = await fetch('/api/pasted-images', {
+    method: 'POST',
+    headers: { 'Content-Type': image.type || 'application/octet-stream' },
+    body: image,
+  });
+  const body = (await res.json().catch(() => ({}))) as { id?: string; error?: string };
+  if (!res.ok || !body.id) throw new Error(body.error || `${res.status} ${res.statusText}`);
+  return body.id;
+}
+
+/** Forget a pasted image (removed from the prompt, or the dialog closed). Best effort: the sweep takes what this misses. */
+export function discardPastedImage(id: string): void {
+  void fetch(`/api/pasted-images/${encodeURIComponent(id)}`, { method: 'DELETE' }).catch(() => {});
 }
 
 export function createWorktree(req: CreateWorktreeRequest): Promise<CreateWorktreeResponse> {

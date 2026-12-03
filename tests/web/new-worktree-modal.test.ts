@@ -6,7 +6,7 @@ import type { ProjectSummary } from '../../src/web/src/api/panes.js';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const api = vi.hoisted(() => ({ createWorktree: vi.fn(), checkBranch: vi.fn() }));
+const api = vi.hoisted(() => ({ createWorktree: vi.fn(), checkBranch: vi.fn(), upload: vi.fn(), discard: vi.fn() }));
 vi.mock('../../src/web/src/api/panes.js', () => ({
   fetchProjects: async () => ({
     groups: [{ name: 'acme', kind: 'group', members: ['acme-backend', 'acme-frontend'] }],
@@ -19,6 +19,8 @@ vi.mock('../../src/web/src/api/panes.js', () => ({
   createWorktree: (req: unknown) => api.createWorktree(req),
   fetchBranchCheck: (t: string, b: string) => api.checkBranch(t, b),
   lookupPr: () => Promise.reject(new Error('not in tests: pass findPr')),
+  uploadPastedImage: (b: Blob) => api.upload(b),
+  discardPastedImage: (id: string) => api.discard(id),
 }));
 const { NewWorktreeModal, branchNote, moreLabel } = await import('../../src/web/src/components/Sidebar/NewWorktreeModal.js');
 const { matchProjects } = await import('../../src/web/src/components/Sidebar/ProjectPicker.js');
@@ -545,5 +547,70 @@ describe('no branch name (reported: a session meant for main started on a featur
     expect(ownFolderNote({ name: 'inventhor', kind: 'single' }, '')).toBeNull();
     expect(ownFolderNote({ name: 'shop', kind: 'group' }, '')).toBeNull();
     expect(ownFolderNote(undefined, '')).toBeNull();
+  });
+});
+
+describe('images pasted into "What should Claude do?" (as Claude Code shows them)', () => {
+  /** A paste of `text` and/or image files; returns the event, to see whether the browser's own paste was prevented. */
+  const paste = async (el: Element, { text = '', images = 0 }: { text?: string; images?: number }) => {
+    const ev = new Event('paste', { bubbles: true, cancelable: true });
+    const file = new File([new Uint8Array([0x89, 0x50])], 'x.png', { type: 'image/png' });
+    const items = Array.from({ length: images }, () => ({ kind: 'file', type: 'image/png', getAsFile: () => file }));
+    Object.defineProperty(ev, 'clipboardData', { value: { getData: (t: string) => (t === 'text/plain' ? text : ''), items } });
+    await act(async () => void el.dispatchEvent(ev));
+    await flush();
+    return ev;
+  };
+  const textarea = () => container.querySelector('textarea')!;
+  let kept = 0;
+  beforeEach(() => {
+    kept = 0;
+    api.upload.mockReset().mockImplementation(async () => `id-${++kept}`);
+    api.discard.mockReset();
+    URL.createObjectURL = vi.fn(() => 'blob:x');
+    URL.revokeObjectURL = vi.fn();
+  });
+
+  it('each paste puts [Image #N] where it went and is kept at once; Create sends them, in order', async () => {
+    await open({ initial: { target: 'jobly' } });
+    const ev = await paste(textarea(), { images: 1 });
+    expect(ev.defaultPrevented).toBe(true);
+    act(() => type(textarea(), textarea().value + 'and '));
+    await paste(textarea(), { images: 1 });
+    expect(textarea().value).toBe('[Image #1] and [Image #2] ');
+    expect(api.upload).toHaveBeenCalledTimes(2);
+    expect(container.querySelectorAll('.wd-modal-image')).toHaveLength(2);
+    act(() => type(textarea(), textarea().value + 'fix these'));
+    await submit();
+    expect(api.createWorktree).toHaveBeenCalledWith(
+      expect.objectContaining({ prompt: '[Image #1] and [Image #2] fix these', images: ['id-1', 'id-2'] }),
+    );
+    expect(api.discard).not.toHaveBeenCalled(); // the session takes them
+  });
+
+  it('× takes an image and its marker out (and forgets it); the rest are renumbered as Claude will number them', async () => {
+    await open({ initial: { target: 'jobly' } });
+    await paste(textarea(), { images: 2 });
+    const remove = container.querySelector<HTMLButtonElement>('[aria-label="Remove image #1"]')!;
+    await act(async () => remove.click());
+    expect(api.discard).toHaveBeenCalledWith('id-1');
+    expect(textarea().value).toBe('[Image #2] ');
+    act(() => type(textarea(), textarea().value + 'go'));
+    await submit();
+    expect(api.createWorktree).toHaveBeenCalledWith(expect.objectContaining({ prompt: '[Image #1] go', images: ['id-2'] }));
+  });
+
+  it('text wins over an image (the terminal rule)', async () => {
+    await open({ initial: { target: 'jobly' } });
+    expect((await paste(textarea(), { text: 'hello', images: 1 })).defaultPrevented).toBe(false);
+    expect(api.upload).not.toHaveBeenCalled();
+  });
+
+  it('closed without creating: the kept images are forgotten', async () => {
+    await open({ initial: { target: 'jobly' } });
+    await paste(textarea(), { images: 1 });
+    act(() => root.unmount());
+    expect(api.discard).toHaveBeenCalledWith('id-1');
+    root = createRoot(container); // afterEach unmounts again
   });
 });
