@@ -12,8 +12,9 @@ Notable changes per release. Releases up to 1.16.0 are described in the
   actions have commands too: `work review draft add|edit|delete` (a draft's
   text can now be edited), `clear-dropped`, `in-doubt`, `fix` (Fix it
   myself) and `submit`. `submit` posts in your name: without `--yes` it
-  prints exactly what would be posted and posts nothing, and an agent adds
-  `--yes` only once you said yes to it.
+  prints exactly what would be posted and a token of it, and posts nothing.
+  `--yes <token>` posts only if what would go out is still exactly that,
+  and an agent adds it only once you said yes to it.
 
 ## 2.23.9 — 2026-12-03
 

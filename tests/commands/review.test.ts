@@ -23,7 +23,7 @@ const { writeReview } = await import('../../src/core/review/review-store.js');
 const { saveLocalReview } = await import('../../src/core/review/local-review-store.js');
 const { demoReview } = await import('../../src/server/demo/demo-reviews.js');
 const session = await import('../../src/commands/shared/review-session.js');
-const { reviewActionCommands, submitPreview, submitInput } = await import('../../src/commands/shared/review-actions.js');
+const { reviewActionCommands, submitPreview, submitInput, submitToken } = await import('../../src/commands/shared/review-actions.js');
 
 const sessionCmd = session.sessionReviewCommand;
 const sub = (name: string): CommandModule => {
@@ -180,17 +180,22 @@ describe('work review (a PR review’s actions)', () => {
     expect(out.join('\n')).toContain('a new session');
   });
 
-  it('submit without --yes prints exactly what would be posted and posts nothing; --yes posts that', async () => {
+  it('submit without --yes prints exactly what would be posted and its token, posts nothing; --yes <token> posts that', async () => {
     const r = demoReview(at);
     writeReview(r);
-    await run(sub('submit'), { repo: 'api', number: '231', event: 'request-changes', message: 'See the notes', yes: false });
+    const input = submitInput(r, 'request-changes', 'See the notes');
+    const token = submitToken(r, input);
+    await run(sub('submit'), { repo: 'api', number: '231', event: 'request-changes', message: 'See the notes' });
     expect(calls).toHaveLength(0);
     const printed = out.join('\n');
-    expect(printed).toContain(submitPreview(r, submitInput(r, 'request-changes', 'See the notes')));
+    expect(printed).toContain(submitPreview(r, input));
+    expect(printed).toContain(`Token: ${token}`);
+    expect(printed).toContain(`--yes ${token}`);
     expect(printed).toContain('Nothing posted');
     for (const d of r.drafts) expect(printed).toContain(d.body.split('\n')[0]!);
+    expect(process.exitCode).toBe(0);
     answer = () => ({ ok: true, body: { ...r, submitted: { at: at.toISOString(), event: 'request-changes', url: 'https://x/r/1' } } });
-    await run(sub('submit'), { repo: 'api', number: '231', event: 'request-changes', message: 'See the notes', yes: true });
+    await run(sub('submit'), { repo: 'api', number: '231', event: 'request-changes', message: 'See the notes', yes: token });
     expect(calls).toEqual([
       {
         method: 'POST',
@@ -201,9 +206,33 @@ describe('work review (a PR review’s actions)', () => {
     expect(out.join('\n')).toContain('Submitted: https://x/r/1');
   });
 
+  it('submit --yes with a token of something else (a draft edited since, another verdict or summary, none) posts nothing', async () => {
+    const r = demoReview(at);
+    writeReview(r);
+    const token = submitToken(r, submitInput(r, 'comment', 'S'));
+    // Another verdict, or another summary, than the preview was of: another token.
+    expect(submitToken(r, submitInput(r, 'approve', 'S'))).not.toBe(token);
+    expect(submitToken(r, submitInput(r, 'comment', 'T'))).not.toBe(token);
+    // A draft edited since the preview.
+    const edited = { ...r, drafts: r.drafts.map((d, i) => (i === 0 ? { ...d, body: `${d.body} (edited)` } : d)) };
+    writeReview(edited);
+    await run(sub('submit'), { repo: 'api', number: '231', event: 'comment', message: 'S', yes: token });
+    expect(calls).toHaveLength(0);
+    expect(process.exitCode).toBe(1);
+    expect(errors.join('\n')).toContain(`changed since token ${token}`);
+    const now = submitToken(edited, submitInput(edited, 'comment', 'S'));
+    expect(out.join('\n')).toContain(`Token: ${now}`);
+    expect(out.join('\n')).toContain('(edited)');
+    process.exitCode = 0;
+    await run(sub('submit'), { repo: 'api', number: '231', event: 'comment', message: 'S', yes: '' });
+    expect(calls).toHaveLength(0);
+    expect(process.exitCode).toBe(1);
+    expect(errors.join('\n')).toContain('--yes needs the token');
+  });
+
   it('submit: what the review refuses is said before anything is sent', async () => {
     writeReview({ ...demoReview(at), drafts: [] } as PrReviewWire);
-    await run(sub('submit'), { repo: 'api', number: '231', event: 'comment', message: '', yes: true });
+    await run(sub('submit'), { repo: 'api', number: '231', event: 'comment', message: '', yes: 'x' });
     expect(calls).toHaveLength(0);
     expect(errors.join('\n')).toContain('nothing to submit');
     expect(process.exitCode).toBe(1);

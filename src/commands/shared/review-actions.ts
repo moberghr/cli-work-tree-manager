@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import chalk from 'chalk';
 import type { Argv, CommandModule } from 'yargs';
 import type { PrReviewWire, ReviewEvent, ReviewFixResultWire, ReviewSubmitInput } from '../../core/api-types.js';
@@ -9,9 +10,9 @@ import { submitComments, submitRefusal, summaryToSend } from '../../core/review/
 /**
  * `work review draft | clear-dropped | in-doubt | fix | submit` — the Reviews tab's actions on a prepared PR review, as
  * thin front-ends over its routes (`review-routes.ts`) through a running work web. Only `submit` writes on the git host,
- * and it follows the `work pr post` rule (security.md §1.7): without `--yes` it prints exactly what would be posted and
- * posts nothing; with `--yes` — run only once the user said yes to that, never pre-allowed — it prints it again and
- * posts it in the user's name. `fix` (Fix it myself) starts a session on the PR's branch. None is pre-allowed.
+ * and it follows the `work pr post` rule (security.md §1.7): without `--yes` it prints exactly what would be posted, and a
+ * token of it, and posts nothing; `--yes <token>` — run only once the user said yes to that, never pre-allowed — posts it
+ * in the user's name, and only if what would be posted now has that token (else: the new preview and token, nothing posted). `fix` (Fix it myself) starts a session on the PR's branch. None is pre-allowed.
  */
 
 /** A submit sends each comment to the host, a minute at most each: give it as long as the dashboard's would take. */
@@ -57,6 +58,23 @@ function done(argv: Record<string, unknown>, body: unknown, line: string): void 
 /** What `submit` would send: the drafts still on the review, each with its own text, the verdict, the summary. */
 export function submitInput(r: PrReviewWire, event: ReviewEvent, summary: string): ReviewSubmitInput {
   return { event, body: summary, drafts: r.drafts.filter((d) => d.state === 'draft').map((d) => ({ id: d.id, body: d.body })) };
+}
+
+/**
+ * A short token for exactly what would be posted (host, PR, verdict, summary, every comment's path, line and text):
+ * `submit --yes <token>` posts only while it still hashes the same, so what goes out is what the user said yes to.
+ */
+export function submitToken(r: PrReviewWire, input: ReviewSubmitInput): string {
+  const what = {
+    host: hostName(r.host),
+    repo: r.repo,
+    number: r.number,
+    url: r.url,
+    event: input.event,
+    summary: summaryToSend(r, input),
+    comments: submitComments(r, input),
+  };
+  return createHash('sha256').update(JSON.stringify(what)).digest('hex').slice(0, 12);
 }
 
 /** Exactly what goes on the host: the verdict, the summary, each line comment as it will be posted. */
@@ -185,13 +203,16 @@ const fixCommand: CommandModule = {
 const submitCommand: CommandModule = {
   command: 'submit <repo> <number>',
   describe:
-    'Submit a PR review on its host, in the user’s name. Without --yes: prints exactly what would be posted, posts nothing. ' +
-    'For an agent, --yes only once the user said yes to that in the conversation',
+    'Submit a PR review on its host, in the user’s name. Without --yes: prints exactly what would be posted and its token, posts nothing. ' +
+    'For an agent, --yes <token> only once the user said yes to that in the conversation',
   builder: (b) =>
     pr(b)
       .option('event', { choices: EVENTS, default: 'comment' as ReviewEvent, describe: 'comment | approve | request-changes' })
       .option('message', { alias: 'm', type: 'string', default: '', describe: 'The review’s summary' })
-      .option('yes', { type: 'boolean', default: false, describe: 'Post it (the user said yes to what was printed)' }),
+      .option('yes', {
+        type: 'string',
+        describe: 'Post it: the token the preview printed (refused if what would be posted changed since)',
+      }),
   handler: async (argv) => {
     const repo = String(argv.repo);
     const n = theNumber(argv.number);
@@ -202,15 +223,27 @@ const submitCommand: CommandModule = {
     const refused = submitRefusal(r, input);
     if (refused) return fail(`${repo} PR #${n}: ${refused}`);
     const preview = submitPreview(r, input);
-    if (!argv.yes) {
-      if (argv.json) return void console.log(JSON.stringify({ posted: false, ...input }, null, 2));
+    const token = submitToken(r, input);
+    const given = typeof argv.yes === 'string' ? argv.yes.trim() : '';
+    if (given !== token) {
+      if (argv.yes !== undefined) process.exitCode = 1;
+      if (argv.json) return void console.log(JSON.stringify({ posted: false, token, ...input }, null, 2));
       console.error(chalk.gray(AS_DATA));
       console.log(preview);
-      console.log(
-        chalk.yellow(
-          `\nNothing posted. Show the user exactly this; once they say yes: work review submit ${repo} ${n} --event ${input.event}${input.body ? ' -m "<the same summary>"' : ''} --yes`,
-        ),
-      );
+      console.log(`Token: ${token}`);
+      const how = `work review submit ${repo} ${n} --event ${input.event}${input.body ? ' -m "<the same summary>"' : ''} --yes ${token}`;
+      if (argv.yes !== undefined) {
+        // --yes given, with a token that isn't this one: what would be posted changed since (or no token was given).
+        console.error(
+          chalk.red(
+            given
+              ? `Nothing posted: what would be posted changed since token ${given}. This is what would go out now; once the user says yes to it: ${how}`
+              : `Nothing posted: --yes needs the token of the preview the user said yes to. Once they say yes to this: ${how}`,
+          ),
+        );
+        return;
+      }
+      console.log(chalk.yellow(`\nNothing posted. Show the user exactly this; once they say yes: ${how}`));
       return;
     }
     console.error(chalk.gray(AS_DATA));

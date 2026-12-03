@@ -40,7 +40,7 @@ Each defaults to the session for this folder (or takes `<alias> <branch>`):
 - `work block --on <alias> --on-branch <branch> | --pr <url> | --off` — it waits on other work (out of the Inbox meanwhile).
 - `work update` — bring the branch up to date (from main, from the session it is stacked on, or onto main once that merged). Refused while its agent works.
 - `work review session prepare [--wait] | send | dismiss <note> | recommendation [-m …]` — its review: prepare, hand notes to its agent, dismiss one.
-- `work review draft|fix|in-doubt|submit <repo> <n>` — a PR review's tab actions. `submit` posts: without `--yes` it prints what would go out; show the user, `--yes` only on their yes.
+- `work review draft|fix|in-doubt|submit <repo> <n>` — a PR review's tab actions. `submit` posts: without `--yes` it prints what would go out and a token; show the user, `--yes <token>` only on their yes.
 
 `work cleanup --json` candidates have a `verdict`: `merged` (nothing uncommitted or missing from main: safe to remove, branch kept), `gone` (folder gone, only the entry left), `work` / `dirty` (work of its own: never remove; archiving is suggested after a quiet week). To act: `work cleanup --apply <sessionId>… --action delete|archive|forget --json` — each is checked again first and refused with the reason if it no longer qualifies. Show the user the list and reasons and get a yes first. Never `--force` (discards uncommitted changes) unless asked for exactly that.
 
