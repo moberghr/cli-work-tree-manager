@@ -245,6 +245,24 @@ export function SessionRail({
     walk(id);
     return { started: nest.kids.get(id)?.length ?? 0, needs };
   };
+  /** On a child's row, its guide line as a button: folds the sessions its coordinator started. */
+  const guideOf = (id: string) => {
+    const parent = parentRow.get(id);
+    if (!parent) return null;
+    const coordinator = byId.get(parent);
+    const n = familyOf(parent).started;
+    const who = coordinator ? `${railName(coordinator).prefix}${railName(coordinator).rest}` : 'its coordinator';
+    const what = `the ${n === 1 ? 'session' : `${n} sessions`} ${who} started`;
+    return (
+      <button
+        type="button"
+        className="wd-rail-guide"
+        onClick={() => toggle(kidsKey(parent))}
+        title={`Fold ${what}`}
+        aria-label={`Fold ${what}`}
+      />
+    );
+  };
   /** A row's place in a Project card: its classes and its edge's color (renderRow and the kids line share it). */
   const cardPiece = (inCard: { color?: RailColor; end: boolean } | undefined) => ({
     cls: inCard ? ` wd-rail-pcard${inCard.end ? ' wd-rail-pcard-end' : ''}` : '',
@@ -551,6 +569,9 @@ export function SessionRail({
             </span>
           )}
         </button>
+        {/* The guide line down its left folds the sessions its coordinator started (asked for: the line that said
+            "N started by it" took a row of its own; folded, one slim line says how many and who needs you). */}
+        {guideOf(s.id)}
       </li>
     );
   };
@@ -732,7 +753,10 @@ export function SessionRail({
                 // No kids line in a folded group: only the open row shows there (review: it drew "▾" with nothing under it).
                 const items = rows.flatMap((s) => [
                   { kind: 'row' as const, s },
-                  ...(!isFoldedNow && (nest.kids.get(s.id)?.length ?? 0) > 0 ? [{ kind: 'kids' as const, s }] : []),
+                  // Only while they are folded: open, the guide line down their left is what folds them.
+                  ...(!isFoldedNow && (nest.kids.get(s.id)?.length ?? 0) > 0 && folded(kidsKey(s.id))
+                    ? [{ kind: 'kids' as const, s }]
+                    : []),
                 ]);
                 return items.map((it, i) => {
                   const inCard = project !== null ? { color: cardColor, end: i === items.length - 1 } : undefined;
@@ -745,18 +769,19 @@ export function SessionRail({
                   return (
                     <li
                       key={`k:${it.s.id}`}
-                      className={'wd-rail-kids' + piece.cls}
+                      className={'wd-rail-kids wd-rail-kids-folded' + piece.cls}
                       style={{ ['--rail-depth' as string]: String(depth), ...piece.style } as React.CSSProperties}
                     >
                       <Button
                         variant="quiet"
                         size="sm"
                         className="wd-rail-kids-toggle"
-                        aria-expanded={!shut}
+                        aria-expanded={false}
                         onClick={() => toggle(key)}
-                        title={shut ? 'Show the sessions it started' : 'Fold the sessions it started'}
+                        title="Show the sessions it started"
+                        aria-label={`Show the ${fam.started} ${fam.started === 1 ? 'session' : 'sessions'} it started`}
                       >
-                        <span aria-hidden="true">{shut ? '▸' : '▾'}</span> {fam.started} started by it
+                        <span aria-hidden="true">▸</span> {fam.started} started
                         {shut && fam.needs > 0 && (
                           <span className="wd-rail-kids-needs">
                             {' '}

@@ -703,8 +703,9 @@ describe('sessions a coordinator started, under it (asked for: grouped like in a
     session('lone'),
   ];
   const kidsLine = () => container.querySelector('.wd-rail-kids-toggle');
+  const guides = () => [...container.querySelectorAll<HTMLButtonElement>('li.wd-rail-child .wd-rail-guide')];
 
-  it('in Mine and Project each child sits right after its coordinator, indented, under a line that says how many it started', () => {
+  it('in Mine and Project each child sits right after its coordinator, indented, its guide line folding them (no line of its own while open)', () => {
     for (const view of ['Mine', 'Project']) {
       render({ sessions: FAMILY, layout: { sections: [], places: {} } });
       choose(view);
@@ -712,7 +713,12 @@ describe('sessions a coordinator started, under it (asked for: grouped like in a
       const at = rows.indexOf('feat/boss');
       expect(rows.slice(at, at + 3)).toEqual(['feat/boss', 'feat/k1', 'feat/k2']);
       expect(container.querySelectorAll('li.wd-rail-child')).toHaveLength(2);
-      expect(kidsLine()!.textContent).toContain('2 started by it');
+      // Asked for: the "N started by it" line took a row of its own; open, the guide line is the fold.
+      expect(kidsLine()).toBeNull();
+      expect(guides().map((g) => g.getAttribute('aria-label'))).toEqual([
+        'Fold the 2 sessions feat/boss started',
+        'Fold the 2 sessions feat/boss started',
+      ]);
     }
   });
 
@@ -737,11 +743,16 @@ describe('sessions a coordinator started, under it (asked for: grouped like in a
     expect(saved.indexOf('k1')).toBeLessThan(saved.indexOf('boss'));
   });
 
-  it('folding the coordinator hides them, says how many need you, and remembers; the open one stays shown', () => {
+  it('a click on the guide line folds them: one slim line says how many and who needs you, unfolds them, and is remembered; the open one stays shown', () => {
     render({ sessions: FAMILY, layout: { sections: [], places: {} } });
-    act(() => (kidsLine() as HTMLButtonElement).click());
+    act(() => guides()[1].click());
     expect(shown()).not.toContain('feat/k1');
+    expect(kidsLine()!.textContent).toContain('2 started');
     expect(kidsLine()!.textContent).toContain('1 needs you');
+    act(() => (kidsLine() as HTMLButtonElement).click());
+    expect(shown()).toContain('feat/k1');
+    expect(kidsLine()).toBeNull();
+    act(() => guides()[0].click());
     remount({ sessions: FAMILY, layout: { sections: [], places: {} } });
     expect(shown()).not.toContain('feat/k1');
     remount({ sessions: FAMILY, layout: { sections: [], places: {} }, activeSessionId: 'k2' });

@@ -3,6 +3,27 @@
 Notable changes per release. Releases up to 1.16.0 are described in the
 [GitHub Releases](https://github.com/moberghr/cli-work-tree-manager/releases).
 
+## 2.23.9 — 2026-12-03
+
+- **A Kanagawa theme.** Kanagawa (Wave) joins Midnight, Dracula and Tokyo
+  Night as an app theme and terminal palette. The named dark themes' diffs
+  now take their colours from their own palette, so a changed line no
+  longer looks as dark as the page.
+
+- **The Needs-you bar opens the Review tab when the review is all that
+  waits.** It always opened the PR tab, so a session with a ready review
+  and no pull request yet landed on "No pull request yet".
+
+- **Sessions a coordinator started take less room in the sessions list.**
+  The "2 started by it" line under each coordinator is gone: click the line
+  down the left of its sessions to fold them. Folded, one slim line says how
+  many there are and whether any needs you, and a click on it shows them
+  again.
+
+- **Fixed: "Restarting the terminal host: sessions resume in a moment."
+  stayed up after the restart.** It now goes away once the new terminal
+  host answers, up to date.
+
 ## 2.23.8 — 2026-12-02
 
 - **Fixed: a session started by another one stuck at "Adding a new

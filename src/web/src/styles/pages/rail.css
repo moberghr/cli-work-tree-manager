@@ -683,7 +683,7 @@
 }
 
 /* Sessions a coordinator started, under it (rail-views.ts nestUnderCoordinators): indented by depth, a guide line down
-   their left; the line under a coordinator folds them. */
+   their left, which folds them (`wd-rail-guide`); folded, one slim line under the coordinator unfolds them. */
 .wd-rail-child,
 .wd-rail-kids {
   position: relative;
@@ -699,9 +699,43 @@
   border-left: 1px solid var(--border);
   pointer-events: none;
 }
+/* The guide line, clickable: a strip as wide as a fingertip over the 1px line, the line drawn in the accent on hover. */
+.wd-rail-guide {
+  appearance: none;
+  position: absolute;
+  z-index: 1;
+  left: calc(var(--rail-depth, 1) * var(--space-4) - var(--space-2) - 5px);
+  top: 0;
+  bottom: 0;
+  width: 11px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+.wd-rail-guide::before {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 0;
+  bottom: 0;
+  border-left: 3px solid transparent;
+}
+.wd-rail-guide:hover::before,
+.wd-rail-guide:focus-visible::before {
+  border-left-color: var(--accent);
+}
+.wd-rail-guide:focus-visible {
+  outline: none;
+}
+/* Folded: one slim line under the coordinator, no taller than its text. */
 .wd-rail-kids-toggle {
-  /* A quiet small Button: where it sits under its coordinator. */
-  margin: 0 0 var(--space-1);
+  margin: 0;
+  min-height: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  font-size: 11px;
+  line-height: 16px;
 }
 .wd-rail-kids-needs {
   color: var(--warn-fg);
