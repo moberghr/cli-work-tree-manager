@@ -97,6 +97,9 @@ export interface SessionSummary {
   restoring?: boolean;
   /** Its Claude was stopped while idle and hasn't run since (SessionWire.asleep): opening the session starts it again. */
   asleep?: boolean;
+  /** Its folder isn't on disk, so its Claude can't start (SessionWire.folderGone): "Folder gone", and its Terminal tab
+   *  offers to forget it (FolderGone.tsx). */
+  folderGone?: boolean;
   target: string;
   branch: string;
   isGroup: boolean;

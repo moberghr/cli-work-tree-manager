@@ -80,6 +80,16 @@ describe('displayStatus — one vocabulary for every view', () => {
     expect(statusBucket('asleep')).toBe('idle');
   });
 
+  it('its folder gone: "Folder gone" in place of Asleep or Idle — never over a Claude still at work or asking you (reported: "Asleep")', () => {
+    expect(displayStatus(s({ id: 'g', folderGone: true, asleep: true, attention: att('idle', true) }))).toBe('gone');
+    expect(displayStatus(s({ id: 'h', folderGone: true }))).toBe('gone');
+    expect(DISPLAY_LABEL.gone).toBe('Folder gone');
+    expect(statusBucket('gone')).toBe('stale');
+    expect(displayStatus(s({ id: 'i', folderGone: true, attention: att('needs_input', false) }))).toBe('needs_input');
+    expect(displayStatus(s({ id: 'j', folderGone: true, attention: att('working', false) }))).toBe('working');
+    expect(displayStatus(s({ id: 'k', folderGone: true, archiving: true }))).toBe('archiving');
+  });
+
   it('prefers hook attention and falls back to transcript activity', () => {
     expect(displayStatus(s({ id: 'a', attention: att('needs_input', false) }))).toBe('needs_input');
     // A finished turn you haven't seen is idle to the icon (the review badge says the rest).

@@ -177,6 +177,11 @@ describe('openTerminalSocket', () => {
     await flush();
     expect(r.messages.map((m) => JSON.parse(m as string))).toEqual([{ type: 'error', message: 'archived' }]);
     expect(r.closes()).toBe(1);
+    // A final one (its folder is gone) keeps saying so: the tab doesn't try again on its own.
+    const f = open({ error: 'its folder is gone (/wt/x)', final: true });
+    await flush();
+    expect(f.messages.map((m) => JSON.parse(m as string))).toEqual([{ type: 'error', message: 'its folder is gone (/wt/x)', final: true }]);
+    expect(f.closes()).toBe(1);
   });
 
   it('a tab that acks says so on whichever address it connects to: the host’s, and the relay it falls back to', async () => {

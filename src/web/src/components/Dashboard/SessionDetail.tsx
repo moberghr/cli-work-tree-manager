@@ -48,6 +48,7 @@ import { PrTab } from './PrTab.js';
 import { needsYouTab, prNeedsLine, prTabButton } from '../../state/pr-tab.js';
 import { DiffView } from '../Diff/DiffView.js';
 import { PtyView } from '../Terminal/LazyPtyView.js';
+import { FolderGone, showsFolderGone } from '../Terminal/FolderGone.js';
 import type { SessionSubTab } from '../../state/dashboard-route.js';
 import { contextFooter, sessionHeaderItems } from '../../state/session-header-menu.js';
 import { openInTerminal, restartAgents } from '../../api/panes.js';
@@ -279,7 +280,10 @@ export function SessionDetail({
             className={'wd-term-split' + (pane ? ' wd-term-split-shown' : '')}
             style={{ [SIDE_PANE_SPEC.cssVar as string]: `${paneWidth}px` }}
           >
-            {onTermSlot ? (
+            {showsFolderGone(session) ? (
+              // Its folder is gone: why, and Forget — no terminal, nothing started (the deck leaves it out).
+              <FolderGone session={session} onForget={onDelete} />
+            ) : onTermSlot ? (
               // The dashboard's terminal deck draws the terminal over this slot,
               // so it stays connected when you switch away and back.
               <div className="wd-term-slot" ref={onTermSlot} />

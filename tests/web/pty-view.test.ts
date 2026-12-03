@@ -703,6 +703,34 @@ describe('PtyView', () => {
     }
   });
 
+  it('a final failure (its folder is gone, reported: "cwd does not exist", trying again and again) tries again only on a click', () => {
+    vi.useFakeTimers();
+    try {
+      const { ws } = mount();
+      act(() => ws.control({ type: 'error', message: 'its folder is gone (/wt/x); Clean up can forget the session', final: true }));
+      act(() => ws.serverClose());
+      const cover = () => container.querySelector('.wd-pty-failed');
+      expect(cover()!.textContent).toContain("Couldn't start Claude: its folder is gone (/wt/x); Clean up can forget the session.");
+      expect(cover()!.textContent).toContain('Stopped trying on its own.');
+      expect(cover()!.textContent).not.toContain('Trying again');
+      act(() => {
+        vi.advanceTimersByTime(120_000);
+      });
+      expect(FakeWebSocket.instances).toHaveLength(1); // nothing on its own
+      const button = [...container.querySelectorAll('.wd-pty-failed button')].find(
+        (b) => b.textContent === 'Try again',
+      ) as HTMLButtonElement;
+      act(() => button.click());
+      expect(FakeWebSocket.instances).toHaveLength(2);
+      // The next failure is an ordinary one: it tries again by itself as before.
+      const again = FakeWebSocket.instances[1];
+      act(() => again.serverClose());
+      expect(cover()!.textContent).toContain('Trying again in 3 s');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('after the last try it waits for a click; Try now / Try again starts at once', () => {
     vi.useFakeTimers();
     try {
