@@ -15,6 +15,8 @@ import { VERSION } from './version.js';
 export const COMMANDS: Array<{ names: string[]; load: () => Promise<CommandModule> }> = [
   { names: ['init'], load: async () => (await import('./commands/init.js')).initCommand },
   { names: ['config'], load: async () => (await import('./commands/config.js')).configCommand },
+  { names: ['settings'], load: async () => (await import('./commands/settings.js')).settingsCommand },
+  { names: ['updates'], load: async () => (await import('./commands/updates.js')).updatesCommand },
   { names: ['tree', 't'], load: async () => (await import('./commands/tree.js')).treeCommand },
   { names: ['remove'], load: async () => (await import('./commands/remove.js')).removeCommand },
   { names: ['fork'], load: async () => (await import('./commands/fork.js')).forkCommand },
@@ -34,6 +36,8 @@ export const COMMANDS: Array<{ names: string[]; load: () => Promise<CommandModul
   { names: ['show'], load: async () => (await import('./commands/show.js')).showCommand },
   { names: ['section'], load: async () => (await import('./commands/section.js')).sectionCommand },
   { names: ['color'], load: async () => (await import('./commands/color.js')).colorCommand },
+  { names: ['rail'], load: async () => (await import('./commands/rail.js')).railCommand },
+  { names: ['order'], load: async () => (await import('./commands/order.js')).orderCommand },
   { names: ['note'], load: async () => (await import('./commands/note.js')).noteCommand },
   { names: ['block'], load: async () => (await import('./commands/block.js')).blockCommand },
   { names: ['time'], load: async () => (await import('./commands/time.js')).timeCommand },

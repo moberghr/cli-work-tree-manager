@@ -3,6 +3,19 @@
 Notable changes per release. Releases up to 1.16.0 are described in the
 [GitHub Releases](https://github.com/moberghr/cli-work-tree-manager/releases).
 
+## Unreleased
+
+- **The Settings page, the rail and app updates from the CLI.** `work settings`
+  lists every setting with its value, default and what it does, and
+  `--set path=value` / `--unset path` change one, checked as the page checks
+  it. `work rail` shows the rail (its view, sections, the sessions in order
+  with pins and colours), `--view` picks the view a window opens in;
+  `work order` moves a session as dragging it does; `work section` now also
+  adds, renames, moves and removes sections. `work updates` says what runs
+  and what's out, with the release notes; `--check` checks again and
+  `--restart` installs an update the desktop app downloaded. With work web
+  running, open windows show each change at once.
+
 ## 2.24.1 — 2026-12-04
 
 - **A session whose folder is gone says so.** When its folder was removed
