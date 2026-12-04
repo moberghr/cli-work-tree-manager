@@ -3,7 +3,7 @@
 Notable changes per release. Releases up to 1.16.0 are described in the
 [GitHub Releases](https://github.com/moberghr/cli-work-tree-manager/releases).
 
-## Unreleased
+## 2.25.1 — 2026-12-04
 
 - **Archiving deletes a branch squash-merged through its PR.** A session's
   local branch went only when git saw it merged into the main branch, so a
