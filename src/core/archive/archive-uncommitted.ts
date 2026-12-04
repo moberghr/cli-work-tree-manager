@@ -38,6 +38,10 @@ const safeName = (s: string): string => s.replace(/[^A-Za-z0-9._-]/g, '_');
 /** Where a save is kept: per session, repo and archive time, so a later archive never overwrites one a Restore couldn't put back. */
 export const archiveRefFor = (sessionId: string, repo: string, stamp: number): string =>
   `refs/work/archive/${safeName(sessionId)}/${safeName(repo)}/${stamp}`;
+/** Where archiving keeps the tip of a branch it deleted that only a PR merged (squash, rebase): nothing else reaches
+ *  its commits, so without this Restore could recreate it only until git's gc. Deleted with the session, like a save. */
+export const archiveBranchRefFor = (sessionId: string, repo: string, branch: string, stamp: number): string =>
+  `refs/work/archive/${safeName(sessionId)}/${safeName(repo)}/branch/${safeName(branch)}/${stamp}`;
 /** Every save of a session lives under this (deleted with the session). */
 export const archiveRefsPrefix = (sessionId: string): string => `refs/work/archive/${safeName(sessionId)}/`;
 export const uncommittedDir = (archiveDir: string): string => path.join(archiveDir, 'uncommitted');

@@ -68,7 +68,7 @@ export function mountCiRoutes(
   app: Hono,
   opts: {
     broadcast: (event: string, data: unknown) => void;
-    archive: (id: string) => Promise<string | void>;
+    archive: (id: string) => Promise<{ kept?: string; branches?: string } | void>;
     activity?: ActivityLog;
     /** The dev server (`work web --dev`): look, never act (pr-watch.ts lookOnly). */
     lookOnly?: boolean;

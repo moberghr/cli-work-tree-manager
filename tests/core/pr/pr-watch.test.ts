@@ -684,11 +684,21 @@ describe('PR watch', () => {
   it('merged work isn’t held up by replies to post or notes for Claude: archived, and the note says what was kept (reported)', async () => {
     const activity = createActivityLog();
     const h = harness([repo('api', merged(), true)], ON, false, null, { waiting: () => ['2 replies to post on review threads'], activity });
-    h.deps.archive = vi.fn(async () => '2 reply drafts') as never;
+    h.deps.archive = vi.fn(async () => ({ kept: '2 reply drafts' })) as never;
     await h.watch.tick();
     expect(h.deps.archive).toHaveBeenCalled();
     expect(activity.snapshot().recent[0].notes[0].text).toBe(
       'api feat/x: archived: every PR merged; 2 reply drafts kept for Restore (the conversation is kept)',
+    );
+  });
+
+  it('the note says which local branches the archive deleted and why', async () => {
+    const activity = createActivityLog();
+    const h = harness([repo('api', merged(), true)], ON, false, null, { activity });
+    h.deps.archive = vi.fn(async () => ({ branches: 'feat/x in api (merged via PR #7)' })) as never;
+    await h.watch.tick();
+    expect(activity.snapshot().recent[0].notes[0].text).toBe(
+      'api feat/x: archived: every PR merged, nothing uncommitted (the conversation is kept); deleted the local branch feat/x in api (merged via PR #7), Restore recreates it',
     );
   });
 
