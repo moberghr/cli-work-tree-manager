@@ -14,6 +14,7 @@ import { VERSION } from './version.js';
  */
 export const COMMANDS: Array<{ names: string[]; load: () => Promise<CommandModule> }> = [
   { names: ['init'], load: async () => (await import('./commands/init.js')).initCommand },
+  { names: ['setup'], load: async () => (await import('./commands/setup.js')).setupCommand },
   { names: ['config'], load: async () => (await import('./commands/config.js')).configCommand },
   { names: ['tree', 't'], load: async () => (await import('./commands/tree.js')).treeCommand },
   { names: ['remove'], load: async () => (await import('./commands/remove.js')).removeCommand },
