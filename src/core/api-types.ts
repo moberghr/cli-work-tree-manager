@@ -832,6 +832,17 @@ export interface TimeGraphWire {
   error: string | null;
 }
 
+/** GET /api/time/tempo: can work web post to Tempo, as whom; never the token. */
+export interface TimeTempoWire {
+  ready: boolean;
+  /** Why not, when not. */
+  why: string | null;
+  /** The Jira account it posts as. */
+  accountId: string | null;
+  /** The token is the one set up from the app (else an environment variable's). */
+  fromApp: boolean;
+}
+
 /** POST /api/time/:day/post */
 export interface TimePostWire {
   posted: number;
