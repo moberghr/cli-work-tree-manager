@@ -3,6 +3,16 @@
 Notable changes per release. Releases up to 1.16.0 are described in the
 [GitHub Releases](https://github.com/moberghr/cli-work-tree-manager/releases).
 
+## Unreleased
+
+- **Read and answer a PR's conversation from the CLI.** `work pr comments
+  [repo] [number]` lists a pull request's general comments (not its review
+  threads), on GitHub and Azure DevOps; the text of people without write
+  access to the repo is held back unless you ask (`--untrusted`).
+  `work pr comment … -m "…"` posts one in your name: it first shows exactly
+  what would go out, and posts only with that preview's token, so an agent
+  posts only after you said yes to it.
+
 ## 2.24.1 — 2026-12-04
 
 - **A session whose folder is gone says so.** When its folder was removed
