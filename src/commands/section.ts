@@ -1,10 +1,10 @@
 import chalk from 'chalk';
 import type { CommandModule } from 'yargs';
-import { newSectionId, type RailLayout, type SectionOp } from '../core/rail/rail-layout.js';
-import { changeRailSections, placeSession, readRailLayout } from '../core/rail/rail-store.js';
+import { newSectionId, type SectionOp } from '../core/rail/rail-layout.js';
+import { readRailLayout } from '../core/rail/rail-store.js';
 import { sessionIdFor } from '../core/sessions/session-id.js';
 import { sessionFromArgs, sessionPositionals } from './shared/session-arg.js';
-import { viaWorkWebOrCore } from './shared/web-or-core.js';
+import { placeViaWorkWeb, sectionsViaWorkWeb } from './shared/web-or-core.js';
 
 /**
  * `work section` — put a session under one of the rail's sections (made when
@@ -22,10 +22,7 @@ function sectionNamed(name: string): { id: string; name: string } | { error: str
 }
 
 async function changeSection(op: SectionOp): Promise<boolean> {
-  const r = await viaWorkWebOrCore<RailLayout>('POST', '/api/rail/sections', op, () => {
-    const done = changeRailSections(op);
-    return done.ok ? { ok: true, body: done.layout } : done;
-  });
+  const r = await sectionsViaWorkWeb(op);
   if (r.ok) return true;
   console.error(chalk.red(r.error));
   process.exitCode = 1;
@@ -108,22 +105,29 @@ export const sectionCommand: CommandModule = {
     if (!s) return;
     const id = sessionIdFor(s);
     if (argv.none) {
-      placeSession(id, { section: null });
+      const out = await placeViaWorkWeb(id, { section: null });
+      if (!out.ok) {
+        console.error(chalk.red(out.error));
+        process.exitCode = 1;
+        return;
+      }
       console.log(chalk.green(`Took ${s.target} · ${s.branch} out of its section.`));
       return;
     }
     const name = String(argv.to).trim();
     let sec = readRailLayout().sections.find((x) => x.name.toLowerCase() === name.toLowerCase());
     if (!sec) {
-      const made = changeRailSections({ op: 'add', id: newSectionId(), name });
+      const made = await sectionsViaWorkWeb({ op: 'add', id: newSectionId(), name });
       if (!made.ok) {
         console.error(chalk.red(made.error));
         process.exitCode = 1;
         return;
       }
-      sec = made.layout.sections.find((x) => x.name === name.slice(0, 40));
+      sec = made.body.sections.find((x) => x.name === name.slice(0, 40));
     }
-    const r = sec ? placeSession(id, { pinned: false, section: sec.id }) : { ok: false as const, error: 'the section could not be made' };
+    const r = sec
+      ? await placeViaWorkWeb(id, { pinned: false, section: sec.id })
+      : { ok: false as const, error: 'the section could not be made' };
     if (!r.ok) {
       console.error(chalk.red(r.error));
       process.exitCode = 1;

@@ -23,6 +23,8 @@ const { readSessionOrder } = await import('../../src/core/rail/session-order-sto
 const { railCommand } = await import('../../src/commands/rail.js');
 const { orderCommand, otherSession } = await import('../../src/commands/order.js');
 const { sectionCommand } = await import('../../src/commands/section.js');
+const { pinCommand } = await import('../../src/commands/pin.js');
+const { colorCommand } = await import('../../src/commands/color.js');
 
 let home: string;
 const out: string[] = [];
@@ -128,5 +130,53 @@ describe('work section: the sections themselves', () => {
     await h(sectionCommand, { add: 'X' });
     expect(errors.join('\n')).toContain('at most 30 sections');
     expect(readRailLayout().sections).toEqual([]);
+  });
+});
+
+describe('work pin, color and section --to: through work web when it runs, so open windows show it at once', () => {
+  const a = { target: 'api', branch: 'feat/a' };
+
+  it('work web running: each is its route (PUT /api/sessions/:id/rail), nothing written here', async () => {
+    answer = () => ({ ok: true, status: 200, body: { sections: [{ id: 's1', name: 'Today' }], places: {} } });
+    await h(pinCommand, a);
+    await h(colorCommand, { ...a, set: 'green' });
+    await h(sectionCommand, { ...a, none: true });
+    expect(calls.map((c) => [c.method, c.route, c.body])).toEqual([
+      ['PUT', `/api/sessions/${A}/rail`, { pinned: true }],
+      ['PUT', `/api/sessions/${A}/rail`, { color: 'green' }],
+      ['PUT', `/api/sessions/${A}/rail`, { section: null }],
+    ]);
+    expect(readRailLayout().places[A]).toBeUndefined();
+  });
+
+  it('section --to a new section: the section made through work web, then the session moved into it', async () => {
+    answer = (method) =>
+      method === 'POST'
+        ? { ok: true, status: 200, body: { sections: [{ id: 'new', name: 'Today' }], places: {} } }
+        : { ok: true, status: 200, body: { sections: [], places: {} } };
+    await h(sectionCommand, { ...a, to: 'Today' });
+    expect(calls.map((c) => [c.method, c.route])).toEqual([
+      ['POST', '/api/rail/sections'],
+      ['PUT', `/api/sessions/${A}/rail`],
+    ]);
+    expect(calls[1].body).toEqual({ pinned: false, section: 'new' });
+    expect(out.join('\n')).toContain('Moved api · feat/a to “Today”.');
+  });
+
+  it('work web not running: the same change made here', async () => {
+    await h(pinCommand, a);
+    await h(colorCommand, { ...a, set: 'blue' });
+    await h(sectionCommand, { ...a, to: 'Later' });
+    const layout = readRailLayout();
+    const sec = layout.sections.find((x) => x.name === 'Later');
+    expect(layout.places[A]).toMatchObject({ color: 'blue', section: sec?.id });
+    expect(layout.places[A]?.pinned).toBeFalsy();
+  });
+
+  it('a refusal from work web is printed and exits 1', async () => {
+    answer = () => ({ ok: false, status: 409, error: 'no such section' });
+    await h(pinCommand, a);
+    expect(errors.join('\n')).toContain('no such section');
+    expect(process.exitCode).toBe(1);
   });
 });
