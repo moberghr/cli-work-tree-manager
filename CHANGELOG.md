@@ -3,6 +3,15 @@
 Notable changes per release. Releases up to 1.16.0 are described in the
 [GitHub Releases](https://github.com/moberghr/cli-work-tree-manager/releases).
 
+## Unreleased
+
+- **Accounts' login and first-run setup from the CLI.** `work account login
+  <name>` opens an account's login terminal (the Accounts page's Log in
+  shows it; `--stop` closes it, `--here` logs in in your own terminal);
+  `copy-setup` and `switch` take `--json`. `work setup [--json]` shows where
+  first-run setup stands (folders, repos, the tools check) and `work setup
+  --worktrees <dir> --repos <dir>` saves the folders without a question.
+
 ## 2.24.1 — 2026-12-04
 
 - **A session whose folder is gone says so.** When its folder was removed
