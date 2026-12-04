@@ -3,6 +3,19 @@
 Notable changes per release. Releases up to 1.16.0 are described in the
 [GitHub Releases](https://github.com/moberghr/cli-work-tree-manager/releases).
 
+## 2.24.1 — 2026-12-04
+
+- **A session whose folder is gone says so.** When its folder was removed
+  outside work (by hand, `git worktree remove`, an unmounted drive), the
+  session shows **Folder gone** in the header and the list, and its
+  Terminal tab says why Claude can't start, with Forget, instead of
+  retrying to start Claude forever.
+
+- **PR numbers are back in the session list when there's room.** A row
+  shows its PRs as numbered pills again whenever all of them fit without
+  cutting its project (or its name); otherwise it keeps a dot each.
+  Widening the list brings the pills back.
+
 ## 2.24.0 — 2026-12-03
 
 - **Paste images into a new session's prompt.** In the New worktree

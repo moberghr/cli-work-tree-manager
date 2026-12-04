@@ -2,7 +2,16 @@ import { describe, expect, it } from 'vitest';
 import type { SessionSummary } from '../../src/web/src/api/client.js';
 import type { PrInfo } from '../../src/web/src/api/panes.js';
 import { displayStatus } from '../../src/web/src/state/session-display.js';
-import { RAIL_PR_MARKS, railCard, railName, railPrMarks, railPrsText, railStatus, railTime } from '../../src/web/src/state/rail-row.js';
+import {
+  RAIL_PR_MARKS,
+  railCard,
+  railName,
+  railPillsFit,
+  railPrMarks,
+  railPrsText,
+  railStatus,
+  railTime,
+} from '../../src/web/src/state/rail-row.js';
 
 const NOW = Date.parse('2026-11-25T12:00:00Z');
 const ago = (min: number) => new Date(NOW - min * 60_000).toISOString();
@@ -193,6 +202,30 @@ describe('railPrMarks: a dot per PR, at most five, then +N', () => {
     expect(railPrMarks(session(), [])).toEqual({ shown: [], more: [] });
     expect(railPrsText({ shown: [], more: [] })).toBe('');
     expect(railPrsText(railPrMarks(session(), [listed(8)]))).toBe('PR api #8 · open');
+  });
+});
+
+describe('railPillsFit: numbered pills only when every one fits and the row’s text stays whole', () => {
+  it('fits when the text’s spare room plus what the dots take covers the pills', () => {
+    expect(railPillsFit({ slack: 40, current: 20, pills: 60 })).toBe(true);
+    expect(railPillsFit({ slack: 39, current: 20, pills: 60 })).toBe(false);
+  });
+
+  it('showing pills: they stay while the text is whole, go once it would be cut', () => {
+    expect(railPillsFit({ slack: 0, current: 60, pills: 60 })).toBe(true);
+    expect(railPillsFit({ slack: -1, current: 60, pills: 60 })).toBe(false);
+  });
+
+  it('nothing measured: dots', () => {
+    expect(railPillsFit({ slack: 0, current: 0, pills: 0 })).toBe(false);
+  });
+
+  it('each mark carries its pill: the number, its stage, a draft the watch hasn’t seen', () => {
+    const { shown } = railPrMarks(session(), [listed(41), listed(42, true)]);
+    expect(shown.map((m) => [m.number, m.kind, m.draft])).toEqual([
+      ['#41', null, false],
+      ['#42', null, true],
+    ]);
   });
 });
 
