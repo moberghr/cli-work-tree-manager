@@ -3,6 +3,17 @@
 Notable changes per release. Releases up to 1.16.0 are described in the
 [GitHub Releases](https://github.com/moberghr/cli-work-tree-manager/releases).
 
+## Unreleased
+
+- **Archiving deletes a branch squash-merged through its PR.** A session's
+  local branch went only when git saw it merged into the main branch, so a
+  squash- or rebase-merged one was kept forever. Now it goes too when the
+  session's PR for it is merged and the branch is exactly at that PR's head
+  (a commit beyond it, or no known head, keeps it); its tip is kept under the
+  archive's own ref, so Restore brings the branch back however long ago it
+  was archived. The archive's message and Activity note say which branches
+  went and why ("merged via PR #12").
+
 ## 2.25.0 — 2026-12-04
 
 - **Pins, colors and sections set from the CLI show at once.** `work pin`,
