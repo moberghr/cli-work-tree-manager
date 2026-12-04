@@ -20,6 +20,18 @@ Notable changes per release. Releases up to 1.16.0 are described in the
   what would go out, and posts only with that preview's token, so an agent
   posts only after you said yes to it.
 
+- **Connect Tempo and Outlook & Teams from the CLI.** `work time tempo`
+  says whether posting to Tempo is set up and as which Jira account;
+  `work time tempo connect` asks for the token with echo off (or reads it
+  from stdin) — never as an argument — and `disconnect` forgets it.
+  `work time graph` shows the Outlook & Teams sign-in; `connect` prints
+  the code to enter at Microsoft (`--wait` until you have), `disconnect`
+  signs out.
+
+- **`work time --log` asks before writing to Jira.** It now prints what
+  it would log and a token; `--yes <token>` logs it, and only if that is
+  still what would go.
+
 ## 2.24.1 — 2026-12-04
 
 - **A session whose folder is gone says so.** When its folder was removed

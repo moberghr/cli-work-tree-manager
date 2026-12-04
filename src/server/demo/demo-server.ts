@@ -986,6 +986,7 @@ export async function startDemoServer(opts: DemoServerOptions): Promise<DiffServ
     return c.json(demoTime.month(month), 202);
   });
   // Setting Tempo up from the app: the demo keeps nothing, and its days already say posting is ready.
+  app.get('/api/time/tempo', (c) => c.json({ ready: true, why: null, accountId: 'demo-account', fromApp: true }));
   app.post('/api/time/tempo', (c) => c.json({ ok: true, accountId: 'demo-account' }));
   app.delete('/api/time/tempo', (c) => c.json({ ok: true }));
 

@@ -1,5 +1,5 @@
 import type { Hono } from 'hono';
-import type { TimeDaysWire, TimeDayWire, TimeGraphWire, TimeMonthWire, TimePostWire } from '../../core/api-types.js';
+import type { TimeDaysWire, TimeDayWire, TimeGraphWire, TimeMonthWire, TimePostWire, TimeTempoWire } from '../../core/api-types.js';
 import {
   finishDeviceLogin,
   graphAccount,
@@ -37,6 +37,7 @@ import { writeSetting } from '../../core/settings/settings-admin.js';
  *   GET  /api/time/:day           — a day: evidence, suggestion, what will be posted
  *   PUT  /api/time/:day           — your rows ({entries}, null = back to the suggestion), a day off ({dayOff})
  *   POST /api/time/:day/rebuild   — gather its evidence again
+ *   GET  /api/time/tempo          — can it post to Tempo, as which account, whose token (never the token)
  *   POST /api/time/tempo          — set Tempo up from the app ({token, accountId?}: tempo-connect.ts; tried on Tempo first)
  *   DELETE /api/time/tempo        — forget the token kept from the app
  *   POST /api/time/:day/post      — make Tempo's day what the tab shows (tempo.ts: what's there read first)
@@ -203,6 +204,14 @@ export function mountTimeRoutes(
 
   // Set Tempo up from the app: the token tried on Tempo (with your account id, found by itself when config has none),
   // then kept for you alone; never sent back (tempo-connect.ts).
+  app.get('/api/time/tempo', (c) => {
+    const t = tempo();
+    return c.json<TimeTempoWire>(
+      'why' in t
+        ? { ready: false, why: t.why, accountId: null, fromApp: false }
+        : { ready: true, why: null, accountId: t.accountId, fromApp: t.fromApp === true },
+    );
+  });
   app.post('/api/time/tempo', async (c) => {
     const body = (await c.req.json().catch(() => null)) as { token?: unknown; accountId?: unknown } | null;
     const r = await connectTempo(body?.token, body?.accountId, opts.connect ?? realConnect);
