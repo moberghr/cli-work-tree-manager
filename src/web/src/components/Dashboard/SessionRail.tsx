@@ -448,7 +448,7 @@ export function SessionRail({
         )
       );
     const nameEl = (
-      <span className={'wd-dash-rail-name' + (name.named ? '' : ' wd-mono')}>
+      <span className={'wd-dash-rail-name' + (name.named ? '' : ' wd-mono')} data-rail-fill>
         {name.prefix && <span className="wd-dash-rail-prefix">{name.prefix}</span>}
         {name.rest}
       </span>
@@ -532,7 +532,7 @@ export function SessionRail({
         >
           <StatusIcon kind={kind} labelled muted={!!s.snoozed} />
           {/* Every row the same four places: its name and a time, then its project (and branch, when you named
-              it) and one status, with `keep` and its PRs' dots at the right. The rest is in the tooltip. */}
+              it) and one status, with `keep` and its PRs at the right: pills when all fit, else dots. The rest is in the tooltip. */}
           {oneLine ? (
             // Project: one line. Its heading says the project; `keep`, the branch of one you named and the rest are in the card.
             <span className="wd-dash-rail-lines">
@@ -553,7 +553,7 @@ export function SessionRail({
                 <span className={'wd-dash-rail-slot ' + time.cls}>{time.text}</span>
               </span>
               <span className="wd-dash-rail-line wd-dash-rail-sub">
-                <span className="wd-dash-rail-summary">
+                <span className="wd-dash-rail-summary" data-rail-fill>
                   {s.target}
                   {name.named ? ` · ${s.branch}` : ''}
                 </span>

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import type { SessionSummary } from '../../src/web/src/api/client.js';
@@ -91,5 +91,65 @@ describe('a merged PR beside an open one (a group whose backend merged)', () => 
     act(() => root.render(createElement(PrStageChip, { session: group, prs: [] })));
     expect(pills()).toEqual(['frontend #1927 · waiting for review', 'backend #3509 · merged']);
     expect(container.querySelector('.wd-pr-stage-merged')!.textContent).toBe('backend #3509 · merged');
+  });
+});
+
+describe('the rail shows pills when every PR fits, else dots', () => {
+  /** A rail row's line: its text (data-rail-fill) and the marks, laid out as given (jsdom has no layout). */
+  const layout = (w: { fill: number; text: number; dots: number; pills: number }) => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.hasAttribute('data-rail-fill') ? w.fill : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const width = this.classList.contains('wd-rail-pr-measure')
+        ? w.pills
+        : this.classList.contains('wd-rail-pr-marks')
+          ? this.classList.contains('wd-rail-pr-marks-pills')
+            ? w.pills
+            : w.dots
+          : 0;
+      return { width } as DOMRect;
+    });
+    (Range.prototype as { getBoundingClientRect?: () => DOMRect }).getBoundingClientRect = () => ({ width: w.text }) as DOMRect;
+  };
+  afterEach(() => {
+    vi.restoreAllMocks();
+    delete (Range.prototype as { getBoundingClientRect?: unknown }).getBoundingClientRect;
+  });
+  const row = () =>
+    createElement(
+      'span',
+      { className: 'wd-dash-rail-line' },
+      createElement('span', { 'data-rail-fill': true }, 'acme-backend'),
+      createElement(RailPrMarks, { marks: railPrMarks(session, [listed(3529, true), listed(3530)]) }),
+    );
+  /** The pills shown (not the unseen copy that measures them). */
+  const shownPills = () =>
+    [...container.querySelectorAll('.wd-rail-pr-marks > .wd-rail-pr-pill')].map((e) => [e.textContent, e.getAttribute('aria-label')]);
+
+  it('room for both: numbered pills, each saying its PR on hover, no dots', () => {
+    layout({ fill: 200, text: 90, dots: 20, pills: 80 });
+    act(() => root.render(row()));
+    expect(shownPills()).toEqual([
+      ['#3530', 'acme-backend #3530 · waiting for review'],
+      ['#3529', 'acme-backend #3529 · draft'],
+    ]);
+    expect(marks()).toEqual([]);
+    expect(container.querySelector('.wd-rail-pr-marks > .wd-pr-chip-draft')?.textContent).toBe('#3529');
+  });
+
+  it('not room for all of them without cutting the project: dots, never some pills', () => {
+    layout({ fill: 100, text: 90, dots: 20, pills: 80 });
+    act(() => root.render(row()));
+    expect(shownPills()).toEqual([]);
+    expect(marks()).toEqual(['acme-backend #3530 · waiting for review', 'acme-backend #3529 · draft']);
+  });
+
+  it('a click on a pill opens its PR', () => {
+    layout({ fill: 200, text: 90, dots: 20, pills: 80 });
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null);
+    act(() => root.render(row()));
+    act(() => (container.querySelector('.wd-rail-pr-marks > .wd-rail-pr-pill') as HTMLElement).click());
+    expect(open).toHaveBeenCalledWith(url(3530), '_blank', 'noopener');
   });
 });

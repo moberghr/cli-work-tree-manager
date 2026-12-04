@@ -251,7 +251,7 @@
 .wd-dash-rail-item-active .wd-status-icon {
   --status-icon-cut: var(--current);
 }
-/* A rail row's PRs (RailPrMarks): a dot each at the right of its second line, at most five then +N, never squeezed —
+/* A rail row's PRs (RailPrMarks): pills when they all fit, else a dot each at the right of its second line, at most five then +N, never squeezed —
    a fixed place, so a long project is cut rather than pushed out. The box is the click target, the dot inside it
    its stage's colour (the tone its pill has elsewhere). */
 .wd-rail-pr-marks {
@@ -259,6 +259,28 @@
   align-items: center;
   flex-shrink: 0;
   gap: calc(var(--space-1) / 2);
+}
+/* Room for every PR's pill (RailPrMarks measures it): numbered pills, as the Sessions table has. */
+.wd-rail-pr-marks {
+  position: relative;
+}
+.wd-rail-pr-marks-pills {
+  gap: 3px;
+}
+.wd-rail-pr-pill {
+  flex-shrink: 0;
+  cursor: pointer;
+}
+/* The pills laid out unseen, so their width is known whether they are shown or not. */
+.wd-rail-pr-measure {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: inline-flex;
+  gap: 3px;
+  visibility: hidden;
+  pointer-events: none;
+  white-space: nowrap;
 }
 .wd-rail-pr-mark {
   --mark-c: var(--muted);
