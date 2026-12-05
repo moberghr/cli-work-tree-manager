@@ -390,6 +390,12 @@ fn belongs_in_browser(url: &Url) -> bool {
     }
 }
 
+/// May the page at `url` use the microphone (dictation)? Only work web on this machine: http(s) on loopback or
+/// `*.localhost` — not the loading page, not a page off this machine (those open in the browser anyway).
+fn may_use_microphone(url: &Url) -> bool {
+    (url.scheme() == "http" || url.scheme() == "https") && !belongs_in_browser(url)
+}
+
 /// Register the Claude Code plugin (the `work` npm package's postinstall),
 /// in the background: it may take a minute, and failing is fine.
 fn register_plugin(rt: &runtime::Runtime) {
@@ -462,6 +468,17 @@ fn main() {
                 .on_new_window(|url, _features| {
                     open_in_browser(&url);
                     tauri::webview::NewWindowResponse::Deny
+                })
+                // The microphone, for dictation into a terminal: work web's own page only (wry grants every page
+                // when no handler is set). The camera never; anything else as the WebView decides.
+                .on_permission_request(|webview, kind| match kind {
+                    tauri::webview::PermissionKind::Microphone if webview.url().is_ok_and(|u| may_use_microphone(&u)) => {
+                        tauri::webview::PermissionResponse::Allow
+                    }
+                    tauri::webview::PermissionKind::Microphone | tauri::webview::PermissionKind::Camera => {
+                        tauri::webview::PermissionResponse::Deny
+                    }
+                    _ => tauri::webview::PermissionResponse::Default,
                 });
             // The page knows it's in the app (and asks for the update status once it's up).
             // Not in the dev app: it has no updater, so the dev server's own view stands.
@@ -624,6 +641,19 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_work_web_on_this_machine_may_use_the_microphone() {
+        let ok = |s: &str| may_use_microphone(&Url::parse(s).unwrap());
+        assert!(ok("http://127.0.0.1:4723/sessions/abc"));
+        assert!(ok("http://localhost:4723/"));
+        assert!(ok("http://[::1]:4723/"));
+        assert!(ok("http://work.localhost/"));
+        assert!(!ok("https://example.com/"));
+        assert!(!ok("http://192.168.1.5:4723/"));
+        assert!(!ok("tauri://localhost/index.html"));
+        assert!(!ok("about:blank"));
+    }
 
     #[test]
     fn works_from_dot_work_or_home_never_the_install_folder() {
