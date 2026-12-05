@@ -390,10 +390,24 @@ fn belongs_in_browser(url: &Url) -> bool {
     }
 }
 
-/// May the page at `url` use the microphone (dictation)? Only work web on this machine: http(s) on loopback or
-/// `*.localhost` — not the loading page, not a page off this machine (those open in the browser anyway).
-fn may_use_microphone(url: &Url) -> bool {
-    (url.scheme() == "http" || url.scheme() == "https") && !belongs_in_browser(url)
+/// The origin (scheme, host, port) of the work web the window shows: set before each navigation to it, the first and
+/// each time the app follows work web to a new port. Only that page may use the microphone (`may_use_microphone`).
+static WORK_WEB_ORIGIN: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+/// The window is about to show the work web at `url`.
+fn showing_work_web(url: &Url) {
+    if let Ok(mut o) = WORK_WEB_ORIGIN.lock() {
+        *o = Some(url.origin().ascii_serialization());
+    }
+}
+
+/// May the page at `url` use the microphone (dictation)? Only work web, the one the window shows (`origin`, its
+/// scheme + host + port), on this machine — not another local server navigated to in the window (a dev server on
+/// localhost:3000 stays in the window: `belongs_in_browser`), not the loading page, nothing before work web is found.
+fn may_use_microphone(url: &Url, origin: Option<&str>) -> bool {
+    (url.scheme() == "http" || url.scheme() == "https")
+        && !belongs_in_browser(url)
+        && origin.is_some_and(|o| url.origin().ascii_serialization() == o)
 }
 
 /// Register the Claude Code plugin (the `work` npm package's postinstall),
@@ -472,7 +486,7 @@ fn main() {
                 // The microphone, for dictation into a terminal: work web's own page only (wry grants every page
                 // when no handler is set). The camera never; anything else as the WebView decides.
                 .on_permission_request(|webview, kind| match kind {
-                    tauri::webview::PermissionKind::Microphone if webview.url().is_ok_and(|u| may_use_microphone(&u)) => {
+                    tauri::webview::PermissionKind::Microphone if webview.url().is_ok_and(|u| may_use_microphone(&u, WORK_WEB_ORIGIN.lock().ok().as_deref().and_then(|o| o.as_deref()))) => {
                         tauri::webview::PermissionResponse::Allow
                     }
                     tauri::webview::PermissionKind::Microphone | tauri::webview::PermissionKind::Camera => {
@@ -592,6 +606,7 @@ fn main() {
                 };
                 log(&format!("showing {current}"));
                 if let Ok(url) = Url::parse(&current) {
+                    showing_work_web(&url);
                     let _ = window.navigate(url);
                 }
                 if std::env::var("WORK_DESKTOP_URL").is_ok() {
@@ -627,6 +642,7 @@ fn main() {
                     let fragment = window.url().ok().and_then(|u| u.fragment().map(str::to_string));
                     if let Ok(mut url) = Url::parse(&next) {
                         url.set_fragment(fragment.as_deref());
+                        showing_work_web(&url);
                         let _ = window.navigate(url);
                     }
                     current = next;
@@ -643,16 +659,26 @@ mod tests {
     use super::*;
 
     #[test]
-    fn only_work_web_on_this_machine_may_use_the_microphone() {
-        let ok = |s: &str| may_use_microphone(&Url::parse(s).unwrap());
-        assert!(ok("http://127.0.0.1:4723/sessions/abc"));
-        assert!(ok("http://localhost:4723/"));
-        assert!(ok("http://[::1]:4723/"));
-        assert!(ok("http://work.localhost/"));
-        assert!(!ok("https://example.com/"));
-        assert!(!ok("http://192.168.1.5:4723/"));
-        assert!(!ok("tauri://localhost/index.html"));
-        assert!(!ok("about:blank"));
+    fn only_the_work_web_the_window_shows_may_use_the_microphone() {
+        let work = Some("http://127.0.0.1:4723");
+        let ok = |s: &str, origin: Option<&str>| may_use_microphone(&Url::parse(s).unwrap(), origin);
+        assert!(ok("http://127.0.0.1:4723/sessions/abc#/x", work));
+        assert!(ok("http://127.0.0.1:4723/", work));
+        // Another local server in the window (a dev server: it stays in the window), or another host name for it.
+        assert!(!ok("http://127.0.0.1:3000/", work));
+        assert!(!ok("http://localhost:4723/", work));
+        assert!(!ok("https://127.0.0.1:4723/", work));
+        // Before work web is found, nothing.
+        assert!(!ok("http://127.0.0.1:4723/", None));
+        // Never off this machine or the loading page, whatever the origin says.
+        assert!(!ok("http://192.168.1.5:4723/", Some("http://192.168.1.5:4723")));
+        assert!(!ok("tauri://localhost/index.html", Some("tauri://localhost")));
+        assert!(!ok("about:blank", work));
+        assert!(ok("http://[::1]:4723/", Some("http://[::1]:4723")));
+        // What the app records is the origin of the address it navigates to (path and route dropped).
+        showing_work_web(&Url::parse("http://127.0.0.1:5555/dictation-demo/index.html#/s").unwrap());
+        let recorded = WORK_WEB_ORIGIN.lock().unwrap().clone();
+        assert_eq!(recorded.as_deref(), Some("http://127.0.0.1:5555"));
     }
 
     #[test]
