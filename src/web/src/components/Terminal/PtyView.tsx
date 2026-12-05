@@ -5,6 +5,11 @@ import { observeLongFrames, TerminalPerfLog } from '../../state/terminal-perf.js
 import { openTerminalSocket, type TerminalSocket } from '../../api/terminal-socket.js';
 import { sendTerminalPerf, showSessionPath } from '../../api/client.js';
 import { onTerminalReconnect } from '../../state/terminal-reconnect.js';
+import { onDictationRequest } from '../../state/dictation-request.js';
+import { dictationInput, isDictationShortcut } from '../../state/dictation.js';
+import { webSpeechEngine, type DictationEngine } from '../../state/dictation-engine.js';
+import { modalOpen } from '../../state/modal-open.js';
+import { DictationBox } from './DictationBox.js';
 import { startFailure, startRetryDelay } from '../../state/terminal-start.js';
 import { ask } from '../../state/ask.js';
 import { WEBGL_RELEASE_MS, WebglRenderer } from '../../state/webgl-renderer.js';
@@ -61,7 +66,12 @@ interface Props {
    *  every client, your real terminal included. Refits and takes focus when
    *  shown again. Default true. */
   active?: boolean;
+  /** A session's terminal: the dictation box (the Terminal tab's Dictate, ⌘' / Ctrl+'). Not a login's or the assistant's. */
+  dictation?: boolean;
 }
+
+/** After a Send's text, its Enter waits this long: a write of its own, after the paste has landed. */
+const SUBMIT_DELAY_MS = 60;
 
 /** Cmd+ these keys, as macOS terminals send them: delete the line you are typing (^U), go to its start (^A) or end (^E).
  *  On a Mac only: elsewhere `metaKey` is the Windows / Super key, which means nothing of the kind there. */
@@ -199,7 +209,7 @@ const ago = (ms: number | null) => {
  * Lifecycle: mounts xterm + FitAddon, opens WS, attaches keyboard input.
  * On unmount: closes WS and disposes xterm. The server-side PTY survives.
  */
-export function PtyView({ sessionId, target, branch, active = true }: Props) {
+export function PtyView({ sessionId, target, branch, active = true, dictation = false }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const activeRef = useRef(active);
   activeRef.current = active;
@@ -213,6 +223,40 @@ export function PtyView({ sessionId, target, branch, active = true }: Props) {
   const hidden = useRef<(() => void) | null>(null);
   // Set by the connect effect: the open terminal takes a new style, then refits.
   const restyle = useRef<((s: TerminalStyle) => void) | null>(null);
+  // Set by the connect effect: the dictation box's text typed in as a paste is (`submit`: then Enter), and focus back.
+  const typeText = useRef<((text: string, submit: boolean) => void) | null>(null);
+  const focusTerm = useRef<(() => void) | null>(null);
+  // The dictation box: open while set (a new number is a new box), and the shortcut pressed while it is open.
+  const [dictating, setDictating] = useState<number | null>(null);
+  const [dictToggle, setDictToggle] = useState(0);
+  const engine = useRef<DictationEngine | null>(null);
+  const openDictation = useRef(() => {});
+  openDictation.current = () => {
+    if (dictating !== null) setDictToggle((t) => t + 1);
+    else {
+      engine.current ??= webSpeechEngine();
+      setDictating(Date.now());
+    }
+  };
+  useEffect(() => (dictation ? onDictationRequest(sessionId, () => openDictation.current()) : undefined), [dictation, sessionId]);
+  // ⌘' (a Mac) / Ctrl+' (elsewhere), from anywhere while this terminal is the one shown — in it too: caught before
+  // xterm sees the key. Not while a dialog or menu is up.
+  useEffect(() => {
+    if (!dictation || !active) return;
+    const mac = platformOf(navigator.userAgent) === 'mac';
+    const onKey = (e: KeyboardEvent) => {
+      if (!isDictationShortcut(e, mac) || modalOpen()) return;
+      e.preventDefault();
+      e.stopPropagation();
+      openDictation.current();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [dictation, active]);
+  // Another session's terminal shown instead: this one's box is closed (its microphone with it).
+  useEffect(() => {
+    if (!active) setDictating(null);
+  }, [active]);
   useEffect(() => {
     if (active) shown.current?.();
     else hidden.current?.();
@@ -815,6 +859,18 @@ export function PtyView({ sessionId, target, branch, active = true }: Props) {
       }
       sendInput(data);
     });
+    // The dictation box's text: what pasting it sends (dictationInput: bracketed when the program asked for it), through
+    // xterm's input like a paste, so it takes the same way as your keys (onData, above); Send's Enter a moment later.
+    typeText.current = (text, submit) => {
+      const [first, ...rest] = dictationInput(text, { bracketed: term.modes.bracketedPasteMode, submit });
+      if (first !== undefined) term.input(first);
+      if (rest.length)
+        setTimeout(() => {
+          if (!disposed) for (const d of rest) term.input(d);
+        }, SUBMIT_DELAY_MS);
+      term.focus();
+    };
+    focusTerm.current = () => term.focus();
     // Hoisted: the custom key handler above calls it before this line runs
     // in source order, but only ever after the WebSocket exists.
     function sendInput(data: string): void {
@@ -925,6 +981,8 @@ export function PtyView({ sessionId, target, branch, active = true }: Props) {
       stopFonts();
       fits.dispose();
       restyle.current = null;
+      typeText.current = null;
+      focusTerm.current = null;
       observer?.disconnect();
       window.removeEventListener('resize', onWindowResize);
       inputSub.dispose();
@@ -1012,6 +1070,19 @@ export function PtyView({ sessionId, target, branch, active = true }: Props) {
           <span className={'wd-pty-latency' + (badge.slow ? ' wd-pty-latency-slow' : '')} title={badge.title}>
             {badge.text}
           </span>
+        )}
+        {dictating !== null && engine.current && (
+          <DictationBox
+            key={dictating}
+            engine={engine.current}
+            platform={platformOf(navigator.userAgent)}
+            toggle={dictToggle}
+            onType={(text, submit) => typeText.current?.(text, submit)}
+            onClose={() => {
+              setDictating(null);
+              focusTerm.current?.();
+            }}
+          />
         )}
         {phase !== 'ready' && !elsewhere && !failed && (
           <div className="wd-pty-connecting" role="status">
