@@ -6,6 +6,7 @@ import { openTerminalSocket, type TerminalSocket } from '../../api/terminal-sock
 import { sendTerminalPerf, showSessionPath } from '../../api/client.js';
 import { onTerminalReconnect } from '../../state/terminal-reconnect.js';
 import { onDictationRequest } from '../../state/dictation-request.js';
+import { dropDraft, keepDraft, takeDraft } from '../../state/dictation-drafts.js';
 import { dictationInput, isDictationShortcut } from '../../state/dictation.js';
 import { webSpeechEngine, type DictationEngine } from '../../state/dictation-engine.js';
 import { modalOpen } from '../../state/modal-open.js';
@@ -228,13 +229,21 @@ export function PtyView({ sessionId, target, branch, active = true, dictation = 
   const focusTerm = useRef<(() => void) | null>(null);
   // The dictation box: open while set (a new number is a new box), and the shortcut pressed while it is open.
   const [dictating, setDictating] = useState<number | null>(null);
+  const dictatingRef = useRef(dictating);
+  dictatingRef.current = dictating;
   const [dictToggle, setDictToggle] = useState(0);
+  // The box it opens: with this text, listening at once (a new one) or not (one kept while another session showed).
+  const [dictOpen, setDictOpen] = useState({ text: '', listen: true });
+  // The open box's text, as it changes (kept when another session is shown: dictation-drafts.ts).
+  const boxText = useRef('');
   const engine = useRef<DictationEngine | null>(null);
   const openDictation = useRef(() => {});
   openDictation.current = () => {
     if (dictating !== null) setDictToggle((t) => t + 1);
     else {
       engine.current ??= webSpeechEngine();
+      boxText.current = '';
+      setDictOpen({ text: '', listen: true });
       setDictating(Date.now());
     }
   };
@@ -253,10 +262,25 @@ export function PtyView({ sessionId, target, branch, active = true, dictation = 
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
   }, [dictation, active]);
-  // Another session's terminal shown instead: this one's box is closed (its microphone with it).
+  // Another session's terminal shown instead: this one's box is closed (its microphone with it), its text kept; shown
+  // again, the box is back with that text and the mic off.
   useEffect(() => {
-    if (!active) setDictating(null);
-  }, [active]);
+    if (!dictation) return;
+    if (!active) {
+      if (dictatingRef.current !== null) {
+        if (boxText.current.trim()) keepDraft(sessionId, boxText.current);
+        setDictating(null);
+      }
+      return;
+    }
+    const kept = takeDraft(sessionId);
+    if (kept !== null && dictatingRef.current === null) {
+      engine.current ??= webSpeechEngine();
+      boxText.current = kept;
+      setDictOpen({ text: kept, listen: false });
+      setDictating(Date.now());
+    }
+  }, [active, dictation, sessionId]);
   useEffect(() => {
     if (active) shown.current?.();
     else hidden.current?.();
@@ -1077,8 +1101,15 @@ export function PtyView({ sessionId, target, branch, active = true, dictation = 
             engine={engine.current}
             platform={platformOf(navigator.userAgent)}
             toggle={dictToggle}
+            initialText={dictOpen.text}
+            listenAtOnce={dictOpen.listen}
+            onDraft={(t) => {
+              boxText.current = t;
+            }}
             onType={(text, submit) => typeText.current?.(text, submit)}
             onClose={() => {
+              boxText.current = '';
+              dropDraft(sessionId);
               setDictating(null);
               focusTerm.current?.();
             }}

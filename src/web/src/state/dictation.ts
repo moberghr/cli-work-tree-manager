@@ -75,7 +75,8 @@ export function dictationInput(text: string, opts: { bracketed: boolean; submit:
     const body = clean.replace(/\r?\n/g, '\r');
     out.push(opts.bracketed ? `\x1b[200~${body}\x1b[201~` : body);
   }
-  if (opts.submit) out.push('\r');
+  // § Nothing to send, no Enter: an Enter alone would take a permission prompt's default answer.
+  if (opts.submit && out.length) out.push('\r');
   return out;
 }
 

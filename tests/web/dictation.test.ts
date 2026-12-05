@@ -74,8 +74,8 @@ describe('dictation: what reaches the terminal', () => {
     expect(dictationInput('a\x1b[201~b\n\n', { bracketed: true, submit: true })).toEqual(['\x1b[200~a[201~b\x1b[201~', '\r']);
   });
 
-  it('an empty box: Send presses Enter alone, Insert types nothing', () => {
-    expect(dictationInput('  \n', { bracketed: true, submit: true })).toEqual(['\r']);
+  it('an empty box sends nothing — no Enter alone, which would take a permission prompt’s default — and Insert types nothing', () => {
+    expect(dictationInput('  \n', { bracketed: true, submit: true })).toEqual([]);
     expect(dictationInput('', { bracketed: true, submit: false })).toEqual([]);
   });
 });

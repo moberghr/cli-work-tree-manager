@@ -2240,6 +2240,37 @@ describe('PtyView: the dictation box', () => {
     expect(box()).not.toBeNull();
   });
 
+  it('another session shown: the box closes (no listening while hidden); shown again, it is back with its text', async () => {
+    const { ws } = ready();
+    const { requestDictation } = await import('../../src/web/src/state/dictation-request.js');
+    act(() => requestDictation('s1'));
+    typeInBox('half a thought');
+    act(() => root.render(createElement(PtyView, { sessionId: 's1', dictation: true, active: false })));
+    expect(box()).toBeNull();
+    act(() => root.render(createElement(PtyView, { sessionId: 's1', dictation: true, active: true })));
+    expect(box()!.value).toBe('half a thought');
+    // Discarded, it is gone for good: shown again later, no box.
+    act(() => {
+      box()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    });
+    act(() => root.render(createElement(PtyView, { sessionId: 's1', dictation: true, active: false })));
+    act(() => root.render(createElement(PtyView, { sessionId: 's1', dictation: true, active: true })));
+    expect(box()).toBeNull();
+    expect(ws.sent.filter((m) => (m as { type: string }).type === 'input')).toEqual([]);
+  });
+
+  it('Send with an empty box types nothing — no Enter alone — and the box stays', async () => {
+    const { ws } = ready();
+    const { requestDictation } = await import('../../src/web/src/state/dictation-request.js');
+    act(() => requestDictation('s1'));
+    act(() => {
+      box()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    });
+    await act(async () => new Promise((r) => setTimeout(r, 100)));
+    expect(ws.sent.filter((m) => (m as { type: string }).type === 'input')).toEqual([]);
+    expect(box()).not.toBeNull();
+  });
+
   it('a terminal without dictation (a login, the assistant) never opens one', async () => {
     mount();
     const { requestDictation } = await import('../../src/web/src/state/dictation-request.js');

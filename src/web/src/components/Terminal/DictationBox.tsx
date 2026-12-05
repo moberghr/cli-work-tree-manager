@@ -36,6 +36,12 @@ interface Props {
   onClose: () => void;
   /** Bumped when the shortcut is pressed while the box is open: the mic on or off. */
   toggle?: number;
+  /** The text it opens with (a box kept while another session was shown: `dictation-drafts.ts`). */
+  initialText?: string;
+  /** Listen as it opens (a new box); false for a kept one, which comes back with the mic off. */
+  listenAtOnce?: boolean;
+  /** Its text, as it changes: kept for when this session is shown again. */
+  onDraft?: (text: string) => void;
 }
 
 type Mode = 'starting' | 'listening' | 'off' | 'unavailable';
@@ -46,14 +52,14 @@ type Mode = 'starting' | 'listening' | 'off' | 'unavailable';
  * no engine recognizes speech. Enter sends it to the terminal and presses Enter; ⇧Enter a new line; Alt+Enter (Insert)
  * types it without Enter; Esc discards. Nothing is ever sent on its own. See session-navigation.md, "Dictation".
  */
-export function DictationBox({ engine, platform, onType, onClose, toggle = 0 }: Props) {
-  const [text, setText] = useState('');
+export function DictationBox({ engine, platform, onType, onClose, toggle = 0, initialText = '', listenAtOnce = true, onDraft }: Props) {
+  const [text, setText] = useState(initialText);
   const textRef = useRef(text);
   textRef.current = text;
   const [interim, setInterim] = useState('');
   const interimRef = useRef(interim);
   interimRef.current = interim;
-  const [mode, setMode] = useState<Mode>(() => (engine.available() ? 'starting' : 'unavailable'));
+  const [mode, setMode] = useState<Mode>(() => (!engine.available() ? 'unavailable' : listenAtOnce ? 'starting' : 'off'));
   const [problem, setProblem] = useState<string | null>(null);
   const [where, setWhere] = useState<AudioDestination | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -68,14 +74,15 @@ export function DictationBox({ engine, platform, onType, onClose, toggle = 0 }: 
   const finish = useCallback(
     (how: 'send' | 'insert' | 'discard') => {
       if (done.current) return;
+      // What you see is what goes: the phrase still being heard too.
+      const all = textRef.current + interimTail(textRef.current, interimRef.current);
+      // § Send with nothing to send does nothing: an Enter alone, said by voice, would take a permission prompt's
+      // default answer.
+      if (how === 'send' && !all.trim()) return;
       done.current = true;
       run.current++;
       engine.stop();
-      if (how !== 'discard') {
-        // What you see is what goes: the phrase still being heard too.
-        const all = textRef.current + interimTail(textRef.current, interimRef.current);
-        onType(all, how === 'send');
-      }
+      if (how !== 'discard') onType(all, how === 'send');
       onClose();
     },
     [engine, onType, onClose],
@@ -161,7 +168,7 @@ export function DictationBox({ engine, platform, onType, onClose, toggle = 0 }: 
 
   // Opened: listen at once. Closed: stop.
   useEffect(() => {
-    if (engine.available()) void listen();
+    if (engine.available() && listenAtOnce) void listen();
     // The refs themselves (not a value read from them): the cleanup ends whatever listening runs by then.
     const runs = run;
     const timer = silence;
@@ -173,6 +180,11 @@ export function DictationBox({ engine, platform, onType, onClose, toggle = 0 }: 
     // Once per box: a new engine is a new box (PtyView keys it).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Its text kept as it changes (for when this session is shown again).
+  const draft = useRef(onDraft);
+  draft.current = onDraft;
+  useEffect(() => draft.current?.(text), [text]);
 
   // The tab hidden: the microphone goes off.
   useEffect(() => {

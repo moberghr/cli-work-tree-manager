@@ -29,11 +29,15 @@ const area = () => q<HTMLTextAreaElement>('.wd-dictation-text')!;
 /** Let the engine's destination (a promise) settle and the box start listening. */
 const settle = () => act(async () => new Promise((r) => setTimeout(r, 0)));
 
-async function open(platform: 'mac' | 'windows' | 'other' = 'mac', w: object = { webkitSpeechRecognition: FakeRecognition }) {
+async function open(
+  platform: 'mac' | 'windows' | 'other' = 'mac',
+  w: object = { webkitSpeechRecognition: FakeRecognition },
+  more: { initialText?: string; listenAtOnce?: boolean; onDraft?: (t: string) => void } = {},
+) {
   const onType = vi.fn();
   const onClose = vi.fn();
   const engine = webSpeechEngine(w, MAC_APP);
-  act(() => root.render(createElement(DictationBox, { engine, platform, onType, onClose })));
+  act(() => root.render(createElement(DictationBox, { engine, platform, onType, onClose, ...more })));
   await settle();
   return { onType, onClose };
 }
@@ -182,5 +186,32 @@ describe('DictationBox', () => {
     act(() => root.unmount());
     root = createRoot(container);
     expect(rec.aborted).toBe(true);
+  });
+
+  it('Send with an empty box does nothing — by Enter, the button or "send it" — and the box stays open', async () => {
+    const { onType, onClose } = await open();
+    press('Enter');
+    act(() => q<HTMLButtonElement>('.wd-dictation-send')!.click());
+    act(() => FakeRecognition.last.hear('send it', true));
+    expect(onType).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(q('.wd-dictation')).not.toBeNull();
+    // The same box goes on: a phrase after it sends as usual.
+    act(() => FakeRecognition.last.hear('now the real one', true));
+    press('Enter');
+    expect(onType).toHaveBeenCalledWith('now the real one', true);
+  });
+
+  it('a kept box comes back with its text and the mic off; its text is reported as it changes', async () => {
+    const onDraft = vi.fn();
+    await open('mac', { webkitSpeechRecognition: FakeRecognition }, { initialText: 'half a thought', listenAtOnce: false, onDraft });
+    expect(area().value).toBe('half a thought');
+    expect(FakeRecognition.instances.length).toBe(0);
+    expect(q('.wd-dictation-mic')!.getAttribute('aria-pressed')).toBe('false');
+    expect(q('.wd-dictation-mic')!.textContent).toContain('Mic off');
+    act(() => q<HTMLButtonElement>('.wd-dictation-mic')!.click());
+    await settle();
+    act(() => FakeRecognition.last.hear('and the rest', true));
+    expect(onDraft).toHaveBeenLastCalledWith('half a thought and the rest');
   });
 });
