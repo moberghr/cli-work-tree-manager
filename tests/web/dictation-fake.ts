@@ -30,8 +30,16 @@ export class FakeRecognition {
     this.aborted = true;
   }
 
-  /** It hears `text` (interim), then decides on it (`final`). */
+  /**
+   * It hears `text` (interim), then decides on it (`final`). A final phrase always comes after an interim one for it, as
+   * real recognizers send them: one not heard as interim yet is, first.
+   */
   hear(text: string, final: boolean) {
+    const pending = this.results[this.results.length - 1];
+    if (final && !(pending && !pending[1])) this.hear(text, false);
+    this.emit(text, final);
+  }
+  private emit(text: string, final: boolean) {
     const last = this.results[this.results.length - 1];
     const index = last && !last[1] ? this.results.length - 1 : this.results.length;
     this.results[index] = [text, final];

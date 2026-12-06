@@ -355,6 +355,7 @@ import { FIT_MIN_MS } from '../../src/web/src/state/fit-scheduler.js';
 import { TYPING_CLASS, TYPING_QUIET_MS } from '../../src/web/src/state/typing-quiet.js';
 import { WEBGL_RELEASE_MS } from '../../src/web/src/state/webgl-renderer.js';
 import { FONT_SETTLE_MS } from '../../src/web/src/state/font-settle.js';
+import { FakeRecognition } from './dictation-fake.js';
 import { DEFAULT_TERMINAL_STYLE, TERMINAL_THEMES, type TerminalStyle } from '../../src/core/settings/terminal-style.js';
 
 let container: HTMLDivElement;
@@ -2269,6 +2270,70 @@ describe('PtyView: the dictation box', () => {
     await act(async () => new Promise((r) => setTimeout(r, 100)));
     expect(ws.sent.filter((m) => (m as { type: string }).type === 'input')).toEqual([]);
     expect(box()).not.toBeNull();
+  });
+
+  const shortcut = () =>
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Quote', key: "'", metaKey: true, bubbles: true, cancelable: true }));
+    });
+
+  it('the shortcut again, while the box is open, turns the mic off and on', async () => {
+    asPlatform(MAC);
+    vi.stubGlobal('webkitSpeechRecognition', FakeRecognition);
+    try {
+      ready();
+      shortcut();
+      await act(async () => new Promise((r) => setTimeout(r, 0)));
+      const first = FakeRecognition.last;
+      expect(first.starts).toBe(1);
+      shortcut();
+      expect(first.aborted).toBe(true);
+      expect(container.querySelector('.wd-dictation-mic')!.getAttribute('aria-pressed')).toBe('false');
+      shortcut();
+      await act(async () => new Promise((r) => setTimeout(r, 0)));
+      expect(FakeRecognition.instances.length).toBe(2);
+      expect(box()).not.toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+      FakeRecognition.reset();
+    }
+  });
+
+  it('the shortcut opens nothing on a terminal not shown, or while a dialog is up', () => {
+    asPlatform(MAC);
+    act(() => root.render(createElement(PtyView, { sessionId: 's1', dictation: true, active: false })));
+    shortcut();
+    expect(box()).toBeNull();
+    act(() => root.render(createElement(PtyView, { sessionId: 's1', dictation: true, active: true })));
+    const dialog = document.createElement('div');
+    dialog.setAttribute('role', 'dialog');
+    document.body.appendChild(dialog);
+    try {
+      shortcut();
+      expect(box()).toBeNull();
+    } finally {
+      dialog.remove();
+    }
+    shortcut();
+    expect(box()).not.toBeNull();
+  });
+
+  it('into a session that has exited: nothing typed, no Enter (it would start the session again); the box stays with its text and says why', async () => {
+    const { ws } = ready();
+    act(() => ws.control({ type: 'exit', code: 1 }));
+    ws.sent.length = 0;
+    const sockets = FakeWebSocket.instances.length;
+    const { requestDictation } = await import('../../src/web/src/state/dictation-request.js');
+    act(() => requestDictation('s1'));
+    typeInBox('please rerun the tests');
+    act(() => {
+      box()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    });
+    await act(async () => new Promise((r) => setTimeout(r, 100)));
+    expect(ws.sent.filter((m) => (m as { type: string }).type === 'input')).toEqual([]);
+    expect(FakeWebSocket.instances.length).toBe(sockets);
+    expect(box()!.value).toBe('please rerun the tests');
+    expect(container.querySelector('.wd-dictation-problem')!.textContent).toMatch(/exited/);
   });
 
   it('a terminal without dictation (a login, the assistant) never opens one', async () => {

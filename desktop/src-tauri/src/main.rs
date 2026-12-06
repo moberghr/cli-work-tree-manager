@@ -410,6 +410,18 @@ fn may_use_microphone(url: &Url, origin: Option<&str>) -> bool {
         && origin.is_some_and(|o| url.origin().ascii_serialization() == o)
 }
 
+/// The window's answer to a page asking for a permission. The microphone: allowed when `mic_ok` (`may_use_microphone`
+/// for the page shown), otherwise denied, never left to a prompt. The camera: always denied (nothing in work uses it).
+/// Anything else: the webview's own default.
+fn permission_response(kind: tauri::webview::PermissionKind, mic_ok: impl FnOnce() -> bool) -> tauri::webview::PermissionResponse {
+    use tauri::webview::{PermissionKind, PermissionResponse};
+    match kind {
+        PermissionKind::Microphone if mic_ok() => PermissionResponse::Allow,
+        PermissionKind::Microphone | PermissionKind::Camera => PermissionResponse::Deny,
+        _ => PermissionResponse::Default,
+    }
+}
+
 /// Register the Claude Code plugin (the `work` npm package's postinstall),
 /// in the background: it may take a minute, and failing is fine.
 fn register_plugin(rt: &runtime::Runtime) {
@@ -485,14 +497,10 @@ fn main() {
                 })
                 // The microphone, for dictation into a terminal: work web's own page only (wry grants every page
                 // when no handler is set). The camera never; anything else as the WebView decides.
-                .on_permission_request(|webview, kind| match kind {
-                    tauri::webview::PermissionKind::Microphone if webview.url().is_ok_and(|u| may_use_microphone(&u, WORK_WEB_ORIGIN.lock().ok().as_deref().and_then(|o| o.as_deref()))) => {
-                        tauri::webview::PermissionResponse::Allow
-                    }
-                    tauri::webview::PermissionKind::Microphone | tauri::webview::PermissionKind::Camera => {
-                        tauri::webview::PermissionResponse::Deny
-                    }
-                    _ => tauri::webview::PermissionResponse::Default,
+                .on_permission_request(|webview, kind| {
+                    permission_response(kind, || {
+                        webview.url().is_ok_and(|u| may_use_microphone(&u, WORK_WEB_ORIGIN.lock().ok().as_deref().and_then(|o| o.as_deref())))
+                    })
                 });
             // The page knows it's in the app (and asks for the update status once it's up).
             // Not in the dev app: it has no updater, so the dev server's own view stands.
@@ -657,6 +665,20 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_microphone_only_for_work_web_the_camera_never_the_rest_as_the_webview_would() {
+        use tauri::webview::{PermissionKind as K, PermissionResponse as R};
+        assert_eq!(permission_response(K::Microphone, || true), R::Allow);
+        assert_eq!(permission_response(K::Microphone, || false), R::Deny);
+        // The camera: denied even for work web, and without asking whether it is work web.
+        assert_eq!(permission_response(K::Camera, || true), R::Deny);
+        assert_eq!(permission_response(K::Camera, || panic!("not asked for the camera")), R::Deny);
+        assert_eq!(permission_response(K::Camera, || false), R::Deny);
+        for k in [K::Geolocation, K::Notifications, K::DisplayCapture, K::Other] {
+            assert_eq!(permission_response(k, || true), R::Default);
+        }
+    }
 
     #[test]
     fn only_the_work_web_the_window_shows_may_use_the_microphone() {
