@@ -131,6 +131,7 @@ Want to look around first? `work web --demo` opens the real app on a made-up wor
 | Feature | What it does for you |
 |:---|:---|
 | **Terminal tab** | Claude Code itself, live, in the app. Type to it as in any terminal. |
+| **Dictation** | 🎤 Dictate (or `⌘'` / `Ctrl+'`) opens a box over the terminal that fills as you speak; fix a word, Enter sends it to Claude. The browser's own speech recognition (Apple's in the macOS app and Safari, Chrome's, Edge's); elsewhere the box takes your system's dictation (Win+H, Fn Fn). |
 | **Sessions survive restarts** | Claude runs in a background host, not in the app: closing the window or restarting or updating the app doesn't end it. After a reboot it comes back with its conversation. |
 | **`work attach`** | The same session in your own terminal (Windows Terminal, iTerm…), at the same time as the app. Ctrl+] detaches. |
 | **Open in editor / terminal** | One key opens the session's folder in VS Code (`o`), or the session in a new Windows Terminal tab (`⇧T`, Windows). |
@@ -247,6 +248,7 @@ Want to look around first? `work web --demo` opens the real app on a made-up wor
 | `/` | Quick switcher (as `Ctrl+P`) | `⇧S` | Ship |
 | `g i`, `g s`, `g d` | Inbox, Sessions, Today | `F2` | Rename |
 | | | `⇧A` | Add a repo (a session folder) |
+| | | `⌘'` / `Ctrl+'` | Dictate into its terminal |
 
 ---
 

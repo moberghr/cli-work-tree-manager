@@ -10,11 +10,13 @@ import { SessionProcesses } from './SessionProcesses.js';
 import { useEffect, useRef, useState } from 'react';
 import { SESSION_ACTION_EVENT, type SessionAction, type SessionActionDetail } from '../../state/shortcuts.js';
 import { requestTerminalReconnect } from '../../state/terminal-reconnect.js';
+import { requestDictation } from '../../state/dictation-request.js';
+import { dictationShortcutText } from '../../state/dictation.js';
 import { TimelineView } from './TimelineView.js';
 import { CodeView } from '../Code/CodeView.js';
 import { CodeSearch } from '../Code/CodeSearch.js';
 import { isSearchKey, type CodePlace } from '../../state/code-search-view.js';
-import { CODE_SEARCH_EVENT, type CodeSearchDetail } from '../../state/terminal-links.js';
+import { CODE_SEARCH_EVENT, platformOf, type CodeSearchDetail } from '../../state/terminal-links.js';
 import { inDesktopApp } from '../../hooks/use-desktop.js';
 import { modalOpen } from '../../state/modal-open.js';
 import { BlockedByChip } from './BlockedBy.js';
@@ -248,6 +250,18 @@ export function SessionDetail({
             onClick={() => void putBeside(besideTab)}
           >
             Beside the terminal ⇥
+          </Button>
+        )}
+        {!isArchived(session) && subTab === 'term' && (
+          // Its terminal's dictation box (DictationBox, opened by PtyView): speak, fix, Enter.
+          <Button
+            variant="link"
+            tone="muted"
+            className="wd-session-dictate"
+            title={`Dictate into its terminal (${dictationShortcutText(platformOf(navigator.userAgent) === 'mac')})`}
+            onClick={() => requestDictation(session.id)}
+          >
+            🎤 Dictate
           </Button>
         )}
         {!isArchived(session) && subTab === 'term' && !pane && (

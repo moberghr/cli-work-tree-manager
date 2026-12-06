@@ -209,6 +209,12 @@ const h = vi.hoisted(() => {
     type(d: string) {
       this.dataCb?.(d);
     }
+    /** What the program asked for (bracketed paste: Claude Code does). */
+    modes = { bracketedPasteMode: false };
+    /** Input as if typed (the dictation box's text goes this way): onData, as xterm does. */
+    input(d: string) {
+      this.dataCb?.(d);
+    }
   }
 
   class FakeFit {
@@ -2185,5 +2191,90 @@ describe('PtyView takes Settings → Theme', () => {
     } finally {
       Object.assign(h.FIT, before);
     }
+  });
+});
+
+describe('PtyView: the dictation box', () => {
+  const ready = (sessionId = 's1') => {
+    act(() => root.render(createElement(PtyView, { sessionId, dictation: true })));
+    const ws = FakeWebSocket.instances.at(-1)!;
+    const term = h.terms.at(-1)!;
+    ws.serverOpen();
+    act(() => ws.control({ type: 'replay', data: '', cols: h.FIT.cols, rows: h.FIT.rows }));
+    ws.sent.length = 0;
+    return { ws, term };
+  };
+  const box = () => container.querySelector<HTMLTextAreaElement>('.wd-dictation-text');
+  const typeInBox = (text: string) => {
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(box()!, text);
+      box()!.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  };
+
+  it("opens on the Terminal tab's Dictate; Enter types it in as a paste (bracketed, multi-line), then Enter on its own", async () => {
+    const { ws, term } = ready();
+    term.modes.bracketedPasteMode = true;
+    const { requestDictation } = await import('../../src/web/src/state/dictation-request.js');
+    act(() => requestDictation('s1'));
+    expect(box()).not.toBeNull();
+    typeInBox('first line\nsecond line');
+    act(() => {
+      box()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    });
+    expect(box()).toBeNull();
+    expect(ws.sent).toEqual([{ type: 'input', data: '\x1b[200~first line\rsecond line\x1b[201~' }]);
+    await act(async () => new Promise((r) => setTimeout(r, 100)));
+    expect(ws.sent.at(-1)).toEqual({ type: 'input', data: '\r' });
+  });
+
+  it("⌘' opens it on a Mac (from the terminal too: caught before xterm); another session's request doesn't", async () => {
+    asPlatform(MAC);
+    ready();
+    const { requestDictation } = await import('../../src/web/src/state/dictation-request.js');
+    act(() => requestDictation('other'));
+    expect(box()).toBeNull();
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Quote', key: "'", metaKey: true, bubbles: true, cancelable: true }));
+    });
+    expect(box()).not.toBeNull();
+  });
+
+  it('another session shown: the box closes (no listening while hidden); shown again, it is back with its text', async () => {
+    const { ws } = ready();
+    const { requestDictation } = await import('../../src/web/src/state/dictation-request.js');
+    act(() => requestDictation('s1'));
+    typeInBox('half a thought');
+    act(() => root.render(createElement(PtyView, { sessionId: 's1', dictation: true, active: false })));
+    expect(box()).toBeNull();
+    act(() => root.render(createElement(PtyView, { sessionId: 's1', dictation: true, active: true })));
+    expect(box()!.value).toBe('half a thought');
+    // Discarded, it is gone for good: shown again later, no box.
+    act(() => {
+      box()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    });
+    act(() => root.render(createElement(PtyView, { sessionId: 's1', dictation: true, active: false })));
+    act(() => root.render(createElement(PtyView, { sessionId: 's1', dictation: true, active: true })));
+    expect(box()).toBeNull();
+    expect(ws.sent.filter((m) => (m as { type: string }).type === 'input')).toEqual([]);
+  });
+
+  it('Send with an empty box types nothing — no Enter alone — and the box stays', async () => {
+    const { ws } = ready();
+    const { requestDictation } = await import('../../src/web/src/state/dictation-request.js');
+    act(() => requestDictation('s1'));
+    act(() => {
+      box()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    });
+    await act(async () => new Promise((r) => setTimeout(r, 100)));
+    expect(ws.sent.filter((m) => (m as { type: string }).type === 'input')).toEqual([]);
+    expect(box()).not.toBeNull();
+  });
+
+  it('a terminal without dictation (a login, the assistant) never opens one', async () => {
+    mount();
+    const { requestDictation } = await import('../../src/web/src/state/dictation-request.js');
+    act(() => requestDictation('s1'));
+    expect(box()).toBeNull();
   });
 });

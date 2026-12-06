@@ -2781,6 +2781,62 @@ td.wd-st-col-when {
   color: #b45309;
   opacity: 1;
 }
+/* The dictation box (DictationBox) over the bottom of its terminal: the app's colours, not the terminal's. */
+.wd-dictation {
+  position: absolute;
+  left: var(--space-2);
+  right: var(--space-2);
+  bottom: var(--space-2);
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  background: var(--bg);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  font-size: var(--text-sm);
+}
+.wd-dictation-text {
+  width: 100%;
+  resize: vertical;
+  max-height: 40vh;
+}
+.wd-dictation-interim,
+.wd-dictation-notice,
+.wd-dictation-problem {
+  margin: 0;
+}
+/* The phrase being heard: greyed until it is final and lands in the text. */
+.wd-dictation-interim {
+  color: var(--muted);
+  font-style: italic;
+}
+.wd-dictation-notice {
+  color: var(--muted);
+}
+.wd-dictation-problem {
+  color: var(--warn-fg);
+}
+.wd-dictation-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.wd-dictation-dot-on {
+  color: var(--tag-red);
+}
+.wd-dictation-where,
+.wd-dictation-keys {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+.wd-dictation-keys {
+  flex: 1 1 200px;
+}
 
 /* ---- The session's PR tab (PrTab): every pull request, one section each.
    Scrolls on its own, so the terminal keeps its height. */
@@ -3610,6 +3666,14 @@ td.wd-st-col-when {
 .wd-session-beside {
   margin-left: auto;
   align-self: center;
+}
+/* The Terminal tab's Dictate (a link Button): right of the tabs, Open side pane after it. */
+.wd-session-dictate {
+  margin-left: auto;
+  align-self: center;
+}
+.wd-session-dictate + .wd-session-beside {
+  margin-left: var(--space-4);
 }
 .wd-shown {
   flex: 1 1 0;
