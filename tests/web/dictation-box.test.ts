@@ -32,14 +32,16 @@ const settle = () => act(async () => new Promise((r) => setTimeout(r, 0)));
 async function open(
   platform: 'mac' | 'windows' | 'other' = 'mac',
   w: object = { webkitSpeechRecognition: FakeRecognition },
-  more: { initialText?: string; listenAtOnce?: boolean; onDraft?: (t: string) => void } = {},
+  more: { initialText?: string; listenAtOnce?: boolean; onDraft?: (t: string) => void; toggle?: number } = {},
+  onType = vi.fn((_text: string, _submit: boolean): string | null => null),
 ) {
-  const onType = vi.fn();
   const onClose = vi.fn();
   const engine = webSpeechEngine(w, MAC_APP);
-  act(() => root.render(createElement(DictationBox, { engine, platform, onType, onClose, ...more })));
+  const render = (extra: { toggle?: number } = {}) =>
+    act(() => root.render(createElement(DictationBox, { engine, platform, onType, onClose, ...more, ...extra })));
+  render();
   await settle();
-  return { onType, onClose };
+  return { onType, onClose, render };
 }
 
 function press(key: string, opts: KeyboardEventInit = {}) {
@@ -213,5 +215,98 @@ describe('DictationBox', () => {
     await settle();
     act(() => FakeRecognition.last.hear('and the rest', true));
     expect(onDraft).toHaveBeenLastCalledWith('half a thought and the rest');
+  });
+
+  it('sends what you see, the phrase still being heard too — once — by Enter or the Send button', async () => {
+    const { onType } = await open();
+    const rec = FakeRecognition.last;
+    act(() => rec.hear('run the tests', true));
+    act(() => rec.hear('and push', false));
+    press('Enter');
+    expect(onType).toHaveBeenCalledTimes(1);
+    expect(onType).toHaveBeenCalledWith('run the tests and push', true);
+
+    act(() => root.unmount());
+    root = createRoot(container);
+    const again = await open();
+    act(() => FakeRecognition.last.hear('just this', false));
+    act(() => q<HTMLButtonElement>('.wd-dictation-send')!.click());
+    expect(again.onType).toHaveBeenCalledWith('just this', true);
+  });
+
+  it('"send it" after its phrase was heard as interim sends the words once, without "send it"; alone into an empty box, nothing', async () => {
+    const { onType } = await open();
+    const rec = FakeRecognition.last;
+    act(() => rec.hear('fix the build', false));
+    act(() => rec.hear('fix the build send it', false));
+    act(() => rec.hear('fix the build send it', true));
+    expect(onType.mock.calls).toEqual([['fix the build', true]]);
+
+    act(() => root.unmount());
+    root = createRoot(container);
+    const again = await open();
+    act(() => FakeRecognition.last.hear('send it', false));
+    act(() => FakeRecognition.last.hear('send it', true));
+    expect(again.onType).not.toHaveBeenCalled();
+    expect(again.onClose).not.toHaveBeenCalled();
+    expect(area().value).toBe('');
+  });
+
+  it('a fatal error after it listened (the network gone): the mic off with the problem said, and it can listen again', async () => {
+    const { render } = await open();
+    const rec = FakeRecognition.last;
+    act(() => rec.onstart?.());
+    act(() => rec.hear('half a thought', true));
+    act(() => rec.fail('network'));
+    expect(q('.wd-dictation-problem')!.textContent).toMatch(/could not be reached/);
+    expect(q('.wd-dictation-mic')!.textContent).toContain('Mic off');
+    expect(area().value).toBe('half a thought');
+    // The shortcut again (PtyView bumps `toggle`): listening comes back.
+    render({ toggle: 1 });
+    await settle();
+    expect(FakeRecognition.instances.length).toBe(2);
+    expect(q('.wd-dictation-mic')!.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('the shortcut while open turns the mic off, then on', async () => {
+    const { render } = await open();
+    const first = FakeRecognition.last;
+    render({ toggle: 1 });
+    expect(first.aborted).toBe(true);
+    expect(q('.wd-dictation-mic')!.textContent).toContain('Mic off');
+    render({ toggle: 2 });
+    await settle();
+    expect(FakeRecognition.instances.length).toBe(2);
+  });
+
+  it('the page hidden: the microphone goes off, the text stays', async () => {
+    await open();
+    const rec = FakeRecognition.last;
+    act(() => rec.hear('kept', true));
+    const vis = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    try {
+      act(() => {
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+    } finally {
+      vis.mockRestore();
+    }
+    expect(rec.aborted).toBe(true);
+    expect(q('.wd-dictation-mic')!.textContent).toContain('Mic off');
+    expect(area().value).toBe('kept');
+  });
+
+  it('not typed (the session exited): the box stays with its text — the phrase being heard too — the mic off, and why', async () => {
+    const onType = vi.fn((_text: string, _submit: boolean): string | null => 'The session has exited.');
+    const { onClose } = await open('mac', { webkitSpeechRecognition: FakeRecognition }, {}, onType);
+    const rec = FakeRecognition.last;
+    act(() => rec.hear('rerun', true));
+    act(() => rec.hear('the tests', false));
+    press('Enter');
+    expect(onType).toHaveBeenCalledWith('rerun the tests', true);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(area().value).toBe('rerun the tests');
+    expect(q('.wd-dictation-problem')!.textContent).toMatch(/exited/);
+    expect(rec.aborted).toBe(true);
   });
 });

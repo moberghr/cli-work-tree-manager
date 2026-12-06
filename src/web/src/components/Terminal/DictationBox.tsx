@@ -30,8 +30,11 @@ function markTold(who: string): void {
 interface Props {
   engine: DictationEngine;
   platform: 'mac' | 'windows' | 'other';
-  /** Type the text into the terminal; `submit` presses Enter after it. */
-  onType: (text: string, submit: boolean) => void;
+  /**
+   * Type the text into the terminal; `submit` presses Enter after it. Returns why it couldn't (the session has exited),
+   * or null once typed: the box then stays open with its text and says why.
+   */
+  onType: (text: string, submit: boolean) => string | null;
   /** The box is done (sent, inserted or discarded). */
   onClose: () => void;
   /** Bumped when the shortcut is pressed while the box is open: the mic on or off. */
@@ -68,9 +71,23 @@ export function DictationBox({ engine, platform, onType, onClose, toggle = 0, in
   // The callbacks of a listening that was stopped meanwhile do nothing: each start has its own number.
   const run = useRef(0);
   const done = useRef(false);
+  // It has listened in this box: a fatal error after that (the network gone) is a problem, not "can't recognize here".
+  const heard = useRef(false);
 
   const mac = platform === 'mac';
 
+  const stopListening = useCallback(
+    (why: string | null) => {
+      run.current++;
+      engine.stop();
+      if (silence.current) clearTimeout(silence.current);
+      interimRef.current = '';
+      setInterim('');
+      setMode((m) => (m === 'unavailable' ? m : 'off'));
+      setProblem(why);
+    },
+    [engine],
+  );
   const finish = useCallback(
     (how: 'send' | 'insert' | 'discard') => {
       if (done.current) return;
@@ -79,28 +96,25 @@ export function DictationBox({ engine, platform, onType, onClose, toggle = 0, in
       // § Send with nothing to send does nothing: an Enter alone, said by voice, would take a permission prompt's
       // default answer.
       if (how === 'send' && !all.trim()) return;
+      if (how !== 'discard') {
+        const why = onType(all, how === 'send');
+        if (why) {
+          // Not typed: the box stays, with all of it (the phrase being heard too), the mic off, and why.
+          textRef.current = all;
+          setText(all);
+          stopListening(why);
+          return;
+        }
+      }
       done.current = true;
       run.current++;
       engine.stop();
-      if (how !== 'discard') onType(all, how === 'send');
       onClose();
     },
-    [engine, onType, onClose],
+    [engine, onType, onClose, stopListening],
   );
   const finishRef = useRef(finish);
   finishRef.current = finish;
-
-  const stopListening = useCallback(
-    (why: string | null) => {
-      run.current++;
-      engine.stop();
-      if (silence.current) clearTimeout(silence.current);
-      setInterim('');
-      setMode((m) => (m === 'unavailable' ? m : 'off'));
-      setProblem(why);
-    },
-    [engine],
-  );
 
   const quiet = useCallback(() => {
     if (silence.current) clearTimeout(silence.current);
@@ -127,19 +141,26 @@ export function DictationBox({ engine, platform, onType, onClose, toggle = 0, in
     quiet();
     engine.start(DICTATION_LANG, {
       onStart: () => {
-        if (run.current === mine) setMode('listening');
+        if (run.current !== mine) return;
+        heard.current = true;
+        setMode('listening');
       },
       onInterim: (t) => {
         if (run.current !== mine) return;
+        interimRef.current = t;
+        if (t) heard.current = true;
         setInterim(t);
         if (t) quiet();
       },
       onFinal: (phrase) => {
         if (run.current !== mine) return;
         quiet();
+        heard.current = true;
         const { text: next, command } = applyPhrase(textRef.current, phrase);
         textRef.current = next;
         setText(next);
+        // The phrase being heard is this one, now final: cleared before a "send it" below reads it (finish adds it).
+        interimRef.current = '';
         setInterim('');
         // WebKit says nothing when it starts; a phrase means it listens.
         setMode('listening');
@@ -148,8 +169,12 @@ export function DictationBox({ engine, platform, onType, onClose, toggle = 0, in
       },
       onError: (e) => {
         if (run.current !== mine) return;
-        if (e.fatal) {
-          // It can't recognize here: a plain text box, with the system's own dictation.
+        if (e.fatal && heard.current) {
+          // It worked here, then stopped (the network or the microphone gone): the mic off, the problem said, and
+          // the mic button or the shortcut tries again.
+          stopListening(e.message);
+        } else if (e.fatal) {
+          // Its first start failed: it can't recognize here. A plain text box, with the system's own dictation.
           run.current++;
           if (silence.current) clearTimeout(silence.current);
           setInterim('');
@@ -164,7 +189,7 @@ export function DictationBox({ engine, platform, onType, onClose, toggle = 0, in
         setMode((m) => (m === 'unavailable' ? m : 'off'));
       },
     });
-  }, [engine, quiet]);
+  }, [engine, quiet, stopListening]);
 
   // Opened: listen at once. Closed: stop.
   useEffect(() => {

@@ -225,7 +225,8 @@ export function PtyView({ sessionId, target, branch, active = true, dictation = 
   // Set by the connect effect: the open terminal takes a new style, then refits.
   const restyle = useRef<((s: TerminalStyle) => void) | null>(null);
   // Set by the connect effect: the dictation box's text typed in as a paste is (`submit`: then Enter), and focus back.
-  const typeText = useRef<((text: string, submit: boolean) => void) | null>(null);
+  // Returns why it couldn't (the session has exited), or null once typed.
+  const typeText = useRef<((text: string, submit: boolean) => string | null) | null>(null);
   const focusTerm = useRef<(() => void) | null>(null);
   // The dictation box: open while set (a new number is a new box), and the shortcut pressed while it is open.
   const [dictating, setDictating] = useState<number | null>(null);
@@ -885,14 +886,18 @@ export function PtyView({ sessionId, target, branch, active = true, dictation = 
     });
     // The dictation box's text: what pasting it sends (dictationInput: bracketed when the program asked for it), through
     // xterm's input like a paste, so it takes the same way as your keys (onData, above); Send's Enter a moment later.
+    // § Not into an exited session: onData drops the text there, and Send's Enter would start the session again.
     typeText.current = (text, submit) => {
+      if (exited) return 'The session has exited: press Enter in the terminal to start it again, then send this.';
       const [first, ...rest] = dictationInput(text, { bracketed: term.modes.bracketedPasteMode, submit });
       if (first !== undefined) term.input(first);
       if (rest.length)
         setTimeout(() => {
-          if (!disposed) for (const d of rest) term.input(d);
+          // Exited meanwhile: no Enter (it would start the session again).
+          if (!disposed && !exited) for (const d of rest) term.input(d);
         }, SUBMIT_DELAY_MS);
       term.focus();
+      return null;
     };
     focusTerm.current = () => term.focus();
     // Hoisted: the custom key handler above calls it before this line runs
@@ -1106,7 +1111,7 @@ export function PtyView({ sessionId, target, branch, active = true, dictation = 
             onDraft={(t) => {
               boxText.current = t;
             }}
-            onType={(text, submit) => typeText.current?.(text, submit)}
+            onType={(text, submit) => (typeText.current ? typeText.current(text, submit) : 'The terminal is not connected yet.')}
             onClose={() => {
               boxText.current = '';
               dropDraft(sessionId);
