@@ -3,6 +3,10 @@
 Notable changes per release. Releases up to 1.16.0 are described in the
 [GitHub Releases](https://github.com/moberghr/cli-work-tree-manager/releases).
 
+## Unreleased
+
+- **The Accounts page reads at a glance.** Each account is a card with its facts first: its name, a **Default** badge on the one new sessions use, a logged in / not logged in pill, its sessions as numbers ("12 live · 1 archived", the live count large; click it to list them), its last usage reading and its folder in small grey text. The default account comes first, then the rest by name. Beside the facts is at most one main action for the account's state (Log in when nobody is logged in to it, Make default otherwise), Move all sessions here where it's offered, and a ⋯ menu with the rest (Log in again, Copy setup from…, and Remove last, in red; Remove on an account sessions still run on says why).
+
 ## 2.26.1 — 2026-12-07
 
 - **Dictation: fixing the text stops the mic.** Typing in the dictation box, or clicking in it to put the caret somewhere, now stops listening, so a phrase no longer lands at the end while you fix a word; what was still being heard is kept as text. The mic button now says what it does (■ Stop listening / ● Listen), with the state beside it. Listen or `⌘'` (`Ctrl+'`) listens again, adding at the end.
