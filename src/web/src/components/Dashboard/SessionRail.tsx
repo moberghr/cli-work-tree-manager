@@ -578,7 +578,7 @@ export function SessionRail({
 
   let index = 0;
   return (
-    <aside className="wd-dash-rail" role="navigation" aria-label="Sessions">
+    <aside className="wd-dash-rail" role="navigation" aria-label="Sessions" data-tour="rail">
       {/* The view switch, the legend and New worktree. Finding a session by name is Ctrl+P or `/` (QuickSwitcher). */}
       <header className="wd-dash-rail-header">
         <Segmented

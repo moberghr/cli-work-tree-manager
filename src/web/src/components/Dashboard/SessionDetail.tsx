@@ -258,6 +258,7 @@ export function SessionDetail({
             variant="link"
             tone="muted"
             className="wd-session-dictate"
+            data-tour="dictate"
             title={`Dictate into its terminal (${dictationShortcutText(platformOf(navigator.userAgent) === 'mac')})`}
             onClick={() => requestDictation(session.id)}
           >
@@ -276,7 +277,11 @@ export function SessionDetail({
           </Button>
         )}
       </nav>
-      <div className={'wd-session-subtab-body' + (subTab === 'diff' && diffFull ? ' wd-diff-full' : '')}>
+      <div
+        className={'wd-session-subtab-body' + (subTab === 'diff' && diffFull ? ' wd-diff-full' : '')}
+        // The tour's Diff and PR stops point at the tab's body (guided-tour.md).
+        data-tour={subTab === 'diff' ? 'diff' : subTab === 'pr' ? 'pr' : undefined}
+      >
         {subTab === 'diff' && (
           <DiffView
             session={session}
@@ -291,6 +296,7 @@ export function SessionDetail({
           // the deck follows the slot's size.
           <div
             ref={splitRef}
+            data-tour="terminal"
             className={'wd-term-split' + (pane ? ' wd-term-split-shown' : '')}
             style={{ [SIDE_PANE_SPEC.cssVar as string]: `${paneWidth}px` }}
           >

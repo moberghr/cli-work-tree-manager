@@ -131,6 +131,7 @@ export function TopNav({
           size="sm"
           className={'wd-assistant-toggle' + (assistantOpen ? ' wd-assistant-toggle-on' : '')}
           onClick={onAssistant}
+          data-tour="ask"
           aria-pressed={!!assistantOpen}
           title="Ask Claude about your sessions (Ctrl+K)"
         >

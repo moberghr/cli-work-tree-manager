@@ -45,6 +45,8 @@ import type {
   PtyHostRestartWire,
   TerminalTicketWire,
   TerminalPathsWire,
+  TourStartWire,
+  TourWire,
 } from '../../core/api-types.js';
 import { demoUsage } from './demo-usage.js';
 import { dayKey } from '../../core/conversations/work-time-view.js';
@@ -93,6 +95,11 @@ import { createDemoSettings, mountDemoSettings } from './demo-settings.js';
 export interface DemoServerOptions {
   webRoot: string;
   scenario?: DemoScenario;
+  /**
+   * Started by work web for the guided tour (guided-tour.md): the dashboard to go back to when the tour ends. The page
+   * reads it from `/api/context` (`tour.returnTo`), never from its own URL, so no link can send it elsewhere.
+   */
+  tour?: { returnTo: string };
 }
 
 /**
@@ -127,7 +134,22 @@ export async function startDemoServer(opts: DemoServerOptions): Promise<DiffServ
   const json = async (c: { req: { json: () => Promise<unknown> } }) =>
     ((await c.req.json().catch(() => ({}))) ?? {}) as Record<string, unknown>;
 
-  app.get('/api/context', (c) => c.json({ mode: 'dashboard', pid: process.pid, demo: true, lean: false, build: buildStamp() }));
+  app.get('/api/context', (c) =>
+    c.json({
+      mode: 'dashboard',
+      pid: process.pid,
+      demo: true,
+      lean: false,
+      build: buildStamp(),
+      ...(opts.tour ? { tour: { returnTo: opts.tour.returnTo } } : {}),
+    }),
+  );
+  // The guided tour (guided-tour.md). The demo never offers it by itself (nothing is remembered here); started from
+  // the demo, it runs right here, on this page's own world.
+  app.get('/api/tour', (c) => c.json({ offer: false } satisfies TourWire));
+  app.post('/api/tour', (c) => c.json({ offer: false } satisfies TourWire));
+  app.post('/api/tour/start', (c) => c.json({ url: `${new URL(c.req.url).origin}/?tour=1` } satisfies TourStartWire));
+  app.post('/api/tour/stop', (c) => c.json({ ok: true }));
   // The demo is not the singleton and has nothing to clean up; refuse.
   app.post('/api/shutdown', (c) => c.json({ error: 'the demo is stopped with Ctrl+C' }, 501));
   // PR reviews prepared in the background (demo-reviews.ts).

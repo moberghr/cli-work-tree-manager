@@ -90,3 +90,7 @@
     grid-column: 2;
   }
 }
+/* The guided tour's offer under Start (guided-tour.md). */
+.wd-welcome-tour {
+  margin-top: var(--space-3);
+}
