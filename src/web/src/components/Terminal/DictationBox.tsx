@@ -228,6 +228,22 @@ export function DictationBox({ engine, platform, onType, onClose, toggle = 0, in
     area.current?.focus();
   }, [mode, micOn, stopListening, listen]);
 
+  // § Editing stops the mic: you fixing a word while it listens would get the next phrase added at the end under your
+  // hands. What was still being heard is kept as text (nothing you said vanishes); Listen or the shortcut goes on,
+  // adding at the end.
+  const stopForEditing = (value: string) => {
+    if (!micOn) return value;
+    const kept = value + interimTail(value, interimRef.current);
+    textRef.current = kept;
+    stopListening(null);
+    return kept;
+  };
+  const onEdit = (value: string) => setText(stopForEditing(value));
+  // A click in the text (to put the caret somewhere) while it listens: the same.
+  const onPointerDown = () => {
+    if (micOn) setText(stopForEditing(textRef.current));
+  };
+
   // The shortcut again, while open: the mic on or off.
   const lastToggle = useRef(toggle);
   useEffect(() => {
@@ -250,7 +266,7 @@ export function DictationBox({ engine, platform, onType, onClose, toggle = 0, in
   };
 
   const hint = mode === 'unavailable' ? osDictationHint(platform) : null;
-  const status = mode === 'unavailable' ? null : mode === 'listening' ? 'Listening' : mode === 'starting' ? 'Starting…' : 'Mic off';
+  const status = mode === 'unavailable' ? null : mode === 'listening' ? 'Listening…' : mode === 'starting' ? 'Starting…' : 'Mic off';
   return (
     <div className="wd-dictation" role="group" aria-label="Dictation">
       {notice && (
@@ -266,7 +282,8 @@ export function DictationBox({ engine, platform, onType, onClose, toggle = 0, in
         value={text}
         placeholder={mode === 'unavailable' ? 'Type here, or dictate with your system’s dictation…' : 'Speak — or type…'}
         aria-label="Text to type into the terminal"
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => onEdit(e.target.value)}
+        onMouseDown={onPointerDown}
         onKeyDown={onKeyDown}
       />
       {interim && (
@@ -281,23 +298,31 @@ export function DictationBox({ engine, platform, onType, onClose, toggle = 0, in
       )}
       <div className="wd-dictation-bar">
         {status && (
-          <Button
-            variant="quiet"
-            className="wd-dictation-mic"
-            aria-pressed={micOn}
-            title={`${micOn ? 'Stop listening' : 'Listen'} (${dictationShortcutText(mac)})`}
-            onClick={toggleMic}
-          >
-            <span className={'wd-dictation-dot' + (micOn ? ' wd-dictation-dot-on' : '')} aria-hidden="true">
-              {micOn ? '●' : '○'}
-            </span>{' '}
-            {status}
-          </Button>
+          <>
+            {/* What it does, not what it is: Stop listening while it listens, Listen when it doesn't. */}
+            <Button
+              variant="quiet"
+              className="wd-dictation-mic"
+              aria-pressed={micOn}
+              title={`${micOn ? 'Stop listening' : 'Listen'} (${dictationShortcutText(mac)})`}
+              onClick={toggleMic}
+            >
+              {micOn ? '■ Stop listening' : '● Listen'}
+            </Button>
+            <span className="wd-dictation-status" role="status">
+              {micOn && (
+                <span className="wd-dictation-dot wd-dictation-dot-on" aria-hidden="true">
+                  ●{' '}
+                </span>
+              )}
+              {status}
+            </span>
+          </>
         )}
         {where && mode !== 'unavailable' && <span className="wd-dictation-where">{where.label}</span>}
         <span className="wd-dictation-keys">
           Enter sends · ⇧Enter new line · {mac ? '⌥' : 'Alt+'}Enter inserts · Esc discards
-          {mode !== 'unavailable' && <> · say {VOICE_COMMANDS.map((c) => `“${c.phrase}”`).join(', ')} at the end</>}
+          {mode !== 'unavailable' && <> · typing stops the mic · say {VOICE_COMMANDS.map((c) => `“${c.phrase}”`).join(', ')} at the end</>}
         </span>
         <Button
           size="sm"

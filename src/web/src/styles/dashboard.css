@@ -2829,6 +2829,7 @@ td.wd-st-col-when {
 .wd-dictation-dot-on {
   color: var(--tag-red);
 }
+.wd-dictation-status,
 .wd-dictation-where,
 .wd-dictation-keys {
   color: var(--muted);

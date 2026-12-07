@@ -57,7 +57,7 @@ describe('DictationBox', () => {
     expect(rec.starts).toBe(1);
     expect(document.activeElement).toBe(area());
     act(() => rec.onstart?.());
-    expect(q('.wd-dictation-mic')!.textContent).toContain('Listening');
+    expect(q('.wd-dictation-status')!.textContent).toContain('Listening');
     act(() => rec.hear('run the', false));
     expect(q('.wd-dictation-interim')!.textContent).toBe('run the');
     expect(area().value).toBe('');
@@ -81,7 +81,7 @@ describe('DictationBox', () => {
     expect(q('.wd-dictation-where')!.textContent).toMatch(/Apple/);
   });
 
-  it('the box is a text box: what you fix by hand stays, the next phrase goes after it; Insert types without Enter', async () => {
+  it('the box is a text box: what you fix by hand stays (the mic goes off), the next phrase goes after it; Insert types without Enter', async () => {
     const { onType } = await open();
     const rec = FakeRecognition.last;
     act(() => rec.hear('fix the bild', true));
@@ -91,7 +91,9 @@ describe('DictationBox', () => {
       set.call(area(), 'fix the build');
       area().dispatchEvent(new Event('input', { bubbles: true }));
     });
-    act(() => rec.hear('please', true));
+    act(() => q<HTMLButtonElement>('.wd-dictation-mic')!.click());
+    await settle();
+    act(() => FakeRecognition.last.hear('please', true));
     expect(area().value).toBe('fix the build please');
     act(() => q<HTMLButtonElement>('.wd-dictation-insert')!.click());
     expect(onType).toHaveBeenCalledWith('fix the build please', false);
@@ -139,7 +141,7 @@ describe('DictationBox', () => {
       await act(async () => {
         vi.advanceTimersByTime(61_000);
       });
-      expect(q('.wd-dictation-mic')!.textContent).toContain('Mic off');
+      expect(q('.wd-dictation-status')!.textContent).toContain('Mic off');
       expect(q('.wd-dictation-problem')!.textContent).toMatch(/silence/);
       expect(area().value).toBe('half a thought');
       expect(onType).not.toHaveBeenCalled();
@@ -210,7 +212,7 @@ describe('DictationBox', () => {
     expect(area().value).toBe('half a thought');
     expect(FakeRecognition.instances.length).toBe(0);
     expect(q('.wd-dictation-mic')!.getAttribute('aria-pressed')).toBe('false');
-    expect(q('.wd-dictation-mic')!.textContent).toContain('Mic off');
+    expect(q('.wd-dictation-status')!.textContent).toContain('Mic off');
     act(() => q<HTMLButtonElement>('.wd-dictation-mic')!.click());
     await settle();
     act(() => FakeRecognition.last.hear('and the rest', true));
@@ -259,7 +261,7 @@ describe('DictationBox', () => {
     act(() => rec.hear('half a thought', true));
     act(() => rec.fail('network'));
     expect(q('.wd-dictation-problem')!.textContent).toMatch(/could not be reached/);
-    expect(q('.wd-dictation-mic')!.textContent).toContain('Mic off');
+    expect(q('.wd-dictation-status')!.textContent).toContain('Mic off');
     expect(area().value).toBe('half a thought');
     // The shortcut again (PtyView bumps `toggle`): listening comes back.
     render({ toggle: 1 });
@@ -273,7 +275,7 @@ describe('DictationBox', () => {
     const first = FakeRecognition.last;
     render({ toggle: 1 });
     expect(first.aborted).toBe(true);
-    expect(q('.wd-dictation-mic')!.textContent).toContain('Mic off');
+    expect(q('.wd-dictation-status')!.textContent).toContain('Mic off');
     render({ toggle: 2 });
     await settle();
     expect(FakeRecognition.instances.length).toBe(2);
@@ -292,7 +294,7 @@ describe('DictationBox', () => {
       vis.mockRestore();
     }
     expect(rec.aborted).toBe(true);
-    expect(q('.wd-dictation-mic')!.textContent).toContain('Mic off');
+    expect(q('.wd-dictation-status')!.textContent).toContain('Mic off');
     expect(area().value).toBe('kept');
   });
 
@@ -308,5 +310,63 @@ describe('DictationBox', () => {
     expect(area().value).toBe('rerun the tests');
     expect(q('.wd-dictation-problem')!.textContent).toMatch(/exited/);
     expect(rec.aborted).toBe(true);
+  });
+
+  it('the mic button says what it does: "Stop listening" while it listens, "Listen" when it doesn’t', async () => {
+    await open();
+    act(() => FakeRecognition.last.onstart?.());
+    const mic = () => q<HTMLButtonElement>('.wd-dictation-mic')!;
+    expect(mic().textContent).toBe('■ Stop listening');
+    expect(mic().title).toBe("Stop listening (⌘')");
+    act(() => mic().click());
+    expect(mic().textContent).toBe('● Listen');
+    expect(mic().title).toBe("Listen (⌘')");
+    expect(mic().getAttribute('aria-pressed')).toBe('false');
+    expect(q('.wd-dictation-keys')!.textContent).toMatch(/typing stops the mic/);
+  });
+
+  it('typing while it listens stops the mic; what was still being heard is kept as text; Listen adds at the end again', async () => {
+    const { onType } = await open();
+    const rec = FakeRecognition.last;
+    act(() => rec.onstart?.());
+    act(() => rec.hear('fix the bild', true));
+    act(() => rec.hear('and then', false));
+    act(() => {
+      const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!;
+      set.call(area(), 'fix the build');
+      area().dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(rec.aborted).toBe(true);
+    expect(area().value).toBe('fix the build and then');
+    expect(q('.wd-dictation-interim')).toBeNull();
+    expect(q('.wd-dictation-status')!.textContent).toContain('Mic off');
+    // A phrase of the stopped recognizer, late, adds nothing.
+    act(() => rec.hear('stray words', true));
+    expect(area().value).toBe('fix the build and then');
+    // Listening again adds at the end.
+    act(() => q<HTMLButtonElement>('.wd-dictation-mic')!.click());
+    await settle();
+    act(() => FakeRecognition.last.hear('please', true));
+    expect(area().value).toBe('fix the build and then please');
+    expect(onType).not.toHaveBeenCalled();
+  });
+
+  it('a click in the text while it listens (to put the caret there) stops the mic too, keeping what was being heard', async () => {
+    await open();
+    const rec = FakeRecognition.last;
+    act(() => rec.onstart?.());
+    act(() => rec.hear('half a', false));
+    act(() => {
+      area().dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    });
+    expect(rec.aborted).toBe(true);
+    expect(area().value).toBe('half a');
+    expect(q('.wd-dictation-mic')!.getAttribute('aria-pressed')).toBe('false');
+    // With the mic off, a click is just a click.
+    act(() => {
+      area().dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    });
+    expect(FakeRecognition.instances.length).toBe(1);
+    expect(area().value).toBe('half a');
   });
 });
