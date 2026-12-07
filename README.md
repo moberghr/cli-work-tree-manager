@@ -62,7 +62,7 @@ On first start, the app's **Welcome** page asks where your repos are and where w
 | [GitHub CLI](https://cli.github.com/) (`gh`) | optional | Pull requests: their status, checks, review comments, Ship |
 | [Atlassian CLI](https://developer.atlassian.com/cloud/acli/) (`acli`) | optional | Jira: your issues, starting work on one, the Time tab |
 
-Want to look around first? **Take the tour** (offered on the Welcome page and once on the dashboard, and always in the version menu) walks you through the real app on a made-up day of work — an agent asks you something, you review its change and ship it — in two minutes, with the keyboard (Enter / → / ← / Esc). `work web --demo` opens that made-up world (repos, agents, PRs, Jira) on its own. Neither touches anything of yours.
+Want to look around first? **Take the tour** (offered on the Welcome page and once on the dashboard, and always in the version menu) walks you through the real app on a made-up day of work — an agent asks you something, you review its change and ship it — in two minutes, with the keyboard (Enter / → / ← / Esc). `work web --demo` opens that made-up world (repos, agents, PRs, Jira) on its own (`--tour`: with the tour running). Neither touches anything of yours.
 
 ---
 
