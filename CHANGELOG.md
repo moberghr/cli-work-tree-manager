@@ -3,6 +3,10 @@
 Notable changes per release. Releases up to 1.16.0 are described in the
 [GitHub Releases](https://github.com/moberghr/cli-work-tree-manager/releases).
 
+## Unreleased
+
+- **Dictation: fixing the text stops the mic.** Typing in the dictation box, or clicking in it to put the caret somewhere, now stops listening, so a phrase no longer lands at the end while you fix a word; what was still being heard is kept as text. The mic button now says what it does (■ Stop listening / ● Listen), with the state beside it. Listen or `⌘'` (`Ctrl+'`) listens again, adding at the end.
+
 ## 2.26.0 — 2026-12-06
 
 - **Dictate into a terminal.** 🎤 Dictate on the Terminal tab, or `⌘'` (`Ctrl+'` on Windows and Linux), opens a box over the bottom of the terminal that starts listening at once: words appear as they are recognized (the phrase still being heard greyed), and the box stays a text box you can fix by hand. Enter types it into the terminal as a paste and presses Enter; ⇧Enter is a new line, Insert (Alt+Enter) types it without Enter, Esc discards. Say "send it", "new line" or "cancel" at the end of a phrase. It never sends on its own (Send with an empty box does nothing), and stops listening after a minute of silence or when you leave the tab; switch to another session and back, and the box is there again with its text, the mic off. It uses the browser's speech recognition and says where your audio goes: Apple in the macOS app and Safari, Google in Chrome (on this computer when Chrome has its on-device model), Microsoft in Edge; work records and stores nothing. Where none works (the Windows and Linux apps), the box is a plain text box for your system's dictation (Win+H on Windows, Fn twice on a Mac). English for now. The macOS app now asks for the microphone and speech recognition when you first dictate.
