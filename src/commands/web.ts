@@ -156,6 +156,11 @@ export const webCommand: CommandModule = {
         describe:
           'Run the dashboard against a simulated, in-memory world (no repos, agents or ~/.work touched) — for screenshots, UI work and demos. Runs beside a real work web.',
       })
+      .option('tour', {
+        type: 'boolean',
+        default: false,
+        describe: 'With --demo: open it with the guided tour running (its coach marks over the demo world).',
+      })
       .option('dev', {
         type: 'boolean',
         default: false,
@@ -196,7 +201,7 @@ export const webCommand: CommandModule = {
       process.exit(outcome === 'failed' || outcome === 'unresponsive' ? 1 : 0);
     }
     if (argv.demo) {
-      await runDemo(argv.open as boolean);
+      await runDemo(argv.open as boolean, argv.tour as boolean);
       return;
     }
     if (argv.autostart) {
@@ -426,16 +431,18 @@ async function stopDev(): Promise<boolean> {
  * the singleton — no web.url / web.pid, no Claude hooks, no PTY host — so it
  * can run next to a real work web without either noticing the other.
  */
-async function runDemo(open: boolean): Promise<void> {
+async function runDemo(open: boolean, tour = false): Promise<void> {
   const webRoot = resolveWebRoot();
   if (!webRoot) {
     info(chalk.red('Could not find dist/web/. Run `npm run build` first.'));
     process.exit(1);
   }
   const handle = await startDemoServer({ webRoot });
-  info(chalk.cyan(`work web DEMO at ${handle.url}`));
+  // --tour: the page starts the guided tour (guided-tour.md); it runs in place and ends there.
+  const page = tour ? `${handle.url}?tour=1` : handle.url;
+  info(chalk.cyan(`work web DEMO at ${page}`));
   info(chalk.gray('Simulated data only: nothing here touches your repos, agents or ~/.work. Ctrl+C to stop.'));
-  if (open) openUrl(handle.url);
+  if (open) openUrl(page);
   const stop = () => {
     void handle.stop().finally(() => process.exit(0));
   };

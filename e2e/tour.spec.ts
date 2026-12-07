@@ -130,3 +130,32 @@ test('Esc leaves the tour at any stop; the help menu starts it again', async ({ 
   await page.getByRole('button', { name: 'Leave tour' }).click();
   await expect(page).toHaveURL(new RegExp(`^${url.replace(/\/$/, '')}`));
 });
+
+test('work web --demo --tour opens the demo with the tour running, in place', async ({ page }) => {
+  const demo = spawn(process.execPath, [BIN, 'web', '--demo', '--tour', '--no-open'], { env: env(), stdio: ['ignore', 'pipe', 'pipe'] });
+  try {
+    const demoUrl = await new Promise<string>((resolve, reject) => {
+      let out = '';
+      const timer = setTimeout(() => reject(new Error(`demo did not start: ${out}`)), 20_000);
+      const onData = (d: Buffer) => {
+        out += d.toString();
+        const m = out.match(/DEMO at (http:\/\/127\.0\.0\.1:\d+\/\?tour=1)/);
+        if (m) {
+          clearTimeout(timer);
+          resolve(m[1]);
+        }
+      };
+      demo.stderr!.on('data', onData);
+      demo.stdout!.on('data', onData);
+    });
+    await page.goto(demoUrl);
+    await expect(page.locator('.wd-tour-title')).toHaveText('A two-minute tour');
+    // Not started from your dashboard: no banner, and the end stays here.
+    await expect(page.locator('.wd-tour-banner')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.wd-tour-card')).toHaveCount(0);
+    expect(new URL(page.url()).origin).toBe(new URL(demoUrl).origin);
+  } finally {
+    demo.kill();
+  }
+});
