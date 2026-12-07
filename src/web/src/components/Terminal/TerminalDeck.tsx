@@ -121,7 +121,7 @@ export function TerminalDeck({ activeId, slot, sessions }: Props) {
         const s = byId.get(id);
         return (
           <div key={id} className="wd-term-deck-item" style={{ visibility: on ? 'visible' : 'hidden' }} aria-hidden={!on}>
-            <PtyView sessionId={id} target={s?.target} branch={s?.branch} active={on} dictation />
+            <PtyView sessionId={id} target={s?.target} branch={s?.branch} active={on} dictation agent />
           </div>
         );
       })}
