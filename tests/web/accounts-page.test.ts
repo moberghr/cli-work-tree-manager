@@ -82,17 +82,20 @@ describe('the page rows (pure)', () => {
   it('login, usage, who is on it, and what each may do: the default is never removed, nor one live sessions run on', () => {
     const rows = accountPageRows(WIRE, NOW);
     expect(rows.map((r) => [r.name, r.login, r.canMakeDefault, r.canRemove])).toEqual([
-      ['default', 'logged in', false, false],
-      ['work', 'logged in', true, true],
+      ['default', 'logged in', false, false], // the default first, then by name
       ['spare', 'not logged in', true, false],
+      ['work', 'logged in', true, true],
     ]);
+    const [, spare, work] = rows;
     expect(rows[0].usage).toBe('5-hour limit 42% · read 3 min ago');
-    expect(rows[1].usage).toBe('no usage reading yet');
-    expect(rows[2].usage).toBe(''); // an older server says nothing of it
-    expect(rows[2].needsLogin).toBe(true);
-    expect(rows[2].removeWhy).toBe('1 live session run on it');
-    expect(rows[1].sessions).toBe('1 archived session');
-    expect(rows[1].sessionNames).toEqual(['web · old (archived)']);
+    expect(work.usage).toBe('no usage reading yet');
+    expect(spare.usage).toBe(''); // an older server says nothing of it
+    expect(spare.needsLogin).toBe(true);
+    expect([spare.loginState, work.loginState]).toEqual(['bad', 'ok']);
+    expect(spare.removeWhy).toBe('1 live session run on it');
+    expect(work.sessions).toBe('1 archived session');
+    expect([work.live, work.archived]).toEqual([0, 1]);
+    expect(work.sessionNames).toEqual(['web · old (archived)']);
     expect(sessionsText({ liveSessions: [], archivedSessions: [] })).toBe('no sessions');
     expect(sessionsText({})).toBe('');
   });
@@ -150,18 +153,73 @@ describe('AccountsTab', () => {
     return api;
   }
 
-  it('lists every account with its folder, login, usage and sessions; Remove is off for the default and a busy one', async () => {
+  const rowOf = (name: string) =>
+    [...container.querySelectorAll('.wd-accounts-row')].find((li) => li.querySelector('.wd-account-name')?.textContent === name)!;
+  const inRow = (name: string, text: string) => [...rowOf(name).querySelectorAll('button')].find((b) => b.textContent === text);
+  const openMenu = async (name: string) => {
+    await click(rowOf(name).querySelector('.wd-accounts-more')!);
+    return [...document.querySelectorAll('[role="menuitem"]')].map((i) => i.textContent);
+  };
+  const menuItem = (text: string) => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((i) => i.textContent === text)!;
+
+  it('one card per account, the default first then by name: a Default badge, a login pill, the counts, the usage, the folder', async () => {
+    mount({ wire: { ...WIRE, accounts: [WIRE.accounts[1]!, WIRE.accounts[2]!, WIRE.accounts[0]!] } });
+    await flush();
+    expect([...container.querySelectorAll('.wd-accounts-row .wd-account-name')].map((n) => n.textContent)).toEqual([
+      'default',
+      'spare',
+      'work',
+    ]);
+    expect(rowOf('default').querySelector('.wd-accounts-default-badge')?.textContent).toBe('Default');
+    expect(container.querySelectorAll('.wd-accounts-default-badge')).toHaveLength(1);
+    expect(rowOf('spare').querySelector('.wd-accounts-login')!.className).toContain('wd-badge-danger');
+    expect(rowOf('spare').querySelector('.wd-accounts-login')!.textContent).toBe('not logged in');
+    expect(rowOf('work').querySelector('.wd-accounts-login')!.className).toContain('wd-badge-ok');
+    expect(rowOf('default').querySelector('.wd-accounts-live')!.textContent).toBe('1');
+    expect(rowOf('work').querySelector('.wd-accounts-count')!.textContent).toBe('0 live · 1 archived');
+    expect(rowOf('default').textContent).toContain('5-hour limit 42%');
+    expect(rowOf('work').querySelector('.wd-account-dir')!.textContent).toBe('~/.claude-work');
+  });
+
+  it('a click on the counts lists the sessions on it', async () => {
     mount();
     await flush();
-    const text = container.textContent ?? '';
-    expect(text).toContain('~/.claude-work');
-    expect(text).toContain('not logged in');
-    expect(text).toContain('5-hour limit 42%');
-    expect(text).toContain('1 archived session');
-    const removes = [...container.querySelectorAll('button')].filter((b) => b.textContent === 'Remove');
-    expect(removes).toHaveLength(2); // none for the default account
-    expect(removes.map((b) => b.disabled)).toEqual([false, true]);
-    expect(button('Log in')).toBeDefined(); // the one not logged in
+    const count = rowOf('work').querySelector<HTMLButtonElement>('.wd-accounts-count')!;
+    expect(rowOf('work').querySelector('.wd-accounts-session-list')).toBeNull();
+    await click(count);
+    expect(rowOf('work').querySelector('.wd-accounts-session-list')!.textContent).toBe('web · old (archived)');
+    expect(count.getAttribute('aria-expanded')).toBe('true');
+    await click(count);
+    expect(rowOf('work').querySelector('.wd-accounts-session-list')).toBeNull();
+  });
+
+  it('one main action per row for its state; Move all sessions here beside it; the rest in ⋯, Remove last', async () => {
+    mount();
+    await flush();
+    // the default, logged in: nothing to do but what ⋯ has; work is the one Move all is offered on (live sessions elsewhere)
+    expect(inRow('default', 'Make default')).toBeUndefined();
+    expect(inRow('default', 'Log in')).toBeUndefined();
+    expect(inRow('work', 'Make default')).toBeDefined();
+    expect(inRow('work', 'Log in again')).toBeUndefined();
+    expect(inRow('work', 'Move all sessions here')).toBeDefined();
+    expect(inRow('spare', 'Log in')!.className).toContain('wd-btn-primary');
+    expect(inRow('spare', 'Make default')).toBeUndefined();
+    expect(inRow('spare', 'Move all sessions here')).toBeUndefined(); // not logged in
+    expect(await openMenu('default')).toEqual(['Log in again', 'Copy setup from work…', 'Copy setup from spare…']); // never Remove
+    await act(async () => void window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })));
+    expect(await openMenu('work')).toEqual(['Log in again', 'Copy setup from default…', 'Copy setup from spare…', 'Remove']);
+    expect(menuItem('Remove').className).toContain('wd-row-menu-item-danger');
+    await act(async () => void window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })));
+    expect(await openMenu('spare')).toEqual(['Make default', 'Copy setup from default…', 'Copy setup from work…', 'Remove']);
+  });
+
+  it('Remove on one live sessions run on says why and asks the server nothing', async () => {
+    const api = mount();
+    await flush();
+    await openMenu('spare');
+    await click(menuItem('Remove'));
+    expect(rowOf('spare').querySelector('[role="alert"]')!.textContent).toBe("Can't remove it: 1 live session run on it.");
+    expect(api.remove).not.toHaveBeenCalled();
   });
 
   it('Add: checks the name as you type, records it, then opens its login terminal; closing it reads the accounts again', async () => {
@@ -192,7 +250,8 @@ describe('AccountsTab', () => {
       .mockResolvedValueOnce({ ok: true });
     const api = mount({ remove });
     await flush();
-    await click([...container.querySelectorAll('button')].find((b) => b.textContent === 'Remove' && !b.disabled)!);
+    await openMenu('work');
+    await click(menuItem('Remove'));
     await flush();
     expect(container.querySelector('[role="alertdialog"]')!.textContent).toContain('Remove it anyway?');
     await click(button('Remove anyway')!);
@@ -207,7 +266,8 @@ describe('AccountsTab', () => {
     mount({ wire: { ...WIRE, canManage: false, manageNote: 'the dev server changes no account' } });
     await flush();
     expect(button('Add account…')).toBeUndefined();
-    expect(button('Remove')).toBeUndefined();
+    expect(button('Log in')).toBeUndefined();
+    expect(container.querySelector('.wd-accounts-more')).toBeNull();
     expect(container.textContent).toContain('the dev server changes no account');
   });
 });

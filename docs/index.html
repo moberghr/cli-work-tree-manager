@@ -1,528 +1,642 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>work · Moberg — run many Claude Code sessions, know which one needs you</title>
-<meta name="description" content="work is a desktop app for working with AI coding agents on many branches at once. Every task gets its own git worktree and Claude Code session; one window shows who needs you, what each changed, and where its pull request stands." />
-<meta property="og:title" content="work · Moberg" />
-<meta property="og:description" content="Run ten Claude Code sessions at once, and always know which one needs you." />
-<meta property="og:type" content="website" />
-<meta property="og:image" content="assets/screens/hero-dark.png" />
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>work: run many Claude Code sessions, and know which one needs you</title>
+<meta name="description" content="work is a free desktop app and command line for working with AI coding agents on many branches at once. Every task gets its own git worktree and its own agent; one window shows who needs you, what each changed, what a review says and where its pull request stands.">
+<meta property="og:title" content="work: run ten Claude Code sessions at once">
+<meta property="og:description" content="Every task gets its own git worktree and its own agent. One window shows who needs you, what each one changed and where its pull request stands. Free, MIT, on your machine.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://moberghr.github.io/cli-work-tree-manager/">
+<meta property="og:image" content="https://moberghr.github.io/cli-work-tree-manager/assets/screens/hero.png">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<script>
+  /* Light is the default; dark only when the visitor chose it here before. */
+  try { if (localStorage.getItem('work-site-theme') === 'dark') document.documentElement.dataset.theme = 'dark'; } catch (e) {}
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-  .logo-dark { display: none; }
   :root {
     --font-body: "Helvetica Neue", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
     --font-mono: "JetBrains Mono", "SF Mono", Consolas, "Liberation Mono", monospace;
     --bg: #ffffff;
-    --surface: #f4f6fa;
-    --card: #ffffff;
+    --surface2: #f4f6fa;
     --border: #e1e7eb;
+    --border-bright: rgba(0, 0, 0, 0.13);
     --text: #121212;
-    --muted: #5d666c;
-    --accent: #4e0eff;
-    --accent-dark: #230083;
-    --accent-dim: rgba(78, 14, 255, 0.07);
-    --shadow: 0 1px 2px rgba(16, 24, 40, 0.05), 0 12px 32px rgba(16, 24, 40, 0.10);
-    --radius: 12px;
-    --container: 1120px;
+    --text-muted: #545454;
+    --text-dim: #717a80;
+    --accent: #430cda;
+    --accent-light: #5a30ee;
+    --accent-dark: #2a068f;
+    --accent-dim: rgba(67, 12, 218, 0.06);
+    --frame: #e9edf2;
+    --shot-shadow: 0 1px 2px rgba(18, 18, 18, 0.06), 0 18px 48px rgba(18, 18, 18, 0.12);
+    --wrap: 1180px;
     color-scheme: light;
   }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #0d1117;
-      --surface: #161b22;
-      --card: #11161d;
-      --border: #2a313a;
-      --text: #e6edf3;
-      --muted: #9aa5b1;
-      --accent: #8b6bff;
-      --accent-dark: #b9a6ff;
-      --accent-dim: rgba(139, 107, 255, 0.12);
-      --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 32px rgba(0, 0, 0, 0.45);
-      color-scheme: dark;
-    }
-    .logo-light { display: none; }
-    .logo-dark { display: inline; }
+  :root[data-theme="dark"] {
+    --bg: #13181e;
+    --surface2: #1a1f28;
+    --border: rgba(255, 255, 255, 0.1);
+    --border-bright: rgba(255, 255, 255, 0.16);
+    --text: #f0f2f5;
+    --text-muted: #a0a8b4;
+    --text-dim: #8b95a2;
+    --accent: #7657ff;
+    --accent-light: #9481ff;
+    --accent-dark: #5a30ee;
+    --accent-dim: rgba(118, 87, 255, 0.12);
+    --frame: #262d38;
+    --shot-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 18px 48px rgba(0, 0, 0, 0.5);
+    color-scheme: dark;
   }
 
   *, *::before, *::after { box-sizing: border-box; }
-  html { scroll-behavior: smooth; }
-  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 var(--font-body); -webkit-font-smoothing: antialiased; }
-  a { color: var(--accent); text-decoration: none; }
-  a:hover { text-decoration: underline; }
-  code, kbd { font-family: var(--font-mono); font-size: 0.88em; }
-  code { background: var(--surface); border: 1px solid var(--border); border-radius: 5px; padding: 1px 5px; }
-  kbd { border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 5px; padding: 0 6px; background: var(--card); white-space: nowrap; }
+  html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 400 17px/1.6 var(--font-body); -webkit-font-smoothing: antialiased; }
   img { max-width: 100%; height: auto; display: block; }
-  .container { max-width: var(--container); margin: 0 auto; padding: 0 24px; }
-  @media (max-width: 640px) { .container { padding: 0 16px; } }
+  a { color: var(--accent-light); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+  a:hover { color: var(--accent); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+  code, kbd, pre { font-family: var(--font-mono); }
+  code { font-size: 0.86em; background: var(--surface2); border: 1px solid var(--border); border-radius: 5px; padding: 1px 5px; white-space: nowrap; }
+  kbd { font-size: 0.82em; border: 1px solid var(--border-bright); border-bottom-width: 2px; border-radius: 5px; padding: 0 6px; background: var(--bg); white-space: nowrap; }
+  h1, h2, h3, p { margin: 0; }
+  .wrap { max-width: var(--wrap); margin-inline: auto; padding-inline: 32px; }
+  @media (max-width: 640px) { .wrap { padding-inline: 20px; } }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-  /* Nav */
-  .nav { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--border); }
-  .nav-inner { display: flex; align-items: center; justify-content: space-between; height: 60px; gap: 16px; }
-  .brand { display: inline-flex; align-items: center; gap: 10px; color: var(--text); font-weight: 600; }
-  .brand:hover { text-decoration: none; }
-  .brand img { height: 22px; width: auto; }
-  .brand-sep { color: var(--muted); }
-  .nav-links { display: flex; gap: 22px; align-items: center; font-size: 14px; }
-  .nav-links a { color: var(--muted); }
-  .nav-links a:hover { color: var(--text); text-decoration: none; }
-  .nav-links .cta { color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 6px 12px; display: inline-flex; gap: 6px; align-items: center; }
-  @media (max-width: 760px) { .nav-links a:not(.cta) { display: none; } }
+  /* Top bar */
+  .top { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--bg) 90%, transparent); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); }
+  .top-in { display: flex; align-items: center; justify-content: space-between; gap: 20px; height: 62px; }
+  .lockup { display: inline-flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; font-weight: 700; font-size: 17px; }
+  .lockup img { height: 20px; width: auto; }
+  .lockup i { font-style: normal; font-weight: 300; color: var(--text-dim); }
+  .logo-on-dark { display: none; }
+  :root[data-theme="dark"] .logo-on-light { display: none; }
+  :root[data-theme="dark"] .logo-on-dark { display: block; }
+  .top nav { display: flex; align-items: center; gap: 26px; font-size: 15px; }
+  .top nav a { color: var(--text-muted); text-decoration: none; }
+  .top nav a:hover { color: var(--text); }
+  .top nav a.gh { color: var(--text); font-weight: 500; }
+  @media (max-width: 820px) { .top nav a:not(.gh) { display: none; } }
+
+  /* Buttons */
+  .btn { display: inline-flex; align-items: center; gap: 10px; font: 500 16px/1 var(--font-body); padding: 14px 22px; border-radius: 8px; border: 1px solid transparent; cursor: pointer; text-decoration: none; transition: background-color .15s, border-color .15s, color .15s; }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { background: var(--accent-dark); color: #fff; }
+  :root[data-theme="dark"] .btn-primary { background: #5a30ee; }
+  :root[data-theme="dark"] .btn-primary:hover { background: #430cda; }
+  .btn-quiet { background: var(--surface2); color: var(--text); border-color: var(--border); }
+  .btn-quiet:hover { border-color: var(--accent); color: var(--accent); }
 
   /* Hero */
-  .hero { padding: 72px 0 32px; text-align: center; }
-  .eyebrow { display: inline-block; font-size: 13px; color: var(--accent); background: var(--accent-dim); border-radius: 20px; padding: 4px 12px; margin-bottom: 20px; }
-  h1 { font-size: clamp(34px, 5.4vw, 58px); line-height: 1.08; letter-spacing: -0.02em; margin: 0 auto 20px; max-width: 900px; }
-  h1 em { font-style: normal; color: var(--accent); }
-  .hero-sub { font-size: clamp(17px, 2vw, 20px); color: var(--muted); max-width: 760px; margin: 0 auto 32px; }
-  .actions { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-bottom: 14px; }
-  .btn { display: inline-flex; align-items: center; gap: 8px; border-radius: 8px; padding: 11px 18px; font-weight: 600; font-size: 15px; border: 1px solid var(--border); color: var(--text); background: var(--card); }
-  .btn:hover { text-decoration: none; border-color: var(--accent); }
-  .btn--primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-  .btn--primary:hover { background: var(--accent-dark); border-color: var(--accent-dark); color: #fff; }
-  .small-print { font-size: 13px; color: var(--muted); }
-  .hero-shot { margin: 44px auto 0; max-width: 1080px; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--border); box-shadow: var(--shadow); }
+  .hero { padding-top: 64px; }
+  h1 { font-weight: 300; font-size: clamp(34px, 4.7vw, 62px); line-height: 1.08; letter-spacing: -0.026em; }
+  h1 span { display: block; }
+  .hero-sub { margin-top: 22px; max-width: 60ch; font-size: clamp(18px, 1.7vw, 21px); line-height: 1.5; color: var(--text-muted); }
+  .get { margin-top: 30px; display: flex; flex-wrap: wrap; align-items: center; gap: 14px 18px; }
+  .get-or { color: var(--text-dim); font-size: 15px; }
+  .cmd { display: inline-flex; min-width: 0; align-items: center; gap: 12px; border: 1px solid var(--border); border-radius: 8px; padding: 6px 6px 6px 16px; background: var(--bg); font: 14px/1.4 var(--font-mono); max-width: 100%; }
+  .cmd span { overflow-x: auto; white-space: nowrap; min-width: 0; scrollbar-width: none; }
+  .cmd span::before { content: "$ "; color: var(--text-dim); }
+  .cmd button { font: 500 13px/1 var(--font-body); border: 1px solid var(--border); background: var(--surface2); color: var(--text); border-radius: 6px; padding: 9px 12px; cursor: pointer; min-width: 64px; }
+  .cmd button:hover { border-color: var(--accent); color: var(--accent); }
+  .terms { margin-top: 18px; font-size: 15px; color: var(--text-dim); }
+  .terms a { color: inherit; }
+
+  /* The viewer: one screenshot, five views */
+  .viewer { margin-top: 48px; }
+  .views { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+  .views button { flex: none; font: 500 15px/1 var(--font-body); color: var(--text-muted); background: none; border: 0; border-bottom: 2px solid transparent; padding: 12px 16px 13px; cursor: pointer; }
+  .views button:hover { color: var(--text); }
+  .views button[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
+  .stage { background: var(--frame); border: 1px solid var(--border); border-radius: 12px; padding: 10px; box-shadow: var(--shot-shadow); }
+  .stage img { border-radius: 6px; width: 100%; }
+  .stage [hidden] { display: none; }
+  .view-says { margin-top: 18px; max-width: 76ch; color: var(--text-muted); min-height: 3.2em; }
+  .view-says b { color: var(--text); font-weight: 500; }
 
   /* Sections */
-  section.block { padding: 72px 0; scroll-margin-top: 60px; }
-  section.alt { background: var(--surface); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
-  .kicker { font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); font-weight: 600; margin: 0 0 8px; }
-  h2 { font-size: clamp(26px, 3.4vw, 38px); line-height: 1.15; letter-spacing: -0.01em; margin: 0 0 14px; }
-  .lead { color: var(--muted); font-size: 18px; max-width: 760px; margin: 0 0 36px; }
-  h3 { font-size: 19px; margin: 0 0 8px; }
+  section { padding-block: 104px; scroll-margin-top: 62px; }
+  section.tight { padding-top: 0; }
+  h2 { font-weight: 700; font-size: clamp(27px, 3.2vw, 40px); line-height: 1.12; letter-spacing: -0.015em; max-width: 22ch; text-wrap: balance; }
+  h3 { font-weight: 600; font-size: 22px; line-height: 1.25; letter-spacing: -0.005em; }
+  .lead { margin-top: 18px; max-width: 62ch; font-size: 19px; color: var(--text-muted); }
 
   /* Why */
-  .why { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
-  .why div { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
-  .why b { display: block; margin-bottom: 6px; }
-  .why p { margin: 0; color: var(--muted); font-size: 15px; }
+  .why { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 56px 72px; align-items: start; }
+  .why dl { margin: 0; display: grid; gap: 26px; }
+  .why dt { font-weight: 600; font-size: 18px; }
+  .why dd { margin: 4px 0 0; color: var(--text-muted); max-width: 58ch; }
+  @media (max-width: 900px) { .why { grid-template-columns: 1fr; } }
 
-  /* Story rows: text beside a screenshot */
-  .row { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 44px; align-items: center; padding: 36px 0; }
-  .row + .row { border-top: 1px solid var(--border); }
-  .row.flip { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
-  .row.flip .text { order: 2; }
-  .row .shot { border-radius: 10px; overflow: hidden; border: 1px solid var(--border); box-shadow: var(--shadow); }
-  .row ul { padding-left: 18px; margin: 12px 0 0; color: var(--muted); }
-  .row li { margin: 4px 0; }
-  .row p { color: var(--muted); margin: 0; }
-  @media (max-width: 860px) {
-    .row, .row.flip { grid-template-columns: 1fr; gap: 20px; }
-    .row.flip .text { order: 0; }
+  /* Tour */
+  .tour { background: var(--surface2); border-block: 1px solid var(--border); }
+  .step { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: 56px; align-items: center; padding: 56px 0; }
+  .step + .step { border-top: 1px solid var(--border); }
+  .step:nth-of-type(even) .step-text { order: 2; }
+  .step:nth-of-type(even) { grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); }
+  .no { font: 600 11px/1 var(--font-mono); letter-spacing: 1.5px; text-transform: uppercase; color: var(--accent); margin-bottom: 14px; }
+  .step p { margin-top: 12px; color: var(--text-muted); }
+  .step ul { margin: 14px 0 0; padding-left: 20px; color: var(--text-muted); }
+  .step li { margin: 6px 0; }
+  .step li::marker { color: var(--text-dim); }
+  @media (max-width: 900px) {
+    .step, .step:nth-of-type(even) { grid-template-columns: 1fr; gap: 24px; padding: 40px 0; }
+    .step:nth-of-type(even) .step-text { order: 0; }
   }
+  .shot { display: block; width: 100%; padding: 8px; margin: 0; background: var(--frame); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shot-shadow); cursor: zoom-in; }
+  .shot img { border-radius: 5px; width: 100%; }
+  .shot:hover { border-color: var(--accent); }
+  .term { background: #13181e; color: #e6edf3; border-radius: 12px; padding: 22px 24px; font: 13.5px/1.75 var(--font-mono); overflow-x: auto; margin: 0; box-shadow: var(--shot-shadow); border: 1px solid transparent; }
+  :root[data-theme="dark"] .term { border-color: var(--border); }
+  .term .dim { color: #8b95a2; }
+  .term .me { color: #9481ff; }
 
-  /* Feature catalogue */
-  .groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; }
-  .group { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 22px 22px 14px; }
-  .group h3 { display: flex; align-items: center; gap: 10px; }
-  .group h3 span { font-size: 18px; }
-  .group dl { margin: 10px 0 0; }
-  .group dt { font-weight: 600; font-size: 15px; margin-top: 10px; }
-  .group dd { margin: 2px 0 0; color: var(--muted); font-size: 14.5px; }
+  /* The rest */
+  .rest { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; margin-top: 48px; }
+  .rest h3 { font-size: 19px; margin-top: 20px; }
+  .rest p { margin-top: 6px; color: var(--text-muted); font-size: 16px; }
+  @media (max-width: 900px) { .rest { grid-template-columns: 1fr; } }
+  .also { margin: 56px 0 0; padding: 0; list-style: none; columns: 2; column-gap: 72px; }
+  .also li { break-inside: avoid; padding: 14px 0; border-top: 1px solid var(--border); color: var(--text-muted); }
+  .also b { color: var(--text); font-weight: 600; }
+  @media (max-width: 760px) { .also { columns: 1; } }
+  .more { margin-top: 36px; }
 
-  /* Keyboard */
-  .keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px 24px; font-size: 15px; }
-  .keys div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--border); }
-  .keys .combo { white-space: nowrap; }
-  .keys .what { color: var(--muted); text-align: right; }
+  /* Works with */
+  .tbl-scroll { margin-top: 40px; overflow-x: auto; border: 1px solid var(--border); border-radius: 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 16px; min-width: 640px; }
+  thead th { background: #121212; color: #fff; text-align: left; font-weight: 500; font-size: 14px; padding: 12px 18px; }
+  tbody th, tbody td { text-align: left; vertical-align: top; padding: 16px 18px; border-top: 1px solid var(--border); }
+  tbody th { font-weight: 600; white-space: nowrap; }
+  tbody td:last-child { color: var(--text-muted); }
+
+  /* Yours */
+  .yours { background: linear-gradient(135deg, #430cda 0%, #2a068f 100%); color: #fff; border-radius: 12px; padding: 64px 56px; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 48px 72px; }
+  .yours h2 { font-weight: 300; font-size: clamp(30px, 3.8vw, 48px); letter-spacing: -0.02em; }
+  .yours ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 22px; }
+  .yours li { color: rgba(255, 255, 255, 0.82); }
+  .yours li b { display: block; color: #fff; font-weight: 600; font-size: 18px; }
+  .yours code { background: rgba(255, 255, 255, 0.12); border-color: rgba(255, 255, 255, 0.2); color: #fff; }
+  @media (max-width: 900px) { .yours { grid-template-columns: 1fr; padding: 40px 28px; } }
 
   /* Install */
-  .install { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) minmax(0, 1fr); gap: 18px; }
-  @media (max-width: 960px) { .install { grid-template-columns: 1fr; } }
-  .install .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; }
-  .install .card p { color: var(--muted); margin: 0 0 14px; font-size: 15px; }
-  .downloads { display: flex; flex-direction: column; gap: 8px; }
-  pre { background: #0d1117; color: #e6edf3; border-radius: 10px; padding: 16px 18px; overflow-x: auto; font: 13.5px/1.65 var(--font-mono); margin: 0; }
-  pre .c { color: #8b949e; }
-  table.tools { width: 100%; border-collapse: collapse; font-size: 14.5px; margin-top: 14px; }
-  table.tools td { border-top: 1px solid var(--border); padding: 8px 6px; vertical-align: top; }
-  table.tools td:nth-child(2) { color: var(--muted); white-space: nowrap; }
+  .install > div { min-width: 0; }
+  .install p code { white-space: normal; overflow-wrap: anywhere; }
+  .install { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 56px 72px; margin-top: 44px; }
+  @media (max-width: 900px) { .install { grid-template-columns: 1fr; } }
+  .install h3 { font-size: 19px; }
+  .install p { margin-top: 8px; color: var(--text-muted); }
+  .dl { margin: 20px 0 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  .dl li + li { border-top: 1px solid var(--border); }
+  .dl a { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 16px 20px; color: var(--text); text-decoration: none; }
+  .dl a:hover { background: var(--accent-dim); color: var(--accent); }
+  .dl b { font-weight: 600; }
+  .dl small { font: 13px var(--font-mono); color: var(--text-dim); }
+  .dl a.mine { background: var(--accent-dim); }
+  .install .term { margin-top: 20px; box-shadow: none; }
+  .needs { margin: 20px 0 0; padding: 0; list-style: none; }
+  .needs li { display: grid; grid-template-columns: 9.5em 5em 1fr; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border); font-size: 16px; }
+  .needs li span:nth-child(2) { color: var(--text-dim); }
+  .needs li span:nth-child(3) { color: var(--text-muted); }
+  @media (max-width: 480px) { .needs li { grid-template-columns: 1fr 1fr; } .needs li span:nth-child(3) { grid-column: 1 / -1; } }
 
-  /* FAQ */
-  .faq { max-width: 820px; }
-  .faq details { border-bottom: 1px solid var(--border); padding: 14px 0; }
-  .faq summary { cursor: pointer; font-weight: 600; list-style: none; display: flex; justify-content: space-between; gap: 12px; }
-  .faq summary::-webkit-details-marker { display: none; }
-  .faq summary::after { content: "+"; color: var(--muted); }
-  .faq details[open] summary::after { content: "−"; }
-  .faq p { color: var(--muted); margin: 10px 0 0; }
+  /* Questions */
+  .qa { margin-top: 36px; max-width: 800px; }
+  .qa details { border-top: 1px solid var(--border); }
+  .qa details:last-child { border-bottom: 1px solid var(--border); }
+  .qa summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; gap: 16px; padding: 20px 0; font-weight: 600; font-size: 18px; }
+  .qa summary::-webkit-details-marker { display: none; }
+  .qa summary::after { content: "+"; font-weight: 300; font-size: 24px; line-height: 1; color: var(--text-dim); }
+  .qa details[open] summary::after { content: "\2212"; }
+  .qa p { padding: 0 0 22px; color: var(--text-muted); max-width: 66ch; }
 
-  .footer { border-top: 1px solid var(--border); padding: 28px 0; color: var(--muted); font-size: 14px; }
-  .footer-inner { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
-  .footer a { color: var(--muted); margin-left: 18px; }
+  /* Foot */
+  footer { border-top: 1px solid var(--border); padding: 36px 0 44px; font-size: 15px; color: var(--text-dim); }
+  .foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px 28px; }
+  .foot a { color: var(--text-muted); text-decoration: none; }
+  .foot a:hover { color: var(--accent); }
+  .foot nav { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; }
+  .foot button { font: inherit; color: var(--text-muted); background: none; border: 1px solid var(--border); border-radius: 20px; padding: 5px 14px; cursor: pointer; }
+  .foot button:hover { border-color: var(--accent); color: var(--accent); }
+  .tagline { margin-top: 18px; font-weight: 300; }
+
+  /* Enlarged screenshot */
+  dialog.zoom { border: 0; padding: 0; background: none; max-width: min(96vw, 1440px); max-height: 94vh; overflow: visible; }
+  dialog.zoom::backdrop { background: rgba(10, 12, 16, 0.78); }
+  dialog.zoom img { border-radius: 8px; max-height: 88vh; width: auto; max-width: 100%; margin: 0 auto; }
+  dialog.zoom form { display: flex; justify-content: flex-end; margin-bottom: 10px; }
+  dialog.zoom button { font: 500 14px var(--font-body); color: #fff; background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 20px; padding: 7px 16px; cursor: pointer; }
+  dialog.zoom button:hover { background: rgba(255, 255, 255, 0.24); }
 </style>
 </head>
 <body>
 
-<header class="nav">
-  <div class="container nav-inner">
-    <a href="#" class="brand" aria-label="Moberg · work">
-      <img src="assets/logo-wordmark-dark.svg" alt="Moberg" height="22" class="logo-light">
-      <img src="assets/logo-wordmark.svg" alt="Moberg" height="22" class="logo-dark">
-      <span class="brand-sep">·</span>
-      <span>work</span>
+<header class="top">
+  <div class="wrap top-in">
+    <a class="lockup" href="#top" aria-label="work, by Moberg">
+      <img class="logo-on-light" src="assets/logo-wordmark-dark.svg" alt="Moberg" width="66" height="20">
+      <img class="logo-on-dark" src="assets/logo-wordmark.svg" alt="Moberg" width="66" height="20">
+      <i>/</i> work
     </a>
-    <nav class="nav-links">
-      <a href="#day">A day with work</a>
-      <a href="#features">Features</a>
-      <a href="#keys">Keyboard</a>
+    <nav aria-label="On this page">
+      <a href="#tour">How it goes</a>
+      <a href="#rest">Features</a>
+      <a href="#works-with">Works with</a>
       <a href="#install">Install</a>
-      <a href="#faq">FAQ</a>
-      <a href="https://github.com/moberghr/cli-work-tree-manager" class="cta">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.73.5.75 5.48.75 11.75c0 5 3.24 9.24 7.73 10.74.57.1.78-.25.78-.55v-1.93c-3.14.68-3.81-1.51-3.81-1.51-.51-1.3-1.25-1.65-1.25-1.65-1.02-.7.08-.68.08-.68 1.13.08 1.72 1.16 1.72 1.16 1 1.72 2.63 1.22 3.27.93.1-.73.39-1.22.71-1.5-2.51-.29-5.15-1.25-5.15-5.57 0-1.23.44-2.23 1.16-3.02-.12-.29-.5-1.43.11-2.98 0 0 .95-.3 3.1 1.15a10.8 10.8 0 0 1 5.64 0c2.15-1.45 3.1-1.15 3.1-1.15.61 1.55.23 2.69.11 2.98.72.79 1.16 1.79 1.16 3.02 0 4.33-2.64 5.28-5.16 5.56.4.35.76 1.04.76 2.1v3.11c0 .3.2.66.79.55 4.49-1.5 7.73-5.74 7.73-10.74C23.25 5.48 18.27.5 12 .5Z"/></svg>
-        GitHub
-      </a>
+      <a class="gh" href="https://github.com/moberghr/cli-work-tree-manager">GitHub</a>
     </nav>
   </div>
 </header>
 
-<section class="hero">
-  <div class="container">
-    <div class="eyebrow">For developers working with Claude Code</div>
-    <h1>Run ten Claude sessions at once.<br><em>Always know which one needs you.</em></h1>
-    <p class="hero-sub">work gives every task its own git worktree and its own Claude Code session, and puts all of them in one window: who is waiting for your answer, what each one changed, where its pull request stands, and the terminal it runs in.</p>
-    <div class="actions">
-      <a class="btn btn--primary" href="#install">Download the app</a>
-      <a class="btn" href="#day">See a day with work</a>
+<main id="top">
+
+<div class="hero wrap">
+  <h1>Run ten Claude Code sessions at once. <span>Always know which one needs you.</span></h1>
+  <p class="hero-sub">work gives every task its own git worktree and its own agent, and puts all of them in one window: who is waiting for your answer, what each one changed, what a review of it says, and where its pull request stands.</p>
+
+  <div class="get">
+    <a class="btn btn-primary" id="dl-main" href="#install">Download work</a>
+    <span class="get-or">or</span>
+    <div class="cmd"><span id="npm-cmd">npm install -g @moberg_hr/work-tree</span><button type="button" data-copy="npm-cmd">Copy</button></div>
+  </div>
+  <p class="terms">Free and MIT licensed. Windows, macOS and Linux. Runs on your machine, with your own agent. <a href="#install">Other downloads</a></p>
+
+  <div class="viewer">
+    <div class="views" role="tablist" aria-label="Parts of the app">
+      <button role="tab" id="v-session" aria-controls="p-session" aria-selected="true">A session</button>
+      <button role="tab" id="v-inbox" aria-controls="p-inbox" aria-selected="false" tabindex="-1">The Inbox</button>
+      <button role="tab" id="v-review" aria-controls="p-review" aria-selected="false" tabindex="-1">A review</button>
+      <button role="tab" id="v-pr" aria-controls="p-pr" aria-selected="false" tabindex="-1">A pull request</button>
+      <button role="tab" id="v-dark" aria-controls="p-dark" aria-selected="false" tabindex="-1">In the dark</button>
     </div>
-    <div class="small-print">Windows · macOS · Linux · free and MIT licensed</div>
-    <div class="hero-shot"><img src="assets/screens/hero-dark.png" alt="The work app: every session on the left; one session's changes on the right" width="1440" height="900"></div>
+    <div class="stage">
+      <div role="tabpanel" id="p-session" aria-labelledby="v-session"><img src="assets/screens/hero.png" width="2880" height="1800" fetchpriority="high" alt="The work app. On the left, eleven sessions grouped by project, each with its status. In the middle, one session's Claude Code terminal asking permission to run the tests. On the right, the diff of what it changed so far."></div>
+      <div role="tabpanel" id="p-inbox" aria-labelledby="v-inbox" hidden><img src="assets/screens/inbox.png" width="2880" height="1800" loading="lazy" fetchpriority="low" alt="The Inbox: one session waiting on a permission prompt with Allow and Deny buttons, one finished session to review, and two pull requests that want you."></div>
+      <div role="tabpanel" id="p-review" aria-labelledby="v-review" hidden><img src="assets/screens/review-session.png" width="2880" height="1800" loading="lazy" fetchpriority="low" alt="A session's Review tab: a short summary of the change, a recommendation to fix one thing first, a box for your decision, and the flows the change adds and changes."></div>
+      <div role="tabpanel" id="p-pr" aria-labelledby="v-pr" hidden><img src="assets/screens/pr.png" width="2880" height="1800" loading="lazy" fetchpriority="low" alt="A session's PR tab: failing checks with an Ask Claude to fix button, and a reviewer's comment with a drafted reply and a Post and resolve button."></div>
+      <div role="tabpanel" id="p-dark" aria-labelledby="v-dark" hidden><img src="assets/screens/theme-tokyo-night.png" width="2880" height="1800" loading="lazy" fetchpriority="low" alt="The same session in the Tokyo Night theme."></div>
+    </div>
+    <p class="view-says" id="view-says" aria-live="polite"></p>
+  </div>
+</div>
+
+<section class="wrap" id="why">
+  <div class="why">
+    <div>
+      <h2>One agent makes one branch fast. Ten make a mess.</h2>
+      <p class="lead">A terminal per agent, no idea which one finished or is stuck on a prompt, diffs nobody read, worktrees nobody removes. work is what goes around the agents so that running many is calmer than running one.</p>
+    </div>
+    <dl>
+      <div><dt>An inbox, not a wall of terminals</dt><dd>The sessions that want you, most urgent first: a permission prompt, a question, finished work, a pull request that is ready or failing.</dd></div>
+      <div><dt>Review by turn, not by wall of diff</dt><dd>Every turn of the agent is recorded. See what the last instruction changed, or everything since you last looked.</dd></div>
+      <div><dt>A second opinion before the pull request</dt><dd>One click reads the branch and says what it adds, where the risk is, what no test covers and whether it would merge it.</dd></div>
+      <div><dt>Nothing posted or merged without your yes</dt><dd>The agent fixes failing checks and drafts replies to reviewers. You post them, and you merge.</dd></div>
+      <div><dt>Agents that outlive the window</dt><dd>They run in a background host. Closing or updating the app doesn't stop them, and a reboot doesn't lose a Claude Code conversation.</dd></div>
+    </dl>
   </div>
 </section>
 
-<section class="block">
-  <div class="container">
-    <p class="kicker">Why work</p>
-    <h2>Several agents should make you several times faster.</h2>
-    <p class="lead">Without help you get a terminal per agent, no idea which one finished or is stuck on a prompt, diffs nobody read and worktrees nobody removes. work takes that off your hands.</p>
-    <div class="why">
-      <div><b>One task, one worktree, one agent</b><p>One step makes the branch, the checkout and the Claude session, and starts Claude on what you asked.</p></div>
-      <div><b>One window for all of them</b><p>The Inbox lists the sessions that want you: a permission prompt, finished work, a PR to merge or fix.</p></div>
-      <div><b>Review turn by turn</b><p>Every Claude turn is recorded: see what the last instruction changed, or everything since you looked.</p></div>
-      <div><b>Pull requests where you work</b><p>Failing checks and review comments go to the session's Claude; replies are posted only on your yes.</p></div>
-      <div><b>Nothing lost, nothing left</b><p>Sessions survive restarts. Merged work archives itself and restores exactly as it was.</p></div>
-    </div>
-  </div>
-</section>
+<section class="tour" id="tour">
+  <div class="wrap">
+    <h2>From a sentence to a merged pull request.</h2>
+    <p class="lead">What happens to one task. Now picture ten of them at different steps, which is the point.</p>
 
-<section class="block alt" id="day">
-  <div class="container">
-    <p class="kicker">A day with work</p>
-    <h2>From the first coffee to the last merge.</h2>
-
-    <div class="row">
-      <div class="text">
-        <h3>Morning: see what needs you</h3>
-        <p>The Inbox lists the sessions waiting for you, most urgent first.</p>
+    <div class="step">
+      <div class="step-text">
+        <p class="no">01 Start</p>
+        <h3>Say what should be done</h3>
+        <p>Press <kbd>c</kbd>, pick the project, write the task. work names the branch from your words, makes the worktree, copies your git-ignored local settings in and starts the agent on it.</p>
         <ul>
-          <li>A session blocked on <code>npm test</code>: Allow or Deny right there.</li>
-          <li>One that finished overnight: open it on its diff.</li>
-          <li>A pull request approved and green: merge it.</li>
-          <li><b>Today</b> turns yesterday's work into a standup note.</li>
+          <li><code>PAY-31 Export invoices…</code> becomes <code>feat/PAY-31</code>.</li>
+          <li>Paste a screenshot if that explains it better.</li>
+          <li>Or start from a Jira issue, one of your pull requests, or one waiting for your review.</li>
         </ul>
       </div>
-      <div class="shot"><img src="assets/screens/inbox.png" alt="The Inbox" loading="lazy" width="1440" height="900"></div>
+      <button class="shot" type="button"><img src="assets/screens/new-worktree-dialog.png" width="2040" height="1360" loading="lazy" alt="The New worktree dialog: a project, what Claude should do, and the branch."></button>
     </div>
 
-    <div class="row flip">
-      <div class="text">
-        <h3>Start something in one step</h3>
-        <p>Press <kbd>c</kbd>, pick the project and say what Claude should do.</p>
+    <div class="step">
+      <div class="step-text">
+        <p class="no">02 Wait less</p>
+        <h3>Be told when it needs you</h3>
+        <p>You go and do something else. When the agent asks for permission, asks a question or finishes, it is in the Inbox, on the app's icon, and in a notification.</p>
         <ul>
-          <li>The branch is named from your words: <code>PAY-31 …</code> becomes <code>feat/PAY-31</code>.</li>
-          <li>The worktree is made, your local settings copied in, and Claude starts on your prompt.</li>
-          <li>Or start from a Jira issue, a pull request, or a PR you were asked to review.</li>
+          <li><b>Allow</b> or <b>Deny</b> right in the list.</li>
+          <li><kbd>n</kbd> takes you to the next one that wants you.</li>
+          <li>Snooze one, or mark it as waiting on another.</li>
         </ul>
       </div>
-      <div class="shot"><img src="assets/screens/new-worktree.png" alt="The New worktree dialog" loading="lazy" width="1440" height="900"></div>
+      <button class="shot" type="button"><img src="assets/screens/inbox.png" width="2880" height="1800" loading="lazy" alt="The Inbox, with Allow and Deny on a session waiting for permission."></button>
     </div>
 
-    <div class="row">
-      <div class="text">
-        <h3>Watch them work</h3>
-        <p>Each session has its terminal, its diff, its pull request and its code. Claude runs in a background host, so closing the window doesn't stop it and a reboot doesn't lose it, and <code>work attach</code> puts the same session in your own terminal.</p>
-      </div>
-      <div class="shot"><img src="assets/screens/terminal.png" alt="The Terminal tab" loading="lazy" width="1440" height="900"></div>
-    </div>
-
-    <div class="row flip">
-      <div class="text">
-        <h3>Review what changed, not everything again</h3>
+    <div class="step">
+      <div class="step-text">
+        <p class="no">03 Read</p>
+        <h3>See what changed since you looked</h3>
+        <p>The Diff opens on what is new to you. Pick one turn of the agent, one commit, or any span of them.</p>
         <ul>
-          <li>The diff opens on what changed since you last looked.</li>
-          <li>Pick one turn, one commit, or Shift+click any span of them.</li>
-          <li>Comment on a line: Claude gets it on its next turn.</li>
-          <li>Revert a file, tick files viewed, go full screen.</li>
+          <li>Comment on a line: the agent reads it on its next turn.</li>
+          <li>Revert a file, and it is told not to bring it back.</li>
+          <li>Keep the diff, the code or the review beside the terminal while it works.</li>
         </ul>
       </div>
-      <div class="shot"><img src="assets/screens/diff.png" alt="The Diff tab with its list of turns and commits" loading="lazy" width="1440" height="900"></div>
+      <button class="shot" type="button"><img src="assets/screens/diff.png" width="2880" height="1800" loading="lazy" alt="The Diff tab, with the list of the agent's turns and the branch's commits open."></button>
     </div>
 
-    <div class="row">
-      <div class="text">
-        <h3>Find your way in the code</h3>
-        <p>The Code tab shows the session's files with the changed ones marked. <kbd>Ctrl</kbd>+<kbd>T</kbd> searches types and members by name, files and text across all the repos, as in Visual Studio. <b>Open in editor</b> takes you to the same line in VS Code.</p>
+    <div class="step">
+      <div class="step-text">
+        <p class="no">04 Check</p>
+        <h3>Get a review before anyone else has to</h3>
+        <p>The Review tab reads everything the branch changed and tells it as stories ranked by risk, with the tests each has and what no test touches. It ends with a recommendation. You decide, and the agent gets your decision.</p>
+        <p>The Reviews page does the same for the pull requests waiting on you, and drafts the comments for you to edit and submit in your own name.</p>
       </div>
-      <div class="shot"><img src="assets/screens/code-search.png" alt="Code search" loading="lazy" width="1440" height="900"></div>
+      <button class="shot" type="button"><img src="assets/screens/reviews.png" width="2880" height="1800" loading="lazy" alt="The Reviews page: a pull request prepared as a review, with a recommendation, its flows and the discussion already on GitHub."></button>
     </div>
 
-    <div class="row flip">
-      <div class="text">
-        <h3>Pull requests, handled</h3>
+    <div class="step">
+      <div class="step-text">
+        <p class="no">05 Ship</p>
+        <h3>Let the pull request look after itself</h3>
+        <p><b>Ship</b> pushes, opens the pull request and merges it, after checking it still holds the commits you reviewed.</p>
         <ul>
-          <li><b>Ship…</b> pushes, opens the PR and merges it, checking it still has the commits you reviewed.</li>
-          <li>Failing checks and review comments go to the session's Claude, which drafts a reply to each thread.</li>
-          <li>You edit and post the replies. Nothing reaches GitHub without you.</li>
-          <li>When it merges, the session archives itself.</li>
+          <li>Failing checks, review comments and merge conflicts go to the session's agent.</li>
+          <li>It fixes, and drafts a reply to each thread. You post them.</li>
+          <li>When it merges, the session archives itself. Restore brings it back exactly as it was.</li>
         </ul>
       </div>
-      <div class="shot"><img src="assets/screens/pr.png" alt="The PR tab" loading="lazy" width="1440" height="900"></div>
+      <button class="shot" type="button"><img src="assets/screens/pr.png" width="2880" height="1800" loading="lazy" alt="The PR tab: failing checks with Ask Claude to fix, and a drafted reply with Post and resolve."></button>
     </div>
 
-    <div class="row">
-      <div class="text">
-        <h3>And the timesheet writes itself</h3>
-        <p>The Time tab suggests each day's hours per Jira ticket from what you did: Claude's working time, your commits, the issues you moved, your meetings. Change what you like, then <b>Post to Tempo</b>.</p>
+    <div class="step">
+      <div class="step-text">
+        <p class="no">06 Scale</p>
+        <h3>Hand one agent a team</h3>
+        <p>Tell a session to split a job and it starts sessions of its own, each on its own branch, sends them their part and collects their reports. They sit under it in your list, and their permission prompts are still yours.</p>
+        <p>It works because everything in the app is also a command, and every agent is told about it.</p>
       </div>
-      <div class="shot"><img src="assets/screens/time.png" alt="The Time tab" loading="lazy" width="1440" height="900"></div>
-    </div>
-  </div>
-</section>
+<pre class="term" aria-label="Commands an agent runs to coordinate sessions it started"><span class="dim"># what a coordinating agent runs</span>
+<span class="me">$</span> work child spawn api fix/rounding \
+    -m "Round half away from zero in Rounding.cs; add tests"
+<span class="me">$</span> work child spawn web fix/totals \
+    -m "Show the rounded total on the invoice page"
 
-<section class="block" id="features">
-  <div class="container">
-    <p class="kicker">Every feature</p>
-    <h2>What it does, and what it does for you.</h2>
-    <p class="lead">Everything below is in the app, and every action is also a <code>work</code> command.</p>
-    <div class="groups">
-
-      <div class="group">
-        <h3><span>🔔</span> Knowing who needs you</h3>
-        <dl>
-          <dt>Inbox</dt><dd>Sessions that need your input, finished work you haven't seen, PRs ready to merge or failing, unanswered review comments.</dd>
-          <dt>Allow / Deny</dt><dd>Answer a permission prompt without opening the terminal, for the sessions the app runs; checked against the screen first.</dd>
-          <dt>Notifications and taskbar badge</dt><dd>A ping when a session needs you, never for the one you're looking at; the count on the app's icon.</dd>
-          <dt>Next that wants you (<kbd>n</kbd>)</dt><dd>One key to the next session that needs attention. <b>Review all</b> walks the finished ones.</dd>
-          <dt>Snooze and Blocked by</dt><dd>"Not now" until a time or a change; "waiting on that PR" until it merges.</dd>
-        </dl>
-      </div>
-
-      <div class="group">
-        <h3><span>🗂️</span> All sessions in one place</h3>
-        <dl>
-          <dt>Session list</dt><dd>Every session with its status and PRs, on every page. Pin, group under your headings, drag into order.</dd>
-          <dt>Sessions table</dt><dd>Summary, changes, activity; Live, Archived or All; act on several at once.</dd>
-          <dt>Today</dt><dd>What each session did today or this week, as a standup note.</dd>
-          <dt>Quick switcher (<kbd>Ctrl</kbd>+<kbd>P</kbd>)</dt><dd>Any session by a few letters, from anywhere.</dd>
-          <dt>Conversation search</dt><dd>Every word of every conversation, kept past Claude Code's 30 days.</dd>
-          <dt>Overlap and context warnings</dt><dd>Two sessions touching the same files; a conversation getting too long.</dd>
-          <dt>Notes and Catch me up</dt><dd>Your scratchpad per session; a summary of one you left days ago.</dd>
-        </dl>
-      </div>
-
-      <div class="group">
-        <h3><span>⌨️</span> A real terminal for every agent</h3>
-        <dl>
-          <dt>Terminal tab</dt><dd>Claude Code itself, live, in the app.</dd>
-          <dt>Survives restarts</dt><dd>Closing or updating the app doesn't end it; after a reboot it comes back with its conversation.</dd>
-          <dt><code>work attach</code></dt><dd>The same session in your own terminal, at the same time.</dd>
-          <dt>Idle sleep and restarts</dt><dd>Unused Claudes are stopped to free memory and resume when opened; outdated ones restart after their turn.</dd>
-          <dt>Send a prompt and Ask (<kbd>Ctrl</kbd>+<kbd>K</kbd>)</dt><dd>Saved instructions to one session or many; an assistant that knows what's on your screen.</dd>
-        </dl>
-      </div>
-
-      <div class="group">
-        <h3><span>🔍</span> Reviewing what the agent did</h3>
-        <dl>
-          <dt>Diff</dt><dd>Uncommitted or the whole branch, split or unified, with a switch per repo in a group.</dd>
-          <dt>Turns and commits</dt><dd>One turn, one commit, or any span; <b>Last turn</b> and <b>Since you looked</b> one click away.</dd>
-          <dt>Comments to Claude</dt><dd>On a line, a file or the whole change, delivered on its next turn.</dd>
-          <dt>Revert file, Viewed, Full screen</dt><dd>Undo a file and tell Claude; tick what you've read; the diff over the whole window.</dd>
-          <dt><code>wd</code></dt><dd>The same diff page for any folder, from the command line.</dd>
-        </dl>
-      </div>
-
-      <div class="group">
-        <h3><span>📄</span> Reading the code</h3>
-        <dl>
-          <dt>Code tab</dt><dd>The session's files as they are now, changed ones marked.</dd>
-          <dt>Search the code (<kbd>Ctrl</kbd>+<kbd>T</kbd>)</dt><dd>Types and members by name, files and text, across a group's repos.</dd>
-          <dt>Open in editor</dt><dd>The file in VS Code at the line you're reading.</dd>
-        </dl>
-      </div>
-
-      <div class="group">
-        <h3><span>🔀</span> Pull requests</h3>
-        <dl>
-          <dt>PR tab</dt><dd>Each PR's stage, checks and review threads.</dd>
-          <dt>Ask Claude to fix</dt><dd>Failing checks sent to the session's Claude, once per push.</dd>
-          <dt>Review replies on your yes</dt><dd>Claude plans the changes and drafts replies; you post them.</dd>
-          <dt>Ship…</dt><dd>Push, open, merge, with the reviewed commits checked first; a group repo by repo.</dd>
-          <dt>Merged → archived</dt><dd>A session whose PRs merged archives itself.</dd>
-        </dl>
-      </div>
-
-      <div class="group">
-        <h3><span>🚀</span> Starting work</h3>
-        <dl>
-          <dt>New worktree (<kbd>c</kbd>)</dt><dd>A project and a prompt; the branch is named from it.</dd>
-          <dt>From a PR, from Jira</dt><dd>Work on a PR's branch, review someone's PR, or start an issue; new Jira issues can start themselves.</dd>
-          <dt>Fork and stacked sessions</dt><dd>Branch off a session with a summary for the new Claude; children follow their parent and move onto main when it merges.</dd>
-          <dt>Groups</dt><dd>One worktree across several repos, one Claude seeing all of them.</dd>
-          <dt>Local settings, dev server</dt><dd>Ignored settings copied in; each worktree its own port and preview.</dd>
-        </dl>
-      </div>
-
-      <div class="group">
-        <h3><span>🧹</span> Finishing and cleaning up</h3>
-        <dl>
-          <dt>Behind main</dt><dd>How far behind, whether it conflicts, and <b>Update from main</b>.</dd>
-          <dt>Archive and Restore</dt><dd>Keeps the conversation, uncommitted files and local settings; Restore brings it all back. Shows who archived it and when.</dd>
-          <dt>Clean up</dt><dd>Merged worktrees, old build output, branches already in main. Never unpushed work.</dd>
-          <dt>Move to another computer</dt><dd>Sessions, conversations and settings in one bundle.</dd>
-        </dl>
-      </div>
-
-      <div class="group">
-        <h3><span>⏱️</span> Time</h3>
-        <dl>
-          <dt>Time tab</dt><dd>Each day's hours per ticket, suggested from Claude's work, commits, Jira and meetings.</dd>
-          <dt>Post to Tempo</dt><dd>One click, never touching worklogs you made by hand.</dd>
-          <dt>Work time</dt><dd>How long each session's Claude worked, per day.</dd>
-        </dl>
-      </div>
-
-      <div class="group">
-        <h3><span>🖥️</span> The app</h3>
-        <dl>
-          <dt>Desktop app</dt><dd>Windows, macOS, Linux; updates itself while your Claudes keep running.</dd>
-          <dt>Activity</dt><dd>What runs in the background, and why it decided what it did.</dd>
-          <dt>Demo</dt><dd><code>work web --demo</code>: the real app on a made-up world.</dd>
-          <dt>Command line</dt><dd>Every action as a <code>work</code> command, for scripts and for Claude itself.</dd>
-        </dl>
-      </div>
-
+<span class="dim"># each child reports back when it is done; then</span>
+<span class="me">$</span> work child list
+<span class="me">$</span> work child send api fix/rounding -m "web is done; keep the field name"
+<span class="me">$</span> work child finish web fix/totals</pre>
     </div>
   </div>
 </section>
 
-<section class="block alt" id="keys">
-  <div class="container">
-    <p class="kicker">Keyboard</p>
-    <h2>Your hands stay on the keys.</h2>
-    <p class="lead"><kbd>?</kbd> in the app shows them all.</p>
-    <div class="keys">
-      <div><span class="combo"><kbd>c</kbd></span><span class="what">New worktree</span></div>
-      <div><span class="combo"><kbd>n</kbd></span><span class="what">Next that wants you</span></div>
-      <div><span class="combo"><kbd>j</kbd> / <kbd>k</kbd></span><span class="what">Next / previous session</span></div>
-      <div><span class="combo"><kbd>Alt</kbd>+<kbd>1…9</kbd></span><span class="what">Session 1–9</span></div>
-      <div><span class="combo"><kbd>Ctrl</kbd>+<kbd>P</kbd></span><span class="what">Quick switcher</span></div>
-      <div><span class="combo"><kbd>Ctrl</kbd>+<kbd>K</kbd></span><span class="what">Ask</span></div>
-      <div><span class="combo"><kbd>Ctrl</kbd>+<kbd>T</kbd></span><span class="what">Search the code</span></div>
-      <div><span class="combo"><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd></span><span class="what">Terminal, Diff, PR, Code</span></div>
-      <div><span class="combo"><kbd>e</kbd></span><span class="what">Archive / Restore</span></div>
-      <div><span class="combo"><kbd>z</kbd></span><span class="what">Snooze</span></div>
-      <div><span class="combo"><kbd>p</kbd></span><span class="what">Send a prompt</span></div>
-      <div><span class="combo"><kbd>o</kbd></span><span class="what">Open in editor</span></div>
-      <div><span class="combo"><kbd>f</kbd></span><span class="what">Fork</span></div>
-      <div><span class="combo"><kbd>⇧</kbd>+<kbd>S</kbd></span><span class="what">Ship</span></div>
+<section class="wrap" id="rest">
+  <h2>And the parts you find in week two.</h2>
+  <div class="rest">
+    <div>
+      <button class="shot" type="button"><img src="assets/screens/usage-panel.png" width="1600" height="1068" loading="lazy" alt="The usage panel: plan limits for two Claude accounts, tokens per model, and the sessions that used the most."></button>
+      <h3>How much of your plan is left</h3>
+      <p>The nearest limit sits in the top bar. Several Claude accounts side by side, and a session moves to another when one runs out.</p>
+    </div>
+    <div>
+      <button class="shot" type="button"><img src="assets/screens/time-month.png" width="1600" height="1068" loading="lazy" alt="The Time tab's month: hours per ticket per day, ready to post to Tempo."></button>
+      <h3>A timesheet that writes itself</h3>
+      <p>Each day's hours per Jira ticket, suggested from what was done. Change what you like, then post to Tempo.</p>
+    </div>
+    <div>
+      <button class="shot" type="button"><img src="assets/screens/code-search-panel.png" width="1600" height="1068" loading="lazy" alt="Code search: files by name and lines containing the text."></button>
+      <h3>The code, without leaving</h3>
+      <p><kbd>Ctrl</kbd>+<kbd>T</kbd> finds types, members, files and text across a session's repos, and opens the line in your editor.</p>
+    </div>
+  </div>
+
+  <ul class="also">
+    <li><b>Several repos in one session.</b> A backend and its frontend in one folder, one agent seeing both. Add a repo halfway through.</li>
+    <li><b>Search every conversation.</b> Live or archived, kept past Claude Code's own 30 days.</li>
+    <li><b>Catch me up.</b> A few sentences on a session you left days ago. Today turns the day into a standup note.</li>
+    <li><b>Stacked sessions.</b> A branch made from another follows it, and moves onto main when its parent merges.</li>
+    <li><b>Pages the agent shows you.</b> A plan, an image or an HTML page it built opens beside its terminal, rendered.</li>
+    <li><b>Dictation.</b> Speak the prompt, fix a word, send.</li>
+    <li><b>Your own terminal too.</b> <code>work attach</code> opens the same session in iTerm or Windows Terminal, at the same time.</li>
+    <li><b>Keys for nearly everything.</b> <kbd>Ctrl</kbd>+<kbd>P</kbd> switches session, <kbd>Ctrl</kbd>+<kbd>K</kbd> asks an assistant that sees your screen, <kbd>?</kbd> lists the rest.</li>
+    <li><b>Clean up.</b> What can go and why: merged worktrees, old build output, branches already in main. Never unpushed work.</li>
+    <li><b>Six themes.</b> For the app and the terminal, with your own font.</li>
+  </ul>
+  <p class="more"><a href="https://github.com/moberghr/cli-work-tree-manager/blob/main/docs/features.md">Every feature, by area</a> · <a href="https://github.com/moberghr/cli-work-tree-manager/blob/main/docs/reference.md">Keyboard, commands and settings</a> · <a href="https://github.com/moberghr/cli-work-tree-manager/blob/main/CHANGELOG.md">What's new</a></p>
+</section>
+
+<section class="wrap tight" id="works-with">
+  <h2>What it works with.</h2>
+  <div class="tbl-scroll">
+    <table>
+      <thead><tr><th scope="col">For</th><th scope="col">Supported</th><th scope="col">Good to know</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Agents</th><td>Claude Code</td><td>Everything on this page. work keeps it up to date and restarts sessions onto the new version when their turn ends.</td></tr>
+        <tr><th scope="row"></th><td>Any other CLI agent<br>(opencode has a preset)</td><td>Starts in the session's terminal, with a working or idle status. What reads or resumes the agent's conversation needs Claude Code.</td></tr>
+        <tr><th scope="row">Pull requests</th><td>GitHub, GitHub Enterprise, Azure DevOps</td><td>Through your own <code>gh</code> and <code>az</code> logins. A session with several repos can mix them.</td></tr>
+        <tr><th scope="row">Issues</th><td>Jira</td><td>Through the Atlassian CLI.</td></tr>
+        <tr><th scope="row">Time</th><td>Tempo, Outlook and Teams</td><td>Optional. Set up in the app.</td></tr>
+        <tr><th scope="row">Editors</th><td>VS Code, Cursor, JetBrains IDEs, Sublime</td><td>Open in editor goes to the file and line you're reading.</td></tr>
+        <tr><th scope="row">Platforms</th><td>Windows (x64), macOS (Apple silicon), Linux (x64)</td><td>The desktop app. The command line installs through npm.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="wrap tight" id="yours">
+  <div class="yours">
+    <h2>Your code stays where it is.</h2>
+    <ul>
+      <li><b>Nothing goes to us</b>No account, no server of ours, no telemetry. work keeps its state in <code>~/.work</code> on your machine.</li>
+      <li><b>Your own logins</b>It reaches GitHub, Azure DevOps and Jira through the command-line tools you are already signed in to.</li>
+      <li><b>Your agent, your plan</b>Sessions run the Claude Code you installed. Reviews and summaries run through it too, so your code goes where your agent already sends it and nowhere else.</li>
+      <li><b>Permission prompts stay on</b>work never starts an agent with its permission checks off.</li>
+      <li><b>Open source</b>MIT licensed. Read it, change it, <a href="https://github.com/moberghr/cli-work-tree-manager/issues" style="color:#fff">tell us what's wrong with it</a>.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="wrap tight" id="install">
+  <h2>Install it.</h2>
+  <div class="install">
+    <div>
+      <h3>The desktop app</h3>
+      <p>The dashboard in its own window, with the <code>work</code> and <code>wd</code> commands. It updates itself, and your agents keep running through the update.</p>
+      <ul class="dl">
+        <li><a data-os="win" href="https://github.com/moberghr/cli-work-tree-manager/releases/latest/download/WorkDesktop-win-Setup.exe"><b>Windows</b><small>Setup.exe</small></a></li>
+        <li><a data-os="mac" href="https://github.com/moberghr/cli-work-tree-manager/releases/latest/download/WorkDesktop-osx-Setup.pkg"><b>macOS</b><small>Apple silicon · .pkg</small></a></li>
+        <li><a data-os="linux" href="https://github.com/moberghr/cli-work-tree-manager/releases/latest/download/WorkDesktop.AppImage"><b>Linux</b><small>AppImage</small></a></li>
+      </ul>
+      <p>On a Mac with Homebrew: <code>brew install --cask moberghr/work-tree/work-desktop</code></p>
+    </div>
+    <div>
+      <h3>Or the command line</h3>
+      <p>The same dashboard, in your browser. Needs Node 22.13 or newer.</p>
+<pre class="term"><span class="me">$</span> npm install -g @moberg_hr/work-tree
+<span class="dim"># or: brew install moberghr/work-tree/work</span>
+<span class="me">$</span> work web
+
+<span class="dim"># look around first, on a made-up world</span>
+<span class="me">$</span> work web --demo</pre>
+      <ul class="needs" aria-label="What work uses">
+        <li><span>Git</span><span>needed</span><span>worktrees</span></li>
+        <li><span>Claude Code</span><span>needed</span><span>the agent in each session</span></li>
+        <li><span>GitHub CLI</span><span>optional</span><span>pull requests on GitHub</span></li>
+        <li><span>Azure CLI</span><span>optional</span><span>pull requests on Azure DevOps</span></li>
+        <li><span>Atlassian CLI</span><span>optional</span><span>Jira issues and the Time tab</span></li>
+      </ul>
     </div>
   </div>
 </section>
 
-<section class="block" id="install">
-  <div class="container">
-    <p class="kicker">Install</p>
-    <h2>Up and running in a minute.</h2>
-    <div class="install">
-      <div class="card">
-        <h3>The desktop app</h3>
-        <p>The dashboard in its own window, with the <code>work</code> and <code>wd</code> commands included. It updates itself.</p>
-        <div class="downloads">
-          <a class="btn btn--primary" href="https://github.com/moberghr/cli-work-tree-manager/releases/latest/download/WorkDesktop-win-Setup.exe">Windows installer</a>
-          <a class="btn" href="https://github.com/moberghr/cli-work-tree-manager/releases/latest/download/WorkDesktop-osx-Setup.pkg">macOS (Apple silicon)</a>
-          <a class="btn" href="https://github.com/moberghr/cli-work-tree-manager/releases/latest/download/WorkDesktop.AppImage">Linux AppImage</a>
-        </div>
-      </div>
-      <div class="card">
-        <h3>Or the command line</h3>
-        <p>The same dashboard in your browser.</p>
-<pre><span class="c"># npm (Node 22.13+)</span>
-npm install -g @moberg_hr/work-tree
-
-<span class="c"># or Homebrew</span>
-brew install moberghr/work-tree/work
-
-<span class="c"># open the dashboard</span>
-work web
-
-<span class="c"># or try it on a made-up world first</span>
-work web --demo</pre>
-      </div>
-      <div class="card">
-        <h3>What it uses</h3>
-        <p>On first start, the Welcome page finds your repos and checks these for you.</p>
-        <table class="tools">
-          <tr><td>Git</td><td>needed</td><td>worktrees</td></tr>
-          <tr><td>Claude Code</td><td>needed</td><td>the agent in each session</td></tr>
-          <tr><td>GitHub CLI</td><td>optional</td><td>pull requests</td></tr>
-          <tr><td>Atlassian CLI</td><td>optional</td><td>Jira and the Time tab</td></tr>
-        </table>
-      </div>
-    </div>
+<section class="wrap tight" id="questions">
+  <h2>Questions.</h2>
+  <div class="qa">
+    <details>
+      <summary>Why worktrees?</summary>
+      <p>Each branch gets its own folder, with its own <code>node_modules</code>, build output, dev server and agent. Several agents work at once without stepping on each other, and you never stash to switch. work warns you when two live sessions change the same files.</p>
+    </details>
+    <details>
+      <summary>Does closing the app stop my agents?</summary>
+      <p>No. They run in a background host. Closing, restarting or updating the app doesn't end them, and after a reboot Claude Code sessions come back with their conversation. An agent nobody has used for a while is put to sleep to free memory, and resumes where it was when you open it.</p>
+    </details>
+    <details>
+      <summary>Can it post or merge without me?</summary>
+      <p>No. The agent drafts replies to review comments, and they are posted when you click Post or tell it yes. A review is submitted when you submit it. A pull request is merged when you click Merge in Ship.</p>
+    </details>
+    <details>
+      <summary>What does Archive delete?</summary>
+      <p>Only what can be made again. The worktree folder is removed once everything in it is pushed or saved. Uncommitted files and local settings are saved first, and Restore puts back the branch, the folder, the files and the conversation. A worktree with commits that are not in main yet is kept.</p>
+    </details>
+    <details>
+      <summary>What does it cost?</summary>
+      <p>Nothing. work is free and MIT licensed. You pay for your agent as you already do.</p>
+    </details>
+    <details>
+      <summary>Do I have to use the desktop app?</summary>
+      <p>No. <code>work web</code> serves the same dashboard to your browser, and every action is also a <code>work</code> command you can script or run from your own terminal.</p>
+    </details>
   </div>
 </section>
 
-<section class="block alt" id="faq">
-  <div class="container">
-    <p class="kicker">FAQ</p>
-    <h2>Common questions.</h2>
-    <div class="faq">
-      <details>
-        <summary>Why worktrees?</summary>
-        <p>Each branch gets its own folder, with its own <code>node_modules</code>, build output, dev server and Claude session. Several agents work at once without stepping on each other, and you never stash to switch.</p>
-      </details>
-      <details>
-        <summary>Does closing the app stop my agents?</summary>
-        <p>No. Claude sessions run in a background host: closing or updating the app doesn't end them. After a reboot they come back with their conversation.</p>
-      </details>
-      <details>
-        <summary>Can it post on GitHub without me?</summary>
-        <p>No. Claude drafts replies to review comments; they're posted only when you click Post or tell Claude yes in its conversation. work merges a pull request only when you click Merge in Ship.</p>
-      </details>
-      <details>
-        <summary>What does Archive delete?</summary>
-        <p>Only what can be recreated. The worktree folder is removed when everything in it is pushed or saved; uncommitted files and local settings are saved first, and Restore puts everything back. A worktree with commits not yet in main is kept.</p>
-      </details>
-      <details>
-        <summary>Do I need Claude Code?</summary>
-        <p>It's the default and gets every feature. Another CLI agent runs in the terminal tab and is managed the same way, with a simpler working / idle status and without the features that read Claude's conversation and hooks.</p>
-      </details>
-      <details>
-        <summary>Is it open source?</summary>
-        <p>Yes, MIT licensed. Issues and pull requests are welcome on <a href="https://github.com/moberghr/cli-work-tree-manager">GitHub</a>.</p>
-      </details>
-    </div>
-  </div>
-</section>
+</main>
 
-<footer class="footer">
-  <div class="container footer-inner">
-    <span>work, built by <a href="https://www.moberg.hr" style="margin:0">Moberg</a>.</span>
-    <span>
-      <a href="https://github.com/moberghr/cli-work-tree-manager">GitHub</a>
-      <a href="https://github.com/moberghr/cli-work-tree-manager/releases/latest">Releases</a>
-      <a href="https://github.com/moberghr/cli-work-tree-manager#readme">README</a>
-      <a href="https://github.com/moberghr/cli-work-tree-manager/blob/main/LICENSE">MIT license</a>
-    </span>
+<footer>
+  <div class="wrap">
+    <div class="foot">
+      <span>work is built by <a href="https://www.moberg.hr">Moberg</a>, and built with work.</span>
+      <nav aria-label="Elsewhere">
+        <a href="https://github.com/moberghr/cli-work-tree-manager">GitHub</a>
+        <a href="https://github.com/moberghr/cli-work-tree-manager/releases/latest">Releases</a>
+        <a href="https://github.com/moberghr/cli-work-tree-manager/blob/main/CHANGELOG.md">Changelog</a>
+        <a href="https://www.npmjs.com/package/@moberg_hr/work-tree">npm</a>
+        <a href="https://github.com/moberghr/cli-work-tree-manager/blob/main/LICENSE">MIT license</a>
+        <button type="button" id="theme" aria-pressed="false">Dark page</button>
+      </nav>
+    </div>
+    <p class="tagline">Serious engineering, infinite possibilities.</p>
   </div>
 </footer>
 
+<dialog class="zoom" id="zoom" closedby="any" aria-label="Screenshot, enlarged">
+  <form method="dialog"><button>Close</button></form>
+  <img id="zoom-img" alt="">
+</dialog>
+
+<script>
+(() => {
+  // The viewer's tabs: arrow keys move, each view has its own line of text.
+  const says = {
+    'v-session': '<b>One session.</b> The agent\'s real terminal, here waiting for permission to run the tests, with what it changed so far beside it. Every other session, and where each stands, is on the left.',
+    'v-inbox': '<b>The Inbox.</b> Only the sessions that want something from you: a permission prompt to allow or deny, finished work to look at, pull requests that are ready or failing.',
+    'v-review': '<b>A review of the branch.</b> What it adds and changes, a recommendation, and a box for your decision, which goes to the session\'s agent.',
+    'v-pr': '<b>A pull request.</b> Failing checks one click from being fixed, and a reply to a reviewer drafted for you to edit and post.',
+    'v-dark': '<b>Six themes.</b> This one is Tokyo Night. The terminal can match the app or have its own.',
+  };
+  const tabs = [...document.querySelectorAll('.views [role=tab]')];
+  const line = document.getElementById('view-says');
+  const select = (tab, focus) => {
+    for (const t of tabs) {
+      const on = t === tab;
+      t.setAttribute('aria-selected', on);
+      t.tabIndex = on ? 0 : -1;
+      document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+    }
+    line.innerHTML = says[tab.id];
+    if (focus) tab.focus();
+  };
+  tabs.forEach((tab, i) => {
+    tab.addEventListener('click', () => select(tab));
+    tab.addEventListener('keydown', (e) => {
+      const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+      if (to === undefined) return;
+      e.preventDefault();
+      select(tabs[(to + tabs.length) % tabs.length], true);
+    });
+  });
+  line.innerHTML = says['v-session'];
+
+  // The main button offers this computer's download.
+  const p = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '';
+  const os = /win/i.test(p) ? 'win' : /mac/i.test(p) ? 'mac' : /linux|x11/i.test(p) && !/android/i.test(navigator.userAgent) ? 'linux' : '';
+  const mine = os && document.querySelector('.dl a[data-os="' + os + '"]');
+  if (mine) {
+    const main = document.getElementById('dl-main');
+    main.href = mine.href;
+    main.textContent = 'Download for ' + mine.querySelector('b').textContent;
+    mine.classList.add('mine');
+  }
+
+  // Copy a command.
+  for (const b of document.querySelectorAll('[data-copy]')) {
+    b.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(document.getElementById(b.dataset.copy).textContent);
+        b.textContent = 'Copied';
+      } catch { b.textContent = 'Select it'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1600);
+    });
+  }
+
+  // A screenshot, enlarged.
+  const zoom = document.getElementById('zoom');
+  const big = document.getElementById('zoom-img');
+  for (const s of document.querySelectorAll('.shot')) {
+    const img = s.querySelector('img');
+    s.setAttribute('aria-label', 'Enlarge: ' + img.alt);
+    s.addEventListener('click', () => { big.src = img.currentSrc || img.src; big.alt = img.alt; zoom.showModal(); });
+  }
+  if (!('closedBy' in HTMLDialogElement.prototype)) {
+    zoom.addEventListener('click', (e) => {
+      if (e.target !== zoom) return;
+      const r = zoom.getBoundingClientRect();
+      const inside = r.top <= e.clientY && e.clientY <= r.bottom && r.left <= e.clientX && e.clientX <= r.right;
+      if (!inside) zoom.close();
+    });
+  }
+
+  // Dark is the visitor's choice, never the system's.
+  const btn = document.getElementById('theme');
+  const paint = () => {
+    const dark = document.documentElement.dataset.theme === 'dark';
+    btn.textContent = dark ? 'Light page' : 'Dark page';
+    btn.setAttribute('aria-pressed', dark);
+  };
+  btn.addEventListener('click', () => {
+    const dark = document.documentElement.dataset.theme !== 'dark';
+    if (dark) document.documentElement.dataset.theme = 'dark'; else delete document.documentElement.dataset.theme;
+    try { dark ? localStorage.setItem('work-site-theme', 'dark') : localStorage.removeItem('work-site-theme'); } catch {}
+    paint();
+  });
+  paint();
+})();
+</script>
 </body>
 </html>
