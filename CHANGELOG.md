@@ -3,6 +3,10 @@
 Notable changes per release. Releases up to 1.16.0 are described in the
 [GitHub Releases](https://github.com/moberghr/cli-work-tree-manager/releases).
 
+## Unreleased
+
+- **Dictation tells the agent it was dictated.** A message from the dictation box that you spoke (any of it) now reaches the session's agent with "(dictated: may contain speech-to-text errors)" before it, on the same line, so it reads a misheard word as what it sounds like. Typed-only text gets nothing, and it is never added in a plain shell. Send and Insert both; turn it off in Settings → Agents & terminals ("Tell the agent a message was dictated") or with `work settings --set dictation.marker=off`.
+
 ## 2.26.1 — 2026-12-07
 
 - **Dictation: fixing the text stops the mic.** Typing in the dictation box, or clicking in it to put the caret somewhere, now stops listening, so a phrase no longer lands at the end while you fix a word; what was still being heard is kept as text. The mic button now says what it does (■ Stop listening / ● Listen), with the state beside it. Listen or `⌘'` (`Ctrl+'`) listens again, adding at the end.

@@ -62,17 +62,26 @@ export function interimTail(text: string, interim: string): string {
 }
 
 /**
+ * Put before a dictated message to an agent (`dictationInput`'s `dictated`): the user dictates, so the agent should read
+ * a wrong word as what it sounds like. One line, before the text in the same paste: it stays one prompt. Starts with
+ * neither `/`, `!` nor `#`, which Claude Code would take as a command, a shell line or a memory.
+ */
+export const DICTATED_MARKER = '(dictated: may contain speech-to-text errors) ';
+
+/**
  * What the terminal is sent for the box's text: exactly what pasting it does (xterm's `paste`: line breaks as CR, in
  * bracketed paste — ESC[200~ … ESC[201~ — when the program asked for it, as Claude Code does, so a multi-line text
  * arrives as one paste and its lines are not each submitted), then, for Send, Enter on its own. ESC is taken out of
- * the text: a paste can't end itself early or carry a key. Each item is one write to the terminal.
+ * the text: a paste can't end itself early or carry a key. `dictated` puts `DICTATED_MARKER` before the text, inside
+ * the same paste (the caller decides: speech went into it, the terminal is an agent's, the setting is on). Each item is
+ * one write to the terminal.
  */
-export function dictationInput(text: string, opts: { bracketed: boolean; submit: boolean }): string[] {
+export function dictationInput(text: string, opts: { bracketed: boolean; submit: boolean; dictated?: boolean }): string[] {
   // Trailing line breaks would be Enters of their own (or blank lines in the prompt): Send presses Enter once.
   const clean = text.replace(/\x1b/g, '').replace(/\s+$/, '');
   const out: string[] = [];
   if (clean) {
-    const body = clean.replace(/\r?\n/g, '\r');
+    const body = (opts.dictated ? DICTATED_MARKER : '') + clean.replace(/\r?\n/g, '\r');
     out.push(opts.bracketed ? `\x1b[200~${body}\x1b[201~` : body);
   }
   // § Nothing to send, no Enter: an Enter alone would take a permission prompt's default answer.
