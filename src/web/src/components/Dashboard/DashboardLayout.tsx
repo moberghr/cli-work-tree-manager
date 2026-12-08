@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import type { PlacePatch, RailLayout, SectionOp } from '../../../../core/rail/rail-layout.js';
+import type { PlacePatch, RailLayout, RailViewId, SectionOp } from '../../../../core/rail/rail-layout.js';
 import { renameSession, type SessionSummary } from '../../api/client.js';
 import type { DashboardRoute } from '../../state/dashboard-route.js';
 import type { PrLookup } from '../../state/session-display.js';
@@ -18,7 +18,8 @@ interface Props {
   onSelectTab: (tab: DashboardRoute['tab']) => void;
   onSelectSession: (id: string) => void;
   onHome: () => void;
-  onNewWorktree: () => void;
+  /** Open New worktree; with a project when the rail's Project heading asked. */
+  onNewWorktree: (project?: string) => void;
   /** Badge on the Inbox tab. */
   inboxCount?: number;
   reviewsCount?: number;
@@ -43,6 +44,7 @@ interface Props {
   railLayout?: RailLayout;
   onPlaceSession?: (id: string, patch: PlacePatch) => void;
   onRailSections?: (op: SectionOp) => Promise<void>;
+  onRailView?: (view: RailViewId) => void;
   onRailShownChange?: (ids: string[]) => void;
   children: ReactNode;
 }
@@ -85,6 +87,7 @@ export function DashboardLayout({
   railLayout,
   onPlaceSession,
   onRailSections,
+  onRailView,
   onRailShownChange,
   children,
 }: Props) {
@@ -138,9 +141,9 @@ export function DashboardLayout({
             setRailOpen(false);
             onSelectSession(id);
           }}
-          onNewWorktree={() => {
+          onNewWorktree={(project) => {
             setRailOpen(false);
-            onNewWorktree();
+            onNewWorktree(project);
           }}
           prsFor={prsFor}
           onRename={renameSession}
@@ -148,6 +151,7 @@ export function DashboardLayout({
           layout={railLayout}
           onPlace={onPlaceSession}
           onSections={onRailSections}
+          onViewChange={onRailView}
           onShownChange={onRailShownChange}
           order={sessionOrder}
           onReorder={onReorderSessions}

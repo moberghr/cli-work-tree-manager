@@ -393,8 +393,10 @@ test('an approved, green PR comes back to the Inbox as ready to merge, and leave
   await expect(page.locator('.wd-inbox-rest')).toContainText('in review');
   await ready.getByRole('button', { name: 'Open' }).click();
   await expect(page.locator('.wd-session-strip .wd-pr-stage')).toHaveText('#209 · ready to merge');
-  // Its row on the left carries the PR as a pill.
-  await expect(page.locator('.wd-dash-rail-item', { hasText: 'feat/order-history' }).locator('.wd-pr-chip')).toHaveText('#209');
+  // Its row on the left carries the PR (its pill when there is room, else a dot), which says which on hover.
+  await expect(
+    page.locator('.wd-dash-rail-item', { hasText: 'feat/order-history' }).locator('.wd-rail-pr-marks > [role="link"]'),
+  ).toHaveAttribute('title', /#209 · ready to merge/);
   await page.goto(`${url}#/inbox`);
   await expect(page.locator('.wd-inbox-item', { hasText: 'feat/order-history' })).toHaveCount(0);
   // Seen: out of the Inbox, but the rail still says it's yours to merge (the badge), and the waiting one says in review.
@@ -573,13 +575,14 @@ test('the terminal follows the window both ways: it grows, and shrinks back', as
   await page.setViewportSize({ width: 1280, height: 700 });
   await page.goto(url);
   await page.locator('.wd-dash-rail-item', { hasText: 'fix/login-redirect' }).click();
-  // What xterm drew (its canvas) against the box it sits in.
+  // What xterm drew against the box it sits in. `.xterm-screen` is sized to the grid by either renderer: the WebGL
+  // canvas is inside it, and a software rasterizer (Playwright's headless shell, CI) gets the DOM renderer and no canvas.
   const term = page.locator('.wd-term-deck .wd-term-deck-item[aria-hidden="false"] .xterm');
   await expect(term).toBeVisible();
   const widths = async () =>
     term.evaluate((el) => {
       const host = el.closest('.wd-pty-host') as HTMLElement;
-      const drawn = Math.max(0, ...[...el.querySelectorAll('canvas')].map((c) => c.getBoundingClientRect().width));
+      const drawn = (el.querySelector('.xterm-screen') as HTMLElement | null)?.getBoundingClientRect().width ?? 0;
       return { screen: drawn, host: host.getBoundingClientRect().width };
     });
   const small = await widths();

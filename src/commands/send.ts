@@ -3,6 +3,9 @@ import chalk from 'chalk';
 import type { CommandModule } from 'yargs';
 import { callWorkWeb } from '../core/platform/web-discovery.js';
 import { sessionIdFor } from '../core/sessions/session-id.js';
+import { findSessionForCwd } from '../core/comments/pending-delivery.js';
+import { loadHistory } from '../core/sessions/history.js';
+import { asCoordinatorSend } from '../core/sessions/session-children.js';
 import { agentOf } from '../core/agents/index.js';
 import { parseDuration, sendHowText, waitForTurn } from '../core/sessions/session-control.js';
 import type { SendWire } from '../core/api-types.js';
@@ -41,7 +44,11 @@ export const sendCommand: CommandModule = {
       return;
     }
     const id = sessionIdFor(s);
-    const r = await callWorkWeb<SendWire>('POST', `/api/sessions/${id}/send`, { text });
+    // From the session that started it: said so, with how to answer (`work report`), as `work child send` does.
+    const me = findSessionForCwd(process.cwd(), loadHistory());
+    const r = await callWorkWeb<SendWire>('POST', `/api/sessions/${id}/send`, {
+      text: asCoordinatorSend(me ? { id: sessionIdFor(me), label: me.title?.trim() || `${me.target} · ${me.branch}` } : null, id, text),
+    });
     if (!r.ok) {
       console.error(chalk.red(r.error));
       process.exitCode = 1;

@@ -1,6 +1,6 @@
 import type { Hono } from 'hono';
-import { cleanPlacePatch, cleanSectionOp, PLACE_PATCH_EXPECTED } from '../../core/rail/rail-layout.js';
-import { changeRailSections, placeSession, readRailLayout } from '../../core/rail/rail-store.js';
+import { asRailView, cleanPlacePatch, cleanSectionOp, PLACE_PATCH_EXPECTED } from '../../core/rail/rail-layout.js';
+import { changeRailSections, placeSession, readRailLayout, saveRailView } from '../../core/rail/rail-store.js';
 import { findSession } from '../../core/sessions/web-state.js';
 
 /**
@@ -9,8 +9,9 @@ import { findSession } from '../../core/sessions/web-state.js';
  *   GET /api/rail                    RailLayout
  *   POST /api/rail/sections          {op: add|rename|move|remove, id, name?, by?}  one change, to the list as it is now
  *   PUT /api/sessions/:id/rail       {pinned?, section?: id | null, color?: red|orange|yellow|green|blue|purple | null}
+ *   PUT /api/rail/view               {view: mine|state|project}  the view picked last: what a window opens in
  *
- * Every window is told (`rail-changed`).
+ * Every window is told (`rail-changed`), except of the view: an open window keeps its own.
  */
 export function mountRailRoutes(app: Hono, opts: { broadcast: (event: string, data: unknown) => void }): void {
   const changed = () => opts.broadcast('rail-changed', { ts: Date.now() });
@@ -24,6 +25,13 @@ export function mountRailRoutes(app: Hono, opts: { broadcast: (event: string, da
     if (!r.ok) return c.json({ error: r.error }, 409);
     changed();
     return c.json(r.layout);
+  });
+
+  app.put('/api/rail/view', async (c) => {
+    const body = (await c.req.json().catch(() => null)) as { view?: unknown } | null;
+    const view = asRailView(body?.view);
+    if (!view) return c.json({ error: 'expected {view: mine|state|project}' }, 400);
+    return c.json(saveRailView(view));
   });
 
   app.put('/api/sessions/:id/rail', async (c) => {

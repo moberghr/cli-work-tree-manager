@@ -12,6 +12,9 @@ import {
   lookWhen,
   yourLooks,
   SINCE_BRANCH,
+  emptyFallbacks,
+  branchGroups,
+  allHistoryItems,
   UNCOMMITTED,
 } from '../../src/web/src/state/diff-history.js';
 import {
@@ -352,5 +355,42 @@ describe('a group of many repos in the switch: the pills that fit, the rest in a
     // One section: no heading.
     expect(repoMenuSections(repos, 'shop api')).toEqual([{ title: '', repos: [repos[0]] }]);
     expect(repoMenuSections(repos, 'nothing')).toEqual([]);
+  });
+});
+
+describe('emptyFallbacks: where an empty pick of the tab’s own goes, until the session really changed nothing', () => {
+  const entry = (id: number, branch?: string) => ({
+    id,
+    ts: `2026-09-01T00:0${id}:00Z`,
+    label: `t${id}`,
+    repos: { repo: null },
+    ...(branch ? { branches: { repo: branch } } : {}),
+  });
+  it('the branch, the last turn, every turn — in that order', () => {
+    const items = allHistoryItems([entry(0), entry(1), entry(2)] as never, [], null);
+    const f = emptyFallbacks(items);
+    expect(f.map((x) => x.why)).toEqual([
+      'Nothing uncommitted: showing everything on the branch',
+      'Nothing on the branch: showing the last turn',
+      'The last turn changed nothing: showing every turn',
+    ]);
+    expect(f[0].to).toEqual(SINCE_BRANCH);
+    expect(f[1].to).toMatchObject({ label: 'Last turn' });
+    expect(f[2].to).toMatchObject({ kind: 'range', label: 'Every turn' });
+    expect(f[2].to).not.toEqual(f[1].to);
+  });
+
+  it('no turns: only the branch; one turn: no "every turn" (it is the last turn)', () => {
+    expect(emptyFallbacks([]).map((x) => x.to)).toEqual([SINCE_BRANCH]);
+    expect(emptyFallbacks(allHistoryItems([entry(0), entry(1)] as never, [], null)).length).toBe(2);
+  });
+
+  it('then what it did on each other branch (one merged and deleted is only there)', () => {
+    const commits = [{ sha: 'a1', short: 'a1', subject: 'Fix', at: '2026-09-01T00:00:00Z', repo: 'repo', branch: 'fix/old' }];
+    const items = allHistoryItems([], commits as never, null);
+    const groups = branchGroups(commits as never, null, []);
+    const f = emptyFallbacks(items, groups);
+    expect(f.at(-1)?.why).toBe('Nothing here: showing what it did on fix/old');
+    expect(f.at(-1)?.to.kind).toBe('range');
   });
 });

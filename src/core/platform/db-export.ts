@@ -67,7 +67,7 @@ const NEWER_BY_SESSION = [
   'session_coordinators',
 ];
 /** meta rows that are state, not counters. */
-const NEWER_META = ['ui:session-order', 'ui:rail-sections', 'jira-watch', 'time:issue-ids'];
+const NEWER_META = ['ui:session-order', 'ui:rail-sections', 'ui:rail-view', 'jira-watch', 'time:issue-ids'];
 
 export function stateSummary(): StateSummary {
   return withDb((d) => {

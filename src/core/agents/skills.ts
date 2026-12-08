@@ -20,6 +20,21 @@ export function skillsDir(): string | null {
   return dir && fs.existsSync(path.join(dir, 'work-sessions', 'SKILL.md')) ? dir : null;
 }
 
+/**
+ * The work-sessions skill's text, without its frontmatter (null: not shipped here, unreadable). Every work session's
+ * agent is given it when its conversation starts (asked for: "can we load the work commands knowledge in every work
+ * claude session?" — a skill is read only when the agent thinks to, and coordinators guessed at `work` instead).
+ */
+export function workSessionsSkillText(dir: string | null = skillsDir()): string | null {
+  if (!dir) return null;
+  try {
+    const raw = fs.readFileSync(path.join(dir, 'work-sessions', 'SKILL.md'), 'utf8');
+    return raw.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '').trim() || null;
+  } catch {
+    return null;
+  }
+}
+
 export interface SkillsInstall {
   agent: string;
   ok: boolean;

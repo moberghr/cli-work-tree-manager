@@ -548,6 +548,21 @@ describe('demo server', () => {
     ws.close();
   });
 
+  it('its terminal takes the address the tab states its flow, grid and resume point on', async () => {
+    // The tab connects as `/terminal?flow=1&cols=…&rows=…` (terminal-socket.ts): refused, it showed "Couldn't start Claude".
+    const inv = await byBranch('feat/invoice-export');
+    const ws = new WebSocket(
+      `ws://127.0.0.1:${server.port}/ws/sessions/${inv.id}/terminal?flow=1&cols=100&rows=30&resume=0123456789abcdef-5-100x30`,
+    );
+    const first = await new Promise<string>((resolve, reject) => {
+      ws.on('message', (d) => resolve(d.toString()));
+      ws.on('error', reject);
+      ws.on('close', () => reject(new Error('closed before its first frame')));
+    });
+    expect(JSON.parse(first)).toMatchObject({ type: 'replay' });
+    ws.close();
+  });
+
   it('ships a group in parts: PRs, checks go green, merge one, then the other archives it', async () => {
     const shop = await byBranch('feat/checkout-v2');
     const pre0 = await get<ShipPreflight>(`/api/sessions/${shop.id}/ship`);
@@ -665,5 +680,18 @@ describe('demo server: keep after its PR merges', () => {
     expect((await sessions()).find((x) => x.id === first.id)).not.toHaveProperty('keepAfterMerge');
     expect((await keep('nope', true)).status).toBe(404);
     expect((await keep(first.id, 'yes')).status).toBe(400);
+  });
+});
+
+describe('demo server: the pane beside the terminal', () => {
+  it('opens on its made-up Diff, Code and Review; shows no file; closes', async () => {
+    const id = (await sessions())[0]!.id;
+    expect(await get(`/api/sessions/${id}/show`)).toEqual({ shown: null, pane: null });
+    const opened = (await (await send('POST', `/api/sessions/${id}/show`, { view: 'review' })).json()) as { pane: { tab: string } };
+    expect(opened.pane.tab).toBe('review');
+    expect(((await get(`/api/sessions/${id}/show`)) as { pane: { tab: string } }).pane.tab).toBe('review');
+    expect((await send('POST', `/api/sessions/${id}/show`, { file: '/x/a.md' })).status).toBe(404);
+    expect(await (await send('POST', `/api/sessions/${id}/show`, { close: true })).json()).toEqual({ shown: null, pane: null });
+    expect((await send('POST', `/api/sessions/nope/show`, { view: 'diff' })).status).toBe(404);
   });
 });

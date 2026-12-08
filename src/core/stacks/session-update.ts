@@ -33,6 +33,12 @@ function refuse(s: WorktreeSession): SessionUpdate | null {
   return b ? { ok: false, status: 409, error: `Not now: its Claude is ${b} (the files would change under it).` } : null;
 }
 
+/** Why it can't be updated now (archived, or its Claude works or waits on you), or null: `work update --pull / --rebase` too. */
+export function updateRefusal(s: WorktreeSession): string | null {
+  const no = refuse(s);
+  return no && !no.ok ? no.error : null;
+}
+
 /** From origin/<main>, or — stacked on a live session — from that session's branch. */
 export async function updateFromBase(s: WorktreeSession, run?: CommandRunner): Promise<SessionUpdate> {
   const no = refuse(s);

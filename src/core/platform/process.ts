@@ -57,6 +57,30 @@ export function isZombie(pid: number, read: Pick<ProcReader, 'file'> = procFs, p
   return close >= 0 && stat[close + 2] === 'Z';
 }
 
+/**
+ * Still running, a zombie counted as gone on macOS too — for a wait on a process work asked to stop (`work web
+ * --stop`, `--dev --stop`). macOS has no /proc, so it asks `ps` for the process's state (a `Z` first), which costs a
+ * process start: not for `isPidAlive`'s every caller, only these waits. Measured: the dev server stopped, left
+ * `<defunct>` under a parent that never collected it, and `--dev --stop` said it "did not stop".
+ */
+export function isPidRunning(
+  pid: number,
+  psState: (pid: number) => string | null = darwinState,
+  platform: NodeJS.Platform = process.platform,
+): boolean {
+  if (!isPidAlive(pid)) return false;
+  return platform !== 'darwin' || !(psState(pid) ?? '').trim().startsWith('Z');
+}
+
+function darwinState(pid: number): string | null {
+  try {
+    const r = spawnSync(programPath('ps'), ['-o', 'stat=', '-p', String(pid)], { encoding: 'utf-8', timeout: 3000, windowsHide: true });
+    return r.status === 0 ? r.stdout : null;
+  } catch {
+    return null;
+  }
+}
+
 /** How /proc is read (tests pass a fake one). */
 export interface ProcReader {
   link: (p: string) => string | null;

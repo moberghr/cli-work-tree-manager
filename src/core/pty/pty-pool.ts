@@ -1,12 +1,15 @@
-import path from 'node:path';
 import type { AgentAdapter } from '../agents/types.js';
-import { agentFor, agentSettings, assistantAgent, sessionToolFor } from '../agents/index.js';
+import { agentFor, agentSettings, assistantAgent, sessionToolFor, trustAgentFolder } from '../agents/index.js';
 import { statusFromOutput, type PtyOutput } from './output-status.js';
 import type { SessionAttention } from '../api-types.js';
 import type { HostBeat } from './host-health.js';
 import { PtyHostBusyError } from './pty-host-client.js';
 import { noClaudeBecause } from '../archive/archiving.js';
+import { folderGoneReason, StartRefusedError } from './start-refused.js';
+import { sessionFolder, sessionFolderGone } from '../sessions/session-folder.js';
 import { findSession, sessionIdFor } from '../sessions/web-state.js';
+import { parentOf } from '../sessions/session-children.js';
+import { bestEffort } from '../platform/best-effort.js';
 import type { WorktreeSession } from '../sessions/history.js';
 import { hostStartLockPath, type SpawnSpec, type HostInfo, type PtyInfo } from './pty-host-protocol.js';
 import { dbPtySessions } from './pty-sessions-file.js';
@@ -19,6 +22,8 @@ import { logSwallowed, swallow } from '../platform/best-effort.js';
 import { ASSISTANT_ID, prepareAssistantDir } from '../agents/assistant.js';
 import { accountLoginId, accountOfLoginId } from './account-login-id.js';
 import { accountLoginSpec } from './account-login.js';
+import type { Grid } from './terminal-size.js';
+import { streamSignalFrom } from './stream-status.js';
 
 /**
  * `work web`'s view of the Claude PTYs. The PTYs themselves live in the
@@ -38,7 +43,7 @@ let client: PtyHostClient | null = null;
 let live = new Set<string>();
 /** The pids of those PTYs' processes (the Claudes the app runs). */
 let livePids = new Set<number>();
-/** Each live PTY's tool and last output (for output-status.ts). */
+/** Each live PTY's tool, last output and what it says about itself (for output-status.ts). */
 let outputs = new Map<string, PtyOutput & { pid: number }>();
 let refreshTimer: NodeJS.Timeout | null = null;
 /** The heartbeat (host-health.ts): each list request is one. */
@@ -103,8 +108,14 @@ async function refresh(): Promise<void> {
     beat.hostVersion = await c.workVersion();
     live = new Set(ptys.filter((p) => !p.exited).map((p) => p.id));
     livePids = new Set(ptys.filter((p) => !p.exited).map((p) => p.pid));
+    // The signal is the host's data (another build's, maybe): shape-checked, what doesn't fit dropped (stream-status.ts).
     outputs = new Map(
-      ptys.filter((p) => !p.exited).map((p) => [p.id, { tool: p.tool, lastOutputAt: p.lastOutputAt, startedAt: p.startedAt, pid: p.pid }]),
+      ptys
+        .filter((p) => !p.exited)
+        .map((p) => {
+          const signal = streamSignalFrom(p.signal);
+          return [p.id, { tool: p.tool, lastOutputAt: p.lastOutputAt, startedAt: p.startedAt, pid: p.pid, ...(signal ? { signal } : {}) }];
+        }),
     );
   } catch (err) {
     // Host went away (or was restarted on a new port) — rediscover next tick.
@@ -179,18 +190,45 @@ export function assistantSpec(): { cwd: string; tool: ReturnType<AgentAdapter['l
   };
 }
 
+/** The scratch folders of the session that started this one (session-children.ts), that exist and are safe to name; none for one nobody started. */
+export function coordinatorFolders(session: WorktreeSession): string[] {
+  return (
+    bestEffort(
+      `coordinator folders of ${session.target}:${session.branch}`,
+      () => {
+        const link = parentOf(sessionIdFor(session));
+        const parent = link ? findSession(link.parentId) : null;
+        return parent ? (agentFor(loadConfig(), parent).tempFolders?.(parent) ?? []) : [];
+      },
+      [],
+    ) ?? []
+  );
+}
+
 export function spawnSpecFor(session: WorktreeSession): SpawnSpec | null {
-  const first = session.paths[0];
-  if (!first) return null;
-  const cwd = session.isGroup ? path.dirname(first) : first;
+  const cwd = sessionFolder(session);
+  if (!cwd) return null;
   const config = loadConfig();
-  const launch = agentFor(config, session).launch;
+  const agent = agentFor(config, session);
+  const launch = agent.launch;
+  // Its folder trusted on its account before it starts there (a worktree work made, a repo you added): no "do you trust
+  // this folder?" stop for a folder of work's own (claude/folder-trust.ts).
+  trustAgentFolder(agent, session, cwd);
   // The session's account: its agent's folder env, applied by the host over whatever environment it starts with.
   const agentEnv = launch.env?.(session);
   // Its hooks in the spec itself (`--settings`, agents/session-hooks.ts), so a PTY host from before this build — it
   // outlives updates — starts it with them too; a current host replaces the flag with its own, never twice. The dev
   // server names the file the installed work wrote, never its own build (`write: false`).
-  const tool = sessionToolFor(launch.tool(config), { write: mayStartHost });
+  // A child session reads and writes its coordinator's scratch folders as its own (the task files are there, and what
+  // they hand each other): otherwise every read there stops at "read outside the working directories?", which its
+  // coordinator may not answer (reported: a child of grunnur's main session sat at that question).
+  const shared = coordinatorFolders(session);
+  // Trusted too, as its own folder is (reported: children sat at Claude Code's "Adding a new directory: … Is this a
+  // directory you trust?", default "No, exit", from 2.1.33x on; measured: a folder trusted on the account skips it). Each
+  // is its coordinator's own scratch folder under a root only you can write to or read (`sessionTempFolders`).
+  for (const folder of shared) trustAgentFolder(agent, session, folder);
+  const base = sessionToolFor(launch.tool(config), { write: mayStartHost });
+  const tool = shared.length && launch.withFolders ? launch.withFolders(base, shared) : base;
   return { cwd, tool, port: session.port, ...(hasEnvDelta(agentEnv) ? { agentEnv } : {}) };
 }
 
@@ -199,7 +237,10 @@ export function spawnSpecFor(session: WorktreeSession): SpawnSpec | null {
  * needed) and return the host WebSocket URL to attach to. Null for an
  * unknown session.
  */
-export async function ensurePty(sessionId: string, extra: { initialPrompt?: string } = {}): Promise<string | null> {
+export async function ensurePty(
+  sessionId: string,
+  extra: { initialPrompt?: string; pasteImages?: string[]; grid?: Grid; attachOnly?: boolean } = {},
+): Promise<string | null> {
   // An account's login terminal (the Accounts page) is no session: the agent's own CLI on that account (account-login.ts).
   const loginFor = accountOfLoginId(sessionId);
   // The dashboard assistant (Ctrl+K) is not a worktree: it runs in its own
@@ -219,9 +260,23 @@ export async function ensurePty(sessionId: string, extra: { initialPrompt?: stri
           ? spawnSpecFor(session)
           : null;
   if (!base) return null;
+  // A terminal reconnecting with its screen kept (`attachOnly`, resume.ts) attaches to what runs and starts nothing,
+  // neither a host nor an agent: one stopped on purpose (`work pty-host --stop`, a session that ended) stays stopped,
+  // and the tab says the connection closed, as before.
+  if (extra.attachOnly) return attachToRunning(sessionId);
+  // Its folder removed outside work (by hand, `git worktree remove`) or on a drive that isn't there: the host would
+  // refuse it ("cwd does not exist", reported), and so would every try after — said plainly, and final (start-refused.ts).
+  if (session && sessionFolderGone(session)) throw new StartRefusedError(folderGoneReason(base.cwd));
   // The first prompt only applies to a fresh spawn (the host ignores the
-  // spec when the session's PTY is already running).
-  const spec = extra.initialPrompt ? { ...base, initialPrompt: extra.initialPrompt } : base;
+  // spec when the session's PTY is already running), and so does the grid: the Terminal tab's that starts it
+  // (terminal-size.ts), so its agent doesn't start at another size and paint again a moment later. None (a start
+  // with no tab): the host takes the last grid a client used.
+  const spec = {
+    ...base,
+    ...(extra.initialPrompt ? { initialPrompt: extra.initialPrompt } : {}),
+    ...(extra.initialPrompt && extra.pasteImages?.length ? { pasteImages: extra.pasteImages } : {}),
+    ...(extra.grid ? { cols: extra.grid.cols, rows: extra.grid.rows } : {}),
+  };
 
   let c = await getClient(true);
   if (!c) return null;
@@ -239,6 +294,26 @@ export async function ensurePty(sessionId: string, extra: { initialPrompt?: stri
   live.add(sessionId);
   return c.attachUrl(sessionId);
 }
+
+/** The host's attach address of a terminal that runs now; throws NOT_RUNNING when none does. Never starts anything. */
+async function attachToRunning(sessionId: string): Promise<string> {
+  const look = async (): Promise<{ c: PtyHostClient; info: PtyInfo | null } | null> => {
+    const c = await getClient(false);
+    return c ? { c, info: await c.get(sessionId) } : null;
+  };
+  let found = await look();
+  if (found && !found.info) {
+    // Not there, or a client of a host that was replaced since (another port, its calls fail): asked once more, fresh.
+    client = null;
+    found = await look();
+  }
+  if (!found?.info || found.info.exited) throw new Error(NOT_RUNNING);
+  live.add(sessionId);
+  return found.c.attachUrl(sessionId);
+}
+
+/** What a reconnect is told when its terminal no longer runs (nothing is started for it). */
+export const NOT_RUNNING = 'its terminal is not running';
 
 /**
  * Where a dashboard page connects a terminal straight to the PTY host (with a one-time ticket for its origin), once

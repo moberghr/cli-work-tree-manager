@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { devCommandFor, devLogTail, devState, isListening, startDev, stopDev } from '../../../src/core/worktree/dev-server.js';
+import { devCommandFor, devLogTail, devState, isListening, sameRun, startDev, stopDev } from '../../../src/core/worktree/dev-server.js';
 import { bootTime, processName } from '../../../src/core/platform/process.js';
 import { withDb } from '../../../src/core/platform/db.js';
 import type { WorktreeSession } from '../../../src/core/sessions/session-types.js';
@@ -109,8 +109,10 @@ describe('a saved dev-server pid is only trusted while it is still ours', () => 
     expect(alive(other.pid!)).toBe(true);
   });
 
-  it('same boot but the pid is now a different program: Stop forgets it instead of killing', () => {
-    save({ pid: other.pid, command: 'npm run dev', cwd: home, startedAt: new Date().toISOString(), image: 'definitely-not-this.exe' });
+  it('same boot but the pid is now a different program, started after the run: Stop forgets it instead of killing', () => {
+    // A reused pid's process starts after the run it replaced.
+    const earlier = new Date(Date.now() - 10 * 60_000).toISOString();
+    save({ pid: other.pid, command: 'npm run dev', cwd: home, startedAt: earlier, image: 'definitely-not-this.exe' });
     expect(stopDev('s1')).toBe(false);
     expect(alive(other.pid!)).toBe(true);
     expect(withDb((d) => d.prepare('SELECT 1 FROM dev_runs').get())).toBeUndefined();
@@ -143,6 +145,23 @@ describe('a saved dev-server pid is only trusted while it is still ours', () => 
   });
 });
 
+describe('sameRun: the process at a run’s pid is still the run', () => {
+  const at = Date.parse('2026-11-29T10:00:00Z');
+  const run = { image: 'sh', startedAt: '2026-11-29T09:00:00.000Z' };
+  it('its recorded shell, or a name that can’t be read', () => {
+    expect(sameRun(run, 'sh', null, at)).toBe(true);
+    expect(sameRun(run, null, null, at)).toBe(true);
+    expect(sameRun({ ...run, image: null }, 'node', null, at)).toBe(true); // a record from before the field
+  });
+  it('reported: `sh -c "node …"` became `node` on macOS and Stop killed nothing — the same start time is the same run', () => {
+    expect(sameRun(run, 'node', 3_600_000 + 1000, at)).toBe(true);
+  });
+  it('another program that started later (a reused pid), or one whose start can’t be read, is not', () => {
+    expect(sameRun(run, 'node', 60_000, at)).toBe(false);
+    expect(sameRun(run, 'node', null, at)).toBe(false);
+  });
+});
+
 describe('startDev / stopDev', () => {
   it('runs the command on $PORT, detached, logged, and stops the whole tree', async () => {
     const port = await freePort();
@@ -158,17 +177,22 @@ describe('startDev / stopDev', () => {
     expect(startDev('s1', s, { repos: {}, groups: {} })).toMatchObject({ ok: false, status: 400 }); // no command
 
     expect(startDev('s1', s, config)).toMatchObject({ ok: true });
-    expect(startDev('s1', s, config)).toMatchObject({ ok: false, status: 409 });
-    await expect.poll(() => isListening(port), { timeout: 15_000 }).toBe(true);
-    const state = await devState('s1', s, config);
-    expect(state).toMatchObject({ port, listening: true, url: `http://localhost:${port}/`, repo: 'web' });
-    expect(state.running?.pid).toBeGreaterThan(0);
-    await expect.poll(() => devLogTail('s1'), { timeout: 5_000 }).toContain(`ready on ${port}`);
+    // Stopped whatever happens below: a failed assertion left its server running for days (11 found on one machine).
+    try {
+      expect(startDev('s1', s, config)).toMatchObject({ ok: false, status: 409 });
+      await expect.poll(() => isListening(port), { timeout: 15_000 }).toBe(true);
+      const state = await devState('s1', s, config);
+      expect(state).toMatchObject({ port, listening: true, url: `http://localhost:${port}/`, repo: 'web' });
+      expect(state.running?.pid).toBeGreaterThan(0);
+      await expect.poll(() => devLogTail('s1'), { timeout: 5_000 }).toContain(`ready on ${port}`);
 
-    expect(stopDev('s1')).toBe(true);
-    await expect.poll(() => isListening(port), { timeout: 15_000 }).toBe(false);
-    expect((await devState('s1', s, config)).running).toBeNull();
-    expect(stopDev('s1')).toBe(false);
+      expect(stopDev('s1')).toBe(true);
+      await expect.poll(() => isListening(port), { timeout: 15_000 }).toBe(false);
+      expect((await devState('s1', s, config)).running).toBeNull();
+      expect(stopDev('s1')).toBe(false);
+    } finally {
+      stopDev('s1');
+    }
   }, 40_000);
 
   // A branch's own `probex.bat` (echo-only, a marker each): a bare `probex` in the dev command is PATH's — not
@@ -181,9 +205,12 @@ describe('startDev / stopDev', () => {
       fs.writeFileSync(path.join(home, 'mine.bat'), `@echo MINE> "${path.join(home, 'by-path.txt')}"\r\n`);
       const config = { repos: {}, groups: {}, devCommands: { web: 'probex & .\\mine.bat' } };
       expect(startDev('s2', s, config)).toMatchObject({ ok: true });
-      await expect.poll(() => fs.existsSync(path.join(home, 'by-path.txt')), { timeout: 15_000 }).toBe(true);
-      expect(fs.existsSync(path.join(home, 'bare.txt'))).toBe(false);
-      stopDev('s2');
+      try {
+        await expect.poll(() => fs.existsSync(path.join(home, 'by-path.txt')), { timeout: 15_000 }).toBe(true);
+        expect(fs.existsSync(path.join(home, 'bare.txt'))).toBe(false);
+      } finally {
+        stopDev('s2');
+      }
     },
     30_000,
   );

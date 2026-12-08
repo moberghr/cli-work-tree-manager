@@ -51,6 +51,8 @@ import {
   onlyNew,
   yourLooks,
   SINCE_BRANCH,
+  emptyFallbacks,
+  NOTHING_IN_SESSION,
   UNCOMMITTED,
   type DiffSelection,
 } from '../../state/diff-history.js';
@@ -132,6 +134,20 @@ export function DiffView({ session, startOnLastTurn = false, fullScreen = false,
   // A repo tab you clicked stays yours; otherwise the first repo with changes is shown.
   const pickedRepo = useRef<string | null>(null);
   const [selection, setSelection] = useState<DiffSelection>(UNCOMMITTED);
+  // Work's own pick (the default, Since you looked, a fallback) until you pick something: only its own pick falls
+  // back when it shows nothing (`emptyFallback`); yours stays, empty or not.
+  const autoPick = useRef(true);
+  const [fellBack, setFellBack] = useState<string | null>(null);
+  // Every place it fell back to was empty too: the session changed nothing.
+  const [nothingAtAll, setNothingAtAll] = useState(false);
+  // What it already showed empty this visit (by selectionKey): never shown again by a fallback.
+  const triedEmpty = useRef(new Set<string>());
+  const choose = (sel: DiffSelection) => {
+    autoPick.current = false;
+    setFellBack(null);
+    setNothingAtAll(false);
+    setSelection(sel);
+  };
   const [entries, setEntries] = useState<CheckpointEntry[]>([]);
   const [commits, setCommits] = useState<SessionCommit[]>([]);
   // Each other branch's whole work (the server's: its base and tip).
@@ -174,6 +190,10 @@ export function DiffView({ session, startOnLastTurn = false, fullScreen = false,
   const [seenNow, setSeenNow] = useState<DiffSeen | null>(null);
   useEffect(() => {
     setSelection(UNCOMMITTED);
+    autoPick.current = true;
+    setFellBack(null);
+    setNothingAtAll(false);
+    triedEmpty.current = new Set();
     setEntries([]);
     setCommits([]);
     setSpans([]);
@@ -237,7 +257,7 @@ export function DiffView({ session, startOnLastTurn = false, fullScreen = false,
       pickedRepo.current = showBranch.repo;
       setActiveRepoName(showBranch.repo);
     }
-    setSelection(sel);
+    choose(sel);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per ask (seq), whatever session the tab shows
   }, [showBranch, allItems, isGroup, spans]);
   const turnShortcut = useMemo(() => lastTurn(allItems), [allItems]);
@@ -253,15 +273,21 @@ export function DiffView({ session, startOnLastTurn = false, fullScreen = false,
   const opened = useRef<string | null>(null);
   useEffect(() => {
     if (opened.current === session.id) return;
+    // A pick of yours made before this could decide stays yours.
+    if (!autoPick.current) return void (opened.current = session.id);
     if (startOnLastTurn) {
       if (!turnShortcut) return;
       opened.current = session.id;
+      setFellBack(null);
       setSelection(turnShortcut);
       return;
     }
     if (seenAtOpen === undefined || entries.length === 0) return;
     opened.current = session.id;
-    if (lookedShortcut) setSelection(lookedShortcut);
+    if (lookedShortcut) {
+      setFellBack(null);
+      setSelection(lookedShortcut);
+    }
   }, [startOnLastTurn, turnShortcut, lookedShortcut, seenAtOpen, entries.length, session.id]);
   // Looked at it for a few seconds: that's how far you have seen, for next time.
   useLookedFor(newest === null ? null : `${session.id}:${newest}`, LOOKED_MS, () => {
@@ -344,7 +370,7 @@ export function DiffView({ session, startOnLastTurn = false, fullScreen = false,
   };
   // The toolbar's switch: a commit belongs to one repo, so leaving a commit's repo shows the other one's branch.
   const switchRepo = (name: string) => {
-    if (commitRepo && commitRepo !== name) setSelection(SINCE_BRANCH);
+    if (commitRepo && commitRepo !== name) choose(SINCE_BRANCH);
     openRepo(name);
   };
 
@@ -433,6 +459,25 @@ export function DiffView({ session, startOnLastTurn = false, fullScreen = false,
   // until it has something (the update chip).
   const busy = stale || loading;
   const totalFiles = diff ? diff.repos.reduce((s, r) => s + r.files.length, 0) : 0;
+  // Its own pick shows nothing (Claude committed it all): the next place that may have something, until every one
+  // was empty — only then is the tab empty, and it says the session changed nothing (`emptyFallbacks`).
+  const fallbacks = useMemo(() => emptyFallbacks(allItems, groups, spans, repoOnScreen), [allItems, groups, spans, repoOnScreen]);
+  useEffect(() => {
+    if (!autoPick.current || !diff || busy) return;
+    if (totalFiles > 0) return setNothingAtAll(false);
+    triedEmpty.current.add(selectionKey(shown));
+    const next = fallbacks.find((f) => !triedEmpty.current.has(selectionKey(f.to)));
+    if (!next) return setNothingAtAll(true);
+    setFellBack(next.why);
+    setSelection(next.to);
+  }, [diff, busy, totalFiles, shown, fallbacks]);
+  // Committed while you were on its own Uncommitted: the update would be empty — the branch has those changes.
+  const pendingEmpty = !!pending && pending.repos.every((r) => r.files.length === 0);
+  useEffect(() => {
+    if (!autoPick.current || !pendingEmpty || shown.kind !== 'scope' || shown.base !== 'uncommitted') return;
+    setFellBack('Committed: showing everything on the branch');
+    setSelection(SINCE_BRANCH);
+  }, [pendingEmpty, shown]);
   const added = diff ? diff.repos.reduce((s, r) => s + r.files.reduce((a, f) => a + f.added, 0), 0) : 0;
   const deleted = diff ? diff.repos.reduce((s, r) => s + r.files.reduce((a, f) => a + f.deleted, 0), 0) : 0;
   const reposWithChanges = diff ? diff.repos.filter((r) => r.files.length > 0).length : 0;
@@ -453,9 +498,9 @@ export function DiffView({ session, startOnLastTurn = false, fullScreen = false,
             branches={session.branches}
             repo={isGroup ? activeRepoName : null}
             onPick={(name) => {
-              if (name === null) return setSelection(SINCE_BRANCH);
+              if (name === null) return choose(SINCE_BRANCH);
               const sel = branchSelection(items, name, spans, repoOnScreen);
-              if (sel) setSelection(sel);
+              if (sel) choose(sel);
             }}
           />
         )}
@@ -465,7 +510,7 @@ export function DiffView({ session, startOnLastTurn = false, fullScreen = false,
           label="Diff scope"
           // A commit or turn picked in Changes: neither scope is on.
           value={shown.kind === 'scope' ? shown.base : null}
-          onChange={(base) => setSelection(base === 'uncommitted' ? UNCOMMITTED : SINCE_BRANCH)}
+          onChange={(base) => choose(base === 'uncommitted' ? UNCOMMITTED : SINCE_BRANCH)}
           options={[
             { value: 'uncommitted', label: 'Uncommitted', title: "What isn't committed yet (git diff HEAD)" },
             {
@@ -482,7 +527,7 @@ export function DiffView({ session, startOnLastTurn = false, fullScreen = false,
           key={`${session.id}:${isGroup ? activeRepoName : ''}`}
           items={items}
           selection={shown}
-          onSelect={setSelection}
+          onSelect={choose}
           lastTurn={turnShortcut}
           sinceLooked={lookedShortcut}
           looks={lookEntries}
@@ -507,6 +552,7 @@ export function DiffView({ session, startOnLastTurn = false, fullScreen = false,
             )}
           </span>
         )}
+        {fellBack && <span className="wd-web-difftoolbar-compare wd-web-muted wd-diff-fellback">{fellBack}</span>}
         {diff && shown.kind === 'scope' && shown.base === 'branch' && diff.resolvedBase && diff.resolvedBase !== 'HEAD' && (
           <span className="wd-web-difftoolbar-compare wd-web-muted">vs {diff.resolvedBase}</span>
         )}
@@ -523,7 +569,7 @@ export function DiffView({ session, startOnLastTurn = false, fullScreen = false,
             filesChanged={pendingFileCount}
             onShow={applyPending}
             onReload={reloadFromTop}
-            onShowNewOnly={newOnly ? () => setSelection(newOnly) : undefined}
+            onShowNewOnly={newOnly ? () => choose(newOnly) : undefined}
           />
         )}
       </div>
@@ -579,7 +625,7 @@ export function DiffView({ session, startOnLastTurn = false, fullScreen = false,
     );
 
   const isEmpty = totalFiles === 0 || !activeRepo;
-  const emptyMessage = emptyDiffMessage(shown, diff.resolvedBase, liveLabel(allItems, shown));
+  const emptyMessage = nothingAtAll ? NOTHING_IN_SESSION : emptyDiffMessage(shown, diff.resolvedBase, liveLabel(allItems, shown));
 
   return (
     <ReviewProvider api={api}>
@@ -642,7 +688,7 @@ export function DiffView({ session, startOnLastTurn = false, fullScreen = false,
                     {shown.kind === 'scope' && shown.base === 'uncommitted' && (
                       <p className="wd-web-empty-hint">
                         Try{' '}
-                        <button type="button" className="wd-web-link-btn" onClick={() => setSelection(SINCE_BRANCH)}>
+                        <button type="button" className="wd-web-link-btn" onClick={() => choose(SINCE_BRANCH)}>
                           Since branch
                         </button>{' '}
                         for everything on this branch, or pick a commit or a turn under Changes.

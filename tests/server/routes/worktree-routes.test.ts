@@ -27,7 +27,14 @@ import { loadConfig, saveConfig, type WorkConfig } from '../../../src/core/platf
 import { loadHistory, upsertSession } from '../../../src/core/sessions/history.js';
 import { createSingleWorktree } from '../../../src/core/worktree/worktree.js';
 import { sessionIdFor } from '../../../src/core/sessions/web-state.js';
-import { childBrief, MAX_CHILDREN, parentOf, setCoordinator, setParent } from '../../../src/core/sessions/session-children.js';
+import {
+  childBrief,
+  coordinatorSince,
+  MAX_CHILDREN,
+  parentOf,
+  setCoordinator,
+  setParent,
+} from '../../../src/core/sessions/session-children.js';
 
 let tmpHome: string;
 let repoDir: string;
@@ -103,6 +110,37 @@ describe('POST /api/worktrees with a first prompt', () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ sessionId: newId(), started: 'started' });
     expect(ensurePty).toHaveBeenCalledWith(newId(), { initialPrompt: 'Work on ABC-1: export' });
+  });
+
+  it('images pasted with the prompt: kept, then handed to the host as files, in order, to paste before the prompt', async () => {
+    const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
+    const keep = async () => {
+      const r = await app.request('/api/pasted-images', { method: 'POST', headers: { 'Content-Type': 'image/png' }, body: png });
+      expect(r.status).toBe(200);
+      return ((await r.json()) as { id: string }).id;
+    };
+    const [a, b] = [await keep(), await keep()];
+    const res = await create(app, { target: 'repo', branch: 'feat/new', prompt: '[Image #1] [Image #2] fix these', images: [a, b] });
+    expect(res.status).toBe(200);
+    const files = (ensurePty.mock.calls[0] as unknown as [string, { pasteImages: string[] }])[1].pasteImages;
+    expect(files.map((f) => path.basename(f))).toEqual([`${a}.png`, `${b}.png`]);
+    expect(ensurePty).toHaveBeenCalledWith(newId(), { initialPrompt: '[Image #1] [Image #2] fix these', pasteImages: files });
+    expect(files.every((f) => fs.existsSync(f))).toBe(true); // the host removes them once pasted
+  });
+
+  it('a pasted image that is gone refuses before anything is made; what is not an image is refused when kept', async () => {
+    const gone = await create(app, { target: 'repo', branch: 'feat/new', prompt: 'x', images: ['00000000-0000-4000-8000-000000000001'] });
+    expect(gone.status).toBe(400);
+    expect(ensurePty).not.toHaveBeenCalled();
+    const notImage = await app.request('/api/pasted-images', { method: 'POST', body: 'hello' });
+    expect(notImage.status).toBe(400);
+  });
+
+  it('a kept image can be taken back (DELETE)', async () => {
+    const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const { id } = (await (await app.request('/api/pasted-images', { method: 'POST', body: png })).json()) as { id: string };
+    expect((await app.request(`/api/pasted-images/${id}`, { method: 'DELETE' })).status).toBe(200);
+    expect((await create(app, { target: 'repo', branch: 'feat/new', prompt: 'x', images: [id] })).status).toBe(400);
   });
 
   it('no branch: the repo’s own checkout, on the branch it has (as `work tree <repo>`), started with the prompt', async () => {
@@ -267,6 +305,28 @@ describe('POST /api/worktrees for a coordinating session (work child spawn)', ()
       ['feat/a', 'feat/b'].map((b) => create({ target: 'repo', branch: b, prompt: 'x', parentId: sessionId() })),
     );
     expect(both.map((r) => r.status).sort()).toEqual([200, 403]);
+  });
+
+  it("asked for: with the setting, a repo's own checkout coordinates without the grant; one taken back (--off) doesn't", async () => {
+    const own = sessionIdFor({ target: 'repo', branch: 'main' });
+    await upsertSession('repo', false, 'main', [repoDir]);
+    saveConfig({ ...loadConfig()!, coordinateOwnCheckout: true });
+    const res = await create({ target: 'repo', branch: 'feat/kid', prompt: 'x', parentId: own });
+    expect(res.status).toBe(200);
+    // Not a worktree: the setting doesn't cover it.
+    expect((await create({ target: 'repo', branch: 'feat/kid2', prompt: 'x', parentId: sessionId() })).status).toBe(403);
+    setCoordinator(own, false);
+    expect((await create({ target: 'repo', branch: 'feat/kid3', prompt: 'x', parentId: own })).status).toBe(403);
+  });
+
+  it("asked for: the New session dialog's Coordinate is the grant, given before its agent starts; never for a child", async () => {
+    const res = await create({ target: 'repo', branch: 'feat/boss', prompt: 'split it', coordinate: true });
+    expect(res.status).toBe(200);
+    expect(coordinatorSince(sessionIdFor({ target: 'repo', branch: 'feat/boss' }))).not.toBeNull();
+    setCoordinator(sessionId(), true);
+    const kid = await create({ target: 'repo', branch: 'feat/kid', prompt: 'x', parentId: sessionId(), coordinate: true });
+    expect(kid.status).toBe(400);
+    expect(coordinatorSince(kidId())).toBeNull();
   });
 
   it('at most MAX_CHILDREN live children', async () => {
@@ -501,19 +561,25 @@ describe('DELETE /api/sessions/:id/worktree', () => {
     expect(((await res.json()) as { error: string }).error).toMatch(/could not start/);
   });
 
-  it("Open in terminal answers that Windows Terminal didn't start, never ok, when it isn't there", async () => {
-    const empty = fs.mkdtempSync(path.join(tmpHome, 'no-wt-'));
+  it("Open in terminal answers that the terminal didn't start, never ok, when it isn't there", async () => {
+    saveConfig({ ...loadConfig()!, terminalApp: 'kitty' });
+    const empty = fs.mkdtempSync(path.join(tmpHome, 'no-term-'));
     const oldPath = process.env.PATH;
-    process.env.PATH = empty; // no wt.exe anywhere: nothing starts
+    process.env.PATH = empty; // no kitty anywhere: nothing starts
     try {
       const res = await app.request(`/api/sessions/${sessionId()}/open-terminal`, { method: 'POST' });
-      if (process.platform === 'win32') {
-        expect(res.status).toBe(500);
-        expect(((await res.json()) as { error: string }).error).toBe("Windows Terminal didn't start: wt.exe not found on PATH");
-      } else expect(res.status).toBe(501);
+      expect(res.status).toBe(500);
+      expect(((await res.json()) as { error: string }).error).toMatch(/^kitty didn't start: /);
     } finally {
       process.env.PATH = oldPath;
     }
+  });
+
+  it('Open in terminal names the terminals it knows when config names one it does not', async () => {
+    saveConfig({ ...loadConfig()!, terminalApp: 'definitely-not-a-terminal' });
+    const res = await app.request(`/api/sessions/${sessionId()}/open-terminal`, { method: 'POST' });
+    expect(res.status).toBe(500);
+    expect(((await res.json()) as { error: string }).error).toMatch(/doesn't know how to start definitely-not-a-terminal.*kitty/);
   });
 
   it('404s for an unknown session', async () => {

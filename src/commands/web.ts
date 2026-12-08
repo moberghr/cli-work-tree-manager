@@ -14,7 +14,7 @@ import { resolveWorkBinPath } from '../core/platform/work-bin.js';
 import { setAutostart } from '../core/platform/autostart.js';
 import { startDemoServer } from '../server/demo/demo-server.js';
 import { resolveWebRoot } from '../core/platform/web-static.js';
-import { isPidAlive } from '../core/platform/process.js';
+import { isPidAlive, isPidRunning } from '../core/platform/process.js';
 import {
   clearDevWebDiscovery,
   clearWebDiscovery,
@@ -122,9 +122,9 @@ export async function stopExisting(kill: (pid: number) => void = (pid) => proces
     .catch(() => false);
   if (asked) {
     const until = Date.now() + graceMs;
-    while (Date.now() < until && isPidAlive(pid)) await new Promise((r) => setTimeout(r, 100));
+    while (Date.now() < until && isPidRunning(pid)) await new Promise((r) => setTimeout(r, 100));
   }
-  if (isPidAlive(pid)) {
+  if (isPidRunning(pid)) {
     try {
       kill(pid);
     } catch {
@@ -403,11 +403,11 @@ async function stopDev(): Promise<boolean> {
   // Gone before the next start, or that start would find it still there and reuse the old build.
   const waitGone = async (ms: number) => {
     const until = Date.now() + ms;
-    while (Date.now() < until && isPidAlive(found.pid)) await new Promise((r) => setTimeout(r, 100));
+    while (Date.now() < until && isPidRunning(found.pid)) await new Promise((r) => setTimeout(r, 100));
   };
   if (asked) await waitGone(10_000);
   // Still there: end it, as `work web --stop` does. It is ours — it answered as the dev server with this pid.
-  if (isPidAlive(found.pid)) {
+  if (isPidRunning(found.pid)) {
     try {
       process.kill(found.pid);
     } catch {
@@ -415,7 +415,7 @@ async function stopDev(): Promise<boolean> {
     }
     await waitGone(3000);
   }
-  const gone = !isPidAlive(found.pid);
+  const gone = !isPidRunning(found.pid);
   if (gone) clearDevWebDiscovery(found.pid);
   info(gone ? chalk.gray('Stopped the dev server.') : chalk.red(`The dev server (PID ${found.pid}) did not stop.`));
   return gone;

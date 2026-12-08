@@ -13,6 +13,7 @@ vi.mock('../../src/core/platform/config.js', async (orig) => ({
 import { stopHost } from '../../src/commands/pty-host.js';
 import { looksLikeHost } from '../../src/core/pty/host-control.js';
 import { PROTOCOL_VERSION } from '../../src/core/pty/pty-host-protocol.js';
+import { pendingInterrupted, recordInterrupted } from '../../src/core/pty/restart-carry-on.js';
 
 let server: http.Server | null = null;
 async function fakeHost(reportPid: number, token = 'tok'): Promise<number> {
@@ -47,6 +48,48 @@ describe('work pty-host --stop only kills a verified host (reviewed bug)', () =>
     expect(await stopHost(kill)).toBe('stopped');
     expect(kill).toHaveBeenCalledWith(4242);
     expect(fs.existsSync(infoFile())).toBe(false);
+  });
+
+  it('notes which of its sessions it interrupts BEFORE the kill, from the host itself (restart-carry-on.ts); a stale file notes nothing', async () => {
+    const order: string[] = [];
+    const kill = vi.fn((pid: number) => {
+      order.push(`kill ${pid}`);
+      return true;
+    });
+    const noteInterrupted = vi.fn(async (info: { pid: number }) => (order.push(`note ${info.pid}`), [] as string[]));
+    writeInfo(4242, await fakeHost(4242));
+    expect(await stopHost(kill, 5000, { noteInterrupted })).toBe('stopped');
+    expect(order).toEqual(['note 4242', 'kill 4242']);
+    await new Promise<void>((r) => server!.close(() => r()));
+    const port = await fakeHost(1);
+    await new Promise<void>((r) => server!.close(() => r()));
+    server = null;
+    writeInfo(4242, port);
+    const note2 = vi.fn(async () => [] as string[]);
+    expect(
+      await stopHost(
+        vi.fn(() => true),
+        5000,
+        { noteInterrupted: note2 },
+      ),
+    ).toBe('stale-file');
+    expect(note2).not.toHaveBeenCalled();
+  });
+
+  it('review: a kill that fails takes what it noted out again — those sessions were never interrupted', async () => {
+    writeInfo(4242, await fakeHost(4242));
+    const noteInterrupted = vi.fn(async () => {
+      recordInterrupted(['s1', 's2']);
+      return ['s1', 's2'];
+    });
+    expect(
+      await stopHost(
+        vi.fn(() => false),
+        5000,
+        { noteInterrupted },
+      ),
+    ).toBe('failed');
+    expect(pendingInterrupted()).toEqual([]);
   });
 
   it('a stale file (nothing listening — e.g. after a reboot, pid reused) kills NOTHING', async () => {

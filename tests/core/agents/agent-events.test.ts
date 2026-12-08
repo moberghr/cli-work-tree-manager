@@ -72,6 +72,19 @@ describe('work’s hooks ride with the Claudes work starts, never the user’s s
     // A conversation's start: it is told it runs in work (work-intro.ts).
     expect(cmd('SessionStart')).toEqual(['/opt/node/bin/node /opt/work/dist/bin.js hook session-start']);
     expect(cmd('SessionEnd')).toEqual(['/opt/node/bin/node /opt/work/dist/bin.js hook session-end']);
+    expect(cmd('StopFailure')).toEqual(['/opt/node/bin/node /opt/work/dist/bin.js hook stop-failure']);
+    // Its question menu as it opens and once answered: only AskUserQuestion's (no notification says a menu is open).
+    const hooks = (s as unknown as { hooks: Record<string, Array<{ matcher?: string; hooks: Array<{ command: string }> }>> }).hooks;
+    expect(hooks.PreToolUse).toEqual([
+      {
+        matcher: 'AskUserQuestion',
+        hooks: [expect.objectContaining({ command: '/opt/node/bin/node /opt/work/dist/bin.js hook question-open' })],
+      },
+    ]);
+    expect(hooks.PostToolUse?.[0]).toMatchObject({
+      matcher: 'AskUserQuestion',
+      hooks: [{ command: '/opt/node/bin/node /opt/work/dist/bin.js hook question-done' }],
+    });
     expect(s.statusLine.command).toBe('/opt/node/bin/node /opt/work/dist/bin.js hook statusline');
     // config usage.statusLine: false — the user's own line stays theirs.
     expect(claudeSessionSettings({ statusLine: false, invocation })).not.toHaveProperty('statusLine');

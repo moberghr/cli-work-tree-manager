@@ -394,13 +394,21 @@ describe('archiveSession: what it does around the copy', () => {
 
   it('stops the dev server, records the branch tips, and tidies a removed worktree', async () => {
     const stopDev = vi.fn();
-    const tidy = vi.fn(async () => ['api']);
+    const branch = { repo: 'api', branch: 'feat/x', tip: 'abc123', pr: { number: 12, url: 'u' }, ref: 'refs/work/archive/s/api/branch/1' };
+    const tidy = vi.fn(async () => ({ deleted: ['api'], branches: [branch] }));
     const clearBuildFolders = vi.fn(async () => ({ folders: 1, bytes: 10 }));
-    await archiveSession(session, deps({ stopDev, tips: async () => ({ api: 'abc123' }), tidy, clearBuildFolders }));
+    const out = await archiveSession(session, deps({ stopDev, tips: async () => ({ api: 'abc123' }), tidy, clearBuildFolders }));
     expect(stopDev).toHaveBeenCalledWith(sessionIdFor(session));
     expect(tidy).toHaveBeenCalled();
     expect(clearBuildFolders).not.toHaveBeenCalled(); // the folder is gone anyway
-    expect(readArchive(sessionIdFor(session), root)).toMatchObject({ tips: { api: 'abc123' }, branchesDeleted: ['api'] });
+    expect(readArchive(sessionIdFor(session), root)).toMatchObject({
+      tips: { api: 'abc123' },
+      branchesDeleted: ['api'],
+      deletedBranches: [branch],
+    });
+    // Which branch went, and why.
+    expect(out.branches).toBe('feat/x in api (merged via PR #12)');
+    expect(out.message).toContain('; deleted the local branch feat/x in api (merged via PR #12)');
   });
 
   it('unasked (the PR watch): something you run from the worktree keeps it — nothing is stopped', async () => {
@@ -465,7 +473,7 @@ describe('archiveSession: what it does around the copy', () => {
 
   it('a kept worktree gets its build output cleared, not a repo’s own checkout', async () => {
     const clear = vi.fn(async () => ({ folders: 2, bytes: 3_000_000 }));
-    const tidy = vi.fn(async () => []);
+    const tidy = vi.fn(async () => ({ deleted: [], branches: [] }));
     await archiveSession(
       session,
       deps({ removable: async () => ({ ok: false, reason: '2 uncommitted files' }), clearBuildFolders: clear, tidy }),

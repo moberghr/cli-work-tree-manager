@@ -1,5 +1,5 @@
 import type { Hono } from 'hono';
-import type { TimeDaysWire, TimeDayWire, TimeGraphWire, TimeMonthWire, TimePostWire } from '../../core/api-types.js';
+import type { TimeDaysWire, TimeDayWire, TimeGraphWire, TimeMonthWire, TimePostWire, TimeTempoWire } from '../../core/api-types.js';
 import {
   finishDeviceLogin,
   graphAccount,
@@ -18,6 +18,15 @@ import { updateDay } from '../../core/time/time-store.js';
 import { tempoClient, tempoSetup, type TempoApi } from '../../core/time/tempo.js';
 import { postStoredDay } from '../../core/time/time-actions.js';
 import { loadConfig } from '../../core/platform/config.js';
+import {
+  connectTempo,
+  forgetTempoToken,
+  readStoredTempoToken,
+  storeTempoToken,
+  type TempoConnectDeps,
+} from '../../core/time/tempo-connect.js';
+import { myAccountId } from '../../core/jira/jira.js';
+import { writeSetting } from '../../core/settings/settings-admin.js';
 
 /**
  * The Time tab:
@@ -28,6 +37,9 @@ import { loadConfig } from '../../core/platform/config.js';
  *   GET  /api/time/:day           — a day: evidence, suggestion, what will be posted
  *   PUT  /api/time/:day           — your rows ({entries}, null = back to the suggestion), a day off ({dayOff})
  *   POST /api/time/:day/rebuild   — gather its evidence again
+ *   GET  /api/time/tempo          — can it post to Tempo, as which account, whose token (never the token)
+ *   POST /api/time/tempo          — set Tempo up from the app ({token, accountId?}: tempo-connect.ts; tried on Tempo first)
+ *   DELETE /api/time/tempo        — forget the token kept from the app
  *   POST /api/time/:day/post      — make Tempo's day what the tab shows (tempo.ts: what's there read first)
  *   GET  /api/time/graph          — Outlook and Teams: signed in, a sign-in under way (its code), or why not
  *   POST /api/time/graph/connect  — start the device-code sign-in; it finishes in the background (`time-graph-changed`)
@@ -36,12 +48,22 @@ import { loadConfig } from '../../core/platform/config.js';
  * Each change broadcasts `time-changed`.
  */
 
-/** How to reach Tempo now, or why not: the token from the environment, never sent to the browser. */
-export type TempoAccess = () => { api: TempoApi; accountId: string } | { why: string };
+/** How to reach Tempo now, or why not: the token from the environment or the app's, never sent to the browser. */
+export type TempoAccess = () => { api: TempoApi; accountId: string; fromApp?: boolean } | { why: string };
 
 const realTempo: TempoAccess = () => {
-  const s = tempoSetup(loadConfig()?.time?.tempo, process.env);
-  return s.ready ? { api: tempoClient(s.token), accountId: s.accountId } : { why: s.why };
+  const s = tempoSetup(loadConfig()?.time?.tempo, process.env, readStoredTempoToken());
+  return s.ready ? { api: tempoClient(s.token), accountId: s.accountId, fromApp: s.fromApp } : { why: s.why };
+};
+
+/** Setting Tempo up from the app (tempo-connect.ts), passed in for tests. */
+const realConnect: TempoConnectDeps = {
+  configured: () => loadConfig()?.time?.tempo?.accountId?.trim() || process.env.JIRA_ACCOUNT_ID?.trim() || null,
+  detect: () => myAccountId(),
+  client: (token) => tempoClient(token),
+  store: storeTempoToken,
+  saveAccountId: async (id) => void (await writeSetting('time.tempo.accountId', id)),
+  today: () => localDay(),
 };
 
 /** Microsoft Graph sign-in (graph.ts), passed in for tests. */
@@ -71,6 +93,8 @@ export function mountTimeRoutes(
     deps: TimeDeps;
     broadcast: (event: string, data: unknown) => void;
     tempo?: TempoAccess;
+    connect?: TempoConnectDeps;
+    forget?: () => void;
     graph?: GraphAccess;
     /** Signed in or out of Outlook and Teams: the days' evidence changes (work web rebuilds today). */
     onGraphChanged?: () => void;
@@ -136,9 +160,11 @@ export function mountTimeRoutes(
 
   const changed = (day: string) => opts.broadcast('time-changed', { day });
   const tempo = opts.tempo ?? realTempo;
+  const postingOf = (t: ReturnType<TempoAccess>) =>
+    'why' in t ? { ready: false, why: t.why } : { ready: true, why: null, ...(t.fromApp ? { fromApp: true as const } : {}) };
   const withPosting = (w: TimeDayWire): TimeDayWire => {
     const t = tempo();
-    return { ...w, posting: 'why' in t ? { ready: false, why: t.why } : { ready: true, why: null } };
+    return { ...w, posting: postingOf(t) };
   };
 
   app.get('/api/time', (c) => {
@@ -155,7 +181,7 @@ export function mountTimeRoutes(
       ...monthWire(month, localDay(), opts.deps.settings()),
       gathering: gather.state(month).gathering,
       gatherError: gather.state(month).error,
-      posting: 'why' in t ? { ready: false, why: t.why } : { ready: true, why: null },
+      posting: postingOf(t),
     };
   };
   const badMonth = (month: string) =>
@@ -174,6 +200,29 @@ export function mountTimeRoutes(
     if (bad) return c.json({ error: bad }, 400);
     gather.start(month); // false: nothing to gather, or under way already — the view says which
     return c.json<TimeMonthWire>(monthWithState(month), 202);
+  });
+
+  // Set Tempo up from the app: the token tried on Tempo (with your account id, found by itself when config has none),
+  // then kept for you alone; never sent back (tempo-connect.ts).
+  app.get('/api/time/tempo', (c) => {
+    const t = tempo();
+    return c.json<TimeTempoWire>(
+      'why' in t
+        ? { ready: false, why: t.why, accountId: null, fromApp: false }
+        : { ready: true, why: null, accountId: t.accountId, fromApp: t.fromApp === true },
+    );
+  });
+  app.post('/api/time/tempo', async (c) => {
+    const body = (await c.req.json().catch(() => null)) as { token?: unknown; accountId?: unknown } | null;
+    const r = await connectTempo(body?.token, body?.accountId, opts.connect ?? realConnect);
+    if (!r.ok) return c.json({ error: r.error, ...(r.needsAccountId ? { needsAccountId: true } : {}) }, 400);
+    changed('');
+    return c.json({ ok: true, accountId: r.accountId });
+  });
+  app.delete('/api/time/tempo', (c) => {
+    (opts.forget ?? forgetTempoToken)();
+    changed('');
+    return c.json({ ok: true });
   });
 
   app.get('/api/time/:day', (c) => {

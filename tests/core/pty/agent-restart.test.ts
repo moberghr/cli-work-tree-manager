@@ -3,6 +3,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import {
+  AUTO_RESTART_QUIET_MS,
+  autoRestartIds,
   busyForRestart,
   createRestarter,
   installedAt,
@@ -45,6 +47,28 @@ describe('which agents run a version from before their tool updated', () => {
       pty('account-login:work', '2026-10-08T09:00:00Z'),
     ];
     expect(outdatedPtys(ptys, (tool) => (tool === 'claude' ? at : null)).map((p) => p.id)).toEqual(['old']);
+  });
+
+  it('asked for: after work updates Claude Code, it moves them on itself — working ones after their turn, idle ones only when their terminal is quiet (you may be typing)', () => {
+    const at = Date.parse('2026-10-11T11:12:00Z');
+    const now = Date.parse('2026-10-11T12:00:00Z');
+    const ptys = [
+      pty('working', '2026-10-08T09:00:00Z'),
+      pty('quiet', '2026-10-08T09:00:00Z'),
+      pty('typing', '2026-10-08T09:00:00Z'),
+      pty('fresh', '2026-10-12T09:00:00Z'),
+      pty('gone', '2026-10-08T09:00:00Z', { exited: true }),
+    ];
+    const last: Record<string, number> = { quiet: now - AUTO_RESTART_QUIET_MS, typing: now - 30_000, working: now - 1000 };
+    expect(
+      autoRestartIds(
+        ptys,
+        () => at,
+        (id) => id === 'working',
+        (id) => last[id] ?? null,
+        now,
+      ),
+    ).toEqual(['working', 'quiet']);
   });
 
   it('installedAt reads the file the command runs (through a link), null when it isn’t there', () => {

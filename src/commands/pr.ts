@@ -6,6 +6,7 @@ import { sessionIdFor } from '../core/sessions/session-id.js';
 import { draftReply, listReplies, postDrafts, sessionRepoRefs } from '../core/pr/pr-replies.js';
 import { defaultRunner } from '../core/pr/ship.js';
 import { readWebUrl } from '../core/platform/web-discovery.js';
+import { prCommentCommand, prCommentsCommand } from './shared/pr-conversation.js';
 import { stillUnsafeMessage } from '../core/sessions/legacy-unsafe.js';
 import { runsUnsafeFromBefore } from '../core/sessions/legacy-unsafe-io.js';
 
@@ -47,10 +48,13 @@ function refuseStillUnsafe(s: ReturnType<typeof sessionHere>): void {
  * stand and resolves each thread (`--no-resolve`: left open for a person's
  * answer), which Claude runs only after you said yes to them.
  * `work pr replies [--json]` lists the threads and drafts.
+ * `work pr comments` / `work pr comment` — a PR's conversation, read and answered (shared/pr-conversation.ts; the
+ * comment posts under the same rule as `work pr post`).
  */
 export const prCommand: CommandModule = {
   command: 'pr <action>',
-  describe: 'Review threads handed to this session: draft replies, and post them once the user says yes',
+  describe:
+    "Review threads handed to this session (draft replies, post them once the user says yes) and a PR's conversation (comments, comment)",
   builder: (y) =>
     y
       .command(
@@ -133,6 +137,8 @@ export const prCommand: CommandModule = {
           }
         },
       )
+      .command(prCommentsCommand)
+      .command(prCommentCommand)
       .demandCommand(1),
   handler: () => {},
 };

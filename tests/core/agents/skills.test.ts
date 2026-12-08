@@ -7,12 +7,17 @@ import {
   MARKETPLACE_NAME,
   MARKETPLACE_REPO,
   PLUGIN_SPEC,
+  pluginSpecs,
   type ClaudeRun,
 } from '../../../src/core/agents/claude/skills.js';
 import { claudeAgent } from '../../../src/core/agents/claude/adapter.js';
 import { agentById } from '../../../src/core/agents/index.js';
 import type { AgentAdapter } from '../../../src/core/agents/types.js';
 import { installSkills, skillsDir } from '../../../src/core/agents/skills.js';
+import { SETTING_PATTERNS, SETTINGS } from '../../../src/core/settings/settings-schema.js';
+import { PLUGIN_NAME_PATTERN } from '../../../src/core/agents/claude/skills.js';
+
+const ONLY_WORK = () => [PLUGIN_SPEC];
 
 /** work's skills, given to each agent its own way (core/skills.ts, agents/: `skills`). Never runs a real `claude`. */
 
@@ -41,7 +46,7 @@ function fakeClaude(answers: {
 describe('Claude Code’s skills: its plugin marketplace', () => {
   it('registers the marketplace when it isn’t, then installs the plugin, user-wide', async () => {
     const { run, calls } = fakeClaude({});
-    expect(await claudeSkillsWith(run).install({ skillsDir: '/x' })).toEqual({
+    expect(await claudeSkillsWith(run, undefined, ONLY_WORK).install({ skillsDir: '/x' })).toEqual({
       ok: true,
       message: `installed the Claude Code plugin ${PLUGIN_SPEC}`,
     });
@@ -59,7 +64,7 @@ describe('Claude Code’s skills: its plugin marketplace', () => {
       install: false,
       installed: JSON.stringify([{ id: 'other@x' }, { id: PLUGIN_SPEC, scope: 'user' }]),
     });
-    expect(await claudeSkillsWith(run).install({ skillsDir: '/x' })).toEqual({
+    expect(await claudeSkillsWith(run, undefined, ONLY_WORK).install({ skillsDir: '/x' })).toEqual({
       ok: true,
       message: `the Claude Code plugin ${PLUGIN_SPEC} is installed`,
     });
@@ -73,7 +78,7 @@ describe('Claude Code’s skills: its plugin marketplace', () => {
       installErr: 'npm WARN x\nError: network unreachable\n',
       installed: JSON.stringify([{ id: 'other@x' }]),
     });
-    const r = await claudeSkillsWith(run).install({ skillsDir: null });
+    const r = await claudeSkillsWith(run, undefined, ONLY_WORK).install({ skillsDir: null });
     expect(r.ok).toBe(false);
     expect(r.message).toContain('(Error: network unreachable)');
     expect(r.message).toContain(`claude plugin install ${PLUGIN_SPEC} --scope user`);
@@ -88,17 +93,67 @@ describe('Claude Code’s skills: its plugin marketplace', () => {
 
   it('no `claude` CLI, or a marketplace it can’t add: says so, installs nothing', async () => {
     const none = fakeClaude({ version: false });
-    expect(await claudeSkillsWith(none.run).install({ skillsDir: '/x' })).toEqual({
+    expect(await claudeSkillsWith(none.run, undefined, ONLY_WORK).install({ skillsDir: '/x' })).toEqual({
       ok: false,
       message: 'Claude Code (the `claude` CLI) is not installed',
     });
     expect(none.calls).toEqual([['--version']]);
     const refused = fakeClaude({ add: false });
-    expect(await claudeSkillsWith(refused.run).install({ skillsDir: '/x' })).toMatchObject({
+    expect(await claudeSkillsWith(refused.run, undefined, ONLY_WORK).install({ skillsDir: '/x' })).toMatchObject({
       ok: false,
       message: expect.stringContaining('marketplace add'),
     });
     expect(refused.calls.some((c) => c[1] === 'install')).toBe(false);
+  });
+});
+
+describe('the Moberg toolkit shipped with work (asked for)', () => {
+  it('mtk comes with work’s plugin by default; the setting names others from moberg-plugins, or none', () => {
+    expect(pluginSpecs(null)).toEqual([PLUGIN_SPEC, 'mtk@moberg-plugins']);
+    expect(pluginSpecs({ claudePlugins: ['mtk', 'docume'] })).toEqual([PLUGIN_SPEC, 'mtk@moberg-plugins', 'docume@moberg-plugins']);
+    expect(pluginSpecs({ claudePlugins: [] })).toEqual([PLUGIN_SPEC]);
+    // Never another marketplace, never a bad name, never work's own twice.
+    expect(pluginSpecs({ claudePlugins: ['evil@elsewhere', 'Bad Name', 'work-tree', 'mtk'] })).toEqual([PLUGIN_SPEC, 'mtk@moberg-plugins']);
+    expect(SETTINGS.find((f) => f.path === 'claudePlugins')!.default).toEqual(['mtk']);
+    expect(SETTING_PATTERNS.pluginName).toBe(PLUGIN_NAME_PATTERN);
+  });
+
+  it('installs each into the account; one installed already is updated (the marketplace refreshed first)', async () => {
+    const calls: string[][] = [];
+    const run: ClaudeRun = (args) => {
+      calls.push(args);
+      if (args[1] === 'marketplace' && args[2] === 'list') return { ok: true, stdout: MARKETPLACE_NAME };
+      if (args[1] === 'install') return { ok: args[2] !== 'mtk@moberg-plugins', stdout: '' };
+      if (args[1] === 'list') return { ok: true, stdout: JSON.stringify([{ id: 'mtk@moberg-plugins' }]) };
+      return { ok: true, stdout: '' };
+    };
+    const r = await claudeSkillsWith(run, undefined, () => pluginSpecs(null)).install({ skillsDir: null });
+    expect(r).toEqual({
+      ok: true,
+      message: `installed the Claude Code plugin ${PLUGIN_SPEC}; the Claude Code plugin mtk@moberg-plugins is installed`,
+    });
+    expect(calls).toContainEqual(['plugin', 'marketplace', 'update', MARKETPLACE_NAME]);
+    expect(calls).toContainEqual(['plugin', 'update', 'mtk@moberg-plugins']);
+  });
+
+  it('one that can’t be installed fails the whole, saying which and how by hand; the others still are', async () => {
+    const run: ClaudeRun = (args) => {
+      if (args[1] === 'install') return args[2] === PLUGIN_SPEC ? { ok: true, stdout: '' } : { ok: false, stdout: '', stderr: 'not found' };
+      if (args[1] === 'list') return { ok: true, stdout: '[]' };
+      return { ok: true, stdout: MARKETPLACE_NAME };
+    };
+    const r = await claudeSkillsWith(run, undefined, () => pluginSpecs(null)).install({ skillsDir: null });
+    expect(r.ok).toBe(false);
+    expect(r.message).toContain('could not install the Claude Code plugin mtk@moberg-plugins (not found)');
+    expect(r.message).toContain(`installed the Claude Code plugin ${PLUGIN_SPEC}`);
+  });
+
+  it('an install that succeeds on one installed before changes nothing, so it is updated too (measured: the second install said "installed" again)', async () => {
+    const calls: string[][] = [];
+    const run: ClaudeRun = (args) => (calls.push(args), { ok: true, stdout: MARKETPLACE_NAME });
+    await claudeSkillsWith(run, undefined, () => pluginSpecs(null)).install({ skillsDir: null });
+    expect(calls).toContainEqual(['plugin', 'update', 'mtk@moberg-plugins']);
+    expect(calls).not.toContainEqual(['plugin', 'update', PLUGIN_SPEC]);
   });
 });
 

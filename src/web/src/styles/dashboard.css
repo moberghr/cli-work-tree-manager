@@ -199,8 +199,11 @@
   color: #6e7681;
   opacity: 0.7;
 }
+/* On the svg itself, in its own layer: WebKit then turns it off the main thread, and the row updating around it
+   doesn't start it over. 1s = SPIN_MS (StatusIcon.tsx), whose wall-clock delay keeps a redrawn one in phase. */
 .wd-status-spin {
-  transform-origin: 8px 8px;
+  transform-origin: 50% 50%;
+  will-change: transform;
   animation: wd-status-spin 1s linear infinite;
 }
 @keyframes wd-status-spin {
@@ -1282,7 +1285,7 @@
   flex: 1;
   min-height: 0;
   display: flex;
-  background: #1e1e1e;
+  background: var(--term-bg);
 }
 .wd-assistant-body .wd-pty-host {
   flex: 1;
@@ -1310,7 +1313,34 @@
 .wd-term-slot {
   flex: 1;
   min-height: 0;
-  background: #1e1e1e;
+  background: var(--term-bg);
+}
+/* A session whose folder is gone (FolderGone.tsx): in the terminal's place, why and Forget — read like the terminal's
+   failed-start cover (global.css .wd-pty-failed), on the terminal's own background. */
+.wd-folder-gone {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 16px;
+  text-align: center;
+  font-size: 13px;
+  background: var(--term-bg);
+  color: color-mix(in srgb, var(--term-dim) 50%, var(--term-fg));
+}
+.wd-folder-gone p {
+  margin: 0;
+  max-width: 64ch;
+}
+.wd-folder-gone code {
+  overflow-wrap: anywhere;
+}
+.wd-folder-gone-title {
+  color: color-mix(in srgb, var(--term-error) 50%, var(--term-fg));
 }
 .wd-term-deck {
   position: fixed;
@@ -2201,6 +2231,38 @@ td.wd-st-col-when {
 /* ---- The Jira watch on the Issues page (JiraTab): styles/pages/issues.css ---- */
 
 /* The New worktree dialog: the hint under "What should Claude do?", the suggested branch, More options. */
+/* Its width is set, not its content's: shrink-to-fit (between .wd-modal's min-width and review.css's 460px cap)
+   made it grow as you typed — the branch note appearing, "Create" turning "Create and start". */
+.wd-modal.wd-new-worktree {
+  width: min(460px, calc(100vw - 24px));
+  min-width: 0;
+}
+/* Images pasted into the prompt: a thumbnail each, its number as in the text, × to take it out. */
+.wd-modal-images {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.wd-modal-image {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.wd-modal-image img {
+  width: 48px;
+  height: 36px;
+  object-fit: cover;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+.wd-modal-image img.wd-modal-image-wait {
+  opacity: 0.5;
+}
+.wd-modal-image img.wd-modal-image-bad {
+  border-color: var(--del-fg);
+}
 .wd-modal-hint {
   font-size: 12px;
   font-weight: 400;
@@ -2718,6 +2780,63 @@ td.wd-st-col-when {
 .wd-pty-latency-slow {
   color: #b45309;
   opacity: 1;
+}
+/* The dictation box (DictationBox) over the bottom of its terminal: the app's colours, not the terminal's. */
+.wd-dictation {
+  position: absolute;
+  left: var(--space-2);
+  right: var(--space-2);
+  bottom: var(--space-2);
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  background: var(--bg);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  font-size: var(--text-sm);
+}
+.wd-dictation-text {
+  width: 100%;
+  resize: vertical;
+  max-height: 40vh;
+}
+.wd-dictation-interim,
+.wd-dictation-notice,
+.wd-dictation-problem {
+  margin: 0;
+}
+/* The phrase being heard: greyed until it is final and lands in the text. */
+.wd-dictation-interim {
+  color: var(--muted);
+  font-style: italic;
+}
+.wd-dictation-notice {
+  color: var(--muted);
+}
+.wd-dictation-problem {
+  color: var(--warn-fg);
+}
+.wd-dictation-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.wd-dictation-dot-on {
+  color: var(--tag-red);
+}
+.wd-dictation-status,
+.wd-dictation-where,
+.wd-dictation-keys {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+.wd-dictation-keys {
+  flex: 1 1 200px;
 }
 
 /* ---- The session's PR tab (PrTab): every pull request, one section each.
@@ -3461,7 +3580,8 @@ td.wd-st-col-when {
   margin-right: 8px;
 }
 
-/* A file a session shows beside its terminal (ShownFilePane): the terminal left, the file right. */
+/* The pane beside a session's terminal (SidePane): the terminal left, the pane right at its dragged width
+   (--side-pane-width, SIDE_PANE_SPEC), never leaving the terminal less than a narrow column. */
 .wd-term-split {
   flex: 1;
   min-height: 0;
@@ -3471,14 +3591,97 @@ td.wd-st-col-when {
   min-width: 0;
 }
 .wd-term-split-shown > .wd-term-slot {
-  flex: 1 1 50%;
+  flex: 1 1 0;
+  min-width: 240px;
 }
-.wd-shown {
-  flex: 1 1 50%;
+.wd-term-split > .wd-resize-divider {
+  width: 4px;
+  flex-shrink: 0;
+}
+.wd-side-pane {
+  flex: 0 0 var(--side-pane-width, 640px);
+  max-width: calc(100% - 244px);
   min-width: 0;
   display: flex;
   flex-direction: column;
-  border-left: 1px solid var(--border);
+  background: var(--bg);
+  /* What's in it lays itself out by the pane's width, not the window's (the diff below). */
+  container-type: inline-size;
+}
+.wd-side-pane-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.wd-side-pane-tabs {
+  min-width: 0;
+  overflow-x: auto;
+}
+.wd-side-pane-file-tab {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+}
+.wd-side-pane-close {
+  margin-left: auto;
+}
+/* As the session's tab body (session.css): each view fills it and scrolls inside. */
+.wd-side-pane-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.wd-side-pane-body > .wd-web-review-layout {
+  height: auto;
+  flex: 1;
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr);
+}
+.wd-side-pane-body > .wd-web-review-layout > .wd-web-review-main {
+  height: auto;
+  min-height: 0;
+}
+/* A narrow pane: the diff's file tree above the diff, as in a narrow window, rather than leaving it a sliver. */
+@container (max-width: 760px) {
+  /* Shares, not the tree's own height: a % cap has nothing definite to take it from here, and a long tree left the
+     diff 0 px. */
+  .wd-side-pane-body > .wd-web-review-layout {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 2fr) minmax(0, 5fr);
+  }
+  .wd-side-pane-body > .wd-web-review-layout > .wd-web-review-sidebar {
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .wd-side-pane-body > .wd-web-review-layout > .wd-resize-divider {
+    display: none;
+  }
+}
+.wd-session-beside {
+  margin-left: auto;
+  align-self: center;
+}
+/* The Terminal tab's Dictate (a link Button): right of the tabs, Open side pane after it. */
+.wd-session-dictate {
+  margin-left: auto;
+  align-self: center;
+}
+.wd-session-dictate + .wd-session-beside {
+  margin-left: var(--space-4);
+}
+.wd-shown {
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
   background: var(--bg);
 }
 .wd-shown-head {
@@ -3546,6 +3749,21 @@ td.wd-st-col-when {
 }
 .wd-shown-body img {
   max-width: 100%;
+}
+/* A shown HTML page (an artifact): its own sandboxed page, edge to edge; white under it, as a page in a browser has. */
+.wd-shown-body:has(> .wd-shown-frame) {
+  padding: 0;
+  overflow: hidden;
+}
+.wd-shown-frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #fff;
+}
+.wd-shown-note {
+  margin: 4px 12px 0;
 }
 .wd-shown-text {
   margin: 0;

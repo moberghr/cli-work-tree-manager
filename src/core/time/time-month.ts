@@ -111,7 +111,16 @@ export function monthWireOf(month: string, today: string, settings: TimeConfig, 
   return {
     month,
     days,
-    tickets: ticketTotals(days, titles, placeholders, last),
+    // Not a weekend's or holiday's own suggestion (the gap ticket filling the day, a guess from a Sunday commit): it is
+    // never posted, and counted here it showed hours nobody worked or took (reported: SD-434 at 130 h for a month,
+    // 0.5 h of sick leave from Sunday commits). Rows you saved on one, or a day off, count. Tested on the day itself, not
+    // leftOutWhy: that says `today` or `placeholder` first, and a weekend today was counted.
+    tickets: ticketTotals(
+      days.filter((d) => d.workday || d.edited || d.dayOff),
+      titles,
+      placeholders,
+      last,
+    ),
     plan: {
       days: going.map((d) => d.day),
       leftOut: days.flatMap((d) => {

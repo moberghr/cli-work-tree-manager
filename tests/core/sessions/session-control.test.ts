@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  answersFromChoices,
+  checkAnswers,
   parseDuration,
+  pendingQuestions,
+  questionsText,
   pendingRequest,
   sendHowText,
   sendToSession,
@@ -22,7 +26,7 @@ const deps = (over: Partial<SendDeps> = {}, delivered: 'typed' | 'next-turn' | n
     runningOutside: () => false,
     start: vi.fn(async () => true),
     state: () => 'idle',
-    archived: () => false,
+    archived: () => null,
     ...over,
   };
 };
@@ -71,10 +75,13 @@ describe('sendToSession', () => {
   it('refused: empty, too long, archived', async () => {
     expect(await sendToSession('s', '   ', deps())).toMatchObject({ ok: false, status: 400 });
     expect(await sendToSession('s', 'x'.repeat(MAX_SEND_CHARS + 1), deps())).toMatchObject({ ok: false, status: 400 });
-    expect(await sendToSession('s', 'x', deps({ archived: () => true }))).toMatchObject({
+    // Saying how to bring it back: there is no `work restore` (an agent tried commands until `work tree` worked; `work start` restores it).
+    expect(
+      await sendToSession('s', 'x', deps({ archived: () => ({ target: 'straumur-backend', branch: 'deploy-monitor' }) })),
+    ).toMatchObject({
       ok: false,
       status: 409,
-      error: expect.stringContaining('archived'),
+      error: expect.stringContaining('`work start straumur-backend deploy-monitor`'),
     });
   });
 
@@ -139,5 +146,40 @@ describe('the small helpers', () => {
     expect(parseDuration('1.5h')).toBe(5_400_000);
     expect(parseDuration('30')).toBe(30_000);
     expect(parseDuration('soon')).toBeNull();
+  });
+});
+
+describe('answering a question menu', () => {
+  const colour = {
+    question: 'Pick a colour',
+    multiSelect: false,
+    options: [{ label: 'Red' }, { label: 'Green', description: 'the calm one' }],
+  };
+  const size = { question: 'Pick a size', multiSelect: false, options: [{ label: 'S' }, { label: 'L' }] };
+
+  it('--choose: a number among its options picks it; anything else is your words; one per question', () => {
+    expect(answersFromChoices([colour], ['2'])).toEqual({ ok: true, answers: [{ option: 2 }] });
+    expect(answersFromChoices([colour], ['Purple'])).toEqual({ ok: true, answers: [{ text: 'Purple' }] });
+    // Not one of its options: your words.
+    expect(answersFromChoices([colour], ['7'])).toEqual({ ok: true, answers: [{ text: '7' }] });
+    expect(answersFromChoices([colour, size], ['1', '2'])).toEqual({ ok: true, answers: [{ option: 1 }, { option: 2 }] });
+    expect(answersFromChoices([colour, size], ['1'])).toEqual({
+      ok: false,
+      error: 'it asks 2 questions: give one answer for each, in order',
+    });
+  });
+
+  it('as sent: an option it has, or words; several-option questions are the terminal’s', () => {
+    expect(checkAnswers([colour], [{ option: 3 }])).toEqual({ ok: false, error: '"Pick a colour" has options 1 to 2' });
+    expect(checkAnswers([colour], [{ text: '  ' }])).toEqual({ ok: false, error: 'no answer for "Pick a colour"' });
+    expect(checkAnswers([colour], [{ text: 'a\nb' }])).toEqual({ ok: true, answers: [{ text: 'a b' }] });
+    expect(checkAnswers([{ ...colour, multiSelect: true }], [{ option: 1 }]).ok).toBe(false);
+    expect(checkAnswers([colour], 'nope').ok).toBe(false);
+  });
+
+  it('what it waits on, and how it is printed', () => {
+    expect(pendingQuestions({ state: 'needs_input', questions: [colour] })).toEqual([colour]);
+    expect(pendingQuestions({ state: 'working', questions: [colour] })).toBeNull();
+    expect(questionsText([colour])).toBe('Pick a colour\n   1. Red\n   2. Green — the calm one\n   or your own words');
   });
 });

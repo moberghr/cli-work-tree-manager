@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { agentFor, sessionToolFor } from '../core/agents/index.js';
+import { agentFor, sessionToolFor, trustAgentFolder } from '../core/agents/index.js';
 import chalk from 'chalk';
 import type { CommandModule } from 'yargs';
 import { ensureConfig } from '../core/platform/config.js';
@@ -175,6 +175,7 @@ export const treeCommand: CommandModule = {
       // Started normally now: a launchedUnsafe from before the retirement no longer describes it — unless that agent
       // still runs in another terminal, which keeps the flag and its guards (legacy-unsafe.ts; remove next release).
       clearLaunchedUnsafeWhenIdle(sessionKey.target, sessionKey.branch);
+      trustAgentFolder(agent, own ?? null, dir);
       console.log(`Starting ${tool.cmd}...`);
       // With work's hooks for this process (--settings), never the user's settings' (agents/session-hooks.ts).
       launchAi(dir, sessionToolFor(tool), { initialPrompt, resume }, port, ...envArgs(agent.launch.env?.(own ?? null)));
