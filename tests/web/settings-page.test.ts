@@ -41,7 +41,7 @@ describe('reading settings for the screen (pure)', () => {
     expect(settingSections('idle').map((s) => [s.section, s.fields.map((f) => f.path)])).toEqual([
       ['Agents & terminals', ['sleepIdleAfterMinutes']],
     ]);
-    expect(settingSections('').length).toBe(8);
+    expect(settingSections('').length).toBe(9);
   });
 
   it('#/settings and #/repos/<alias> are pages of their own; g , opens Settings', () => {
@@ -97,6 +97,7 @@ describe('the Settings page', () => {
       'Theme',
       'Pull requests',
       'Reviews',
+      'Plans',
       'Issues',
       'Time',
       'Archive & usage',
@@ -153,6 +154,8 @@ describe("a repo's settings", () => {
     devCommand: null,
     reviews: null,
     reviewFocus: null,
+    planMode: null,
+    planPaths: null,
     color: null,
     ...over,
   });

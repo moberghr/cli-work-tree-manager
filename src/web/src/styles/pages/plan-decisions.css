@@ -1,0 +1,165 @@
+/* ── Decisions (components/Plan/PlanDecisions.tsx) ──────────────────────────────────────────────────── */
+.plan-decisions-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-sm);
+}
+.plan-decisions-count {
+  font-weight: 600;
+}
+.plan-decisions-count-open {
+  color: var(--warn-fg);
+}
+.plan-decisions-confirm {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+/* A decision: a warn edge while it waits for your answer, the new colour's once answered. */
+.plan-decision {
+  min-width: 0;
+  max-width: 980px;
+  margin: 0 0 var(--space-3);
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+.plan-decision-open {
+  border-color: color-mix(in srgb, var(--warn-fg) 55%, var(--border));
+  border-left-color: var(--warn-fg);
+}
+.plan-decision-answered {
+  border-left-color: color-mix(in srgb, var(--add-fg) 70%, var(--border));
+}
+.plan-decision-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--space-2);
+}
+.plan-decision-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+}
+.plan-decision-title .plan-mark {
+  margin: 0;
+}
+.plan-decision-q {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 600;
+  line-height: 1.4;
+}
+.plan-decision-about,
+.plan-decision-why,
+.plan-decision-note-text {
+  margin: var(--space-1) 0 0;
+  max-width: 90ch;
+  font-size: var(--text-sm);
+}
+.plan-decision-why {
+  color: var(--muted);
+}
+.plan-decision-why-label {
+  font-weight: 600;
+}
+/* Its options: each a row you can click, the radio first; the one chosen in the accent. */
+.plan-options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: var(--space-2) 0;
+}
+.plan-option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--space-2);
+  align-items: start;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+.plan-option:hover:not(.plan-option-locked) {
+  background: var(--hover);
+}
+.plan-option:has(.plan-option-radio:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.plan-option-on {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 9%, var(--bg));
+}
+.plan-option-on:hover:not(.plan-option-locked) {
+  background: color-mix(in srgb, var(--accent) 13%, var(--bg));
+}
+.plan-option-locked {
+  cursor: default;
+}
+.plan-option-locked:not(.plan-option-on) {
+  color: var(--muted);
+}
+.plan-option-radio {
+  margin: 4px 0 0;
+  accent-color: var(--accent);
+}
+.plan-option-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.plan-option-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+}
+.plan-option-label {
+  font-weight: 600;
+}
+.plan-option-detail,
+.plan-option-effect {
+  font-size: var(--text-sm);
+}
+.plan-option-effect {
+  color: var(--muted);
+}
+/* The note for the agent: one line that grows by hand; what happens to it beside. */
+.plan-decision-note {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.plan-decision-note-input {
+  flex: 1 1 auto;
+  max-width: 640px;
+}
+.plan-decision-note-hint {
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+.plan-decision-choice {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-sm);
+  color: var(--add-fg);
+}
+.plan-decision-choice-differs {
+  color: var(--accent);
+}
+.plan-decision-error {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-sm);
+  color: var(--del-fg);
+}

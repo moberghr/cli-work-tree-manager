@@ -288,6 +288,17 @@ export interface AgentEvents {
     /** The hook output that keeps the menu from opening, `reason` going to the agent instead. */
     refuse(reason: string): string;
   };
+  /**
+   * Its file-writing tool calls, told by its hook before each runs (Claude: PreToolUse on Edit, Write, NotebookEdit),
+   * so work's plan gate (`core/plan/plan-gate.ts`) can hold them until the session's plan is approved; absent: its
+   * edits aren't held.
+   */
+  editGate?: {
+    /** The file the call would write (the hook's payload), as the tool gave it; null: none work can read. */
+    read(payload: unknown): { filePath: string | null };
+    /** The hook output (stdout) that cancels the call, `reason` going to the agent instead. */
+    refuse(reason: string): string;
+  };
 }
 
 /** A command the agent may run without asking: exactly this, or (`prefix`) this and anything after it. */

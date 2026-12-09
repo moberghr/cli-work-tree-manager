@@ -3,6 +3,10 @@
 Notable changes per release. Releases up to 1.16.0 are described in the
 [GitHub Releases](https://github.com/moberghr/cli-work-tree-manager/releases).
 
+## Unreleased
+
+- **Plan before building.** Ask a session's agent to hand in a plan before it edits anything: turn it on for one session (its Plan tab or `work plan mode`), for a repo (Repos → Settings) or for everything (Settings → Plans), as off, when the data model is touched, or always. The agent writes the plan and submits it with `work plan submit`; the new **Plan** tab (`7`) shows it as an entity diagram with what is new, changed or an existing neighbour, each field before and after, the migration steps with what is destructive, what needs a backfill, how long it locks and how to roll it back, then the code by behaviour, then the decisions you have to make. Comment on any element; **Request changes** sends your comments in one message, the agent answers in threads and submits again, and each revision shows what changed since the last. **Approve** needs every decision answered. Until you approve, the agent's file edits are refused (Claude Code's Edit, Write and NotebookEdit — not a command it runs in a shell, and not another agent), and a session that is waiting on your plan is in the Inbox's Needs you. A second agent reads each plan first and leaves its doubts as comments (Settings → Plans turns it off), and once it is built the plan is compared with what changed. `work plan export --format md` gives the plan, with the diagram, for the PR description.
+
 ## 2.26.1 — 2026-12-07
 
 - **Dictation: fixing the text stops the mic.** Typing in the dictation box, or clicking in it to put the caret somewhere, now stops listening, so a phrase no longer lands at the end while you fix a word; what was still being heard is kept as text. The mic button now says what it does (■ Stop listening / ● Listen), with the state beside it. Listen or `⌘'` (`Ctrl+'`) listens again, adding at the end.

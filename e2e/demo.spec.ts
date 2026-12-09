@@ -622,3 +622,53 @@ test("Code tab: the session's files, a changed one read with its highlighting; T
   await expect(page).toHaveURL(/\/timeline$/);
   await expect(page.locator('.wd-timeline-title')).toHaveText('Timeline');
 });
+
+test('Plan review (SC15): a plan to review from the Inbox, its defaults accepted, approved; an approved one set against its result', async ({
+  page,
+}) => {
+  await page.goto(`${url}#/inbox`);
+  const row = page.locator('.wd-inbox-rank-2 .wd-inbox-item', { hasText: 'feat/invoice-pdf' });
+  await expect(row.locator('.wd-inbox-owed')).toHaveText(/^Plan to review · .*2 decisions to answer$/);
+  await row.locator('.wd-inbox-row').click();
+  await expect(page).toHaveURL(/#\/s\/demo-api-feat-invoice-pdf\/plan$/);
+
+  const tab = page.locator('.plan-tab');
+  await expect(tab.getByRole('heading', { name: 'Scheduled sends from the composer' })).toBeVisible();
+  // The data model: its diagram (SVG built from the plan), and each field with the id a check brings into view.
+  const diagram = tab.locator('.plan-diagram svg');
+  await expect(
+    diagram
+      .locator('text')
+      .filter({ hasText: /^ScheduledMessage$/ })
+      .first(),
+  ).toBeVisible();
+  await expect(
+    diagram
+      .locator('text')
+      .filter({ hasText: /^Message$/ })
+      .first(),
+  ).toBeVisible();
+  await expect(tab.locator('#plan-el-field_3a_ScheduledMessage_2e_sendAt')).toContainText('sendAt');
+  // Two decisions unanswered: Approve waits for them.
+  const approve = tab.getByRole('button', { name: 'Approve', exact: true });
+  await expect(approve).toBeDisabled();
+  await tab.locator('.plan-section-decisions .plan-section-toggle').click();
+  await expect(tab.locator('.plan-decision-open').first().locator('.plan-decision-q')).not.toBeEmpty();
+  await expect(tab.locator('.plan-decision-needs')).toHaveCount(2);
+
+  await tab.getByRole('button', { name: 'Accept all defaults' }).click();
+  await tab.getByRole('group', { name: 'Accept all defaults' }).getByRole('button', { name: 'Yes' }).click();
+  await expect(tab.locator('.plan-decision-needs')).toHaveCount(0);
+  await expect(approve).toBeEnabled();
+  await approve.click();
+  await expect(tab.locator('.plan-approved-line')).toHaveText(/^Approved · revision \d+/);
+  await expect(approve).toHaveCount(0);
+  await expect(tab.getByRole('button', { name: 'Reopen with changes…' })).toBeVisible();
+
+  // An approved plan with changes made: its Result section sets the plan against them.
+  await page.evaluate(() => (location.hash = '#/s/demo-api-feat-tax-report/plan'));
+  await expect(tab.getByRole('heading', { name: 'Monthly tax report' })).toBeVisible();
+  await tab.locator('.plan-section-result .plan-section-toggle').click();
+  await expect(tab.locator('.plan-result-summary')).toHaveText(/\d+ of \d+ planned files touched/);
+  await expect(tab.locator('.plan-result-file-dm .plan-result-path')).toHaveText('src/Api/Migrations/AppDbContextModelSnapshot.cs');
+});

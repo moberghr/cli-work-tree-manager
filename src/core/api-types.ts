@@ -1,4 +1,5 @@
 import type { AttentionLike } from './status/attention.js';
+import type { SessionPlanWire } from './plan/plan-types.js';
 import type { AgentUsage, UsageAccount } from './usage/usage.js';
 
 /**
@@ -687,6 +688,9 @@ export interface SessionWire {
   replyDrafts?: number;
   /** Its own review (its Review tab, local-review.ts): being prepared, ready or failed; `seen` once you looked. Absent: none. */
   localReview?: SessionLocalReviewWire;
+  /** Its plan (its Plan tab, plan-wire.ts `sessionPlanWire`): to review, changes asked or approved; `seen` once you
+   *  looked. Absent: none, or archived. */
+  plan?: SessionPlanWire;
   /** Where its pull request stands (pr-stage.ts, the PR watch's last check); `seen` once you
    *  opened the session at this stage. Absent with no PR or before the first check. */
   prStage?: PrStageWire;
@@ -1130,7 +1134,7 @@ export interface PresenceReport {
 /** SSE `notify` — a session wants the user and nobody is looking at it. */
 export interface NotifyEvent {
   sessionId: string;
-  kind: 'idle' | 'needs_input' | 'unblocked' | 'pr' | 'review';
+  kind: 'idle' | 'needs_input' | 'unblocked' | 'pr' | 'review' | 'plan';
   title: string;
   body?: string;
 }
@@ -2056,6 +2060,10 @@ export interface RepoSettingsWire {
   reviews: 'all' | 'asked' | 'off' | null;
   /** What reviews of this repo pay attention to, besides what every review does (`reviews.focusFor[alias]`); null: nothing more. */
   reviewFocus: string[] | null;
+  /** Whether its sessions must plan before they edit (`plan.modes[alias]`); null: the global setting (`plan.mode`). */
+  planMode: import('./plan/plan-types.js').PlanMode | null;
+  /** Extra data-model path patterns besides the built-in ones (`plan.paths[alias]`); null: none. */
+  planPaths: string[] | null;
   /** Its sessions' colour unless one has its own (`colors[alias]`); null: none. */
   color: import('./rail/rail-layout.js').RailColor | null;
 }
@@ -2096,6 +2104,18 @@ export interface SessionLocalReviewWire {
   /** "Review ready: Fix first · 3 stories · 7 notes", "Review couldn't be prepared: …", "Preparing its review…". */
   line: string;
 }
+
+/** A session's plan (core/plan/plan-types.ts, type-only): its row's line, and what GET /api/sessions/:id/plan gives. */
+export type {
+  SessionPlanWire,
+  PlanWire,
+  PlanThreadWire,
+  PlanMessageWire,
+  PlanElementWire,
+  PlanSize,
+  PlanResult,
+  PlanResultFile,
+} from './plan/plan-types.js';
 
 /** GET /api/sessions/:id/show: the file a session shows beside its terminal (core/sessions/shown-file.ts), or none. */
 export interface SessionShownWire {

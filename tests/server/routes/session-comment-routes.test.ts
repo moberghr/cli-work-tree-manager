@@ -235,4 +235,13 @@ describe("noteThroughComments (work web's way to tell a session's Claude)", () =
     expect(posted[0]).toMatchObject({ side: 'general', status: 'published', body: 'Added repo web to this session.' });
     await expect(note('nope', 'x')).rejects.toThrow(/posting the note failed: 4\d\d/);
   });
+
+  it('noteThroughCommentsDelivered says whether it was typed into its agent now, or waits for its next turn', async () => {
+    const { noteThroughCommentsDelivered } = await import('../../../src/server/session-note.js');
+    const note = noteThroughCommentsDelivered(app);
+    expect(await note('s1', 'Approved: build it.')).toEqual({ delivered: true }); // an idle host Claude
+    await recordStatusEvent('s1', { kind: 'prompt' }); // working: the Stop hook delivers it
+    expect(await note('s1', 'One more thing.')).toEqual({ delivered: false });
+    await expect(note('nope', 'x')).rejects.toThrow(/posting the note failed: 4\d\d/);
+  });
 });

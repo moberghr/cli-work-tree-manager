@@ -27,6 +27,7 @@ import { ReviewFreshness } from './review/ReviewFreshness.js';
 import { StoryPager } from './review/StoryPager.js';
 import { CommentWalk } from './review/CommentWalk.js';
 import { FilesView } from './review/FilesView.js';
+import { PlanResultCard } from '../../Plan/PlanResult.js';
 
 type Mode = 'overview' | 'story' | 'comments' | 'files';
 
@@ -73,10 +74,13 @@ export function sendRestLabel(total: number, unsent: number): string {
 export function SessionReviewTab({
   session,
   onShowTerminal,
+  onShowPlan,
   ownPage,
 }: {
   session: SessionSummary;
   onShowTerminal?: () => void;
+  /** Its Plan tab (the plan-against-result card's link); absent on a page of its own, where the card links to it. */
+  onShowPlan?: () => void;
   /** It is on a page of its own (`/session-review/<id>`): no link to open one. */
   ownPage?: boolean;
 }) {
@@ -322,6 +326,8 @@ export function SessionReviewTab({
             )}
           </div>
         </div>
+        {/* An approved plan: what was built set against it, in a card (PlanResult.tsx; nothing without one). */}
+        {session.plan?.status === 'approved' && <PlanResultCard session={session} {...(onShowPlan ? { onOpen: onShowPlan } : {})} />}
         {removed.size > 0 && (
           <p className="wd-start-note" role="status">
             {removed.size} dismissed.{' '}

@@ -4,6 +4,7 @@ import {
   formatPendingForPrompt,
   claimForDelivery,
   readPendingForWorktree,
+  realThroughExisting,
   resolveAddressed,
   sessionIdFor,
 } from '../core/comments/pending-delivery.js';
@@ -11,7 +12,9 @@ import { isInternalRun } from '../core/platform/internal-run.js';
 import { isOwnCheckout, ownCheckoutNote } from '../core/worktree/own-checkout.js';
 import { workSessionIntro } from '../core/sessions/work-intro.js';
 import { workSessionsSkillText } from '../core/agents/skills.js';
-import { loadConfig } from '../core/platform/config.js';
+import { loadConfig, type WorkConfig } from '../core/platform/config.js';
+import { sessionAliases, sessionRoots } from '../core/sessions/session-repos.js';
+import type { PlanMode, PlanRecord } from '../core/plan/plan-types.js';
 import { callWorkWeb, readWebUrl } from '../core/platform/web-discovery.js';
 import {
   CHILD_ASKS_BY_REPORT,
@@ -62,7 +65,9 @@ export type HookEvent =
   /** Its question menu is about to open (Claude's PreToolUse on AskUserQuestion): waiting on you — or, a coordinator's session, refused. */
   | 'question-open'
   /** Its question menu was answered (PostToolUse): working again. */
-  | 'question-done';
+  | 'question-done'
+  /** It is about to edit a file (Claude's PreToolUse on Edit/Write/NotebookEdit): refused while its plan waits on you. */
+  | 'edit-gate';
 
 const STATUS_EVENTS = new Set<HookEvent>(['status-prompt', 'status-stop', 'status-notify']);
 
@@ -216,6 +221,7 @@ const HOOK_EVENTS = [
   'stop-failure',
   'question-open',
   'question-done',
+  'edit-gate',
 ] as const;
 
 /** `work hook <event> [--agent <id>]` without the yargs router (bin.ts's fast path). An
@@ -362,10 +368,82 @@ export async function questionDone(cwd: string): Promise<void> {
   if (recorded) await postToWeb('api/status-changed', cwd);
 }
 
-/** What a conversation starting in `cwd` is told about work: null outside a work session. */
-export function sessionStartNote(cwd: string): string | null {
+/**
+ * It is about to write a file (PreToolUse on Edit/Write/NotebookEdit): the hook's output that refuses it while a plan
+ * mode holds for its session and its plan isn't approved (`editGate`, plan-gate.ts, says when), else null — nothing
+ * printed, so the call goes on to the agent's own permission check (an "allow" here would skip it). Fails open: an
+ * error of its own lets the edit through, logged — a broken gate must not stop every session's edits. The one
+ * exception is a plan record this work can't read (plan-store.ts, logged there): it must not open a gate the user
+ * set, so the repo's or global mode holds as with no record, and the refusal says the record can't be read. The
+ * plan's modules load only here, so the other hooks pay nothing for them.
+ */
+export async function editGateOutput(
+  payload: HookPayload,
+  cwd: string,
+  agent: AgentAdapter,
+  io: { readPlan?: (sessionId: string) => PlanRecord | null; config?: () => WorkConfig | null } = {},
+): Promise<string | null> {
+  const gate = agent.events?.editGate;
+  if (!gate) return null;
+  try {
+    const { filePath } = gate.read(payload);
+    if (!filePath) return null;
+    const session = findSessionForCwd(cwd);
+    if (!session) return null;
+    const [{ readPlan, UnreadablePlanError }, { editGate }] = await Promise.all([
+      import('../core/plan/plan-store.js'),
+      import('../core/plan/plan-gate.js'),
+    ]);
+    let record: PlanRecord | null | 'unreadable';
+    try {
+      record = (io.readPlan ?? readPlan)(sessionIdFor(session));
+    } catch (err) {
+      if (!(err instanceof UnreadablePlanError)) throw err;
+      record = 'unreadable';
+    }
+    const config = (io.config ?? loadConfig)();
+    const decision = editGate({
+      record,
+      config,
+      aliases: sessionAliases(session, config),
+      // A group's own folder (its repos' parent, where its agent runs) is the session's too, as findSessionForCwd counts it.
+      sessionFolders: sessionRoots(session),
+      filePath,
+      cwd,
+      real: realThroughExisting,
+    });
+    return decision.allow ? null : gate.refuse(decision.reason);
+  } catch (err) {
+    logSwallowed(`the plan's edit gate in ${cwd} (the edit is let through)`, err);
+    return null;
+  }
+}
+
+/** The plan mode that holds for `session`, with its words; null when `off`. Its modules load here, not in every hook. */
+async function planModeOf(session: WorktreeSession): Promise<{ mode: Exclude<PlanMode, 'off'>; label: string } | null> {
+  const [{ readPlan, UnreadablePlanError }, { planModeFor }] = await Promise.all([
+    import('../core/plan/plan-store.js'),
+    import('../core/plan/plan-mode.js'),
+  ]);
+  const config = loadConfig();
+  // A record this work can't read has no own mode it can see: the repo's or global one holds, as at the edit gate.
+  let record: PlanRecord | null = null;
+  try {
+    record = readPlan(sessionIdFor(session));
+  } catch (err) {
+    if (!(err instanceof UnreadablePlanError)) throw err;
+  }
+  const { mode, label } = planModeFor(record, config, sessionAliases(session, config));
+  return mode === 'off' ? null : { mode, label };
+}
+
+/** What a conversation starting in `cwd` is told about work (and, when a plan mode holds, to plan first): null outside a work session. */
+export async function sessionStartNote(cwd: string): Promise<string | null> {
   const session = findSessionForCwd(cwd);
-  return session ? workSessionIntro(session, workSessionsSkillText()) : null;
+  if (!session) return null;
+  // An intro without the plan's paragraph beats none: the edit gate still says what to do when it refuses an edit.
+  const plan = await bestEffortAsync(`read the plan mode of ${session.target}:${session.branch}`, () => planModeOf(session), null);
+  return workSessionIntro(session, workSessionsSkillText(), plan ?? null);
 }
 
 /** The note for a turn starting in a repo's own checkout (the session for that folder), or null. */
@@ -529,6 +607,12 @@ async function handleHook(event: HookEvent, agentId = 'claude'): Promise<void> {
       await questionDone(cwd);
       return;
     }
+    // A file edit: refused (the agent told what to do) while its plan waits on you; else nothing said.
+    if (event === 'edit-gate') {
+      const out = await editGateOutput(payload, cwd, agent);
+      if (out) process.stdout.write(out);
+      return;
+    }
     // Its turn ended on an API error: no Stop comes (fire-and-forget: its output is ignored).
     if (event === 'stop-failure') {
       await turnFailed(payload, cwd);
@@ -536,7 +620,7 @@ async function handleHook(event: HookEvent, agentId = 'claude'): Promise<void> {
     }
     // Its stdout becomes the conversation's context: that it runs in work, and how to reach the other sessions.
     if (event === 'session-start') {
-      const note = sessionStartNote(cwd);
+      const note = await sessionStartNote(cwd);
       if (note) process.stdout.write(note + '\n');
       return;
     }

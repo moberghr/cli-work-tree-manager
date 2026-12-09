@@ -81,6 +81,16 @@ describe('demo mode is separated from the real machinery', () => {
       'src/core/review/review-submit.ts', // pure: submitting a review, adding a draft
       'src/core/review/review-submit-flow.ts', // the submit flow: claim, host call, record — all I/O injected
       'src/core/review/review-fix.ts', // Fix it myself: its rules, instruction and flow — all I/O injected
+      'src/core/plan/plan-state.ts', // pure: a plan record's transitions
+      'src/core/plan/plan-record.ts', // pure: reading a plan record (its current revision, the answers)
+      'src/core/plan/plan-wire.ts', // pure: what the page and the row are given of a plan record
+      'src/core/plan/plan-requests.ts', // pure: the plan routes' request bodies, read; the export
+      'src/core/plan/plan-elements.ts', // pure: a plan's elements, their ids and labels
+      'src/core/plan/plan-example.ts', // pure: the example plan (the demo's plans start from it)
+      'src/core/plan/plan-lint.ts', // pure: a plan's checks (no file is looked at without a fileExists)
+      'src/core/plan/plan-markdown.ts', // pure: a plan as Markdown (the export)
+      'src/core/plan/plan-mode.ts', // pure: which plan mode holds, the data-model patterns
+      'src/core/plan/plan-result.ts', // pure: the plan against given changes
     ]);
     const allowedPackages = new Set(['hono', 'hono/streaming', 'ws']);
     const offenders: string[] = [];

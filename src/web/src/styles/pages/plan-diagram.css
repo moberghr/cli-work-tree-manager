@@ -1,0 +1,271 @@
+/* The diagram: drawn 1:1 when it fits, scaled down to its column to 90% at most (its text, 12px and up, stays about
+   11px), then it scrolls. Every colour is the theme's, through these classes: the SVG has none of its own. */
+.plan-diagram {
+  margin: var(--space-2) 0 var(--space-4);
+}
+.plan-diagram-scroll {
+  overflow: auto;
+  max-height: 72vh;
+  padding: var(--space-2) 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+.plan-diagram-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 0 auto;
+  overflow: visible;
+  font-size: 12px;
+}
+.plan-diagram-svg text {
+  fill: var(--fg);
+}
+
+/* A box: its frame and header in the colour of what the plan does to it; a neighbour shown for context is grey. */
+.plan-diagram-node {
+  cursor: pointer;
+  outline: none;
+  transition: opacity 0.15s;
+}
+.plan-diagram-box {
+  fill: var(--bg);
+}
+.plan-diagram-head {
+  fill: var(--header-bg);
+}
+.plan-diagram-rule {
+  stroke: var(--border);
+}
+.plan-diagram-frame {
+  fill: none;
+  stroke: var(--border);
+  stroke-width: 1;
+}
+.plan-diagram-node-new .plan-diagram-head {
+  fill: color-mix(in srgb, var(--add-fg) 14%, var(--bg));
+}
+.plan-diagram-node-new .plan-diagram-frame,
+.plan-diagram-node-new .plan-diagram-rule {
+  stroke: color-mix(in srgb, var(--add-fg) 70%, var(--bg));
+}
+.plan-diagram-node-changed .plan-diagram-head {
+  fill: color-mix(in srgb, var(--warn-fg) 14%, var(--bg));
+}
+.plan-diagram-node-changed .plan-diagram-frame,
+.plan-diagram-node-changed .plan-diagram-rule {
+  stroke: color-mix(in srgb, var(--warn-fg) 70%, var(--bg));
+}
+.plan-diagram-node-removed .plan-diagram-head {
+  fill: color-mix(in srgb, var(--del-fg) 12%, var(--bg));
+}
+.plan-diagram-node-removed .plan-diagram-frame {
+  stroke: color-mix(in srgb, var(--del-fg) 70%, var(--bg));
+  stroke-dasharray: 5 3;
+}
+.plan-diagram-node-removed .plan-diagram-title {
+  text-decoration: line-through;
+}
+.plan-diagram-svg .plan-diagram-node-existing text {
+  fill: var(--muted);
+}
+.plan-diagram-node:hover .plan-diagram-frame,
+.plan-diagram-hot .plan-diagram-frame {
+  stroke-width: 2;
+}
+.plan-diagram-node:focus-visible .plan-diagram-frame {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+.plan-diagram-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+.plan-diagram-tag rect {
+  fill: var(--header-bg);
+  stroke: var(--border);
+}
+.plan-diagram-svg .plan-diagram-tag text {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+}
+.plan-diagram-node-new .plan-diagram-tag rect {
+  fill: color-mix(in srgb, var(--add-fg) 18%, var(--bg));
+  stroke: color-mix(in srgb, var(--add-fg) 45%, transparent);
+}
+.plan-diagram-svg .plan-diagram-node-new .plan-diagram-tag text {
+  fill: var(--add-fg);
+}
+.plan-diagram-node-changed .plan-diagram-tag rect {
+  fill: color-mix(in srgb, var(--warn-fg) 18%, var(--bg));
+  stroke: color-mix(in srgb, var(--warn-fg) 45%, transparent);
+}
+.plan-diagram-svg .plan-diagram-node-changed .plan-diagram-tag text {
+  fill: var(--warn-fg);
+}
+.plan-diagram-node-removed .plan-diagram-tag rect {
+  fill: color-mix(in srgb, var(--del-fg) 18%, var(--bg));
+  stroke: color-mix(in srgb, var(--del-fg) 45%, transparent);
+}
+.plan-diagram-svg .plan-diagram-node-removed .plan-diagram-tag text {
+  fill: var(--del-fg);
+}
+
+/* A field's row: its mark (+ ~ −), key, name, type; new in the new colour, removed struck through. */
+.plan-diagram-fname,
+.plan-diagram-ftype,
+.plan-diagram-sym,
+.plan-diagram-key {
+  font-family: var(--font-mono);
+}
+.plan-diagram-svg .plan-diagram-ftype {
+  fill: var(--muted);
+}
+.plan-diagram-svg .plan-diagram-key {
+  fill: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+.plan-diagram-sym {
+  font-weight: 700;
+}
+.plan-diagram-svg .plan-diagram-field-new text:not(.plan-diagram-key) {
+  fill: var(--add-fg);
+}
+.plan-diagram-svg .plan-diagram-field-changed .plan-diagram-sym,
+.plan-diagram-svg .plan-diagram-field-changed .plan-diagram-fname {
+  fill: var(--warn-fg);
+}
+.plan-diagram-svg .plan-diagram-field-removed text:not(.plan-diagram-key) {
+  fill: var(--del-fg);
+}
+.plan-diagram-field-removed .plan-diagram-fname,
+.plan-diagram-field-removed .plan-diagram-ftype {
+  text-decoration: line-through;
+}
+.plan-diagram-svg .plan-diagram-more {
+  fill: var(--muted);
+  font-style: italic;
+}
+
+/* Relations: grey lines between neighbours, the new colour for new ones, dashed for removed. */
+.plan-diagram-edge {
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+.plan-diagram-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 12;
+  pointer-events: stroke;
+}
+.plan-diagram-line,
+.plan-diagram-marks {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.25;
+  stroke-linecap: round;
+}
+.plan-diagram-edge-new .plan-diagram-line,
+.plan-diagram-edge-new .plan-diagram-marks {
+  stroke: var(--add-fg);
+  stroke-width: 1.5;
+}
+.plan-diagram-edge-changed .plan-diagram-line,
+.plan-diagram-edge-changed .plan-diagram-marks {
+  stroke: var(--warn-fg);
+  stroke-width: 1.5;
+}
+.plan-diagram-edge-removed .plan-diagram-line,
+.plan-diagram-edge-removed .plan-diagram-marks {
+  stroke: var(--del-fg);
+}
+.plan-diagram-edge-removed .plan-diagram-line {
+  stroke-dasharray: 5 4;
+}
+.plan-diagram-edge:hover .plan-diagram-line,
+.plan-diagram-edge.plan-diagram-lit .plan-diagram-line,
+.plan-diagram-edge.plan-diagram-lit .plan-diagram-marks {
+  stroke-width: 2.25;
+}
+.plan-diagram-svg .plan-diagram-label {
+  fill: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  paint-order: stroke;
+  stroke: var(--bg);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+.plan-diagram-edge-label {
+  transition: opacity 0.15s;
+}
+
+/* Pointing at a box: its relations and neighbours stay, the rest steps back. */
+.plan-diagram-dim {
+  opacity: 0.28;
+}
+
+/* Open threads on an entity or a relation: a dot with the count; the critic's in its colour. */
+.plan-diagram-dot {
+  cursor: pointer;
+}
+.plan-diagram-dot circle {
+  fill: var(--accent);
+  stroke: var(--bg);
+  stroke-width: 2;
+}
+.plan-diagram-dot-critic circle {
+  fill: var(--claude-fg);
+}
+.plan-diagram-svg .plan-diagram-dot text {
+  fill: var(--bg);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* The legend under it. */
+.plan-diagram-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  margin-top: var(--space-1);
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+.plan-diagram-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.plan-diagram-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  border: 1.5px solid var(--border);
+  background: var(--header-bg);
+}
+.plan-diagram-swatch-new {
+  border-color: var(--add-fg);
+  background: color-mix(in srgb, var(--add-fg) 18%, var(--bg));
+}
+.plan-diagram-swatch-changed {
+  border-color: var(--warn-fg);
+  background: color-mix(in srgb, var(--warn-fg) 18%, var(--bg));
+}
+.plan-diagram-swatch-removed {
+  border-color: var(--del-fg);
+  border-style: dashed;
+  background: color-mix(in srgb, var(--del-fg) 14%, var(--bg));
+}
+.plan-diagram-legend-mark {
+  display: block;
+  overflow: visible;
+}
+.plan-diagram-legend-hint {
+  margin-left: auto;
+  font-style: italic;
+}

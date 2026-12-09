@@ -17,6 +17,7 @@ export type SessionAction =
   | 'tab-code'
   | 'tab-branches'
   | 'tab-review'
+  | 'tab-plan'
   | 'timeline'
   | 'archive'
   | 'keep'
@@ -52,6 +53,7 @@ export const SESSION_KEYS: Record<SessionAction, KeyDef> = {
   'tab-code': { key: '4', label: 'Code tab' },
   'tab-branches': { key: '5', label: 'Branches tab (when it worked on more than one)' },
   'tab-review': { key: '6', label: 'Review tab (its changes as a review)' },
+  'tab-plan': { key: '7', label: 'Plan tab (its plan, to review and approve)' },
   timeline: { key: 'l', label: 'Timeline (how it got here)' },
   archive: { key: 'e', label: 'Archive (Restore when archived)' },
   keep: { key: 'k', shift: true, label: 'Keep after its PR merges (again: archive after it merges)' },
@@ -193,7 +195,7 @@ export interface SessionActionDetail {
 
 /** What the dashboard does for each of the open session's keys (DashboardApp passes its functions). */
 export interface SessionKeyHandlers {
-  tab: (sub: 'term' | 'diff' | 'pr' | 'code' | 'branches' | 'review') => void;
+  tab: (sub: 'term' | 'diff' | 'pr' | 'code' | 'branches' | 'review' | 'plan') => void;
   setArchived: (archived: boolean) => void;
   /** Turn Keep after its PR merges on, or off when it is on. */
   toggleKeep: () => void;
@@ -227,6 +229,8 @@ export function runSessionKey(action: SessionAction, s: { archived: boolean }, h
       return h.tab('branches');
     case 'tab-review':
       return h.tab('review');
+    case 'tab-plan':
+      return h.tab('plan');
     case 'archive':
       return h.setArchived(live);
     case 'keep':

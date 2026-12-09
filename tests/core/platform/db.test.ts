@@ -11,7 +11,16 @@ import { readPendingForSession } from '../../../src/core/comments/pending-delive
 import { dbPtySessions } from '../../../src/core/pty/pty-sessions-file.js';
 import { createSeenStores } from '../../../src/core/pr/pr-watch-store.js';
 import { getTasks, addTask } from '../../../src/core/tasks.js';
-import { dbPath, pendingMigration, revision, SCHEMA_VERSION, withDb, WAL_SIZE_LIMIT } from '../../../src/core/platform/db.js';
+import {
+  dbPath,
+  pendingMigration,
+  purgeSessionRows,
+  revision,
+  SCHEMA_VERSION,
+  tx,
+  withDb,
+  WAL_SIZE_LIMIT,
+} from '../../../src/core/platform/db.js';
 import { sessionIdFor } from '../../../src/core/sessions/session-id.js';
 
 /**
@@ -157,6 +166,24 @@ describe('first open imports the JSON state', () => {
     expect(revision('sessions')).toBe(before + 2);
   });
 
+  it('a version-15 database gets session_plans (v16) and its triggers: a plan written bumps the sessions counter', async () => {
+    expect(loadHistory()).toEqual([]);
+    withDb((d) => {
+      d.exec('DROP TABLE session_plans');
+      d.pragma('user_version = 15');
+    });
+    expect(SCHEMA_VERSION).toBeGreaterThanOrEqual(16);
+    const { updatePlan } = await import('../../../src/core/plan/plan-store.js');
+    const { setMode } = await import('../../../src/core/plan/plan-state.js');
+    const before = revision('sessions');
+    updatePlan('s1', (record) => {
+      const r = setMode(record, 'always');
+      return { record: r.ok ? r.record : record, result: null };
+    });
+    expect(withDb((d) => d.pragma('user_version', { simple: true }))).toBe(SCHEMA_VERSION);
+    expect(revision('sessions')).toBe(before + 1);
+  });
+
   it('pendingMigration: whether this build would move the database (the dev server must not), read without moving it', () => {
     // None yet: one to make — the installed work's job, not a checkout's.
     expect(pendingMigration(path.join(os.tmpdir(), 'no-such-state.db'))).toEqual({ from: 0, to: SCHEMA_VERSION });
@@ -212,6 +239,24 @@ describe('work state --export', () => {
     exportLegacyState(out);
     const newer = JSON.parse(fs.readFileSync(path.join(out, 'newer-state.json'), 'utf-8'));
     expect(newer.pr_reviews['api#231'].drafts.map((d: { id: string }) => d.id)).toEqual(['d1', 'd2']);
+  });
+
+  it('a session plan is counted (work state), exported with the per-session tables, and purged with its session (SC14)', async () => {
+    const { updatePlan } = await import('../../../src/core/plan/plan-store.js');
+    const { submitRevision } = await import('../../../src/core/plan/plan-state.js');
+    const { examplePlan } = await import('../../../src/core/plan/plan-example.js');
+    const { exportLegacyState, stateSummary } = await import('../../../src/core/platform/db-export.js');
+    updatePlan(id, (record) => {
+      const r = submitRevision(record, examplePlan(), [], '2026-12-09T10:00:00.000Z');
+      return { record: r.ok ? r.record : record, result: null };
+    });
+    expect(stateSummary().counts.session_plans).toBe(1);
+    const out = path.join(home, 'export-plans');
+    exportLegacyState(out);
+    const newer = JSON.parse(fs.readFileSync(path.join(out, 'newer-state.json'), 'utf-8'));
+    expect(newer.session_plans[id]).toMatchObject({ status: 'review', revisions: [{ n: 1 }] });
+    tx((d) => purgeSessionRows(d, id));
+    expect(stateSummary().counts.session_plans).toBe(0);
   });
 
   it('writes the old JSON layout, and importing that gives back the same state', async () => {
