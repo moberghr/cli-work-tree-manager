@@ -51,7 +51,7 @@ npm install -g @moberg_hr/work-tree     # or: brew install moberghr/work-tree/wo
 work web
 ```
 
-**Just looking?** `work web --demo` opens the real app on a made-up world of repos, agents, pull requests and issues. It touches nothing of yours. Every screenshot here is from it.
+**Just looking?** `work web --demo` opens the real app on a made-up world of repos, agents, pull requests and issues. It touches nothing of yours. Every screenshot here is from it. **Take the tour** (offered on the Welcome page, and always in the version menu) walks you through it in two minutes: an agent asks you something, you review its change and ship it. `work web --demo --tour` opens the demo with the tour running.
 
 On first start, **Welcome** asks where your repos are, lists the ones it finds, and checks your tools:
 
@@ -113,6 +113,7 @@ Tell a session to split a job and it starts sessions of its own, each on its own
 - **Time.** If you log hours per ticket, the Time tab suggests each day's from what was done: the agents' working time, your commits, the issues you moved, your meetings. Change what you like and post the day, or the month, to Tempo.
 - **Search and catch up.** Every word of every conversation, live or archived, is searchable. **Catch me up** gives a few sentences on a session you left days ago, and **Today** turns the day into a standup note.
 - **Your hands on the keys.** Nearly everything has a key; `?` shows them. `Ctrl+P` switches session, `Ctrl+K` asks an assistant that sees what's on your screen, `Ctrl+T` searches the code by type, member, file or text.
+- **Or your voice.** `⌘'` (`Ctrl+'`) or 🎤 Dictate opens a box over the terminal that types what you say; Enter sends it to the agent, which is told it was dictated.
 - **Make it yours.** Light, dark and four named themes for the app and the terminal, your own font, saved prompts, colours and sections for sessions.
 
 <img src="docs/assets/screens/theme-tokyo-night.png" alt="The same session in the Tokyo Night theme" width="920">

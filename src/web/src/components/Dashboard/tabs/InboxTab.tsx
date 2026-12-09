@@ -208,8 +208,9 @@ export function InboxTab({
       ) : waitingCount === 0 ? (
         <div className="wd-tab-empty">Nothing needs you right now.</div>
       ) : (
-        SECTIONS.filter((sec) => bySection.get(sec.rank)?.length).map((sec) => (
-          <section key={sec.rank} className={`wd-inbox-section wd-inbox-rank-${sec.rank}`}>
+        SECTIONS.filter((sec) => bySection.get(sec.rank)?.length).map((sec, i) => (
+          // The tour's Inbox stop points at the first section: what waits on you most (guided-tour.md).
+          <section key={sec.rank} className={`wd-inbox-section wd-inbox-rank-${sec.rank}`} data-tour={i === 0 ? 'inbox' : undefined}>
             <h2 className="wd-inbox-section-title" title={sec.hint}>
               {sec.title} · {bySection.get(sec.rank)!.length}
               {sec.rank === 1 && onReviewAll && (

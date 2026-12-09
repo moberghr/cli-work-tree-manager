@@ -49,6 +49,7 @@ import { mountTerminalPathRoutes } from './routes/terminal-path-routes.js';
 import { mountDiffSeenRoutes } from './routes/diff-seen-routes.js';
 import { mountDiffPageRoutes } from './routes/diff-page-routes.js';
 import { mountSetupRoutes } from './routes/setup-routes.js';
+import { mountTourRoutes } from './routes/tour-routes.js';
 import { mountAppUpdateRoutes } from './routes/app-update-routes.js';
 import { wireUsage } from './routes/usage-routes.js';
 import { anyOwnStatusLine, buildUsage, realUsageDeps, refreshUsage } from '../core/usage/usage-source.js';
@@ -1276,6 +1277,14 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
   // Work's settings and each repo's, over config.json.
   mountSettingsRoutes(app, { broadcast, source: withOwnStatusLine(configSettings, () => anyOwnStatusLine(knownAgents())) });
   mountSetupRoutes(app, { broadcast });
+  // The guided tour: its offer, and the demo world it runs on (tour-routes.ts). The demo server is loaded only when a
+  // tour starts — nothing of it runs (nor is it parsed) otherwise.
+  const tour = mountTourRoutes(app, {
+    startWorld: async (returnTo) => {
+      const { startDemoServer } = await import('./demo/demo-server.js');
+      return startDemoServer({ webRoot, tour: { returnTo } });
+    },
+  });
 
   // Updates and release notes (core/updates/): the release list a little
   // after start and every six hours, and the desktop app's updater as it
@@ -1479,6 +1488,7 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
         }
       }
       disposeAllScopes();
+      await tour.stop();
       // PTYs live in the PTY host and outlive the dashboard — detach only.
       detachPtyPool();
       wsBridge.close();

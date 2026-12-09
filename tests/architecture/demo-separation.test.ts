@@ -135,6 +135,19 @@ describe('demo mode is separated from the real machinery', () => {
     expect(offenders).toEqual([]);
   });
 
+  it('the guided tour starts the demo world from work web only through tour-routes.ts, loaded on demand (guided-tour.md)', () => {
+    // work web runs a demo world in its own process for the tour: the demo server, as `work web --demo` serves it,
+    // on its own port. Nothing of the real server may reach into it — no shared scenario, no real store handed in.
+    const server = read('src/server/web-server.ts');
+    const routes = read('src/server/routes/tour-routes.ts');
+    expect([...server.matchAll(RUNTIME_IMPORT)].map((m) => m[1]).filter((s) => s.includes('/demo/'))).toEqual([]);
+    expect([...routes.matchAll(RUNTIME_IMPORT)].map((m) => m[1]).filter((s) => s.includes('demo'))).toEqual([]);
+    // One dynamic import, handed only the SPA's folder and where to go back to.
+    const starts = [...server.matchAll(/startDemoServer\(([^)]*)\)/g)].map((m) => m[1].trim());
+    expect(server).toContain("await import('./demo/demo-server.js')");
+    expect(starts).toEqual(['{ webRoot, tour: { returnTo } }']);
+  });
+
   it('every dashboard route of the real server is implemented by the demo', () => {
     const ROUTE = /app\.(get|post|put|patch|delete)\(\s*['"]([^'"]+)['"]/g;
     const routes = (files: string[]) =>

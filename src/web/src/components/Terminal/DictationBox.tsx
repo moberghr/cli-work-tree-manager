@@ -31,20 +31,24 @@ interface Props {
   engine: DictationEngine;
   platform: 'mac' | 'windows' | 'other';
   /**
-   * Type the text into the terminal; `submit` presses Enter after it. Returns why it couldn't (the session has exited),
-   * or null once typed: the box then stays open with its text and says why.
+   * Type the text into the terminal; `submit` presses Enter after it; `spoken`: speech went into it (a final phrase or
+   * the one still being heard — typed alone, false), for the terminal to tell its agent (dictation.ts `DICTATED_MARKER`).
+   * Returns why it couldn't (the session has exited), or null once typed: the box then stays open with its text and
+   * says why.
    */
-  onType: (text: string, submit: boolean) => string | null;
+  onType: (text: string, submit: boolean, spoken: boolean) => string | null;
   /** The box is done (sent, inserted or discarded). */
   onClose: () => void;
   /** Bumped when the shortcut is pressed while the box is open: the mic on or off. */
   toggle?: number;
   /** The text it opens with (a box kept while another session was shown: `dictation-drafts.ts`). */
   initialText?: string;
+  /** Speech went into `initialText` (a kept box's). */
+  initialSpoken?: boolean;
   /** Listen as it opens (a new box); false for a kept one, which comes back with the mic off. */
   listenAtOnce?: boolean;
-  /** Its text, as it changes: kept for when this session is shown again. */
-  onDraft?: (text: string) => void;
+  /** Its text, as it changes, and whether speech went into it: kept for when this session is shown again. */
+  onDraft?: (text: string, spoken: boolean) => void;
 }
 
 type Mode = 'starting' | 'listening' | 'off' | 'unavailable';
@@ -55,10 +59,28 @@ type Mode = 'starting' | 'listening' | 'off' | 'unavailable';
  * no engine recognizes speech. Enter sends it to the terminal and presses Enter; ⇧Enter a new line; Alt+Enter (Insert)
  * types it without Enter; Esc discards. Nothing is ever sent on its own. See session-navigation.md, "Dictation".
  */
-export function DictationBox({ engine, platform, onType, onClose, toggle = 0, initialText = '', listenAtOnce = true, onDraft }: Props) {
+export function DictationBox({
+  engine,
+  platform,
+  onType,
+  onClose,
+  toggle = 0,
+  initialText = '',
+  initialSpoken = false,
+  listenAtOnce = true,
+  onDraft,
+}: Props) {
   const [text, setText] = useState(initialText);
   const textRef = useRef(text);
   textRef.current = text;
+  // Speech went into this box's text (a final phrase, or the phrase being heard kept or sent): its agent is told so.
+  const [spoken, setSpoken] = useState(initialSpoken);
+  const spokenRef = useRef(spoken);
+  spokenRef.current = spoken;
+  const markSpoken = useCallback(() => {
+    spokenRef.current = true;
+    setSpoken(true);
+  }, []);
   const [interim, setInterim] = useState('');
   const interimRef = useRef(interim);
   interimRef.current = interim;
@@ -92,12 +114,14 @@ export function DictationBox({ engine, platform, onType, onClose, toggle = 0, in
     (how: 'send' | 'insert' | 'discard') => {
       if (done.current) return;
       // What you see is what goes: the phrase still being heard too.
-      const all = textRef.current + interimTail(textRef.current, interimRef.current);
+      const tail = interimTail(textRef.current, interimRef.current);
+      const all = textRef.current + tail;
+      if (tail) markSpoken();
       // § Send with nothing to send does nothing: an Enter alone, said by voice, would take a permission prompt's
       // default answer.
       if (how === 'send' && !all.trim()) return;
       if (how !== 'discard') {
-        const why = onType(all, how === 'send');
+        const why = onType(all, how === 'send', spokenRef.current);
         if (why) {
           // Not typed: the box stays, with all of it (the phrase being heard too), the mic off, and why.
           textRef.current = all;
@@ -111,7 +135,7 @@ export function DictationBox({ engine, platform, onType, onClose, toggle = 0, in
       engine.stop();
       onClose();
     },
-    [engine, onType, onClose, stopListening],
+    [engine, onType, onClose, stopListening, markSpoken],
   );
   const finishRef = useRef(finish);
   finishRef.current = finish;
@@ -157,6 +181,8 @@ export function DictationBox({ engine, platform, onType, onClose, toggle = 0, in
         quiet();
         heard.current = true;
         const { text: next, command } = applyPhrase(textRef.current, phrase);
+        // Words said (not "new line" alone, nor a bare "send it").
+        if (next.trim() !== textRef.current.trim()) markSpoken();
         textRef.current = next;
         setText(next);
         // The phrase being heard is this one, now final: cleared before a "send it" below reads it (finish adds it).
@@ -189,7 +215,7 @@ export function DictationBox({ engine, platform, onType, onClose, toggle = 0, in
         setMode((m) => (m === 'unavailable' ? m : 'off'));
       },
     });
-  }, [engine, quiet, stopListening]);
+  }, [engine, quiet, stopListening, markSpoken]);
 
   // Opened: listen at once. Closed: stop.
   useEffect(() => {
@@ -209,7 +235,7 @@ export function DictationBox({ engine, platform, onType, onClose, toggle = 0, in
   // Its text kept as it changes (for when this session is shown again).
   const draft = useRef(onDraft);
   draft.current = onDraft;
-  useEffect(() => draft.current?.(text), [text]);
+  useEffect(() => draft.current?.(text, spoken), [text, spoken]);
 
   // The tab hidden: the microphone goes off.
   useEffect(() => {
@@ -233,7 +259,9 @@ export function DictationBox({ engine, platform, onType, onClose, toggle = 0, in
   // adding at the end.
   const stopForEditing = (value: string) => {
     if (!micOn) return value;
-    const kept = value + interimTail(value, interimRef.current);
+    const tail = interimTail(value, interimRef.current);
+    if (tail) markSpoken();
+    const kept = value + tail;
     textRef.current = kept;
     stopListening(null);
     return kept;

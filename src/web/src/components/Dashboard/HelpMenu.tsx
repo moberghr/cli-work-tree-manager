@@ -14,6 +14,8 @@ export interface HelpMenuProps {
   note?: string | null;
   onWhatsNew?: () => void;
   onShortcuts?: () => void;
+  /** The guided tour, on demo data (guided-tour.md). */
+  onTour?: () => void;
   /** The Accounts page (Claude logins). */
   onAccounts?: () => void;
   /** Work's settings (`#/settings`). */
@@ -60,6 +62,7 @@ export function HelpMenu({
   note,
   onWhatsNew,
   onShortcuts,
+  onTour,
   onAccounts,
   onSettings,
   onRestart,
@@ -101,6 +104,7 @@ export function HelpMenu({
     <div className="wd-help" ref={ref}>
       <button
         type="button"
+        data-tour="help"
         className={'wd-help-btn' + (updates?.available || agentsText ? ' wd-help-btn-update' : '')}
         aria-expanded={open}
         aria-label={`Help: work v${running}${status ? `, ${status}` : ''}${mismatch ? `, work web is v${mismatch.server}` : ''}`}
@@ -184,6 +188,11 @@ export function HelpMenu({
           {onShortcuts && (
             <button type="button" className="wd-row-menu-item" onClick={pick(onShortcuts)}>
               Keyboard shortcuts <kbd>?</kbd>
+            </button>
+          )}
+          {onTour && (
+            <button type="button" className="wd-row-menu-item" onClick={pick(onTour)}>
+              Take the tour (on demo data)
             </button>
           )}
         </div>

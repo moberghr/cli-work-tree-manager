@@ -27,6 +27,7 @@ import './styles/pages/plan-decisions.css';
 import './styles/pages/plan-threads.css';
 import './styles/pages/plan-result.css';
 import './styles/pages/plan-focus.css';
+import './styles/pages/tour.css';
 import './styles/diff.css';
 import './styles/review.css';
 import './styles/hljs.css';

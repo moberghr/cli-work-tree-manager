@@ -235,6 +235,13 @@ export const SETTINGS: readonly SettingField[] = [
     'at the next terminal start',
   ),
   bool(
+    'dictation.marker',
+    'Agents & terminals',
+    'Tell the agent a message was dictated',
+    'Text from the dictation box that speech went into reaches an agent with "(dictated: may contain speech-to-text errors)" before it, so it reads a wrong word as what it sounds like. Never into a plain shell; typed text gets nothing.',
+    true,
+  ),
+  bool(
     'agentsLowPriority',
     'Agents & terminals',
     'Run agents below normal priority',

@@ -10,6 +10,8 @@ interface Props {
   onNewWorktree: () => void;
   /** Done here: on to Start. */
   onDone: () => void;
+  /** The guided tour on demo data (guided-tour.md). */
+  onTour?: () => void;
   /** Test seams; default to the API. */
   load?: (fresh?: boolean) => Promise<SetupWire>;
   save?: (worktreesRoot: string, reposFolder: string) => Promise<void>;
@@ -23,7 +25,7 @@ interface Props {
  * (state/setup.ts `needsSetup`); every step can be changed later (the Repos
  * page, `work config`).
  */
-export function WelcomeTab({ onNewWorktree, onDone, load = fetchSetup, save = saveSetupFolders, reposApi }: Props) {
+export function WelcomeTab({ onNewWorktree, onDone, onTour, load = fetchSetup, save = saveSetupFolders, reposApi }: Props) {
   const [setup, setSetup] = useState<SetupWire | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reposFolder, setReposFolder] = useState('');
@@ -141,6 +143,15 @@ export function WelcomeTab({ onNewWorktree, onDone, load = fetchSetup, save = sa
           </Button>
           <Button onClick={onDone}>Go to Start</Button>
         </div>
+        {onTour && (
+          <p className="wd-start-note wd-welcome-tour">
+            Want to see it first?{' '}
+            <Button variant="link" onClick={onTour}>
+              Take a 2-minute tour
+            </Button>{' '}
+            on a made-up day of work: an agent asks you something, you review its change and ship it. Nothing of yours is touched.
+          </p>
+        )}
         <p className="wd-start-note">
           Coming from another computer? There, run <code>work move export &lt;folder&gt;</code>; here, stop work web and run{' '}
           <code>work move import &lt;folder&gt;</code>: your sessions, conversations and repos come along.
