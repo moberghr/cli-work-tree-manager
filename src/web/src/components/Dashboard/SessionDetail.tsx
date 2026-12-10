@@ -42,6 +42,7 @@ import {
 import { ShipPanel } from './ShipPanel.js';
 import { PromptsMenu } from './PromptsMenu.js';
 import { DevChip, useDevState } from './DevChip.js';
+import { SetupChip, useSetupState } from './SetupChip.js';
 import { NeedsYouBar } from './NeedsYouBar.js';
 import { BranchesChip } from './BranchesChip.js';
 import { BranchesTab } from './BranchesTab.js';
@@ -418,6 +419,7 @@ function SessionHeader({
   const archivedNow = isArchived(session);
   useEffect(() => setArchiveNote(null), [archivedNow]);
   const dev = useDevState(session.id);
+  const setup = useSetupState(session.id);
   const catchUp = useCatchUp(session.id);
   // One line from what the session's row says (no fetch): the PR tab has the rest.
   const needs = prNeedsLine(session);
@@ -589,6 +591,7 @@ function SessionHeader({
         <ContextChip session={session} quiet />
         <AccountChip session={session} onOpen={onAccount} />
         {session.prStage ? <PrStageChip session={session} prs={prs} /> : <PrChips prs={prs} link />}
+        <SetupChip setup={setup} />
         <DevChip dev={dev} />
         {(session.hasNote || notesOpen) && <NotesChip session={session} open={notesOpen} onToggle={() => setNotesOpen((o) => !o)} />}
       </div>

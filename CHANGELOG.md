@@ -3,6 +3,10 @@
 Notable changes per release. Releases up to 1.16.0 are described in the
 [GitHub Releases](https://github.com/moberghr/cli-work-tree-manager/releases).
 
+## Unreleased
+
+- **Setup and archive scripts per repo.** Set a setup script and an archive script for a repo on the Repos page, or with `work config repo <alias> --set setupScript=…` (`archiveScript=…`). work runs the setup script in every worktree it newly makes, after the copied files, and starts the session's agent when it ends (a failed one starts it with a note naming the repo, the exit code and the log; the limit is 15 minutes per repo's script). The session page shows the run with a log, Stop and Run again, and `work script [--log|--run|--stop]` does the same. The archive script runs before work removes a worktree (Archive, `work remove`, Cleanup, Delete worktree), once per removal and only when the worktree is removed (`work remove --worktree-only`, deleting only the session, a refused removal and an untracked folder run none), with a 2-minute limit per repo's script; if it fails, times out or cannot run, the archive goes on with a warning, and if git then refuses the removal the worktree is kept and a warning says the script already ran. A script comes only from your own config, never from a file in the repo, and gets the session's values in its environment (`WORK_ROOT`, `WORK_WORKTREE`, `WORK_SESSION_ID`, `WORK_BRANCH`, `WORK_REPO`, `PORT`, `WORK_PORT`).
+
 ## 2.26.1 — 2026-12-07
 
 - **Dictation: fixing the text stops the mic.** Typing in the dictation box, or clicking in it to put the caret somewhere, now stops listening, so a phrase no longer lands at the end while you fix a word; what was still being heard is kept as text. The mic button now says what it does (■ Stop listening / ● Listen), with the state beside it. Listen or `⌘'` (`Ctrl+'`) listens again, adding at the end.

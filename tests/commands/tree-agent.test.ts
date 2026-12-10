@@ -15,6 +15,9 @@ const { saveConfig } = await import('../../src/core/platform/config.js');
 const { loadHistory, saveHistory } = await import('../../src/core/sessions/history.js');
 const { treeCommand } = await import('../../src/commands/tree.js');
 const { UNSAFE_GONE } = await import('../../src/commands/shared/retired-unsafe.js');
+const { setupState } = await import('../../src/core/worktree/repo-scripts.js');
+const { sessionIdFor } = await import('../../src/core/sessions/session-id.js');
+const { SETUP_CREATED } = await import('../../src/core/worktree/setup-child.js');
 
 let home: string;
 let repo: string;
@@ -140,6 +143,78 @@ describe('work tree --account', () => {
       expect.anything(),
     );
     expect(fs.existsSync(path.join(home, 'wt'))).toBe(false);
+  });
+});
+
+describe('work tree: the setup script of a worktree it makes', () => {
+  beforeEach(() => vi.mocked(launchAi).mockClear());
+  const wt = () => path.join(home, 'wt', 'repo', 'feat-x');
+  const withSetup = (script: string) =>
+    saveConfig({ worktreesRoot: path.join(home, 'wt'), repos: { api: repo }, groups: {}, copyFiles: [], setupScripts: { api: script } });
+  const treeWith = (extra: Record<string, unknown> = {}) =>
+    (treeCommand.handler as (argv: unknown) => unknown)({
+      _: [],
+      target: 'api',
+      branch: 'feat/x',
+      host: false,
+      pull: false,
+      fresh: false,
+      ...extra,
+    });
+
+  it('runs in the foreground, its output shown, and the agent launches when it stops; coming back runs none', async () => {
+    // A node probe, not shell syntax: cmd.exe (Windows CI) expands no $VAR.
+    const probe = path.join(home, 'probe.cjs');
+    fs.writeFileSync(probe, `console.log('setting up ' + process.env.WORK_REPO); require('node:fs').appendFileSync('ran.txt', 'x\\n');`);
+    withSetup(`"${process.execPath}" "${probe}"`);
+    const shown: string[] = [];
+    vi.spyOn(process.stdout, 'write').mockImplementation((chunk: string | Uint8Array) => {
+      shown.push(String(chunk));
+      return true;
+    });
+    let ranBeforeLaunch: string | null = null;
+    vi.mocked(launchAi).mockImplementationOnce(() => {
+      ranBeforeLaunch = fs.readFileSync(path.join(wt(), 'ran.txt'), 'utf8');
+    });
+    await treeWith();
+    expect(ranBeforeLaunch).toBe('x\n');
+    expect(shown.join('')).toContain('setting up api');
+    expect(setupState(sessionIdFor({ target: 'api', branch: 'feat/x' }))).toMatchObject({ state: 'done', owner: process.pid });
+    expect(process.exitCode ?? 0).toBe(0);
+    // Back into the worktree it made: no second run.
+    await treeWith();
+    expect(fs.readFileSync(path.join(wt(), 'ran.txt'), 'utf8')).toBe('x\n');
+    expect(launchAi).toHaveBeenCalledTimes(2);
+  });
+
+  it('a failure is a warning, not an exit: the agent launches, its prompt saying what failed and where the log is', async () => {
+    withSetup('exit 3');
+    vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    await treeWith({ prompt: 'fix the login' });
+    expect(process.exitCode ?? 0).toBe(0);
+    expect(launchAi).toHaveBeenCalledTimes(1);
+    const prompt = vi.mocked(launchAi).mock.lastCall?.[2]?.initialPrompt ?? '';
+    expect(prompt).toMatch(/^fix the login\n\nNote from work: this worktree's setup script failed \(api: exited with code 3\)/);
+    expect(prompt).toContain('setup.log');
+    expect(
+      vi
+        .mocked(console.error)
+        .mock.calls.map((c) => String(c[0]))
+        .join('\n'),
+    ).toMatch(/setup script failed/);
+  });
+
+  it("--setup-only (work web's child) runs none, and names what it made for work web to run", async () => {
+    withSetup('echo x >> ran.txt');
+    await treeWith({ 'setup-only': true });
+    const lines = vi.mocked(console.log).mock.calls.map((c) => String(c[0]));
+    expect(lines).toContain(`${SETUP_CREATED}["api"]`);
+    expect(fs.existsSync(path.join(wt(), 'ran.txt'))).toBe(false);
+    expect(setupState(sessionIdFor({ target: 'api', branch: 'feat/x' }))).toBeNull();
+    expect(launchAi).not.toHaveBeenCalled();
+    // Again: it made nothing this time.
+    await treeWith({ 'setup-only': true });
+    expect(vi.mocked(console.log).mock.lastCall?.[0]).toBe(`${SETUP_CREATED}[]`);
   });
 });
 

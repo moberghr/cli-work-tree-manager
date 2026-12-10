@@ -112,8 +112,9 @@ describe('the rows show Archiving from the click', () => {
 describe("a Restore's warnings", () => {
   it('come back from setArchived and go out as one event the dashboard shows, whichever button restored it', async () => {
     const { setArchived, RESTORE_WARNINGS } = await import('../../src/web/src/api/client.js');
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response(JSON.stringify({ ok: true, warnings: ['not in your config any more, so not set up: docs', 7] }), { status: 200 }),
+    vi.spyOn(globalThis, 'fetch').mockImplementation(
+      async () =>
+        new Response(JSON.stringify({ ok: true, warnings: ['not in your config any more, so not set up: docs', 7] }), { status: 200 }),
     );
     const seen: unknown[] = [];
     const listen = (e: Event) => seen.push((e as CustomEvent).detail);
@@ -121,7 +122,9 @@ describe("a Restore's warnings", () => {
     try {
       const r = await setArchived('s1', false);
       expect(r).toEqual({ ok: true, warnings: ['not in your config any more, so not set up: docs'] });
-      expect(seen).toEqual([{ sessionId: 's1', warnings: ['not in your config any more, so not set up: docs'] }]);
+      expect(seen).toEqual([{ sessionId: 's1', warnings: ['not in your config any more, so not set up: docs'], what: 'Restored' }]);
+      await setArchived('s1', true, () => true, { asked: true });
+      expect(seen[1]).toMatchObject({ what: 'Archived' });
     } finally {
       window.removeEventListener(RESTORE_WARNINGS, listen);
     }

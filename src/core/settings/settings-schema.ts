@@ -746,6 +746,10 @@ export interface RepoSettingsValues {
   requiredChecks: string[] | null;
   /** What Start dev server runs (`devCommands[alias]`); null: none. */
   devCommand: string | null;
+  /** What work runs in each worktree it newly makes for it, after copyFiles (`setupScripts[alias]`); null: none. */
+  setupScript: string | null;
+  /** What work runs in a worktree of it before removing it (`archiveScripts[alias]`); null: none. */
+  archiveScript: string | null;
   /** Its PRs reviewed in the background (`reviews.projects[alias]`); null: as its group says, else asked. */
   reviews: ReviewMode | null;
   /** What reviews of it pay attention to, besides every review's list (`reviews.focusFor[alias]`); null: nothing more. */
@@ -760,6 +764,8 @@ export type RepoSettingKey = keyof RepoSettingsValues;
 export const REPO_SETTING_PATH: Record<RepoSettingKey, string> = {
   requiredChecks: 'prWatch.requiredChecks',
   devCommand: 'devCommands',
+  setupScript: 'setupScripts',
+  archiveScript: 'archiveScripts',
   reviews: 'reviews.projects',
   reviewFocus: 'reviews.focusFor',
   color: 'colors',
@@ -773,7 +779,8 @@ export function checkRepoSetting(key: RepoSettingKey, raw: unknown): { ok: true;
     if (!r.ok) return r;
     return (r.value as string[]).length ? r : { ok: true, value: null };
   }
-  if (key === 'devCommand') return checkSetting({ ...SETTINGS[0], kind: { type: 'text' } }, raw);
+  if (key === 'devCommand' || key === 'setupScript' || key === 'archiveScript')
+    return checkSetting({ ...SETTINGS[0], kind: { type: 'text' } }, raw);
   if (key === 'color') return isRailColor(raw) ? { ok: true, value: raw } : { ok: false, error: RAIL_COLORS.join(', ') };
   return raw === 'all' || raw === 'asked' || raw === 'off' ? { ok: true, value: raw } : { ok: false, error: 'all, asked or off' };
 }
@@ -786,12 +793,16 @@ export function repoSettingsOf(raw: unknown, alias: string): RepoSettingsValues 
   };
   const checks = map(REPO_SETTING_PATH.requiredChecks)[alias];
   const dev = map(REPO_SETTING_PATH.devCommand)[alias];
+  const setup = map(REPO_SETTING_PATH.setupScript)[alias];
+  const archive = map(REPO_SETTING_PATH.archiveScript)[alias];
   const review = map(REPO_SETTING_PATH.reviews)[alias];
   const focus = map(REPO_SETTING_PATH.reviewFocus)[alias];
   const color = map(REPO_SETTING_PATH.color)[alias];
   return {
     requiredChecks: Array.isArray(checks) ? checks.filter((c): c is string => typeof c === 'string') : null,
     devCommand: typeof dev === 'string' && dev ? dev : null,
+    setupScript: typeof setup === 'string' && setup ? setup : null,
+    archiveScript: typeof archive === 'string' && archive ? archive : null,
     reviews: review === 'all' || review === 'asked' || review === 'off' ? review : null,
     reviewFocus:
       Array.isArray(focus) && focus.some((c) => typeof c === 'string') ? focus.filter((c): c is string => typeof c === 'string') : null,

@@ -11,7 +11,15 @@ import { readPendingForSession } from '../../../src/core/comments/pending-delive
 import { dbPtySessions } from '../../../src/core/pty/pty-sessions-file.js';
 import { createSeenStores } from '../../../src/core/pr/pr-watch-store.js';
 import { getTasks, addTask } from '../../../src/core/tasks.js';
-import { dbPath, pendingMigration, revision, SCHEMA_VERSION, withDb, WAL_SIZE_LIMIT } from '../../../src/core/platform/db.js';
+import {
+  dbPath,
+  pendingMigration,
+  purgeSessionRows,
+  revision,
+  SCHEMA_VERSION,
+  withDb,
+  WAL_SIZE_LIMIT,
+} from '../../../src/core/platform/db.js';
 import { sessionIdFor } from '../../../src/core/sessions/session-id.js';
 
 /**
@@ -145,6 +153,24 @@ describe('first open imports the JSON state', () => {
     expect(loadHistory()).toEqual([]);
   });
 
+  it('a version-15 database gets script_runs (setup-script runs), and a purged session takes its row with it', () => {
+    expect(loadHistory()).toEqual([]);
+    withDb((d) => {
+      d.exec('DROP TABLE script_runs');
+      d.pragma('user_version = 15');
+    });
+    withDb((d) => {
+      d.prepare('INSERT INTO script_runs (session_id, data) VALUES (?, ?)').run('s1', '{}');
+      d.prepare('INSERT INTO script_runs (session_id, data) VALUES (?, ?)').run('s2', '{}');
+      purgeSessionRows(d, 's1');
+    });
+    const left = withDb((d) =>
+      (d.prepare('SELECT session_id FROM script_runs').all() as Array<{ session_id: string }>).map((r) => r.session_id),
+    );
+    expect(left).toEqual(['s2']);
+    expect(withDb((d) => d.pragma('user_version', { simple: true }))).toBe(SCHEMA_VERSION);
+  });
+
   it('a version-2 database gets the status triggers: a hook recording a status bumps the sessions counter', async () => {
     expect(loadHistory()).toEqual([]);
     withDb((d) => {
@@ -212,6 +238,17 @@ describe('work state --export', () => {
     exportLegacyState(out);
     const newer = JSON.parse(fs.readFileSync(path.join(out, 'newer-state.json'), 'utf-8'));
     expect(newer.pr_reviews['api#231'].drafts.map((d: { id: string }) => d.id)).toEqual(['d1', 'd2']);
+  });
+
+  it('setup-script runs are counted and exported with the other per-session tables', async () => {
+    const { exportLegacyState, stateSummary } = await import('../../../src/core/platform/db-export.js');
+    const run = { state: 'failed', startedAt: '2026-12-10T10:00:00Z', repos: [{ alias: 'web', command: 'npm ci', exitCode: 1 }] };
+    withDb((d) => d.prepare('INSERT INTO script_runs (session_id, data) VALUES (?, ?)').run('s1', JSON.stringify(run)));
+    expect(stateSummary().counts.script_runs).toBe(1);
+    const out = path.join(home, 'export-scripts');
+    exportLegacyState(out);
+    const newer = JSON.parse(fs.readFileSync(path.join(out, 'newer-state.json'), 'utf-8'));
+    expect(newer.script_runs.s1).toEqual(run);
   });
 
   it('writes the old JSON layout, and importing that gives back the same state', async () => {

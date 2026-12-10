@@ -140,6 +140,7 @@ work cleanup [--apply <id>… --action archive|delete|forget]   # what can go, a
 work run --all npm test               # a command in every worktree
 work broadcast --all "rebase onto main"   # a prompt to every live session
 work dev start | stop                 # a session's dev server
+work script [--log|--run|--stop]      # a session's setup script: state, output, run again, stop
 work account list | add | default | switch | login   # Claude logins
 work time | timesheet show | month | post            # work time; the Time tab's days
 work move export <dir> | import <dir>                # to another computer
@@ -166,6 +167,8 @@ Most are on the **Settings** page (`g ,`), where every setting shows its default
   "editor": "code",
   "theme": "tokyo-night",
   "devCommands": { "web": "npm run dev -- --port $PORT" },
+  "setupScripts": { "web": "npm ci" },
+  "archiveScripts": { "web": "docker compose down" },
   "statusHooks": [{ "on": "needs_input", "command": "afplay /System/Library/Sounds/Glass.aiff" }]
 }
 ```
@@ -178,6 +181,7 @@ Most are on the **Settings** page (`g ,`), where every setting shows its default
 | `editor` | What **Open in editor** runs (`code`, `cursor`, `idea`, `subl`…; default `code`). |
 | `theme`, `terminal` | The app's theme (`system`, `light`, `dark`, `midnight`, `dracula`, `tokyo-night`, `kanagawa`); the terminal's theme, font, size and line height. |
 | `devCommands` | Each repo's dev-server command; `$PORT` is the worktree's own port. |
+| `setupScripts`, `archiveScripts` | Each repo's setup command, run in every new worktree after `copyFiles` (the agent starts when it ends; each repo's script stopped after 15 minutes), and its archive command, run before work removes a worktree (each repo's script is stopped after 2 minutes, once per removal and only when the worktree is removed; a failure, timeout or error is a warning and the archive goes on). Only your config can set them. A script gets `WORK_ROOT` (the repo's own checkout), `WORK_WORKTREE`, `WORK_SESSION_ID`, `WORK_BRANCH`, `WORK_REPO`, `PORT` and `WORK_PORT` in its environment. |
 | `statusHooks` | *File only.* Your command on `needs_input` / `idle`, with `WORK_SESSION` and `WORK_STATUS` set. |
 | `notifications` | `true` for a desktop notification when no dashboard can notify you. |
 | `prompts` | *File only.* Your own saved prompts for **Send a prompt** (replacing the defaults; each can be limited to some repos). |

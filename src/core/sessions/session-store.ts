@@ -5,6 +5,7 @@ import { sessionIdFor } from './session-id.js';
 import { purgeSessionRows, tx } from '../platform/db.js';
 import { logSwallowed } from '../platform/best-effort.js';
 import { devLogFile, stopDev } from '../worktree/dev-server.js';
+import { archiveLogFile, cancelSetup, setupLogFile } from '../worktree/repo-scripts.js';
 import { clearCheckpoints } from '../diff/checkpoint.js';
 import { dropSessionSaves } from '../archive/archive-uncommitted.js';
 import { scopeHashForPaths } from '../diff/scope-manager.js';
@@ -23,8 +24,10 @@ import { sessionAliases } from './session-repos.js';
  *   pty_sessions         restore-after-reboot entry
  *   pr_watch_seen        PR watch: comments / CI failures acted on
  *   dev_runs             dev server pid (the server is stopped first)
+ *   script_runs          its setup-script run (cancelled first: repo-scripts.ts)
  *
- * plus one file, ~/.work/dev/<id>.log (the dev server's output).
+ * plus its log files: ~/.work/dev/<id>.log (the dev server's output) and
+ * ~/.work/scripts/<id>-setup.log, <id>-archive.log (its scripts').
  *
  * plus its diff scope's checkpoints: refs/wd/<hash>/* in its repos and the
  * manifest, keyed by the hash of its paths (clearSessionCheckpoints) — the
@@ -42,12 +45,18 @@ export function sessionStatePaths(id: string): string[] {
   // Its archive (kept conversation + summary) and work's copy of its
   // conversations go when the session is deleted for good; archiving keeps
   // the session, so they stay then.
-  return [devLogFile(id), archiveDirFor(id), conversationDirFor(id)];
+  return [devLogFile(id), archiveDirFor(id), conversationDirFor(id), setupLogFile(id), archiveLogFile(id)];
 }
 
 /** Before the session's rows go: stop its dev server (needs the dev_runs
- *  row). Best-effort, logged. */
+ *  row) and cancel a setup run (needs the script_runs row; the agent start
+ *  that waited on it is dropped). Best-effort, logged. */
 export function stopSessionDevServer(id: string): void {
+  try {
+    cancelSetup(id);
+  } catch (err) {
+    logSwallowed(`cancel setup ${id}`, err);
+  }
   try {
     stopDev(id);
   } catch (err) {

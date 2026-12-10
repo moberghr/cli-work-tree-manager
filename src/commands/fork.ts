@@ -8,6 +8,8 @@ import { findSession, loadHistory } from '../core/sessions/history.js';
 import { findSessionForCwd } from '../core/comments/pending-delivery.js';
 import { sessionIdFor } from '../core/sessions/session-id.js';
 import { startSessionWithPrompt } from '../core/sessions/session-start.js';
+import { createInProcess } from '../core/worktree/setup-child.js';
+import { setupFailureNote, type ScriptRun } from '../core/worktree/repo-scripts.js';
 import { attachSession } from './shared/attach-session.js';
 
 /**
@@ -51,6 +53,8 @@ export const forkCommand: CommandModule = {
     const branch = argv.branch as string;
     const attach = argv.attach !== false;
     let firstPrompt: string | null = null;
+    // The setup run the fork's creation waited on (set in `create`, read by `start`).
+    const setup: { run?: ScriptRun } = {};
     console.log(chalk.cyan(`Forking ${parent.target} · ${parent.branch} into ${branch}…`));
     const r = await forkSession(
       parent,
@@ -61,10 +65,23 @@ export const forkCommand: CommandModule = {
           return (await catchUp(s, askCatchUp, catchUpFacts(sessionIdFor(s))))?.text ?? null;
         },
         uncommitted: uncommittedFiles,
-        // Attaching starts it with the prompt (below); otherwise the host starts it now.
+        // The fork's setup scripts run to their end here before its Claude starts (this process ends with the attach).
+        create: async (req, config) => {
+          const made = await createInProcess({ ...req, setup: 'await' }, config);
+          // Said from what ran (a run is returned only when a script did): group and alias resolution and a repo's own
+          // checkout, which runs none, are the core's to decide.
+          if (made.ok) {
+            setup.run = made.setupRun;
+            if (made.setupRun) console.log(chalk.gray('Ran the setup script before its Claude starts.'));
+          }
+          return made;
+        },
+        // Attaching starts it with the prompt (below); otherwise the host starts it now. After a failed setup the
+        // prompt says what failed.
         start: async (id, prompt) => {
-          firstPrompt = prompt;
-          if (!attach) await startSessionWithPrompt(id, prompt);
+          const note = setup.run ? setupFailureNote(setup.run) : null;
+          firstPrompt = note ? `${prompt}\n\n${note}` : prompt;
+          if (!attach) await startSessionWithPrompt(id, firstPrompt);
         },
       }),
     );
@@ -77,6 +94,8 @@ export const forkCommand: CommandModule = {
       chalk.green(`Forked into ${r.paths.join(', ')}`) +
         chalk.gray(r.summarized ? ' — its Claude gets a summary of this conversation.' : ' — no recent conversation to summarize.'),
     );
+    if (setup.run?.state === 'failed')
+      console.error(chalk.yellow(`Its setup script failed: its Claude starts anyway, told so. The log: ${setup.run.log}`));
     const fork = findSession(loadHistory(), parent.target, branch);
     if (r.startError || !fork) {
       console.error(

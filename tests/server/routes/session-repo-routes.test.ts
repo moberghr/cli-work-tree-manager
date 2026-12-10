@@ -11,9 +11,10 @@ import { mountSessionRepoRoutes, scopeReleaser, type SessionRepoRouteOptions } f
 import { addRepoInChild, type AddRepoOutcome } from '../../../src/core/worktree/add-repo-child.js';
 import { keyedQueue } from '../../../src/core/worktree/setup-child.js';
 import { flatFolderName } from '../../../src/core/worktree/session-folder.js';
-import { saveConfig } from '../../../src/core/platform/config.js';
+import { loadConfig, saveConfig } from '../../../src/core/platform/config.js';
 import { saveHistory, type WorktreeSession } from '../../../src/core/sessions/history.js';
 import { sessionIdFor } from '../../../src/core/sessions/session-id.js';
+import { setupFailureNote, type ScriptRun } from '../../../src/core/worktree/repo-scripts.js';
 
 /** POST /api/sessions/:id/repos, with the child process, the scope and the comment route faked. */
 
@@ -223,6 +224,81 @@ describe('POST /api/sessions/:id/repos', () => {
     expect(other).toBe(true);
     freeWeb();
     expect((await pending).status).toBe(200);
+  });
+
+  describe("the added repo's setup script (SC6)", () => {
+    const withWeb = (): WorktreeSession => ({ ...group, paths: [...group.paths, path.join(folder, 'web-repo')], repos: ['api', 'web'] });
+    /** The add as the child records it: the session gets the repo. */
+    const recordingRun = () =>
+      vi.fn(async (): Promise<AddRepoOutcome> => {
+        saveHistory([withWeb(), single]);
+        return { ok: true, wire: wire() };
+      });
+    const withScripts = (setupScripts: Record<string, string>) => {
+      const config = loadConfig()!;
+      saveConfig({ ...config, setupScripts });
+    };
+    const failedRun = (): ScriptRun => ({
+      state: 'failed',
+      startedAt: now,
+      log: '/x/setup.log',
+      repos: [{ alias: 'web', command: 'pnpm i', exitCode: 2 }],
+    });
+
+    it('starts it here, for that repo alone, on the session as it is now, and answers without waiting on it', async () => {
+      withScripts({ web: 'pnpm i', api: 'npm ci' });
+      const runSetup = vi.fn((..._a: unknown[]) => new Promise<ScriptRun>(() => {})); // never ends
+      const { a, opts } = app({ run: recordingRun(), runSetup: runSetup as unknown as SessionRepoRouteOptions['runSetup'] });
+      const res = await post(a, sessionIdFor(group), { alias: 'web' });
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual(wire());
+      expect(runSetup).toHaveBeenCalledTimes(1);
+      const [session, config, runOpts] = runSetup.mock.calls[0] as [WorktreeSession, { setupScripts: unknown }, unknown];
+      expect(session.repos).toEqual(['api', 'web']);
+      expect(config.setupScripts).toEqual({ web: 'pnpm i', api: 'npm ci' });
+      expect(runOpts).toEqual({ only: ['web'] });
+      expect(opts.note).toHaveBeenCalledTimes(1); // the add's own note
+    });
+
+    it("a run that fails tells the session's Claude what failed and where the log is; one that is done says nothing more", async () => {
+      withScripts({ web: 'pnpm i' });
+      let finish: (r: ScriptRun) => void = () => {};
+      const runSetup = vi.fn(() => new Promise<ScriptRun>((r) => (finish = r)));
+      const { a, opts } = app({ run: recordingRun(), runSetup: runSetup as unknown as SessionRepoRouteOptions['runSetup'] });
+      const id = sessionIdFor(group);
+      expect((await post(a, id, { alias: 'web' })).status).toBe(200);
+      finish(failedRun());
+      await vi.waitFor(() => expect(opts.note).toHaveBeenCalledTimes(2));
+      expect(opts.note).toHaveBeenLastCalledWith(id, setupFailureNote(failedRun()));
+      expect(setupFailureNote(failedRun())).toMatch(/web: exited with code 2.*\/x\/setup\.log/s);
+    });
+
+    it("a repo with no setup script runs none; one that can't start is a warning in the answer, the add standing", async () => {
+      const runSetup = vi.fn((..._a: unknown[]) => {
+        throw new Error('state.db is locked');
+      });
+      const none = app({ run: recordingRun(), runSetup: runSetup as unknown as SessionRepoRouteOptions['runSetup'] });
+      expect((await post(none.a, sessionIdFor(group), { alias: 'web' })).status).toBe(200);
+      expect(runSetup).not.toHaveBeenCalled();
+
+      saveHistory([group, single]);
+      withScripts({ web: 'pnpm i' });
+      const broken = app({ run: recordingRun(), runSetup: runSetup as unknown as SessionRepoRouteOptions['runSetup'] });
+      const res = await post(broken.a, sessionIdFor(group), { alias: 'web' });
+      expect(res.status).toBe(200);
+      expect(((await res.json()) as { warnings: string[] }).warnings).toEqual(["couldn't run the setup script of web: state.db is locked"]);
+    });
+
+    it('a failed add starts none', async () => {
+      withScripts({ web: 'pnpm i' });
+      const runSetup = vi.fn();
+      const { a } = app({
+        run: vi.fn(async (): Promise<AddRepoOutcome> => ({ ok: false, error: 'no', status: 500 })),
+        runSetup: runSetup as unknown as SessionRepoRouteOptions['runSetup'],
+      });
+      expect((await post(a, sessionIdFor(group), { alias: 'web' })).status).toBe(500);
+      expect(runSetup).not.toHaveBeenCalled();
+    });
   });
 
   it('one add per session at a time', async () => {

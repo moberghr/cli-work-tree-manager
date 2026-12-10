@@ -154,6 +154,10 @@ export interface WorkConfig {
    * worktree's $PORT (e.g. `{ "web": "npm run dev -- --port $PORT" }`).
    */
   devCommands?: Record<string, string>;
+  /** A script per repo alias that runs in each worktree work newly makes for it, after copyFiles. Only from here, never from a file in the repo. */
+  setupScripts?: Record<string, string>;
+  /** A script per repo alias that runs in a worktree before work removes it. */
+  archiveScripts?: Record<string, string>;
   /** A project's colour (a repo alias or a group's name → red, orange, yellow, green, blue or purple): its sessions' colour in the rail and the lists unless one has its own (rail-layout.ts sessionColor). */
   colors?: Record<string, import('../rail/rail-layout.js').RailColor>;
   /**
@@ -384,6 +388,8 @@ export function loadConfig(): WorkConfig | null {
       launchViaHost: typeof parsed.launchViaHost === 'boolean' ? parsed.launchViaHost : undefined,
       sessionFolders: typeof parsed.sessionFolders === 'boolean' ? parsed.sessionFolders : undefined,
       devCommands: validateDevCommands(parsed.devCommands),
+      setupScripts: validateDevCommands(parsed.setupScripts),
+      archiveScripts: validateDevCommands(parsed.archiveScripts),
       colors: Object.keys(projectColorsOf(parsed.colors)).length ? projectColorsOf(parsed.colors) : undefined,
       sleepIdleAfterMinutes:
         typeof parsed.sleepIdleAfterMinutes === 'number' && parsed.sleepIdleAfterMinutes >= 0 ? parsed.sleepIdleAfterMinutes : undefined,

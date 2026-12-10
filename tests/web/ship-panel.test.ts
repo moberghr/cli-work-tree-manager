@@ -169,6 +169,26 @@ describe('ShipPanel', () => {
     expect(onMerged).toHaveBeenCalled();
   });
 
+  it('toasts the archive warnings of a merge before handing back', async () => {
+    const onMerged = await openPanel({ repos: [repo({ pr: openPr })] });
+    const seen: unknown[] = [];
+    const listen = (e: Event) => seen.push((e as CustomEvent).detail);
+    window.addEventListener('work:action-warnings', listen);
+    try {
+      act(() => button('Merge…').click());
+      h.ship.mockResolvedValue({
+        results: [{ repo: 'api', ok: true, message: 'merged' }],
+        archived: true,
+        warnings: ['archive script failed: api'],
+      });
+      await act(async () => button('Confirm merge').click());
+      expect(seen).toEqual([{ what: 'Merged', warnings: ['archive script failed: api'] }]);
+      expect(onMerged).toHaveBeenCalled();
+    } finally {
+      window.removeEventListener('work:action-warnings', listen);
+    }
+  });
+
   it('lists merge blockers and surfaces action errors', async () => {
     await openPanel({
       repos: [repo({ pr: { ...openPr, mergeStateStatus: 'BLOCKED' }, mergeBlockers: ['Required review missing', 'Checks failing'] })],

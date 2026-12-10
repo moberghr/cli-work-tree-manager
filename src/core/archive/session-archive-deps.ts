@@ -1,7 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { checkedOutBranch } from '../git/git-head.js';
-import { loadConfig } from '../platform/config.js';
+import { loadConfig, type WorkConfig } from '../platform/config.js';
+import { report } from '../platform/report.js';
+import { cancelSetup, runArchiveScripts, scriptsFor } from '../worktree/repo-scripts.js';
 import { agentOf } from '../agents/index.js';
 import { examineWorktree, normPath, type CleanupSession } from '../cleanup/cleanup.js';
 import { loadHistory, setSessionArchived, type WorktreeSession } from '../sessions/history.js';
@@ -66,7 +68,39 @@ export async function archiveMergedSession(
   const out = await archiveSession(s, deps, { merged: true, unattended: true, by: 'pr-merged' });
   onChanged();
   if (!out.ok) throw new Error(out.message);
+  // An archive script that failed didn't hold it up: said where reports go (work web: the debug log). The PR watch's
+  // Activity note shows only `kept` and `branches` (a known gap, .claude/references/work/repo-scripts.md).
+  for (const w of out.warnings ?? []) report('warn', w);
   return { ...(out.kept ? { kept: out.kept } : {}), ...(out.branches ? { branches: out.branches } : {}) };
+}
+
+/**
+ * Before a worktree is removed (Archive, `work remove`, Clean up's delete, the dashboard's delete): its repos'
+ * archive scripts, run in the folders still there (repo-scripts.ts, each bounded by its limit). `ran`: one ran (a
+ * removal git refuses afterwards says so); `warnings`: what failed. Never rejects: a script never stops a removal.
+ */
+export async function archiveScriptsBeforeRemoval(
+  s: WorktreeSession,
+  cfg: WorkConfig | null,
+): Promise<{ ran: boolean; warnings: string[] }> {
+  try {
+    // A worktree already gone has nothing to run one in.
+    if (!scriptsFor('archive', s, cfg).some((e) => fs.existsSync(e.cwd))) return { ran: false, warnings: [] };
+    return { ran: true, warnings: await runArchiveScripts(s, cfg) };
+  } catch (err) {
+    logSwallowed(`archive scripts of ${sessionIdFor(s)}`, err);
+    return { ran: false, warnings: [`The archive script could not run: ${(err as Error).message}`] };
+  }
+}
+
+/** Before a worktree is removed: its setup script, if one still runs, is stopped and the agent start that waited
+ *  on it dropped (repo-scripts.ts). Best-effort, logged: it never stops a removal. */
+export function cancelSetupBeforeRemoval(id: string): void {
+  try {
+    cancelSetup(id);
+  } catch (err) {
+    logSwallowed(`cancelling the setup script of ${id}`, err);
+  }
 }
 
 export interface ArchiveDepsOptions {
@@ -175,6 +209,8 @@ export function defaultArchiveDeps(opts: ArchiveDepsOptions = {}): ArchiveDeps {
       };
     },
     stopDev: (id) => void stopDev(id),
+    cancelSetup: cancelSetupBeforeRemoval,
+    runArchiveScript: (s) => archiveScriptsBeforeRemoval(s, loadConfig()),
     stopRunningFrom: (s) => stopRunningFrom(s.paths),
     runningFrom: (s) => runningFromNames(s.paths),
     heads: (s) => {

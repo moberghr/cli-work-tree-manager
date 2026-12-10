@@ -4,6 +4,7 @@ import { cornerBadge, LatencyMeter, type LatencyReading } from '../../state/keys
 import { observeLongFrames, TerminalPerfLog } from '../../state/terminal-perf.js';
 import { openTerminalSocket, type TerminalSocket } from '../../api/terminal-socket.js';
 import { sendTerminalPerf, showSessionPath } from '../../api/client.js';
+import { useSse } from '../../api/events.js';
 import { onTerminalReconnect } from '../../state/terminal-reconnect.js';
 import { onDictationRequest } from '../../state/dictation-request.js';
 import { dropDraft, keepDraft, takeDraft } from '../../state/dictation-drafts.js';
@@ -11,7 +12,7 @@ import { dictationInput, isDictationShortcut } from '../../state/dictation.js';
 import { webSpeechEngine, type DictationEngine } from '../../state/dictation-engine.js';
 import { modalOpen } from '../../state/modal-open.js';
 import { DictationBox } from './DictationBox.js';
-import { startFailure, startRetryDelay } from '../../state/terminal-start.js';
+import { isSettingUpFailure, startFailure, startRetryDelay } from '../../state/terminal-start.js';
 import { ask } from '../../state/ask.js';
 import { WEBGL_RELEASE_MS, WebglRenderer } from '../../state/webgl-renderer.js';
 import { createAtlasHeal, pageAtlas } from '../../state/atlas-heal.js';
@@ -20,7 +21,7 @@ import { onFontsSettled } from '../../state/font-settle.js';
 import { selectionText, terminalCopy } from '../../state/terminal-copy.js';
 import { clipboardHtml, writeRich } from '../../state/rich-copy.js';
 import { AgentCopy, osc52Text } from '../../state/agent-copy.js';
-import { openTerminalPath, resolveTerminalPaths, type TerminalPathHow } from '../../api/panes.js';
+import { fetchSetupState, openTerminalPath, resolveTerminalPaths, type TerminalPathHow } from '../../api/panes.js';
 import {
   bareName,
   CODE_SEARCH_EVENT,
@@ -296,6 +297,35 @@ export function PtyView({ sessionId, target, branch, active = true, dictation = 
   const [failed, setFailed] = useState<{ reason: string; retryAt: number | null } | null>(null);
   // How many tries again in a row; back to 0 once a screen arrives.
   const retries = useRef(0);
+  // While the failure is the setting-up refusal, the end of the setup run starts it (its events say so, and a poll every 5 s
+  // backs them up: an event missed across an SSE reconnect must not leave the tab waiting).
+  const settingUp = !!failed && isSettingUpFailure(failed.reason);
+  const settleSetUp = (): void => {
+    fetchSetupState(sessionId).then(
+      (st) => {
+        if (st.run?.state === 'running') return;
+        retries.current = 0;
+        setFailed(null);
+        setGeneration((g) => g + 1);
+      },
+      () => {},
+    );
+  };
+  const settleSetUpRef = useRef(settleSetUp);
+  settleSetUpRef.current = settleSetUp;
+  useEffect(() => {
+    if (!settingUp) return;
+    const timer = setInterval(() => settleSetUpRef.current(), 5000);
+    return () => clearInterval(timer);
+  }, [settingUp]);
+  useSse(settingUp ? '/events' : null, {
+    events: {
+      'setup-changed': (d) => {
+        if ((d as { sessionId?: string } | null)?.sessionId === sessionId) settleSetUp();
+      },
+      'sessions-changed': settleSetUp,
+    },
+  });
   // Its Claude runs in a plain terminal: nothing spawned, explain instead.
   const [elsewhere, setElsewhere] = useState<Elsewhere | null>(null);
   // "Start it here" (only offered when nothing is known to run): reconnect
@@ -1127,9 +1157,15 @@ export function PtyView({ sessionId, target, branch, active = true, dictation = 
         )}
         {phase !== 'ready' && !elsewhere && failed && (
           <div className="wd-pty-connecting wd-pty-failed" role="alert">
-            <p>Couldn&apos;t start Claude: {failed.reason}.</p>
+            <p>{settingUp ? failed.reason : `Couldn't start Claude: ${failed.reason}.`}</p>
             <p>
-              {failed.retryAt !== null ? <RetryCountdown at={failed.retryAt} /> : 'Stopped trying on its own.'}{' '}
+              {settingUp ? (
+                'It connects by itself when the setup script ends.'
+              ) : failed.retryAt !== null ? (
+                <RetryCountdown at={failed.retryAt} />
+              ) : (
+                'Stopped trying on its own.'
+              )}{' '}
               <button
                 type="button"
                 className="wd-btn-secondary"

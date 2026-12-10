@@ -23,6 +23,8 @@ import { noteThroughComments } from './session-note.js';
 import { addRepoInChild } from '../core/worktree/add-repo-child.js';
 import { defaultForkDeps } from '../core/sessions/fork-deps.js';
 import { createInChild, keyedQueue, oneAtATime, type CreateWorktree, runWorkChild, childText } from '../core/worktree/setup-child.js';
+import { interruptedSetups, onSetupEnded, stopSetup } from '../core/worktree/repo-scripts.js';
+import { startAgentsAfterSetup } from '../core/sessions/session-start.js';
 import { removeWorktreeInChild } from '../core/worktree/remove-child.js';
 import { allSnoozes } from '../core/rail/snooze-store.js';
 import { sessionsWithNotes } from '../core/rail/session-notes.js';
@@ -120,6 +122,7 @@ import { bestEffort } from '../core/platform/best-effort.js';
 import { sessionHistoryWire } from '../core/diff/session-history-wire.js';
 import { mountRevertRoutes } from './routes/revert-routes.js';
 import { mountDevRoutes } from './routes/dev-routes.js';
+import { mountScriptRoutes } from './routes/script-routes.js';
 import { mountCiRoutes } from './routes/ci-routes.js';
 import { sweepOldDiffArtifacts } from '../core/diff/diffs-sweep.js';
 import { sweepPastedImages } from '../core/sessions/pasted-images.js';
@@ -589,6 +592,9 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
 
   // Per-worktree dev server + preview on its $PORT.
   mountDevRoutes(app, { broadcast });
+
+  // A session's setup script: its run, log, Run again and Stop.
+  mountScriptRoutes(app, { broadcast });
 
   // PR watch: CI state for the header strip; auto-archive once merged and
   // tell a session's Claude when its CI fails. Polls gh, so full mode only.
@@ -1102,6 +1108,14 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
     }),
   });
 
+  // An agent whose first prompt waited on its worktree's setup script starts when the script ends, here (repo-scripts.ts,
+  // session-start.ts). Set before the sweep of interrupted runs below: a pending start leaves its row only in a process
+  // that has a starter.
+  const offSetupStarts = startAgentsAfterSetup(() => broadcast('sessions-changed', { ts: Date.now() }));
+  // Every setup run's end — by itself, timed out, stopped or cancelled, whoever started it (New worktree, Add a repo,
+  // Run again) — is told to every view: the chip, and a Terminal tab waiting on it.
+  const offSetupEnded = onSetupEnded((id) => broadcast('setup-changed', { sessionId: id }));
+
   // Worktree mutations (create/remove/sync/rebase/open-editor). Each
   // emits sessions-changed so the sidebar refreshes.
   mountWorktreeRoutes(app, { broadcast, create: makeWorktree, releaseScope: (paths) => void scopeApi?.releaseSessionScope(paths, true) });
@@ -1390,6 +1404,28 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
   // Pick up PTYs that survived a previous `work web` in the PTY host so
   // their badges show immediately. Never spawns a host.
   void initPtyPool();
+  // Setup runs an earlier work process left (it stopped while one ran, or before it started the agent that waited):
+  // each still ours is stopped, the run marked failed, and the agent that waited on it started now with the note
+  // (stopSetup → the starter set above). Not the dev server: the real work web does it, and must not twice. Each run on
+  // its own: one that can't be settled is reported and the rest still are.
+  if (!dev) {
+    let left: Array<{ id: string }> = [];
+    try {
+      left = interruptedSetups();
+    } catch (err) {
+      report('warn', `[web] could not read the setup runs an earlier work left: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    for (const { id } of left) {
+      try {
+        stopSetup(id);
+      } catch (err) {
+        report(
+          'warn',
+          `[web] could not settle the setup run of ${id} an earlier work left: ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
+    }
+  }
   report('detail', `[web] dashboard at ${handle.url}`);
 
   return {
@@ -1399,6 +1435,8 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
       clearInterval(revPoll);
       offArchived();
       offArchiving();
+      offSetupStarts();
+      offSetupEnded();
       if (blocksTimer) clearInterval(blocksTimer);
       if (leftoversTimer) clearInterval(leftoversTimer);
       if (leftoversFirst) clearTimeout(leftoversFirst);

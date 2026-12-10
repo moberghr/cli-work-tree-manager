@@ -344,7 +344,8 @@ export async function importBundle(dir: string, opts: ImportOptions = {}, deps: 
     }
     // A repo's own checkout (`work tree <repo>`) comes with the repo.
     if (!s.isGroup && config.repos[s.target] && s.paths[0] === config.repos[s.target]) continue;
-    const r = await deps.create({ target: s.target, branch: s.branch }, config);
+    // No setup scripts: many sessions at once, on a computer being set up (each session's Run again is there).
+    const r = await deps.create({ target: s.target, branch: s.branch, setup: 'none' }, config);
     if (r.ok) report.worktrees.created.push(label);
     else report.worktrees.failed.push({ session: label, error: r.error });
   }

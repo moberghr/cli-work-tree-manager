@@ -1,7 +1,8 @@
 import { agentOf } from '../../core/agents/index.js';
 import fs from 'node:fs';
 import { forgetCatchUp } from '../../core/conversations/catch-up.js';
-import { archiveWaiting } from '../../core/archive/session-archive-deps.js';
+import { archiveScriptsBeforeRemoval, archiveWaiting, cancelSetupBeforeRemoval } from '../../core/archive/session-archive-deps.js';
+import { keptAfterArchiveScript } from '../../core/archive/session-archive.js';
 import path from 'node:path';
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
@@ -17,6 +18,7 @@ import { fetchAndPull, rebaseOnParent } from '../../core/worktree/session-pull.j
 import { toBaseSpec } from '../../core/git/base-spec.js';
 import { createInProcess, type CreateWorktree } from '../../core/worktree/setup-child.js';
 import { startSessionWithPrompt, type StartOutcome } from '../../core/sessions/session-start.js';
+import { isSettingUp } from '../../core/worktree/repo-scripts.js';
 import {
   childBrief,
   childrenOf,
@@ -197,7 +199,9 @@ export function mountWorktreeRoutes(app: Hono, opts: WorktreeMutOptions): void {
         // Before its agent starts, so its first turn may already start sessions.
         if (coordinate) setCoordinator(id, true);
         // The worktree exists either way; a failed start is reported, not
-        // fatal (the Terminal tab can still start it by hand).
+        // fatal (the Terminal tab can still start it by hand). While its setup
+        // script runs (started by `create`, in this process), the start waits
+        // on it ('after-setup'): nothing here waits on the script.
         let started: StartOutcome | undefined;
         let startError: string | undefined;
         if (prompt?.trim()) {
@@ -220,6 +224,8 @@ export function mountWorktreeRoutes(app: Hono, opts: WorktreeMutOptions): void {
           }
           opts.broadcast('sessions-changed', { ts: Date.now() });
         }
+        // Its setup script runs now: the session page shows it, and its agent starts when it ends.
+        const settingUp = isSettingUp(id);
         return c.json({
           sessionId: id,
           launchDir: result.launchDir,
@@ -227,6 +233,7 @@ export function mountWorktreeRoutes(app: Hono, opts: WorktreeMutOptions): void {
           ...(made.warnings?.length ? { warnings: made.warnings } : {}),
           ...(started ? { started } : {}),
           ...(startError ? { startError } : {}),
+          ...(settingUp ? { setup: 'running' as const } : {}),
         });
       } catch (err) {
         return c.json({ error: (err as Error).message }, 500);
@@ -293,6 +300,8 @@ export function mountWorktreeRoutes(app: Hono, opts: WorktreeMutOptions): void {
         return { body: { error: REFUSED }, status: 409 };
       }
 
+      // A setup script still running in it stops (the agent start that waited on it is dropped).
+      cancelSetupBeforeRemoval(id);
       // Release our own handles on the tree first — a live Claude PTY
       // (cwd inside the worktree) or an open directory watch blocks the
       // delete on Windows.
@@ -301,15 +310,22 @@ export function mountWorktreeRoutes(app: Hono, opts: WorktreeMutOptions): void {
       opts.releaseScope?.(session.paths);
 
       let worktreeRemoved = false;
+      let warnings: string[] = [];
       if (!sessionOnly && onDisk) {
+        // Its repos' archive scripts, once, before the folder goes: one that fails is a warning, not a refusal.
+        const script = await archiveScriptsBeforeRemoval(session, config);
+        warnings = script.warnings;
         const ok = teardownWorktree(session.target, session.isGroup, session.branch, config, force ?? false);
-        if (!ok) return { body: { error: REFUSED }, status: 409 };
+        if (!ok) {
+          const ran = script.ran ? [keptAfterArchiveScript('git refused to remove it')] : [];
+          return { body: { error: REFUSED, ...(warnings.length + ran.length ? { warnings: [...warnings, ...ran] } : {}) }, status: 409 };
+        }
         worktreeRemoved = true;
       }
       await removeSession(session.target, session.branch);
       forgetCatchUp(id);
       opts.broadcast('sessions-changed', { ts: Date.now() });
-      return { body: { ok: true, worktreeRemoved }, status: 200 };
+      return { body: { ok: true, worktreeRemoved, ...(warnings.length ? { warnings } : {}) }, status: 200 };
     } catch (err) {
       return { body: { error: (err as Error).message }, status: 500 };
     }

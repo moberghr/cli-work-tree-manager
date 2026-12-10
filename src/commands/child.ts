@@ -111,6 +111,10 @@ export const childCommand: CommandModule = {
       if (json) return void process.stdout.write(JSON.stringify({ target, branch, ...r.body }, null, 2) + '\n');
       for (const w of r.body.warnings ?? []) console.error(chalk.yellow(w));
       if (r.body.startError) return fail(`${target} · ${branch} was made, but its agent did not start: ${r.body.startError}`);
+      if (r.body.started === 'after-setup') {
+        console.log(`${target} · ${branch}: made. Its task starts when the setup script ends. It reports back with \`work report\`.`);
+        return;
+      }
       console.log(`${target} · ${branch}: started with its task. It reports back with \`work report\`.`);
       return;
     }

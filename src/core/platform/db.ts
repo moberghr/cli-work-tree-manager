@@ -28,7 +28,7 @@ import { importLegacyState } from './db-import.js';
 export type Db = Database.Database;
 
 /** 1: the first schema (and the JSON import). 2: pr_replies. */
-export const SCHEMA_VERSION = 15;
+export const SCHEMA_VERSION = 16;
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -117,6 +117,10 @@ CREATE TABLE IF NOT EXISTS session_reviews (session_id TEXT PRIMARY KEY, data TE
 -- coordinate --on). core/sessions/session-children.ts. (v15)
 CREATE TABLE IF NOT EXISTS session_parents (session_id TEXT PRIMARY KEY, data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS session_coordinators (session_id TEXT PRIMARY KEY, data TEXT NOT NULL);
+
+-- A session's last setup-script run: running / done / failed, the script's pid, each repo's exit, and the agent
+-- start that waits on it (core/worktree/repo-scripts.ts). (v16)
+CREATE TABLE IF NOT EXISTS script_runs (session_id TEXT PRIMARY KEY, data TEXT NOT NULL);
 
 -- Change counters, so a long-lived reader (work web's sidebar) can notice
 -- another process's writes by polling one row instead of watching files.
@@ -337,6 +341,7 @@ export function purgeSessionRows(d: Db, sessionId: string): void {
     'session_reviews',
     'session_parents',
     'session_coordinators',
+    'script_runs',
   ]) {
     d.prepare(`DELETE FROM ${table} WHERE session_id = ?`).run(sessionId);
   }

@@ -20,7 +20,7 @@ import type { ConversationEntry } from '../agents/types.js';
  *   0. unless forced, nothing is waiting in it: replies Claude drafted for
  *      you to post, notes not yet delivered to its Claude, a Claude mid-turn
  *      or waiting for your answer (`waiting`);
- *   1. its Claude and its dev server are stopped;
+ *   1. its Claude, its setup script and its dev server are stopped;
  *   2. its conversation (every transcript) is copied to
  *      ~/.work/archive/<id>/transcripts — Claude Code deletes old transcripts
  *      by itself, and this is what "recall what we did" reads;
@@ -28,7 +28,8 @@ import type { ConversationEntry } from '../agents/types.js';
  *      the branch tips — and, in the background, a few sentences on what was
  *      done and why (`writeArchiveSummary`, an internal `claude -p`);
  *   4. the worktree is removed — only when cleanup's own check says nothing
- *      would be lost (merged, clean) — and then a branch already merged into
+ *      would be lost (merged, clean), its repos' archive scripts run in it
+ *      first (a failure is a warning) — and then a branch already merged into
  *      the main branch is deleted, or one merged through a PR (squash, rebase)
  *      whose head is the branch's tip, that tip kept under a ref first (the
  *      tip is recorded; Restore recreates it). Otherwise the worktree stays, the
@@ -188,6 +189,11 @@ export interface ArchiveDeps {
   /** What waits in it, to list in the record (drafts, notes, a question). */
   kept?: (id: string) => ArchiveKept;
   stopDev?: (id: string) => void;
+  /** Stop its setup script if one still runs (repo-scripts.ts), dropping the agent start that waited on it. */
+  cancelSetup?: (id: string) => void;
+  /** Run its repos' archive scripts in the folders that are about to go (repo-scripts.ts): whether any ran, and
+   *  what went wrong (a failure or a timeout is a warning; the archive goes on). */
+  runArchiveScript?: (s: WorktreeSession) => Promise<{ ran: boolean; warnings: string[] }>;
   /** Stop what still runs from its folders (a dev server or watcher its Claude started in the background,
    *  running-from.ts) and say what: otherwise it holds files, and the worktree is removed only in part. */
   stopRunningFrom?: (s: WorktreeSession) => Promise<string[]>;
@@ -221,6 +227,8 @@ export interface ArchiveOutcome {
   kept?: string;
   /** The local branches it deleted and why ("feat/x in api (merged via PR #12)"). */
   branches?: string;
+  /** An archive script that failed, ran past its limit or couldn't run (archived anyway). */
+  warnings?: string[];
 }
 
 /** Most prompts kept in the summary: the first ones (what it was about) and the latest. */
@@ -292,6 +300,12 @@ async function archiveSteps(s: WorktreeSession, deps: ArchiveDeps, opts: Archive
   }
 
   await deps.stopClaude(id);
+  // A setup script still running in it stops first, and the agent start that waited on it is dropped.
+  try {
+    deps.cancelSetup?.(id);
+  } catch (err) {
+    logSwallowed('cancelling its setup script', err);
+  }
   try {
     deps.stopDev?.(id);
   } catch {
@@ -347,6 +361,7 @@ async function archiveSteps(s: WorktreeSession, deps: ArchiveDeps, opts: Archive
   let ignored: Record<string, SavedIgnored> = {};
   const ignoredDir = path.join(dir, 'ignored');
   let stopped: string[] = [];
+  const warnings: string[] = [];
   // Unasked (the PR watch): what runs from the folder is yours — it keeps the worktree rather than stop it, and
   // stops nothing (not even what started after this look). Processes it can't read keep it too: no guess.
   const runningThere =
@@ -354,6 +369,15 @@ async function archiveSteps(s: WorktreeSession, deps: ArchiveDeps, opts: Archive
       ? ((await deps.runningFrom?.(s).catch(() => ["(couldn't tell: the process list didn't answer)"])) ?? [])
       : [];
   if (verdict.ok && runningThere.length === 0) {
+    // Its repos' archive scripts, in the folder that is about to go (never a kept one), each bounded by its limit
+    // (repo-scripts.ts) — unattended too. One that fails is a warning, never the archive's failure. First, so what
+    // a script leaves running is stopped with the rest below.
+    const script = deps.runArchiveScript
+      ? await deps
+          .runArchiveScript(s)
+          .catch((err: Error) => ({ ran: false, warnings: [`The archive script could not run: ${err.message}`] }))
+      : { ran: false, warnings: [] };
+    warnings.push(...script.warnings);
     // Only for a folder that goes (never a repo's own checkout, never a kept worktree: what runs there is
     // yours), and only when you asked: what still runs from it holds its files, and git would remove it only in part.
     if (!opts.unattended) stopped = (await deps.stopRunningFrom?.(s).catch(() => [])) ?? [];
@@ -371,6 +395,7 @@ async function archiveSteps(s: WorktreeSession, deps: ArchiveDeps, opts: Archive
       keptBecause = leftovers.length
         ? `git removed ${leftovers.join(', ')} only in part (a file in use) and kept the rest`
         : 'git refused to remove the worktree';
+    if (!worktreeRemoved && script.ran) warnings.push(keptAfterArchiveScript(keptBecause ?? 'git refused to remove the worktree'));
   } else {
     keptBecause = runningThere.length
       ? `still running from it: ${runningThere.join(', ')}`
@@ -458,7 +483,13 @@ async function archiveSteps(s: WorktreeSession, deps: ArchiveDeps, opts: Archive
       (branches ? `; deleted the local branch${tidied.branches.length === 1 ? '' : 'es'} ${branches}` : ''),
     ...(keptList(kept) ? { kept: keptList(kept) } : {}),
     ...(branches ? { branches } : {}),
+    ...(warnings.length ? { warnings } : {}),
   };
+}
+
+/** The warning when an archive script ran and git then kept the worktree anyway. */
+export function keptAfterArchiveScript(reason: string): string {
+  return `Its archive script already ran, but the worktree was kept (${reason})`;
 }
 
 const savedFiles = (saved: Record<string, SavedUncommitted>): number => Object.values(saved).reduce((n, u) => n + u.files, 0);
