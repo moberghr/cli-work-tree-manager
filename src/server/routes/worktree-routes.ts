@@ -302,7 +302,8 @@ export function mountWorktreeRoutes(app: Hono, opts: WorktreeMutOptions): void {
 
       let worktreeRemoved = false;
       if (!sessionOnly && onDisk) {
-        const ok = teardownWorktree(session.target, session.isGroup, session.branch, config, force ?? false);
+        // By its folders: the worktree is the one there, whatever branch is checked out in it now.
+        const ok = teardownWorktree(session.target, session.isGroup, session.branch, config, force ?? false, session.paths);
         if (!ok) return { body: { error: REFUSED }, status: 409 };
         worktreeRemoved = true;
       }
