@@ -4,8 +4,10 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import type { SessionSummary } from '../../src/web/src/api/client.js';
 import { SessionRail } from '../../src/web/src/components/Dashboard/SessionRail.js';
+import { withKeyDispatcher } from './keyboard-dispatcher.js';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+withKeyDispatcher();
 
 const now = new Date().toISOString();
 const session = (id: string, branch: string, extra: Partial<SessionSummary> = {}): SessionSummary =>
@@ -57,7 +59,11 @@ const render = (onRename = vi.fn(async () => {}), activeSessionId: string | null
 const row = (branch: string) =>
   [...container.querySelectorAll<HTMLButtonElement>('.wd-dash-rail-item')].find((b) => b.title.includes(` · ${branch}`))!;
 const field = () => container.querySelector<HTMLInputElement>('.wd-dash-rail-rename');
-const key = (el: EventTarget, k: string) => el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+const key = (el: EventTarget, k: string) => {
+  // A key on a row is pressed with the row focused, as a user does.
+  if (el instanceof HTMLButtonElement) el.focus();
+  return el.dispatchEvent(new KeyboardEvent('keydown', { key: k, code: k, bubbles: true, cancelable: true }));
+};
 const type = (el: HTMLInputElement, value: string) => {
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, value);
   el.dispatchEvent(new Event('input', { bubbles: true }));
@@ -97,20 +103,24 @@ describe('SessionRail: renaming a session', () => {
     expect(field()!.getAttribute('aria-label')).toBe('Name for feat/csv');
   });
 
-  it('F2 anywhere renames the open session, but not while typing in a field (or a terminal)', () => {
+  it('F2 anywhere renames the open session — from its terminal too — but not while typing in a field', () => {
     render(
       vi.fn(async () => {}),
       'b',
     );
-    const input = document.createElement('textarea'); // xterm's input is a textarea
+    const input = document.createElement('input');
     document.body.appendChild(input);
     input.focus();
     act(() => void key(window, 'F2'));
     expect(field()).toBeNull();
-    input.blur();
     input.remove();
+    const term = document.createElement('textarea');
+    term.className = 'xterm-helper-textarea';
+    document.body.appendChild(term);
+    term.focus();
     act(() => void key(window, 'F2'));
     expect(field()!.getAttribute('aria-label')).toBe('Name for feat/csv');
+    term.remove();
   });
 
   it('a failed rename keeps the field open with the reason', async () => {

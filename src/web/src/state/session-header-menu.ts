@@ -1,6 +1,7 @@
 import type { DevServerState, SessionSummary } from '../api/client.js';
 import { formatTokens } from '../utils/tokens.js';
 import { sessionKey } from './shortcuts.js';
+import { keyLabel } from './keyboard.js';
 import { canAddRepo } from './add-repo.js';
 import { canSwitchAccount } from './accounts.js';
 import type { MenuItem } from '../ui/index.js';
@@ -64,8 +65,8 @@ export function sessionHeaderItems(session: SessionSummary, dev: DevServerState 
       ? []
       : [
           dev.running
-            ? { label: 'Stop dev server', hint: `:${dev.port} · ${sessionKey('dev')}`, run: a.devStop }
-            : { label: 'Start dev server', hint: `:${dev.port} · ${sessionKey('dev')}`, run: a.devStart },
+            ? { label: 'Stop dev server', hint: [`:${dev.port}`, sessionKey('dev')].filter(Boolean).join(' · '), run: a.devStop }
+            : { label: 'Start dev server', hint: [`:${dev.port}`, sessionKey('dev')].filter(Boolean).join(' · '), run: a.devStart },
         ];
   return [
     ...live,
@@ -76,7 +77,7 @@ export function sessionHeaderItems(session: SessionSummary, dev: DevServerState 
     { label: session.hasNote ? 'Notes •' : 'Notes', hint: sessionKey('notes'), run: a.notes },
     ...devItem,
     ...(!archived && a.processes ? [{ label: 'Processes…', run: a.processes }] : []),
-    { label: 'Rename', hint: 'F2', run: a.rename, separated: true },
+    { label: 'Rename', hint: keyLabel('session.rename'), run: a.rename, separated: true },
     { label: 'Delete…', hint: sessionKey('delete'), run: a.remove, danger: true },
   ];
 }

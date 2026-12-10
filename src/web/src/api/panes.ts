@@ -605,6 +605,11 @@ export function saveSetting(path: string, value: unknown): Promise<SettingsWire>
   return putJson<SettingsWire>('/api/settings', { path, value });
 }
 
+/** Replace config.json's `keys` (null: the defaults); the server's reason on a refusal. */
+export function saveKeys(keys: unknown): Promise<SettingsWire> {
+  return putJson<SettingsWire>('/api/settings/keys', { keys });
+}
+
 /** A repo's settings and what is known of it. */
 export function fetchRepoSettings(alias: string): Promise<RepoSettingsWire> {
   return getJson<RepoSettingsWire>(`/api/repos/${encodeURIComponent(alias)}/settings`);

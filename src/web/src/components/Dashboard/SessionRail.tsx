@@ -39,7 +39,7 @@ import {
   type RailView,
 } from '../../state/rail-views.js';
 import { moveSession } from '../../../../core/rail/session-order.js';
-import { modalOpen } from '../../state/modal-open.js';
+import { keyLabel, useKeyCommand, useKeyCommands } from '../../state/keyboard.js';
 import { accountLabel } from '../../state/accounts.js';
 import { snoozeLabel } from '../../../../core/rail/snooze.js';
 import { Badge, Button, Input, Menu, Segmented, type MenuItem } from '../../ui/index.js';
@@ -286,47 +286,51 @@ export function SessionRail({
       return next;
     });
 
-  // Alt+1…9 opens the rail's first nine rows as shown (pinned first) — from
-  // anywhere, a terminal included (capture phase, before xterm takes it), but
-  // not while typing in a field or with a dialog up.
+  // Alt+1…9 (by default; core/settings/keymap.ts `nav.rail-N`) opens the rail's first nine rows as shown (pinned
+  // first) — from anywhere, a terminal included (the dispatcher's capture phase), not over a dialog or menu.
   const visibleRef = useRef(visible);
   visibleRef.current = visible;
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-      const n = /^Digit([1-9])$/.exec(e.code)?.[1];
-      if (!n) return;
-      const el = document.activeElement as HTMLElement | null;
-      const inTerminal = !!el?.classList.contains('xterm-helper-textarea');
-      if (el && !inTerminal && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return;
-      if (modalOpen() || document.querySelector('[role="menu"]')) return;
-      const target = visibleRef.current[Number(n) - 1];
-      if (!target) return;
-      e.preventDefault();
-      e.stopPropagation();
-      onSelect(target.id);
-    };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
-  }, [onSelect]);
-
-  // F2 renames the open session — not while typing somewhere (a terminal's
-  // input included) or with a dialog up.
-  useEffect(() => {
-    if (!onRename || !activeSessionId) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'F2' || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
-      const el = document.activeElement as HTMLElement | null;
-      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return;
-      if (modalOpen() || document.querySelector('[role="menu"]')) return;
-      e.preventDefault();
-      setRenamingId(activeSessionId);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onRename, activeSessionId]);
+  const railKeys = useMemo(
+    () =>
+      Object.fromEntries(
+        [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [
+          `nav.rail-${n}`,
+          () => {
+            const target = visibleRef.current[n - 1];
+            if (!target) return false;
+            onSelect(target.id);
+          },
+        ]),
+      ),
+    [onSelect],
+  );
+  useKeyCommands(railKeys);
+  /** The rail row that has the focus, if one does. */
+  const focusedRow = (): string | null =>
+    (document.activeElement as HTMLElement | null)?.closest?.('[data-rail-row]')?.getAttribute('data-rail-row') ?? null;
+  // F2 renames the focused row, else the open session — not with a dialog up.
+  useKeyCommand(
+    'session.rename',
+    () => {
+      const id = focusedRow() ?? activeSessionId;
+      if (!id) return false;
+      setRenamingId(id);
+    },
+    { enabled: !!onRename },
+  );
 
   const shownIds = visible.map((s) => s.id);
+  // Alt+↑/↓ (by default: `row.move-up/down`) moves the focused row, else the open session, up or down the list (Mine only).
+  const moveFocused = (delta: -1 | 1) => () => {
+    const id = focusedRow() ?? activeSessionId;
+    if (!id || !canReorder) return false;
+    const i = shownIds.indexOf(id);
+    if (i < 0) return false;
+    if (delta < 0 && i > 0) move(id, shownIds[i - 1]);
+    if (delta > 0 && i < shownIds.length - 1) move(id, shownIds[i + 2] ?? null);
+  };
+  useKeyCommand('row.move-up', moveFocused(-1));
+  useKeyCommand('row.move-down', moveFocused(1));
   const shownKey = shownIds.join(',');
   useEffect(() => {
     onShownChange?.(shownKey ? shownKey.split(',') : []);
@@ -489,18 +493,7 @@ export function SessionRail({
           onFocus={oneLine ? (e) => focusVisible(e.currentTarget) && showCard(s.id, e.currentTarget, 0) : undefined}
           onBlur={oneLine ? hideCard : undefined}
           aria-describedby={oneLine && card?.id === s.id ? CARD_ID : undefined}
-          onKeyDown={(e) => {
-            if (onRename && e.key === 'F2') {
-              e.preventDefault();
-              setRenamingId(s.id);
-              return;
-            }
-            if (!canReorder || !e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
-            e.preventDefault();
-            const i = shownIds.indexOf(s.id);
-            if (e.key === 'ArrowUp' && i > 0) move(s.id, shownIds[i - 1]);
-            if (e.key === 'ArrowDown' && i < shownIds.length - 1) move(s.id, shownIds[i + 2] ?? null);
-          }}
+          data-rail-row={s.id}
           title={
             // Project: the card says it (two hovers at once would cover each other).
             oneLine
@@ -558,7 +551,7 @@ export function SessionRail({
   let index = 0;
   return (
     <aside className="wd-dash-rail" role="navigation" aria-label="Sessions">
-      {/* The view switch, the legend and New worktree. Finding a session by name is Ctrl+P or `/` (QuickSwitcher). */}
+      {/* The view switch, the legend and New worktree. Finding a session by name is the switcher (QuickSwitcher, `palette.sessions`). */}
       <header className="wd-dash-rail-header">
         <Segmented
           kind="tabs"
@@ -810,7 +803,7 @@ export function SessionRail({
           items={(() => {
             const s = sessions.find((x) => x.id === menu.id);
             if (!s) return [];
-            const rename = onRename ? [{ label: 'Rename', hint: 'F2', run: () => setRenamingId(menu.id) }] : [];
+            const rename = onRename ? [{ label: 'Rename', hint: keyLabel('session.rename'), run: () => setRenamingId(menu.id) }] : [];
             const place = onPlace
               ? railMenuItems(s, layout, {
                   place: (x, patch) => onPlace(x.id, patch),

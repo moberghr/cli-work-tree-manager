@@ -6,16 +6,17 @@ import type { ProjectSummary } from '../../src/web/src/api/panes.js';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const api = vi.hoisted(() => ({ createWorktree: vi.fn(), checkBranch: vi.fn() }));
+const api = vi.hoisted(() => ({ createWorktree: vi.fn(), checkBranch: vi.fn(), projects: null as unknown }));
 vi.mock('../../src/web/src/api/panes.js', () => ({
-  fetchProjects: async () => ({
-    groups: [{ name: 'acme', kind: 'group', members: ['acme-backend', 'acme-frontend'] }],
-    singles: [
-      { name: 'jobly', kind: 'single', path: 'C:/repos/jobly' },
-      { name: 'acme-backend', kind: 'single', path: 'C:/repos/acme-backend-ai' },
-      { name: 'work-tree', kind: 'single', path: 'C:/repos/work-tree' },
-    ],
-  }),
+  fetchProjects: async () =>
+    api.projects ?? {
+      groups: [{ name: 'acme', kind: 'group', members: ['acme-backend', 'acme-frontend'] }],
+      singles: [
+        { name: 'jobly', kind: 'single', path: 'C:/repos/jobly' },
+        { name: 'acme-backend', kind: 'single', path: 'C:/repos/acme-backend-ai' },
+        { name: 'work-tree', kind: 'single', path: 'C:/repos/work-tree' },
+      ],
+    },
   createWorktree: (req: unknown) => api.createWorktree(req),
   fetchBranchCheck: (t: string, b: string) => api.checkBranch(t, b),
   lookupPr: () => Promise.reject(new Error('not in tests: pass findPr')),
@@ -93,20 +94,35 @@ describe('the project field', () => {
     expect(matchProjects(all, '  ').length).toBe(3);
   });
 
-  it('opens with a project picked and the cursor in "What should Claude do?" — no list dropped open to click away', async () => {
+  it('opens on the project, nothing picked, its list open; a pick goes on to "What should Claude do?"', async () => {
     await open();
-    expect(picker().value).toBe('jobly'); // the first, by default
-    expect(container.querySelector('[role="listbox"]')).toBeNull();
-    expect(document.activeElement?.tagName).toBe('TEXTAREA');
-    // Focusing the field with a project in it doesn't open the list either; a click does.
-    await act(async () => picker().focus());
-    expect(container.querySelector('[role="listbox"]')).toBeNull();
-    await act(async () => void picker().dispatchEvent(new MouseEvent('mousedown', { bubbles: true })));
+    expect(picker().value).toBe('');
+    expect(document.activeElement).toBe(picker());
     expect(options().length).toBeGreaterThan(0);
+    await act(async () => void key(picker(), 'Enter'));
+    expect(picker().value).toBe('acme (group)');
+    expect(document.activeElement?.tagName).toBe('TEXTAREA');
+  });
+
+  it('only one project: it is picked, and the cursor starts in "What should Claude do?" — no list dropped open', async () => {
+    api.projects = { groups: [], singles: [{ name: 'jobly', kind: 'single', path: 'C:/repos/jobly' }] };
+    try {
+      await open();
+      expect(picker().value).toBe('jobly');
+      expect(container.querySelector('[role="listbox"]')).toBeNull();
+      expect(document.activeElement?.tagName).toBe('TEXTAREA');
+      // Focusing the field with a project in it doesn't open the list either; a click does.
+      await act(async () => picker().focus());
+      expect(container.querySelector('[role="listbox"]')).toBeNull();
+      await act(async () => void picker().dispatchEvent(new MouseEvent('mousedown', { bubbles: true })));
+      expect(options().length).toBeGreaterThan(0);
+    } finally {
+      api.projects = null;
+    }
   });
 
   it('a click that opens the list selects the name, so typing replaces it; a click in the open list keeps the caret', async () => {
-    await open();
+    await open({ initial: { target: 'jobly' } });
     await act(async () => picker().focus());
     picker().setSelectionRange(5, 5); // a caret left at the end
     const opening = await press(picker());
@@ -121,7 +137,7 @@ describe('the project field', () => {
   });
 
   it('a double-click on the name keeps it all selected; once you typed, a double-click is the browser’s', async () => {
-    await open();
+    await open({ initial: { target: 'jobly' } });
     await act(async () => picker().focus());
     await press(picker(), { detail: 1 });
     picker().setSelectionRange(2, 2); // as if the browser had moved the caret meanwhile
@@ -133,7 +149,7 @@ describe('the project field', () => {
   });
 
   it('a right- or middle-click is left to the browser and opens nothing', async () => {
-    await open();
+    await open({ initial: { target: 'jobly' } });
     await act(async () => picker().focus());
     picker().setSelectionRange(5, 5);
     for (const button of [1, 2]) {

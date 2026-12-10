@@ -7,6 +7,7 @@ describe('withOwnStatusLine (what work web serves as GET /api/settings)', () => 
     const base: SettingsSource = {
       read: () => ({ values: { aiCommand: 'claude' }, configPath: '/c.json' }),
       write: async () => ({ values: {}, configPath: '/c.json' }),
+      writeKeys: async () => ({ values: {}, configPath: '/c.json' }),
       readRepo: () => {
         throw new Error('unused');
       },

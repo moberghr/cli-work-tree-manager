@@ -24,6 +24,21 @@ export interface MenuSwatch {
   run: () => void;
 }
 
+/** A key that moves through a menu: ↓ / j forward, ↑ / k back (j/k as in the rail; a menu has no typing). */
+export function menuStep(e: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey'>): 1 | -1 | 0 {
+  if (e.ctrlKey || e.metaKey || e.altKey) return 0;
+  if (e.key === 'ArrowDown' || e.key === 'j') return 1;
+  if (e.key === 'ArrowUp' || e.key === 'k') return -1;
+  return 0;
+}
+
+/** Move the focus one button on (`step` 1) or back (-1) among `buttons`, wrapping. */
+export function focusStep(buttons: HTMLElement[], step: 1 | -1): void {
+  if (buttons.length === 0) return;
+  const i = buttons.indexOf(document.activeElement as HTMLElement);
+  buttons[i < 0 ? (step > 0 ? 0 : buttons.length - 1) : (i + step + buttons.length) % buttons.length].focus();
+}
+
 /** A row of swatches in place of an item: "Color  ● ● ● ● ● ● ⊘". */
 export interface MenuSwatches {
   label: string;
@@ -48,7 +63,7 @@ export interface MenuProps {
 /**
  * The menu (a shared piece, ui/): a row's right-click menu (session rail, Tasks, the file tree) at the
  * pointer, or a button's (the session header's ⋯, the bulk bar's Snooze) — kept inside the window when opened
- * near an edge. ↑/↓ move (through a row of swatches one by one, ←/→ too),
+ * near an edge. ↑/↓ (and j/k) move (through a row of swatches one by one, ←/→ too),
  * Enter picks; closes on a pick, Esc, Tab, a click elsewhere, the window
  * losing focus or resizing.
  *
@@ -90,14 +105,12 @@ export function Menu({ x, y, items, onClose, footer, anchor = 'left' }: MenuProp
       const sideways =
         (e.key === 'ArrowLeft' || e.key === 'ArrowRight') &&
         !!(document.activeElement as HTMLElement | null)?.closest('.wd-row-menu-swatches');
-      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && !sideways) return;
+      const step = sideways ? (e.key === 'ArrowRight' ? 1 : -1) : menuStep(e);
+      if (!step) return;
       const buttons = [...(ref.current?.querySelectorAll<HTMLButtonElement>('button') ?? [])];
       if (buttons.length === 0) return;
       e.preventDefault();
-      const i = buttons.indexOf(document.activeElement as HTMLButtonElement);
-      const forward = e.key === 'ArrowDown' || e.key === 'ArrowRight';
-      const next = forward ? (i + 1) % buttons.length : (i - 1 + buttons.length) % buttons.length;
-      buttons[next].focus();
+      focusStep(buttons, step);
     };
     window.addEventListener('mousedown', away);
     window.addEventListener('keydown', keys);

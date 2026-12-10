@@ -1,3 +1,4 @@
+import { withKey } from '../../state/keyboard.js';
 import { Segmented } from '../../ui/index.js';
 
 /**
@@ -11,8 +12,8 @@ export function NowTodayToggle({ value, onChange }: { value: 'now' | 'today'; on
       value={value}
       onChange={onChange}
       options={[
-        { value: 'now', label: 'Now', title: 'Every session as it stands (g s)' },
-        { value: 'today', label: 'Today', title: 'What each session did today (g d)' },
+        { value: 'now', label: 'Now', title: withKey('Every session as it stands', 'go.sessions') },
+        { value: 'today', label: 'Today', title: withKey('What each session did today', 'go.today') },
       ]}
     />
   );

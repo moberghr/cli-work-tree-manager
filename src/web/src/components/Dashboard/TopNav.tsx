@@ -1,3 +1,4 @@
+import { withKey } from '../../state/keyboard.js';
 import type { DashboardRoute } from '../../state/dashboard-route.js';
 import { ThemeMenu } from '../ThemeMenu.js';
 import { Badge, Button, Tab } from '../../ui/index.js';
@@ -132,7 +133,7 @@ export function TopNav({
           className={'wd-assistant-toggle' + (assistantOpen ? ' wd-assistant-toggle-on' : '')}
           onClick={onAssistant}
           aria-pressed={!!assistantOpen}
-          title="Ask Claude about your sessions (Ctrl+K)"
+          title={withKey('Ask Claude about your sessions', 'ask')}
         >
           Ask <kbd>Ctrl K</kbd>
         </Button>

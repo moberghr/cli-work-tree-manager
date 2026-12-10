@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import type { PrReviewWire, SessionReviewWire } from '../../src/core/api-types.js';
 import { localReviewLine, sendRestLabel, unsentNotes, withoutNotes } from '../../src/web/src/components/Dashboard/tabs/SessionReviewTab.js';
 import { parseHash } from '../../src/web/src/state/dashboard-route.js';
-import { SESSION_KEYS, sessionActionFor } from '../../src/web/src/state/shortcuts.js';
-import { attentionOrder, flowPages, isLocalReview, pointsLabel, type ReviewPage } from '../../src/web/src/state/review-view.js';
+import { commandById, resolveKeymap, DEFAULT_KEYS_CONFIG } from '../../src/core/settings/keymap.js';
+import { attentionOrder, flowPages, isLocalReview, pointsLabel, reviewStep, type ReviewPage } from '../../src/web/src/state/review-view.js';
 import { parseSessionReviewPage, sessionReviewPagePath, sessionReviewPageTitle } from '../../src/web/src/state/session-review-page.js';
 
 /** A session's Review tab: what it says above the review, the notes set aside, its route and its key. */
@@ -48,10 +48,13 @@ describe('withoutNotes', () => {
 });
 
 describe('where the Review tab lives', () => {
-  it('#/s/<id>/review opens it, and 6 is its key (no other session key has it)', () => {
+  it('#/s/<id>/review opens it, and Ctrl+5 (Alt+Shift+5 in a browser) is its key (no other session command has it)', () => {
     expect(parseHash('#/s/abc123/review')).toMatchObject({ sessionId: 'abc123', sessionSubTab: 'review' });
-    expect(sessionActionFor({ key: '6' })).toBe('tab-review');
-    expect(Object.values(SESSION_KEYS).filter((k) => k.key === '6' && !k.shift)).toHaveLength(1);
+    expect(commandById('session.tab-review')?.keys).toEqual(['Mod+Digit5', 'Alt+Shift+Digit5']);
+    const map = resolveKeymap(DEFAULT_KEYS_CONFIG, false);
+    expect([...map.bindings].filter(([, bs]) => bs.some((b) => b.text === 'Alt+Shift+Digit5')).map(([id]) => id)).toEqual([
+      'session.tab-review',
+    ]);
   });
 });
 
@@ -165,5 +168,25 @@ describe('the Review tab’s mark, and the row’s words (asked for: nothing sai
     expect(prNeedsLine({ replyDrafts: 1, localReview: { status: 'ready', seen: false, line: 'Review ready: 1 story · 0 notes' } })).toBe(
       '1 reply to post · Review ready: 1 story · 0 notes',
     );
+  });
+});
+
+describe('Alt+] / Alt+[ in a review: the next or previous item of the view shown', () => {
+  const counts = { stories: 3, comments: 2 };
+  const at = { story: 1, comment: 0 };
+  it('steps the stories or the notes, and stops at their ends', () => {
+    expect(reviewStep('story', at, counts, 1)).toEqual({ mode: 'story', at: 2 });
+    expect(reviewStep('story', { ...at, story: 2 }, counts, 1)).toBeNull();
+    expect(reviewStep('comments', at, counts, 1)).toEqual({ mode: 'comments', at: 1 });
+    expect(reviewStep('comments', at, counts, -1)).toBeNull();
+  });
+  it('never leaves the view: not from the overview (it steps its sections) nor the files', () => {
+    expect(reviewStep('overview', at, counts, 1)).toBeNull();
+    expect(reviewStep('overview', at, counts, -1)).toBeNull();
+    expect(reviewStep('files', at, counts, 1)).toBeNull();
+  });
+  it('the review keys may not share a key with a session key: its Review tab answers both', () => {
+    const map = resolveKeymap(DEFAULT_KEYS_CONFIG, false);
+    expect(map.conflicts).toEqual([]);
   });
 });

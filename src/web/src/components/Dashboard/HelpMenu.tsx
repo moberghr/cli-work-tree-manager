@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { keyLabel } from '../../state/keyboard.js';
 import type { AgentsWire, UpdateWire } from '../../../../core/api-types.js';
 import { outdatedText, queuedText, restartLabel, type OutdatedName } from '../../state/agent-restart-view.js';
 import { OutdatedList } from './AgentsRestartCard.js';
@@ -178,12 +179,12 @@ export function HelpMenu({
           )}
           {onSettings && (
             <button type="button" className="wd-row-menu-item" onClick={pick(onSettings)}>
-              Settings <kbd>g ,</kbd>
+              Settings {keyLabel('go.settings') && <kbd>{keyLabel('go.settings')}</kbd>}
             </button>
           )}
           {onShortcuts && (
             <button type="button" className="wd-row-menu-item" onClick={pick(onShortcuts)}>
-              Keyboard shortcuts <kbd>?</kbd>
+              Keyboard shortcuts {keyLabel('help.shortcuts') && <kbd>{keyLabel('help.shortcuts')}</kbd>}
             </button>
           )}
         </div>

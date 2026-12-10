@@ -16,7 +16,7 @@ const { AccountsTab } = await import('../../src/web/src/components/Dashboard/tab
 const { AccountDialog } = await import('../../src/web/src/components/Dashboard/AccountDialog.js');
 const { AccountLoginPanel } = await import('../../src/web/src/components/Dashboard/AccountLoginPanel.js');
 const { parseHash, toHash } = await import('../../src/web/src/state/dashboard-route.js');
-const { shortcutGroups } = await import('../../src/web/src/state/shortcuts.js');
+const { commandById } = await import('../../src/core/settings/keymap.js');
 
 /** The dashboard's Accounts page (#/accounts): its rows, the Add form's rule, a refused removal, the login terminal. */
 
@@ -118,14 +118,10 @@ describe('the page rows (pure)', () => {
     });
   });
 
-  it('#/accounts is a page, and `g a` opens it', () => {
+  it('#/accounts is a page, and a command opens it (leader g a)', () => {
     expect(parseHash('#/accounts')).toMatchObject({ tab: 'accounts', sessionId: null });
     expect(toHash({ tab: 'accounts', sessionId: null, sessionSubTab: 'term' })).toBe('#/accounts');
-    expect(
-      shortcutGroups()
-        .flatMap((g) => g.rows)
-        .some((k) => k.keys === 'g a'),
-    ).toBe(true);
+    expect(commandById('go.accounts')).toMatchObject({ title: 'Go to Claude accounts', leader: ['KeyG KeyA'] });
   });
 });
 

@@ -1,14 +1,15 @@
 import { useEffect, useRef } from 'react';
-import { shortcutGroups } from '../../state/shortcuts.js';
+import { keyLabel, leaderLabel, shortcutGroups, useKeymap } from '../../state/keyboard.js';
 import { Button } from '../../ui/index.js';
 
 /**
- * `?`: every keyboard shortcut, by where it works (state/shortcuts.ts). A
- * popover, not a dialog: the shortcuts keep working while it's open, and
- * `?`, Esc or a click elsewhere closes it.
+ * Every keyboard shortcut, by where it works: the keymap as resolved (core/settings/keymap.ts, the user's keys
+ * included). A popover, not a dialog: the shortcuts keep working while it's open, and its own key, Esc or a click
+ * elsewhere closes it.
  */
 export function ShortcutsHelp({ onClose }: { onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
+  useKeymap(); // re-read when the keys (or their labels) change
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     const onDown = (e: MouseEvent) => {
@@ -29,7 +30,16 @@ export function ShortcutsHelp({ onClose }: { onClose: () => void }) {
           ×
         </Button>
       </header>
-      <p className="wd-shortcuts-note">Not while typing in a field or a terminal, nor with a dialog open.</p>
+      <p className="wd-shortcuts-note">
+        From anywhere, a terminal included; not with a dialog open. Change them in Settings → Keyboard.
+        {keyLabel('palette.commands') ? ` Everything else: ${keyLabel('palette.commands')}.` : ''}
+        {leaderLabel() ? (
+          <>
+            {' '}
+            <kbd>Leader</kbd> is <kbd>{leaderLabel()}</kbd>.
+          </>
+        ) : null}
+      </p>
       <div className="wd-shortcuts-groups">
         {shortcutGroups().map((g) => (
           <section key={g.title} className="wd-shortcuts-group">
@@ -38,7 +48,9 @@ export function ShortcutsHelp({ onClose }: { onClose: () => void }) {
               {g.rows.map((r) => (
                 <div key={r.keys + r.label} className="wd-shortcuts-row">
                   <dt>
-                    <kbd>{r.keys}</kbd>
+                    {r.keys.map((k) => (
+                      <kbd key={k}>{k}</kbd>
+                    ))}
                   </dt>
                   <dd>{r.label}</dd>
                 </div>
