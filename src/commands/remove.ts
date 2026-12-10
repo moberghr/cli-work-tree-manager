@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import chalk from 'chalk';
-import { archiveWaiting } from '../core/archive/session-archive-deps.js';
+import { archiveScriptsBeforeRemoval, archiveWaiting, cancelSetupBeforeRemoval } from '../core/archive/session-archive-deps.js';
+import { keptAfterArchiveScript } from '../core/archive/session-archive.js';
 import { sessionIdFor } from '../core/sessions/session-id.js';
 import { stopSessionPty } from '../core/pty/pty-pool.js';
 import type { CommandModule } from 'yargs';
@@ -79,9 +80,19 @@ export const removeCommand: CommandModule = {
     // A Claude still running in the worktree (PTY host session) holds it
     // open — Windows refuses the delete — so stop it first. Only when the
     // removal will go through: a refused one must leave the agent running.
-    const paths = findSession(loadHistory(), targetName, branchName)?.paths ?? [];
+    const session = findSession(loadHistory(), targetName, branchName);
+    const paths = session?.paths ?? [];
+    let scriptRan = false;
     if (paths.every((p) => !wouldRefuseRemoval(p, force))) {
+      // A setup script still running in it stops (the agent start that waited on it is dropped).
+      if (session) cancelSetupBeforeRemoval(sessionIdFor(session));
       await stopSessionPty(targetName, branchName);
+      // Its repos' archive scripts, once, in the folders about to go: one that fails is a warning, not a refusal.
+      if (session) {
+        const script = await archiveScriptsBeforeRemoval(session, config);
+        scriptRan = script.ran;
+        for (const w of script.warnings) console.error(chalk.yellow(w));
+      }
     }
     // The session's folder, not the branch name: the branch checked out in it
     // may have been switched since.
@@ -91,6 +102,7 @@ export const removeCommand: CommandModule = {
       await removeSession(targetName, branchName);
     } else {
       process.exitCode = 1;
+      if (scriptRan) console.error(chalk.yellow(keptAfterArchiveScript('git refused to remove it')));
       console.log('');
       console.log(chalk.yellow('Some worktrees could not be removed due to uncommitted/unpushed changes.'));
       console.log(chalk.yellow(`Use 'work remove ${targetName} ${branchName} --force' to force remove.`));

@@ -2,15 +2,18 @@ import fs from 'node:fs';
 import { agentFor, sessionToolFor, trustAgentFolder } from '../core/agents/index.js';
 import chalk from 'chalk';
 import type { CommandModule } from 'yargs';
-import { ensureConfig } from '../core/platform/config.js';
+import { ensureConfig, type WorkConfig } from '../core/platform/config.js';
 import { resolveProjectTarget, getAllTargetNames, resolveFromCwd } from '../core/worktree/resolve.js';
 import { openBaseCheckout, setupWorktree } from '../core/worktree/worktree.js';
 import { ownsBranch } from '../core/worktree/own-checkout.js';
 import { findSession, loadHistory } from '../core/sessions/history.js';
 import { clearLaunchedUnsafeWhenIdle } from '../core/sessions/legacy-unsafe-io.js';
+import { sessionIdFor } from '../core/sessions/session-id.js';
+import type { WorktreeSession } from '../core/sessions/session-types.js';
 import { retiredUnsafeOption, warnRetiredUnsafe } from './shared/retired-unsafe.js';
 import { keepingWarnings } from '../core/platform/report.js';
-import { SETUP_WARNINGS } from '../core/worktree/setup-child.js';
+import { SETUP_CREATED, SETUP_WARNINGS } from '../core/worktree/setup-child.js';
+import { runSetup, scriptsFor, setupFailureNote, stopSetup, type ScriptRun } from '../core/worktree/repo-scripts.js';
 import { leftoversOf, openInLeftovers } from '../core/archive/restore-leftovers.js';
 import { attachSession } from './shared/attach-session.js';
 import { openVSCode, launchAi } from '../core/platform/launch.js';
@@ -314,10 +317,47 @@ export const treeCommand: CommandModule = {
     }
 
     console.log(`Worktree path: ${result.launchDir}`);
-    // work web's child: what it warned about, for the dashboard (it reads only this line).
-    if (setupOnly) console.log(`${SETUP_WARNINGS}${JSON.stringify(warnings)}`);
-    if (!setupOnly) {
-      await launchTool(result.launchDir, result.port, { target: targetName, branch: branchName });
+    // work web's child: what it warned about, for the dashboard, and the worktrees it made, whose setup scripts work
+    // web runs itself (it reads only these lines). The child runs none: it is killed after 5 minutes.
+    if (setupOnly) {
+      console.log(`${SETUP_WARNINGS}${JSON.stringify(warnings)}`);
+      console.log(`${SETUP_CREATED}${JSON.stringify(result.created)}`);
+      return;
     }
+    // The setup scripts of the worktrees this call made, here in the foreground; the agent starts when they stop.
+    // A failure is a warning, and the prompt (if one was given) says what failed.
+    const session = result.created.length ? findSession(loadHistory(), targetName, branchName) : undefined;
+    if (session && scriptsFor('setup', session, config, result.created).length) {
+      const run = await foregroundSetup(session, config, result.created);
+      const note = run ? setupFailureNote(run) : null;
+      if (note && initialPrompt) initialPrompt = `${initialPrompt}\n\n${note}`;
+    }
+    await launchTool(result.launchDir, result.port, { target: targetName, branch: branchName });
   },
 };
+
+/**
+ * Run the setup scripts of the repos just made, showing their output. Ctrl+C stops them (they run in their own
+ * process group, which the terminal's Ctrl+C doesn't reach) and the agent then starts. Null when they couldn't run.
+ */
+async function foregroundSetup(session: WorktreeSession, config: WorkConfig, only: string[]): Promise<ScriptRun | null> {
+  console.log(chalk.cyan(`Running the setup script (${only.join(', ')})…`));
+  const id = sessionIdFor(session);
+  const onInterrupt = () => {
+    console.error(chalk.yellow('Stopping the setup script…'));
+    stopSetup(id);
+  };
+  process.on('SIGINT', onInterrupt);
+  try {
+    const run = await runSetup(session, config, { only, onOutput: (text) => void process.stdout.write(text) });
+    if (run.state === 'failed') console.error(chalk.yellow(`The setup script failed: starting the agent anyway. Its log: ${run.log}`));
+    else if (run.state === 'running') console.error(chalk.yellow('Its setup script is running in another work process.'));
+    else console.log(chalk.green('Setup done.'));
+    return run;
+  } catch (err) {
+    console.error(chalk.yellow(`The setup script could not run: ${(err as Error).message}`));
+    return null;
+  } finally {
+    process.off('SIGINT', onInterrupt);
+  }
+}

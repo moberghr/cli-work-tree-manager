@@ -1114,6 +1114,8 @@ export interface ShipResponse {
   results: ShipResult[];
   archived?: boolean;
   allDone?: boolean;
+  /** What the archive that followed a merge warned about (an archive script that failed or timed out). */
+  warnings?: string[];
 }
 
 /** POST /api/sessions/:id/revert — undo an uncommitted file, or the lines
@@ -1171,6 +1173,24 @@ export interface DevServerState {
   repo: string | null;
   /** Started from the dashboard and still alive. */
   running: { pid: number; startedAt: string } | null;
+}
+
+/** GET /api/sessions/:id/setup — the session's setup script run (core/worktree/repo-scripts.ts). */
+export interface SetupStateWire {
+  /** Some repo of the session has a setup script. */
+  configured: boolean;
+  /** The run as recorded (a `running` one whose process went away reads `failed`, interrupted), or null. */
+  run: {
+    state: 'running' | 'done' | 'failed';
+    pid?: number;
+    startedAt: string;
+    endedAt?: string;
+    interrupted?: boolean;
+    stopped?: boolean;
+    repos: Array<{ alias: string; command: string; exitCode: number | null; timedOut?: boolean; seconds?: number }>;
+    /** An agent start waits on this run (its text is not sent). */
+    waiting: boolean;
+  } | null;
 }
 
 /** GET /api/sessions/:id/ci — what GitHub says about the session's PRs. */
@@ -2070,6 +2090,10 @@ export interface RepoSettingsWire {
   host: string | null;
   requiredChecks: string[] | null;
   devCommand: string | null;
+  /** Run in each worktree newly made for it, after copyFiles (`setupScripts[alias]`); null: none. */
+  setupScript: string | null;
+  /** Run in a worktree of it before it is removed (`archiveScripts[alias]`); null: none. */
+  archiveScript: string | null;
   reviews: 'all' | 'asked' | 'off' | null;
   /** What reviews of this repo pay attention to, besides what every review does (`reviews.focusFor[alias]`); null: nothing more. */
   reviewFocus: string[] | null;

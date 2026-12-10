@@ -291,7 +291,7 @@ describe('sessionFolders off (the default)', () => {
       saveConfig(config);
       const made = await setupWorktree('api', 'feat/x', config, undefined, undefined, { pull: false });
       const wt = path.join(config.worktreesRoot, 'api-repo', 'feat-x');
-      expect(made).toEqual({ launchDir: wt, paths: [wt], isGroup: false, port: made!.port });
+      expect(made).toEqual({ launchDir: wt, paths: [wt], created: ['api'], isGroup: false, port: made!.port });
       expect(findSession(loadHistory(), 'api', 'feat/x')).toMatchObject({ target: 'api', isGroup: false, paths: [wt], repos: ['api'] });
       expect(fs.existsSync(path.join(config.worktreesRoot, 'api'))).toBe(false);
     },

@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { attachSession } from '../../../src/commands/shared/attach-session.js';
 import { PtyHostClient } from '../../../src/core/pty/pty-host-client.js';
 import { TERMINAL_RESET } from '../../../src/core/pty/terminal-reset.js';
+import { SETTING_UP } from '../../../src/core/pty/start-refused.js';
 import type { WorktreeSession } from '../../../src/core/sessions/history.js';
 
 /**
@@ -12,7 +13,7 @@ import type { WorktreeSession } from '../../../src/core/sessions/history.js';
  */
 
 type FakeSocket = { url: string; sent: string[]; open(): void; message(frame: object): void; close(): void };
-const h = vi.hoisted(() => ({ sockets: [] as FakeSocket[] }));
+const h = vi.hoisted(() => ({ sockets: [] as FakeSocket[], settingUp: false }));
 
 vi.mock('ws', async () => {
   const { EventEmitter: Emitter } = await import('node:events');
@@ -47,6 +48,11 @@ vi.mock('../../../src/core/pty/pty-host-client.js', async (orig) => ({
 }));
 vi.mock('../../../src/core/pty/pty-pool.js', () => ({ spawnSpecFor: () => ({ cwd: '/wt', tool: { cmd: 'claude' } }) }));
 vi.mock('../../../src/core/platform/work-bin.js', () => ({ resolveWorkBinPath: () => '/work' }));
+// Whether the session's setup script runs (read by the real noClaudeBecause).
+vi.mock('../../../src/core/worktree/repo-scripts.js', async (orig) => ({
+  ...(await orig<typeof import('../../../src/core/worktree/repo-scripts.js')>()),
+  isSettingUp: () => h.settingUp,
+}));
 
 const session: WorktreeSession = {
   target: 'repo',
@@ -71,6 +77,7 @@ const saved = new Map<(typeof SHOWN)[number], PropertyDescriptor | undefined>();
 
 beforeEach(() => {
   h.sockets.length = 0;
+  h.settingUp = false;
   written = [];
   stdin.removeAllListeners();
   shown.columns = 100;
@@ -164,5 +171,25 @@ describe('work attach: the bridge to a session in the PTY host', () => {
     piped.ws.close();
     expect(await piped.done).toBe(0);
     expect(written.join('')).not.toContain(TERMINAL_RESET);
+  });
+
+  it('while its setup script runs and no agent runs: refused with the reason, exit 1, nothing spawned or attached', async () => {
+    h.settingUp = true;
+    const errors: string[] = [];
+    vi.spyOn(console, 'error').mockImplementation((m: unknown) => void errors.push(String(m)));
+    expect(await attachSession(session, { initialPrompt: 'go' })).toBe(1);
+    expect(errors.join('\n')).toContain(SETTING_UP);
+    expect(PtyHostClient.prototype.spawn).not.toHaveBeenCalled();
+    expect(h.sockets).toHaveLength(0);
+  });
+
+  it('while its setup script runs, an agent that already runs is still attached to (and nothing is spawned)', async () => {
+    h.settingUp = true;
+    vi.spyOn(PtyHostClient.prototype, 'get').mockResolvedValue({ exited: false } as never);
+    const { ws, done } = await attached();
+    expect(PtyHostClient.prototype.spawn).not.toHaveBeenCalled();
+    ws.message({ type: 'exit', code: 0 });
+    ws.close();
+    expect(await done).toBe(0);
   });
 });

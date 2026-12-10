@@ -8,6 +8,7 @@ import { resolveWorkBinPath } from '../../core/platform/work-bin.js';
 import { TERMINAL_RESET } from '../../core/pty/terminal-reset.js';
 import { ackFrame, withFlow } from '../../core/pty/flow-control.js';
 import { sameGrid, validGrid, withGrid } from '../../core/pty/terminal-size.js';
+import { noClaudeBecause } from '../../core/archive/archiving.js';
 import { attachOutput } from './attach-output.js';
 
 // Bridges this terminal to a session in the PTY host. Shared by
@@ -45,7 +46,15 @@ export async function attachSession(session: WorktreeSession, launch: AttachSpaw
   const cols = process.stdout.columns || 120;
   const rows = process.stdout.rows || 32;
   const existing = await host.get(id);
-  if (existing && !existing.exited && (launch.initialPrompt || launch.fresh)) {
+  const running = !!existing && !existing.exited;
+  // What refuses a start anywhere else (its setup script runs, it is archived or being archived: noClaudeBecause)
+  // refuses this one too. An agent that already runs is still attached to; nothing is spawned for it then.
+  const refused = noClaudeBecause(session, id);
+  if (refused && !running) {
+    console.error(chalk.red(refused));
+    return 1;
+  }
+  if (running && (launch.initialPrompt || launch.fresh)) {
     // Spawn is idempotent — a live session keeps its conversation.
     console.error(
       chalk.yellow(
@@ -56,14 +65,16 @@ export async function attachSession(session: WorktreeSession, launch: AttachSpaw
   const env = launch.forwardEnv
     ? Object.fromEntries(Object.entries(process.env).filter((e): e is [string, string] => e[1] != null))
     : undefined;
-  await host.spawn(id, {
-    ...spec,
-    cols,
-    rows,
-    fresh: launch.fresh,
-    initialPrompt: launch.initialPrompt,
-    env,
-  });
+  if (!refused) {
+    await host.spawn(id, {
+      ...spec,
+      cols,
+      rows,
+      fresh: launch.fresh,
+      initialPrompt: launch.initialPrompt,
+      env,
+    });
+  }
 
   // Tab title = the session, so a row of Windows Terminal tabs reads as
   // a list of agents rather than ten "claude"s.

@@ -9,4 +9,6 @@ First open (`PRAGMA user_version` 0) creates the schema and imports the pre-SQLi
 
 **`session_parents`** and **`session_coordinators`** (schema v15): which session started which (`work child spawn`), and the coordinators' grant (`work coordinate --on`, the dialog's Coordinate: `{since}`; taken back: `{off}`, which beats the `coordinateOwnCheckout` setting) (`core/sessions/session-children.ts`); per session, deleted in `purgeSessionRows`, exported with the other per-session tables.
 
+**`script_runs`** (schema v16): a session's setup-script run, one row (`running` → `done` | `failed`, the pid and its executable, per-repo exit codes, the agent start waiting on it) (`core/worktree/repo-scripts.ts`); deleted in `purgeSessionRows`, exported with the other per-session tables. The logs are files, `~/.work/scripts/<id>-setup.log` and `<id>-archive.log` (in `sessionStatePaths`, removed with the session). See `repo-scripts.md`.
+
 **`session_reviews`** (schema v14): a session's own review, the last one prepared, with the notes sent and dismissed (`core/review/local-review-store.ts`); per session, deleted in `purgeSessionRows`, exported with the other per-session tables.

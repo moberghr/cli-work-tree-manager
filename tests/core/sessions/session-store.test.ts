@@ -7,6 +7,8 @@ import { sessionIdFor } from '../../../src/core/sessions/session-id.js';
 import { sessionStatePaths } from '../../../src/core/sessions/session-store.js';
 import { saveConfig, loadConfig } from '../../../src/core/platform/config.js';
 import { withDb } from '../../../src/core/platform/db.js';
+import { isSettingUp, runSetup, setPendingStart, setSetupStarter } from '../../../src/core/worktree/repo-scripts.js';
+import { isAlive, killTree } from '../../functional/fixtures/processes.js';
 
 /**
  * Removing a session removes ALL its state (reviewed: status and comment
@@ -24,7 +26,7 @@ afterEach(() => {
   fs.rmSync(home, { recursive: true, force: true });
 });
 
-const TABLES = ['session_status', 'comment_deliveries', 'pty_sessions', 'pr_watch_seen', 'dev_runs'] as const;
+const TABLES = ['session_status', 'comment_deliveries', 'pty_sessions', 'pr_watch_seen', 'dev_runs', 'script_runs'] as const;
 
 function seedState(target: string, branch: string, other = 'keep-me') {
   const id = sessionIdFor({ target, branch });
@@ -35,6 +37,7 @@ function seedState(target: string, branch: string, other = 'keep-me') {
       d.prepare('INSERT INTO pty_sessions (session_id, data) VALUES (?, ?)').run(sid, '{}');
       d.prepare('INSERT INTO pr_watch_seen (session_id, key) VALUES (?, ?)').run(sid, 'k');
       d.prepare('INSERT INTO dev_runs (session_id, data) VALUES (?, ?)').run(sid, '{"pid":0}');
+      d.prepare('INSERT INTO script_runs (session_id, data) VALUES (?, ?)').run(sid, '{"state":"done","startedAt":"t","repos":[]}');
       d.prepare('INSERT INTO comments (store, id, data) VALUES (?, ?, ?)').run(sid, 'c1', '{}');
     }
   });
@@ -54,7 +57,8 @@ function leftovers(id: string): string[] {
     return out;
   });
 }
-const ALL = (id: string) => [...TABLES, 'comments', `${id}.log`, id, id]; // id: its archive folder, then its kept conversations
+// id: its archive folder, then its kept conversations; then its setup and archive scripts' logs
+const ALL = (id: string) => [...TABLES, 'comments', `${id}.log`, id, id, `${id}-setup.log`, `${id}-archive.log`];
 
 describe('session-store purge', () => {
   it("removeSession deletes every row and file the session owns, and nobody else's", async () => {
@@ -87,6 +91,47 @@ describe('session-store purge', () => {
     expect((await prunePersistedStaleEntries()).pruned).toBe(1);
     expect(loadHistory()).toEqual([]);
     expect(leftovers(id)).toEqual([]);
+  });
+});
+
+describe('a setup run goes with its session', () => {
+  const pids: number[] = [];
+  afterEach(() => {
+    setSetupStarter(null);
+    for (const p of pids.splice(0)) killTree(p);
+  });
+
+  it('removing the session cancels its running setup (the start that waited is dropped), then removes its row and logs', async () => {
+    const wt = path.join(home, 'wt');
+    fs.mkdirSync(wt, { recursive: true });
+    await upsertSession('api', false, 'feat/x', [wt]);
+    const session = loadHistory()[0];
+    const id = sessionIdFor({ target: 'api', branch: 'feat/x' });
+    const starts = vi.fn((..._a: unknown[]) => {});
+    setSetupStarter(starts);
+    const pidFile = path.join(home, 'setup.pid');
+    const probe = path.join(home, 'sleep.cjs');
+    fs.writeFileSync(probe, "require('fs').writeFileSync(process.argv[2], String(process.pid)); setTimeout(() => {}, 60000);");
+    const config = {
+      repos: { api: path.join(home, 'src') },
+      groups: {},
+      setupScripts: { api: `"${process.execPath}" "${probe}" "${pidFile}"` },
+    };
+
+    const done = runSetup(session, config);
+    for (let i = 0; i < 400 && !(fs.existsSync(pidFile) && fs.readFileSync(pidFile, 'utf-8')); i++)
+      await new Promise((r) => setTimeout(r, 25));
+    const probePid = Number(fs.readFileSync(pidFile, 'utf-8'));
+    pids.push(probePid);
+    expect(isSettingUp(id)).toBe(true);
+    expect(setPendingStart(id, { prompt: 'go' })).toBe(true);
+
+    await removeSession('api', 'feat/x');
+    expect((await done).state).toBe('failed');
+    expect(starts).not.toHaveBeenCalled();
+    expect(leftovers(id)).toEqual([]); // its row, and its log — not written again by the run's last line
+    for (let i = 0; i < 200 && isAlive(probePid); i++) await new Promise((r) => setTimeout(r, 25));
+    expect(isAlive(probePid)).toBe(false);
   });
 });
 

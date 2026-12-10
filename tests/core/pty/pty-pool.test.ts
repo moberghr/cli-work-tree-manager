@@ -57,6 +57,12 @@ const findHost = vi.fn(async () => (hostRunning ? { pid: 1, port: 9, token: 't',
 const findHostPatient = vi.fn(async () => findHost());
 class PtyHostVersionError extends Error {}
 
+// Sessions whose setup script runs now (repo-scripts.ts reads its row in state.db).
+const settingUp = vi.hoisted(() => new Set<string>());
+vi.mock('../../../src/core/worktree/repo-scripts.js', async (orig) => ({
+  ...(await orig<object>()),
+  isSettingUp: (id: string) => settingUp.has(id),
+}));
 vi.mock('../../../src/core/sessions/web-state.js', () => ({
   findSession: (id: string) => sessions[id] ?? null,
   sessionIdFor: (x: { target: string; branch: string }) => `${x.target}:${x.branch}`,
@@ -413,6 +419,27 @@ describe('ensurePty', () => {
     expect(during).toBe('This session is being archived.');
     expect(host.spawned).toEqual([]);
     expect(await pool.ensurePty('single')).toBe('ws://host/single'); // after: as before
+  });
+
+  it("never starts a session's agent while its setup script runs; one already running is still attached to (a repo added to it)", async () => {
+    const pool = await freshPool();
+    settingUp.add('single');
+    try {
+      await expect(pool.ensurePty('single', { initialPrompt: 'go' })).rejects.toThrow(
+        'Setting up: the agent starts when the setup script ends.',
+      );
+      expect(host.spawned).toEqual([]);
+      expect(ensureHost).not.toHaveBeenCalled(); // not even a host for it
+      // Its agent runs already: attached to, nothing started, its prompt not sent.
+      hostRunning = true;
+      host.live.add('single');
+      expect(await pool.ensurePty('single', { initialPrompt: 'go' })).toBe('ws://host/single');
+      expect(host.spawned).toEqual([]);
+    } finally {
+      settingUp.delete('single');
+    }
+    expect(await pool.ensurePty('single', { initialPrompt: 'go' })).toBe('ws://host/single'); // after: as before
+    expect(host.spawned).toHaveLength(1);
   });
 
   it('a session whose folder is gone is refused plainly and for good, the host never asked (reported: "cwd does not exist", tried again and again)', async () => {

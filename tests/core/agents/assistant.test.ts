@@ -21,6 +21,7 @@ import { upsertSession } from '../../../src/core/sessions/history.js';
 import { sessionIdFor } from '../../../src/core/sessions/session-id.js';
 import type { SessionWire } from '../../../src/core/api-types.js';
 import { claudeAgent } from '../../../src/core/agents/claude/adapter.js';
+import { SESSION_ALLOW } from '../../../src/core/agents/claude/session-settings.js';
 import { agentById, assistantAgent } from '../../../src/core/agents/index.js';
 import { claudeAllowRule } from '../../../src/core/agents/claude/workspace.js';
 import type { AllowRule } from '../../../src/core/agents/types.js';
@@ -35,12 +36,13 @@ afterEach(() => {
   fs.rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 });
 
-/** Claude Code's Bash rule matching: `X:*` is a prefix, anything else exact. */
-const claudeAllows = (rules: string[], command: string) =>
+/** Claude Code's Bash rule matching: `X:*` and `X *` are prefixes, anything else exact. */
+const claudeAllows = (rules: readonly string[], command: string) =>
   rules.some((r) => {
     const m = r.match(/^Bash\((.*)\)$/);
     if (!m) return false;
-    return m[1].endsWith(':*') ? command.startsWith(m[1].slice(0, -2)) : command === m[1];
+    if (m[1].endsWith(':*')) return command.startsWith(m[1].slice(0, -2));
+    return m[1].endsWith(' *') ? command.startsWith(m[1].slice(0, -1)) : command === m[1];
   });
 /** work's own rules: exact, or a prefix. */
 const allows = (rules: AllowRule[], command: string) =>
@@ -154,9 +156,21 @@ describe('the assistant folder', () => {
       'work stop',
       'work restart --outdated', // stops and starts other sessions' Claudes
       'work restart --all',
+      // A session's setup script: running it or stopping it starts / stops processes; a repo's script is set by config repo.
+      'work script --run',
+      'work script api feat/x --run',
+      'work script --stop',
+      'work config repo api --set setupScript=./go.sh',
+      'work config repo api --set archiveScript=./bye.sh',
     ]) {
       expect(allows(ASSISTANT_ALLOW, change), change).toBe(false);
       expect(claudeAllows(claudeSettingsAllow(), change), change).toBe(false);
+    }
+  });
+
+  it('the session settings pre-allow none of the script commands either', () => {
+    for (const cmd of ['work script --run', 'work script --stop', 'work config repo api --set setupScript=x']) {
+      expect(claudeAllows(SESSION_ALLOW, cmd), cmd).toBe(false);
     }
   });
 

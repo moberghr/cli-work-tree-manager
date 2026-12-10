@@ -281,8 +281,9 @@ export function DashboardApp({
   // What a Restore warned about (a repo not in your config any more…), from whichever button restored it.
   useEffect(() => {
     const onWarnings = (e: Event) => {
-      const warnings = (e as CustomEvent<{ warnings?: string[] }>).detail?.warnings ?? [];
-      if (warnings.length) showToast(withWarnings('Restored', warnings));
+      const detail = (e as CustomEvent<{ warnings?: string[]; what?: string }>).detail;
+      const warnings = detail?.warnings ?? [];
+      if (warnings.length) showToast(withWarnings(detail?.what ?? 'Restored', warnings));
     };
     // Another action's, told after its view went away (Fix it myself opens its session).
     const onAction = (e: Event) => {

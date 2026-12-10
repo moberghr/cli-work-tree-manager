@@ -1,0 +1,1456 @@
+{
+  "slug": "repo-scripts",
+  "date": "2026-12-10",
+  "scope": "new-feature",
+  "security_impact": "requires-audit-trail",
+  "change_manifest": [
+    {
+      "path": "src/core/settings/settings-schema.ts",
+      "action": "modify",
+      "purpose": "setupScript / archiveScript repo settings: values, config path, check, read",
+      "mechanical": false
+    },
+    {
+      "path": "src/core/platform/config.ts",
+      "action": "modify",
+      "purpose": "WorkConfig.setupScripts / archiveScripts, validated like devCommands",
+      "mechanical": false
+    },
+    {
+      "path": "src/core/api-types.ts",
+      "action": "modify",
+      "purpose": "RepoSettingsWire gets the two keys; SetupStateWire for the routes and the chip",
+      "mechanical": false
+    },
+    {
+      "path": "tests/core/settings/settings.test.ts",
+      "action": "modify",
+      "purpose": "the two repo settings read, check and write",
+      "mechanical": false
+    },
+    {
+      "path": "src/commands/shared/config-repo.ts",
+      "action": "modify",
+      "purpose": "work config repo shows and sets the two keys",
+      "mechanical": false
+    },
+    {
+      "path": "src/commands/config.ts",
+      "action": "modify",
+      "purpose": "help text names the two keys",
+      "mechanical": true
+    },
+    {
+      "path": "src/web/src/components/Dashboard/RepoSettings.tsx",
+      "action": "modify",
+      "purpose": "Setup script and Archive script fields",
+      "mechanical": false
+    },
+    {
+      "path": "tests/commands/config-repo.test.ts",
+      "action": "modify",
+      "purpose": "set and show the two keys",
+      "mechanical": false
+    },
+    {
+      "path": "src/core/worktree/repo-scripts.ts",
+      "action": "create",
+      "purpose": "the one runner: scriptsFor, runSetup, setupState, stopSetup, log, failure note, runArchiveScripts",
+      "mechanical": false
+    },
+    {
+      "path": "src/core/platform/db.ts",
+      "action": "modify",
+      "purpose": "script_runs table, in purgeSessionRows",
+      "mechanical": false
+    },
+    {
+      "path": "src/core/sessions/session-store.ts",
+      "action": "modify",
+      "purpose": "sessionStatePaths lists the script logs; purge cancels a running setup",
+      "mechanical": false
+    },
+    {
+      "path": "tests/core/worktree/repo-scripts.test.ts",
+      "action": "create",
+      "purpose": "runner behaviour with real short commands",
+      "mechanical": false
+    },
+    {
+      "path": "src/core/worktree/worktree.ts",
+      "action": "modify",
+      "purpose": "setupWorktree reports created: the aliases whose worktree this call made",
+      "mechanical": false
+    },
+    {
+      "path": "src/core/worktree/setup-child.ts",
+      "action": "modify",
+      "purpose": "created crosses the child; create starts setup in the calling process (background / await / none)",
+      "mechanical": false
+    },
+    {
+      "path": "src/commands/tree.ts",
+      "action": "modify",
+      "purpose": "run setup in the foreground before launching; print created in --setup-only",
+      "mechanical": false
+    },
+    {
+      "path": "tests/core/worktree/worktree.test.ts",
+      "action": "modify",
+      "purpose": "created is set for a new worktree, empty for an existing one",
+      "mechanical": false
+    },
+    {
+      "path": "tests/commands/tree-agent.test.ts",
+      "action": "modify",
+      "purpose": "work tree runs setup before the agent, not in --setup-only",
+      "mechanical": false
+    },
+    {
+      "path": "src/server/routes/worktree-routes.ts",
+      "action": "modify",
+      "purpose": "POST answers with setup: 'running' and the after-setup outcome; DELETE cancels setup and runs the archive script",
+      "mechanical": false
+    },
+    {
+      "path": "src/server/routes/ship-routes.ts",
+      "action": "modify",
+      "purpose": "archive warnings returned to the client",
+      "mechanical": false
+    },
+    {
+      "path": "src/server/web-server.ts",
+      "action": "modify",
+      "purpose": "sweep interrupted setups at start; mount script routes",
+      "mechanical": false
+    },
+    {
+      "path": "tests/server/routes/worktree-routes.test.ts",
+      "action": "modify",
+      "purpose": "start waits, failure note, no script unchanged, DELETE runs archive script",
+      "mechanical": false
+    },
+    {
+      "path": "src/server/routes/script-routes.ts",
+      "action": "create",
+      "purpose": "GET state, GET log, POST run, POST stop",
+      "mechanical": false
+    },
+    {
+      "path": "src/commands/script.ts",
+      "action": "create",
+      "purpose": "work script [--log|--run|--stop|--json]",
+      "mechanical": false
+    },
+    {
+      "path": "src/cli.ts",
+      "action": "modify",
+      "purpose": "register work script",
+      "mechanical": true
+    },
+    {
+      "path": "tests/server/routes/script-routes.test.ts",
+      "action": "create",
+      "purpose": "the four routes",
+      "mechanical": false
+    },
+    {
+      "path": "tests/commands/script.test.ts",
+      "action": "create",
+      "purpose": "work script output and flags",
+      "mechanical": false
+    },
+    {
+      "path": "src/web/src/api/panes.ts",
+      "action": "modify",
+      "purpose": "client calls for setup state, run, stop",
+      "mechanical": false
+    },
+    {
+      "path": "src/web/src/components/Dashboard/SetupChip.tsx",
+      "action": "create",
+      "purpose": "the setup chip, log link, Stop, Run again",
+      "mechanical": false
+    },
+    {
+      "path": "src/web/src/components/Dashboard/SessionDetail.tsx",
+      "action": "modify",
+      "purpose": "show SetupChip beside DevChip",
+      "mechanical": false
+    },
+    {
+      "path": "tests/web/setup-chip.test.ts",
+      "action": "create",
+      "purpose": "chip states",
+      "mechanical": false
+    },
+    {
+      "path": "src/core/archive/session-archive.ts",
+      "action": "modify",
+      "purpose": "stopSetup and runArchiveScript deps in archiveSteps",
+      "mechanical": false
+    },
+    {
+      "path": "src/core/archive/session-archive-deps.ts",
+      "action": "modify",
+      "purpose": "default deps for the two",
+      "mechanical": false
+    },
+    {
+      "path": "src/commands/remove.ts",
+      "action": "modify",
+      "purpose": "archive script before teardown",
+      "mechanical": false
+    },
+    {
+      "path": "src/core/cleanup/cleanup-deps.ts",
+      "action": "modify",
+      "purpose": "archive script before a cleanup delete",
+      "mechanical": false
+    },
+    {
+      "path": "tests/core/archive/session-archive.test.ts",
+      "action": "modify",
+      "purpose": "order, only when removed, failure is a warning",
+      "mechanical": false
+    },
+    {
+      "path": "tests/core/cleanup/cleanup-deps.test.ts",
+      "action": "modify",
+      "purpose": "delete runs the archive script",
+      "mechanical": false
+    },
+    {
+      "path": "tests/commands/remove.test.ts",
+      "action": "modify",
+      "purpose": "remove runs the archive script",
+      "mechanical": false
+    },
+    {
+      "path": ".claude/references/work/repo-scripts.md",
+      "action": "create",
+      "purpose": "the area's reference file with its rules",
+      "mechanical": false
+    },
+    {
+      "path": "CLAUDE.md",
+      "action": "modify",
+      "purpose": "list repo-scripts.md in the Reference table",
+      "mechanical": true
+    },
+    {
+      "path": ".claude/rules/security.md",
+      "action": "modify",
+      "purpose": "\u00a71.7: work script --run/--stop never pre-allowed; scripts only from your config",
+      "mechanical": false
+    },
+    {
+      "path": ".claude/references/work/configuration.md",
+      "action": "modify",
+      "purpose": "setupScripts / archiveScripts",
+      "mechanical": true
+    },
+    {
+      "path": "docs/features.md",
+      "action": "modify",
+      "purpose": "the feature rows",
+      "mechanical": false
+    },
+    {
+      "path": "docs/reference.md",
+      "action": "modify",
+      "purpose": "work script, the two config keys",
+      "mechanical": false
+    },
+    {
+      "path": "CHANGELOG.md",
+      "action": "modify",
+      "purpose": "unreleased entry",
+      "mechanical": true
+    },
+    {
+      "path": "plugins/work-tree/skills/work-sessions/SKILL.md",
+      "action": "modify",
+      "purpose": "work script in the read and act tables",
+      "mechanical": false
+    },
+    {
+      "path": "src/server/demo/demo-settings.ts",
+      "action": "modify",
+      "purpose": "the two keys in the demo's repo settings",
+      "mechanical": false
+    },
+    {
+      "path": "src/core/platform/db-export.ts",
+      "action": "modify",
+      "purpose": "script_runs in the export list",
+      "mechanical": false
+    },
+    {
+      "path": "tests/architecture/program-path.test.ts",
+      "action": "modify",
+      "purpose": "repo-scripts.ts named among the allowed shell starts",
+      "mechanical": false
+    },
+    {
+      "path": "tests/core/sessions/session-store.test.ts",
+      "action": "modify",
+      "purpose": "purge removes the row and the logs, cancels a running setup",
+      "mechanical": false
+    },
+    {
+      "path": "tests/core/platform/db.test.ts",
+      "action": "modify",
+      "purpose": "script_runs is created and purged",
+      "mechanical": false
+    },
+    {
+      "path": "src/commands/fork.ts",
+      "action": "modify",
+      "purpose": "work fork awaits setup before its start",
+      "mechanical": false
+    },
+    {
+      "path": "src/core/move/move.ts",
+      "action": "modify",
+      "purpose": "move import creates with setup: none",
+      "mechanical": true
+    },
+    {
+      "path": "tests/core/worktree/setup-child.test.ts",
+      "action": "modify",
+      "purpose": "created crosses the child; setup modes background / await / none",
+      "mechanical": false
+    },
+    {
+      "path": "src/core/sessions/session-start.ts",
+      "action": "modify",
+      "purpose": "a start during setup becomes the run's pending start; outcome 'after-setup'; failure note",
+      "mechanical": false
+    },
+    {
+      "path": "src/core/archive/archiving.ts",
+      "action": "modify",
+      "purpose": "noClaudeBecause refuses while a setup runs",
+      "mechanical": false
+    },
+    {
+      "path": "src/server/routes/session-repo-routes.ts",
+      "action": "modify",
+      "purpose": "Add a repo starts the new repo's setup after the child returns",
+      "mechanical": false
+    },
+    {
+      "path": "src/commands/add-repo.ts",
+      "action": "modify",
+      "purpose": "work add-repo awaits the new repo's setup",
+      "mechanical": false
+    },
+    {
+      "path": "tests/core/sessions/session-start.test.ts",
+      "action": "create",
+      "purpose": "pending start, after-setup outcome, failure note",
+      "mechanical": false
+    },
+    {
+      "path": "tests/core/archive/archiving.test.ts",
+      "action": "modify",
+      "purpose": "the setting-up refusal",
+      "mechanical": false
+    },
+    {
+      "path": "tests/server/routes/session-repo-routes.test.ts",
+      "action": "modify",
+      "purpose": "Add a repo runs only the new repo's setup",
+      "mechanical": false
+    },
+    {
+      "path": "tests/commands/add-repo.test.ts",
+      "action": "modify",
+      "purpose": "work add-repo awaits setup",
+      "mechanical": false
+    },
+    {
+      "path": "tests/commands/fork.test.ts",
+      "action": "modify",
+      "purpose": "work fork awaits setup",
+      "mechanical": false
+    },
+    {
+      "path": "src/server/demo/demo-server.ts",
+      "action": "modify",
+      "purpose": "stub setup routes",
+      "mechanical": false
+    },
+    {
+      "path": "tests/core/agents/assistant.test.ts",
+      "action": "modify",
+      "purpose": "work script --run/--stop and work config repo --set are not allowed",
+      "mechanical": false
+    },
+    {
+      "path": "tests/server/routes/ship-routes.test.ts",
+      "action": "modify",
+      "purpose": "archive warnings reach the response",
+      "mechanical": false
+    },
+    {
+      "path": "tests/web/settings-page.test.ts",
+      "action": "modify",
+      "purpose": "added in B1 (deviation)",
+      "mechanical": false
+    },
+    {
+      "path": "src/core/worktree/dev-server.ts",
+      "action": "modify",
+      "purpose": "added in B3 (deviation)",
+      "mechanical": false
+    },
+    {
+      "path": ".claude/references/work/state-storage.md",
+      "action": "modify",
+      "purpose": "script_runs table (schema v16) \u2014 added after B3 reported it",
+      "mechanical": true
+    },
+    {
+      "path": "tests/core/worktree/session-folders.test.ts",
+      "action": "modify",
+      "purpose": "added in B4 (deviation)",
+      "mechanical": false
+    },
+    {
+      "path": "src/core/pty/pty-pool.ts",
+      "action": "modify",
+      "purpose": "added in B5 (deviation)",
+      "mechanical": false
+    },
+    {
+      "path": "tests/core/pty/pty-pool.test.ts",
+      "action": "modify",
+      "purpose": "added in B5 (deviation)",
+      "mechanical": false
+    },
+    {
+      "path": "src/commands/child.ts",
+      "action": "modify",
+      "purpose": "work child spawn says the task starts after the setup script for 'after-setup' \u2014 added after B5",
+      "mechanical": false
+    },
+    {
+      "path": "src/web/src/components/Sidebar/NewWorktreeModal.tsx",
+      "action": "modify",
+      "purpose": "handles started 'after-setup' / setup 'running' \u2014 added after B5 if needed",
+      "mechanical": false
+    },
+    {
+      "path": "src/web/src/components/Terminal/PtyView.tsx",
+      "action": "modify",
+      "purpose": "the Terminal tab reconnects when the session's setup run ends \u2014 follow-up after B7",
+      "mechanical": false
+    },
+    {
+      "path": "src/core/pty/start-refused.ts",
+      "action": "modify",
+      "purpose": "SETTING_UP text shared with the SPA (import-free)",
+      "mechanical": false
+    },
+    {
+      "path": "src/web/src/state/terminal-start.ts",
+      "action": "modify",
+      "purpose": "isSettingUpFailure",
+      "mechanical": false
+    },
+    {
+      "path": "tests/web/terminal-start.test.ts",
+      "action": "modify",
+      "purpose": "isSettingUpFailure",
+      "mechanical": false
+    },
+    {
+      "path": "tests/architecture/boundaries.test.ts",
+      "action": "modify",
+      "purpose": "start-refused.js added to the SPA_SHARED allowlist (guard-test edit: engineer to confirm)",
+      "mechanical": false
+    },
+    {
+      "path": "tests/web/session-header.test.ts",
+      "action": "modify",
+      "purpose": "api/panes mock gains the chip's two calls",
+      "mechanical": true
+    },
+    {
+      "path": "src/commands/shared/attach-session.ts",
+      "action": "modify",
+      "purpose": "work attach honours the setting-up refusal (review W1)",
+      "mechanical": false
+    },
+    {
+      "path": "tests/commands/shared/attach-session.test.ts",
+      "action": "modify",
+      "purpose": "the refusal and the attach-to-running case",
+      "mechanical": false
+    },
+    {
+      "path": "tests/server/web-server-dev.test.ts",
+      "action": "modify",
+      "purpose": "real test of the start-up sweep",
+      "mechanical": false
+    },
+    {
+      "path": "tests/commands/lifecycle-commands.test.ts",
+      "action": "modify",
+      "purpose": "work ship prints archive warnings",
+      "mechanical": false
+    },
+    {
+      "path": "src/commands/ship.ts",
+      "action": "modify",
+      "purpose": "print archive-script warnings after a merge",
+      "mechanical": false
+    },
+    {
+      "path": "src/web/src/api/client.ts",
+      "action": "modify",
+      "purpose": "warnings event carries its label",
+      "mechanical": false
+    },
+    {
+      "path": "src/web/src/apps/DashboardApp.tsx",
+      "action": "modify",
+      "purpose": "label the warnings toast by action",
+      "mechanical": false
+    },
+    {
+      "path": "tests/web/ship-panel.test.ts",
+      "action": "modify",
+      "purpose": "merge warnings shown",
+      "mechanical": false
+    },
+    {
+      "path": "tests/web/archive-pending.test.ts",
+      "action": "modify",
+      "purpose": "toast label",
+      "mechanical": false
+    },
+    {
+      "path": "tests/web/pty-view.test.ts",
+      "action": "modify",
+      "purpose": "reconnect after setup",
+      "mechanical": false
+    }
+  ],
+  "public_contracts": [
+    {
+      "kind": "endpoint",
+      "signature": "GET /api/sessions/:id/setup",
+      "change": "new",
+      "surface": "internal-tooling"
+    },
+    {
+      "kind": "endpoint",
+      "signature": "GET /api/sessions/:id/setup/log",
+      "change": "new",
+      "surface": "internal-tooling"
+    },
+    {
+      "kind": "endpoint",
+      "signature": "POST /api/sessions/:id/setup/run",
+      "change": "new",
+      "surface": "internal-tooling"
+    },
+    {
+      "kind": "endpoint",
+      "signature": "POST /api/sessions/:id/setup/stop",
+      "change": "new",
+      "surface": "internal-tooling"
+    },
+    {
+      "kind": "endpoint",
+      "signature": "POST /api/worktrees (response: setup 'running', start outcome 'after-setup')",
+      "change": "modified",
+      "surface": "internal-tooling"
+    },
+    {
+      "kind": "cli-flag",
+      "signature": "work script [alias branch] [--log|--run|--stop|--json]",
+      "change": "new",
+      "surface": "external"
+    },
+    {
+      "kind": "cli-flag",
+      "signature": "work config repo <alias> --set setupScript=\u2026|archiveScript=\u2026",
+      "change": "new",
+      "surface": "external"
+    },
+    {
+      "kind": "method",
+      "signature": "config.json: setupScripts, archiveScripts (alias -> command)",
+      "change": "new",
+      "surface": "external"
+    },
+    {
+      "kind": "method",
+      "signature": "StartOutcome gains 'after-setup'",
+      "change": "modified",
+      "surface": "internal-tooling"
+    }
+  ],
+  "success_criteria": [
+    {
+      "id": "SC1",
+      "description": "setupScript/archiveScript are repo settings read, checked, written, shown by work config repo and the Repos page",
+      "verification": "npx vitest run tests/core/settings/settings.test.ts tests/commands/config-repo.test.ts",
+      "evidence_channel": "test-run",
+      "observable": true
+    },
+    {
+      "id": "SC2",
+      "description": "runSetup runs each repo's script in its folder in order with the WORK_* and PORT env, nothing interpolated, a failure does not stop the next, log has header and exit line",
+      "verification": "npx vitest run tests/core/worktree/repo-scripts.test.ts",
+      "evidence_channel": "test-run",
+      "observable": true
+    },
+    {
+      "id": "SC3",
+      "description": "script_runs row per session running->done|failed, purged with the session, log in sessionStatePaths, dead running row reads failed",
+      "verification": "npx vitest run tests/core/worktree/repo-scripts.test.ts",
+      "evidence_channel": "test-run",
+      "observable": true
+    },
+    {
+      "id": "SC4",
+      "description": "time limit stops the tree and records timedOut; stopSetup checks boot and executable",
+      "verification": "npx vitest run tests/core/worktree/repo-scripts.test.ts",
+      "evidence_channel": "test-run",
+      "observable": true
+    },
+    {
+      "id": "SC5",
+      "description": "no path starts the agent while setup runs: ensurePty refuses; startSessionWithPrompt returns after-setup and the agent starts when the run ends, with the note after a failure",
+      "verification": "npx vitest run tests/core/sessions/session-start.test.ts tests/core/archive/archiving.test.ts tests/server/routes/worktree-routes.test.ts",
+      "evidence_channel": "test-run",
+      "observable": true
+    },
+    {
+      "id": "SC6",
+      "description": "setup runs only for worktrees made in that call and never in the --setup-only child",
+      "verification": "npx vitest run tests/core/worktree/worktree.test.ts tests/core/worktree/setup-child.test.ts tests/server/routes/session-repo-routes.test.ts tests/commands/fork.test.ts tests/commands/add-repo.test.ts",
+      "evidence_channel": "test-run",
+      "observable": true
+    },
+    {
+      "id": "SC7",
+      "description": "work tree runs setup in the foreground then launches; failure is a warning",
+      "verification": "npx vitest run tests/commands/tree-agent.test.ts",
+      "evidence_channel": "test-run",
+      "observable": true
+    },
+    {
+      "id": "SC8",
+      "description": "interrupted runs are swept at work web start and their pending prompt started with the note",
+      "verification": "npx vitest run tests/core/worktree/repo-scripts.test.ts tests/core/sessions/session-start.test.ts",
+      "evidence_channel": "test-run",
+      "observable": true
+    },
+    {
+      "id": "SC9",
+      "description": "four setup routes and work script over them",
+      "verification": "npx vitest run tests/server/routes/script-routes.test.ts tests/commands/script.test.ts",
+      "evidence_channel": "test-run",
+      "observable": true
+    },
+    {
+      "id": "SC10",
+      "description": "setup chip states and actions on the session page",
+      "verification": "npx vitest run tests/web/setup-chip.test.ts",
+      "evidence_channel": "test-run",
+      "observable": true
+    },
+    {
+      "id": "SC11",
+      "description": "archive script placement, only on removal, failure is a warning, setup stopped first",
+      "verification": "npx vitest run tests/core/archive/session-archive.test.ts tests/server/routes/ship-routes.test.ts",
+      "evidence_channel": "test-run",
+      "observable": true
+    },
+    {
+      "id": "SC12",
+      "description": "remove, cleanup delete and DELETE route run the archive script before teardown",
+      "verification": "npx vitest run tests/core/cleanup/cleanup-deps.test.ts tests/commands/remove.test.ts tests/server/routes/worktree-routes.test.ts",
+      "evidence_channel": "test-run",
+      "observable": true
+    },
+    {
+      "id": "SC13",
+      "description": "work script --run/--stop and work config repo --set on no allow list",
+      "verification": "npx vitest run tests/core/agents/assistant.test.ts tests/architecture",
+      "evidence_channel": "test-run",
+      "observable": true
+    },
+    {
+      "id": "SC14",
+      "description": "typecheck, lint, format:check, test, build pass",
+      "verification": "npm run typecheck && npm run lint && npm run format:check && npm test && npm run build",
+      "evidence_channel": "script-output",
+      "observable": true
+    }
+  ],
+  "test_manifest": [
+    {
+      "path": "tests/core/settings/settings.test.ts",
+      "covers": [
+        "SC1"
+      ]
+    },
+    {
+      "path": "tests/commands/config-repo.test.ts",
+      "covers": [
+        "SC1"
+      ]
+    },
+    {
+      "path": "tests/core/worktree/repo-scripts.test.ts",
+      "covers": [
+        "SC2",
+        "SC3",
+        "SC4",
+        "SC8"
+      ]
+    },
+    {
+      "path": "tests/architecture/program-path.test.ts",
+      "covers": [
+        "SC2"
+      ]
+    },
+    {
+      "path": "tests/core/sessions/session-store.test.ts",
+      "covers": [
+        "SC3"
+      ]
+    },
+    {
+      "path": "tests/core/platform/db.test.ts",
+      "covers": [
+        "SC3"
+      ]
+    },
+    {
+      "path": "tests/core/worktree/worktree.test.ts",
+      "covers": [
+        "SC6"
+      ]
+    },
+    {
+      "path": "tests/core/worktree/setup-child.test.ts",
+      "covers": [
+        "SC6"
+      ]
+    },
+    {
+      "path": "tests/commands/tree-agent.test.ts",
+      "covers": [
+        "SC7"
+      ]
+    },
+    {
+      "path": "tests/commands/fork.test.ts",
+      "covers": [
+        "SC6"
+      ]
+    },
+    {
+      "path": "tests/core/sessions/session-start.test.ts",
+      "covers": [
+        "SC5",
+        "SC8"
+      ]
+    },
+    {
+      "path": "tests/core/archive/archiving.test.ts",
+      "covers": [
+        "SC5"
+      ]
+    },
+    {
+      "path": "tests/server/routes/worktree-routes.test.ts",
+      "covers": [
+        "SC5",
+        "SC12"
+      ]
+    },
+    {
+      "path": "tests/server/routes/session-repo-routes.test.ts",
+      "covers": [
+        "SC6"
+      ]
+    },
+    {
+      "path": "tests/commands/add-repo.test.ts",
+      "covers": [
+        "SC6"
+      ]
+    },
+    {
+      "path": "tests/server/routes/script-routes.test.ts",
+      "covers": [
+        "SC9"
+      ]
+    },
+    {
+      "path": "tests/commands/script.test.ts",
+      "covers": [
+        "SC9"
+      ]
+    },
+    {
+      "path": "tests/core/agents/assistant.test.ts",
+      "covers": [
+        "SC13"
+      ]
+    },
+    {
+      "path": "tests/web/setup-chip.test.ts",
+      "covers": [
+        "SC10"
+      ]
+    },
+    {
+      "path": "tests/core/archive/session-archive.test.ts",
+      "covers": [
+        "SC11"
+      ]
+    },
+    {
+      "path": "tests/server/routes/ship-routes.test.ts",
+      "covers": [
+        "SC11"
+      ]
+    },
+    {
+      "path": "tests/core/cleanup/cleanup-deps.test.ts",
+      "covers": [
+        "SC12"
+      ]
+    },
+    {
+      "path": "tests/commands/remove.test.ts",
+      "covers": [
+        "SC12"
+      ]
+    }
+  ],
+  "out_of_scope": [
+    ".vitest/ (untracked, pre-existing)",
+    "copyFiles stays global",
+    "named run actions and per-worktree port ranges",
+    "a script file found in the repo (.work/setup, .worktreeinclude)",
+    "a new Inbox reason",
+    "demo mode runs no script",
+    "resuming a script after work web restarts",
+    "work move import runs no setup (setup: none)",
+    "an untracked folder deleted by Cleanup runs no archive script"
+  ],
+  "assumptions": [
+    "A --setup-only child from an older build prints no created list: treated as nothing new",
+    "The client shows a route's warnings array in a toast (panes.ts announceWarnings), so archive warnings need no new UI"
+  ],
+  "risks": [
+    "Terminal opened during setup shows the setting-up reason instead of the agent",
+    "The archive script runs and git then refuses the removal: worktree kept, warning says the script ran",
+    "dirty-worktree: .vitest/ untracked",
+    "cmd.exe runs the command on Windows",
+    "A long install holds the agent up to 15 minutes; Stop ends the wait"
+  ],
+  "plan": {
+    "batches": [
+      {
+        "id": "B1",
+        "files": [
+          "src/core/settings/settings-schema.ts",
+          "src/core/platform/config.ts",
+          "src/core/api-types.ts",
+          "src/server/demo/demo-settings.ts",
+          "tests/core/settings/settings.test.ts"
+        ],
+        "acceptance": "The two keys read from and write to setupScripts/archiveScripts[alias]; a non-string value is refused; RepoSettingsWire and the demo settings have them",
+        "verification": "npx vitest run tests/core/settings/settings.test.ts tests/architecture && npm run typecheck && npm run lint",
+        "boundary": "Scripts are plain text settings keyed by alias in the user's config; no other source of a command exists",
+        "depends": [],
+        "depends_rationale": "independent: first batch, settings only",
+        "governing_constraints": [
+          "\u00a75.3",
+          "\u00a72.8"
+        ]
+      },
+      {
+        "id": "B2",
+        "files": [
+          "src/commands/shared/config-repo.ts",
+          "src/commands/config.ts",
+          "src/web/src/components/Dashboard/RepoSettings.tsx",
+          "tests/commands/config-repo.test.ts"
+        ],
+        "acceptance": "work config repo shows and sets both keys; the Repos page has both fields saving through the existing PUT",
+        "verification": "npx vitest run tests/commands/config-repo.test.ts && npm run typecheck && npm run lint",
+        "boundary": "Fronts stay thin over settings-admin; a page never restyles the shared SettingInput",
+        "depends": [
+          "B1"
+        ],
+        "governing_constraints": [
+          "\u00a72.1",
+          "\u00a72.3"
+        ]
+      },
+      {
+        "id": "B3",
+        "files": [
+          "src/core/worktree/repo-scripts.ts",
+          "src/core/platform/db.ts",
+          "src/core/platform/db-export.ts",
+          "src/core/sessions/session-store.ts",
+          "tests/core/worktree/repo-scripts.test.ts",
+          "tests/architecture/program-path.test.ts",
+          "tests/core/sessions/session-store.test.ts",
+          "tests/core/platform/db.test.ts"
+        ],
+        "acceptance": "SC2, SC3, SC4 hold in tests that run real short commands; stopSetup starts the pending start with the note, cancelSetup drops it; interruptedSetups lists rows of an earlier process; purge cancels and removes row and logs",
+        "verification": "npx vitest run tests/core/worktree/repo-scripts.test.ts tests/architecture/program-path.test.ts tests/core/sessions/session-store.test.ts tests/core/platform/db.test.ts && npm run typecheck && npm run lint",
+        "boundary": "repo-scripts.ts is the only module that spawns a script; nothing is interpolated into the command; core does not print; a remembered pid is checked before a kill; no transaction is held across an await",
+        "depends": [
+          "B1"
+        ],
+        "governing_constraints": [
+          "\u00a71.1",
+          "\u00a71.6",
+          "\u00a72.7",
+          "\u00a75.2",
+          "\u00a75.5",
+          "\u00a70.2",
+          "\u00a74.6"
+        ]
+      },
+      {
+        "id": "B4",
+        "files": [
+          "src/core/worktree/worktree.ts",
+          "src/core/worktree/setup-child.ts",
+          "src/commands/tree.ts",
+          "src/commands/fork.ts",
+          "src/core/move/move.ts",
+          "tests/core/worktree/worktree.test.ts",
+          "tests/core/worktree/setup-child.test.ts",
+          "tests/commands/tree-agent.test.ts",
+          "tests/commands/fork.test.ts"
+        ],
+        "acceptance": "created names exactly the worktrees this call made, also through the --setup-only child; createInProcess/createInChild start setup for created in the calling process per the setup mode; work tree runs it in the foreground then launches; work fork awaits; move import runs none",
+        "verification": "npx vitest run tests/core/worktree/worktree.test.ts tests/core/worktree/setup-child.test.ts tests/commands/tree-agent.test.ts tests/commands/fork.test.ts && npm run typecheck && npm run lint",
+        "boundary": "Creation stays off the web server's event loop; a script never runs inside a child that has the 5 minute limit; an existing worktree gets no run",
+        "depends": [
+          "B3"
+        ],
+        "governing_constraints": [
+          "\u00a72.1",
+          "\u00a70.4",
+          "\u00a74.7"
+        ]
+      },
+      {
+        "id": "B5",
+        "files": [
+          "src/core/sessions/session-start.ts",
+          "src/core/archive/archiving.ts",
+          "src/server/web-server.ts",
+          "src/server/routes/worktree-routes.ts",
+          "src/server/routes/session-repo-routes.ts",
+          "src/commands/add-repo.ts",
+          "tests/core/sessions/session-start.test.ts",
+          "tests/core/archive/archiving.test.ts",
+          "tests/server/routes/worktree-routes.test.ts",
+          "tests/server/routes/session-repo-routes.test.ts",
+          "tests/commands/add-repo.test.ts"
+        ],
+        "acceptance": "SC5, SC8: ensurePty refuses while a setup runs; startSessionWithPrompt returns 'after-setup' and the agent starts when the run ends, with the note after a failure; the web route answers at once; work web sweeps interrupted runs at start; Add a repo runs the new repo's setup outside its child",
+        "verification": "npx vitest run tests/core/sessions/session-start.test.ts tests/core/archive/archiving.test.ts tests/server/routes/worktree-routes.test.ts tests/server/routes/session-repo-routes.test.ts tests/commands/add-repo.test.ts tests/core/pty/pty-pool.test.ts && npm run typecheck && npm run lint",
+        "boundary": "At most one agent start per session and a prompt is never dropped silently; the agent is started only through the PTY host; no request waits on a script",
+        "depends": [
+          "B4"
+        ],
+        "governing_constraints": [
+          "\u00a72.1",
+          "\u00a72.4",
+          "\u00a72.7",
+          "\u00a70.2",
+          "\u00a71.5"
+        ]
+      },
+      {
+        "id": "B6",
+        "files": [
+          "src/server/routes/script-routes.ts",
+          "src/server/demo/demo-server.ts",
+          "src/server/web-server.ts",
+          "src/commands/script.ts",
+          "src/cli.ts",
+          "src/core/api-types.ts",
+          "tests/server/routes/script-routes.test.ts",
+          "tests/commands/script.test.ts",
+          "tests/core/agents/assistant.test.ts",
+          "src/commands/child.ts"
+        ],
+        "acceptance": "SC9, SC13: four routes, mutating ones POST and broadcasting setup-changed, stubs in the demo; work script prints state, --log, --run, --stop, --json; the allow-list test asserts the three commands are not allowed",
+        "verification": "npx vitest run tests/server/routes/script-routes.test.ts tests/commands/script.test.ts tests/core/agents/assistant.test.ts tests/architecture && npm run typecheck && npm run lint",
+        "boundary": "Routes and the command are thin fronts over repo-scripts.ts; GET routes have no side effects; the demo runs nothing",
+        "depends": [
+          "B5",
+          "B1"
+        ],
+        "governing_constraints": [
+          "\u00a71.5",
+          "\u00a71.7",
+          "\u00a72.1",
+          "\u00a72.2",
+          "\u00a72.7"
+        ]
+      },
+      {
+        "id": "B7",
+        "files": [
+          "src/web/src/api/panes.ts",
+          "src/web/src/components/Dashboard/SetupChip.tsx",
+          "src/web/src/components/Dashboard/SessionDetail.tsx",
+          "tests/web/setup-chip.test.ts",
+          "src/web/src/components/Sidebar/NewWorktreeModal.tsx"
+        ],
+        "acceptance": "SC10: chip shows running / done / failed with the failing repo, Log, Stop, Run again; hidden with no script and no run",
+        "verification": "npx vitest run tests/web/setup-chip.test.ts && npm run typecheck && npm run lint",
+        "boundary": "The chip uses the shared chip pieces as DevChip does and restyles none",
+        "depends": [
+          "B6"
+        ],
+        "governing_constraints": [
+          "\u00a72.3"
+        ]
+      },
+      {
+        "id": "B8",
+        "files": [
+          "src/core/archive/session-archive.ts",
+          "src/core/archive/session-archive-deps.ts",
+          "src/server/routes/ship-routes.ts",
+          "src/commands/remove.ts",
+          "src/core/cleanup/cleanup-deps.ts",
+          "src/server/routes/worktree-routes.ts",
+          "tests/core/archive/session-archive.test.ts",
+          "tests/server/routes/ship-routes.test.ts",
+          "tests/core/cleanup/cleanup-deps.test.ts",
+          "tests/commands/remove.test.ts",
+          "tests/server/routes/worktree-routes.test.ts"
+        ],
+        "acceptance": "SC11, SC12: the script runs after the verdict and before saveIgnored only when the folder goes; failure is a warning that reaches the route's response; plain remove, tracked cleanup delete and the DELETE route cancel setup and run it once; --worktree-only runs none",
+        "verification": "npx vitest run tests/core/archive/session-archive.test.ts tests/server/routes/ship-routes.test.ts tests/core/cleanup/cleanup-deps.test.ts tests/commands/remove.test.ts tests/server/routes/worktree-routes.test.ts tests/core/archive/restore-roundtrip.test.ts && npm run typecheck && npm run lint",
+        "boundary": "What Archive saves and Restore brings back does not change; an unattended archive never waits past the 2 minute limit and never fails because of a script; the script runs at most once per removal",
+        "depends": [
+          "B3",
+          "B5"
+        ],
+        "governing_constraints": [
+          "\u00a72.1",
+          "\u00a72.7",
+          "\u00a71.6"
+        ]
+      },
+      {
+        "id": "B9",
+        "files": [
+          ".claude/references/work/repo-scripts.md",
+          "CLAUDE.md",
+          ".claude/rules/security.md",
+          ".claude/references/work/configuration.md",
+          "docs/features.md",
+          "docs/reference.md",
+          "CHANGELOG.md",
+          "plugins/work-tree/skills/work-sessions/SKILL.md",
+          ".claude/references/work/state-storage.md"
+        ],
+        "acceptance": "The reference file states the area's rules; security.md lists work script --run/--stop as never pre-allowed; features, reference, changelog and the sessions skill describe the feature",
+        "verification": "npm run format:check && npx vitest run tests/architecture",
+        "boundary": "Docs describe what was built; no behaviour changes in this batch",
+        "depends": [
+          "B2",
+          "B7",
+          "B8"
+        ],
+        "governing_constraints": [
+          "\u00a71.7"
+        ]
+      }
+    ]
+  },
+  "baseline_area": "repo-scripts",
+  "implement": {
+    "completed_batches": [
+      {
+        "batch_id": "B1",
+        "actual_files": [
+          "src/core/settings/settings-schema.ts",
+          "src/core/platform/config.ts",
+          "src/core/api-types.ts",
+          "src/server/demo/demo-settings.ts",
+          "tests/core/settings/settings.test.ts",
+          "tests/web/settings-page.test.ts"
+        ],
+        "build": {
+          "ok": true,
+          "evidence": "typecheck and lint exited clean"
+        },
+        "tests": {
+          "ok": true,
+          "evidence": "11 files, 102 tests passed"
+        },
+        "behavioral_diff": "setupScript and archiveScript are repo settings read from and written to setupScripts[alias] / archiveScripts[alias], validated as text, null removes. WorkConfig loads both maps with the devCommands validator. RepoSettingsWire and the demo settings carry both. Nothing runs a script yet.",
+        "deviations": [
+          {
+            "kind": "extra-file",
+            "detail": "tests/web/settings-page.test.ts: two null fields added to a RepoSettingsWire fixture so tests typecheck"
+          }
+        ],
+        "implementer_model": "sonnet"
+      },
+      {
+        "batch_id": "B2",
+        "actual_files": [
+          "src/commands/shared/config-repo.ts",
+          "src/web/src/components/Dashboard/RepoSettings.tsx",
+          "tests/commands/config-repo.test.ts",
+          "src/commands/config.ts"
+        ],
+        "build": {
+          "ok": true,
+          "evidence": "typecheck and lint clean"
+        },
+        "tests": {
+          "ok": true,
+          "evidence": "config-repo.test.ts 7 passed"
+        },
+        "behavioral_diff": "work config repo prints setupScript and archiveScript and sets/unsets them (keys derive from REPO_SETTING_PATH). The Repos page Settings panel has Setup script and Archive script fields saving through the existing PUT.",
+        "deviations": [
+          {
+            "kind": "orchestrator-inline",
+            "detail": "src/commands/config.ts help line: the implementer skipped it; mechanical one-line edit done inline"
+          }
+        ],
+        "implementer_model": "sonnet"
+      },
+      {
+        "batch_id": "B3",
+        "actual_files": [
+          "src/core/worktree/repo-scripts.ts",
+          "src/core/platform/db.ts",
+          "src/core/platform/db-export.ts",
+          "src/core/sessions/session-store.ts",
+          "src/core/worktree/dev-server.ts",
+          "tests/core/worktree/repo-scripts.test.ts",
+          "tests/architecture/program-path.test.ts",
+          "tests/core/sessions/session-store.test.ts",
+          "tests/core/platform/db.test.ts"
+        ],
+        "build": {
+          "ok": true,
+          "evidence": "typecheck and lint exit 0"
+        },
+        "tests": {
+          "ok": true,
+          "evidence": "4 files, 60 tests passed; dev-server + architecture 95 passed"
+        },
+        "behavioral_diff": "core can run a session's setup scripts (runSetup): one after another per repo, values in env only, recorded in script_runs (schema v16) running->done|failed, each script stopped as a tree past its limit. stopSetup hands the waiting agent start to the registered starter; cancelSetup drops it; interruptedSetups lists rows of an earlier process; runArchiveScripts returns warnings. Purging a session cancels its setup and deletes row and logs. Nothing calls the runner yet. API notes: runSetup/runArchiveScripts take optional timeoutMs; setPendingStart returns boolean (false = no run waiting, start now); ScriptRun also has owner, ownerImage, pidAt, log.",
+        "deviations": [
+          {
+            "kind": "extra-file",
+            "detail": "src/core/worktree/dev-server.ts: exported rebootedSince, startedAgoMs, fileTail"
+          },
+          {
+            "kind": "design",
+            "detail": "time limit is per script; extra ScriptRun fields; log through one descriptor"
+          }
+        ],
+        "implementer_model": "opus"
+      },
+      {
+        "batch_id": "B4",
+        "actual_files": [
+          "src/core/worktree/worktree.ts",
+          "src/core/worktree/setup-child.ts",
+          "src/commands/tree.ts",
+          "src/commands/fork.ts",
+          "src/core/move/move.ts",
+          "tests/core/worktree/worktree.test.ts",
+          "tests/core/worktree/setup-child.test.ts",
+          "tests/commands/tree-agent.test.ts",
+          "tests/commands/fork.test.ts",
+          "tests/core/worktree/session-folders.test.ts"
+        ],
+        "build": {
+          "ok": true,
+          "evidence": "typecheck and lint clean"
+        },
+        "tests": {
+          "ok": true,
+          "evidence": "4 files 45 passed; architecture 80 passed"
+        },
+        "behavioral_diff": "setupWorktree returns created (aliases whose worktree this call made); the --setup-only child prints it on a work-setup-created line and runs no script. CreateRequest has setup?: 'background'|'await'|'none' (default background): createInProcess/createInChild call runSetup(session, config, {only: created}) synchronously in the calling process before resolving; CreateResult gains created? and setupRun? (await mode). work tree runs setup in the foreground (Ctrl+C stops it) then launches, failure note appended to a given prompt; work fork awaits and adds the note; move import runs none.",
+        "deviations": [
+          {
+            "kind": "extra-file",
+            "detail": "tests/core/worktree/session-folders.test.ts: toEqual now also expects created (stricter)"
+          },
+          {
+            "kind": "design",
+            "detail": "setup mode is a field on CreateRequest; SIGINT handler in work tree during foreground setup"
+          }
+        ],
+        "implementer_model": "opus"
+      },
+      {
+        "batch_id": "B5",
+        "actual_files": [
+          "src/core/sessions/session-start.ts",
+          "src/core/archive/archiving.ts",
+          "src/server/web-server.ts",
+          "src/server/routes/worktree-routes.ts",
+          "src/server/routes/session-repo-routes.ts",
+          "src/commands/add-repo.ts",
+          "src/core/pty/pty-pool.ts",
+          "tests/core/sessions/session-start.test.ts",
+          "tests/core/archive/archiving.test.ts",
+          "tests/server/routes/worktree-routes.test.ts",
+          "tests/server/routes/session-repo-routes.test.ts",
+          "tests/commands/add-repo.test.ts",
+          "tests/core/pty/pty-pool.test.ts"
+        ],
+        "build": {
+          "ok": true,
+          "evidence": "typecheck and lint clean"
+        },
+        "tests": {
+          "ok": true,
+          "evidence": "6 files, 138 passed, 1 pre-existing win32 skip; 18 more files green"
+        },
+        "behavioral_diff": "While a setup runs, ensurePty refuses to start the agent (noClaudeBecause SETTING_UP, exported from core/archive/archiving.ts) but still attaches to one already running. In work web (after startAgentsAfterSetup(changed) from session-start.ts), startSessionWithPrompt records the prompt on the run and returns 'after-setup'; POST /api/worktrees answers with setup:'running'; the agent starts once when the run ends, with the failure note after a failed run. work web settles runs of an earlier process at start. Add a repo starts the new repo's setup in work web (not awaited); work add-repo without work web awaits it.",
+        "deviations": [
+          {
+            "kind": "extra-file",
+            "detail": "src/core/pty/pty-pool.ts + its test: while setting up, ensurePty attaches to an already running agent instead of refusing; never starts one"
+          },
+          {
+            "kind": "design",
+            "detail": "startAgentsAfterSetup / promptAfterSetup exports; deferral only in a process with a starter; Add a repo notes Claude on a failed setup and skips with a warning when another run is going"
+          }
+        ],
+        "implementer_model": "opus"
+      },
+      {
+        "batch_id": "B6",
+        "actual_files": [
+          "src/server/routes/script-routes.ts",
+          "src/commands/script.ts",
+          "src/cli.ts",
+          "src/server/web-server.ts",
+          "src/server/demo/demo-server.ts",
+          "src/core/api-types.ts",
+          "src/commands/child.ts",
+          "tests/server/routes/script-routes.test.ts",
+          "tests/commands/script.test.ts",
+          "tests/core/agents/assistant.test.ts"
+        ],
+        "build": {
+          "ok": true,
+          "evidence": "typecheck and lint clean"
+        },
+        "tests": {
+          "ok": true,
+          "evidence": "16 files, 157 passed"
+        },
+        "behavioral_diff": "work web serves GET /api/sessions/:id/setup (SetupStateWire in api-types.ts: configured, run, waiting), GET \u2026/setup/log (text), POST \u2026/setup/run (409 running, 400 none configured), POST \u2026/setup/stop; mutating ones broadcast setup-changed on change and on run end. work script prints state, --log, --run (follows, exit 1 on failure), --stop, --json. Demo stubs run nothing. work child says an after-setup task starts when setup ends. Allow-list test asserts the three commands are not allowed.",
+        "deviations": [],
+        "implementer_model": "sonnet"
+      },
+      {
+        "batch_id": "B7",
+        "actual_files": [
+          "src/web/src/api/panes.ts",
+          "src/web/src/components/Dashboard/SetupChip.tsx",
+          "src/web/src/components/Dashboard/SessionDetail.tsx",
+          "src/web/src/components/Sidebar/NewWorktreeModal.tsx",
+          "tests/web/setup-chip.test.ts"
+        ],
+        "build": {
+          "ok": true,
+          "evidence": "typecheck and lint clean"
+        },
+        "tests": {
+          "ok": true,
+          "evidence": "setup-chip.test.ts 7 passed"
+        },
+        "behavioral_diff": "The session page shows a setup chip beside the dev chip: Setting up with elapsed time and Stop; Set up; Setup failed naming each failing repo (exit code, timed out, stopped, interrupted); a Log link; Run again. Hidden with no script and no run. Client types accept started 'after-setup' and setup 'running'.",
+        "deviations": [],
+        "implementer_model": "sonnet"
+      },
+      {
+        "batch_id": "B9",
+        "actual_files": [
+          ".claude/references/work/repo-scripts.md",
+          "CLAUDE.md",
+          ".claude/rules/security.md",
+          ".claude/references/work/configuration.md",
+          ".claude/references/work/state-storage.md",
+          "docs/features.md",
+          "docs/reference.md",
+          "CHANGELOG.md",
+          "plugins/work-tree/skills/work-sessions/SKILL.md"
+        ],
+        "build": {
+          "ok": true,
+          "evidence": "docs only"
+        },
+        "tests": {
+          "ok": true,
+          "evidence": "tests/architecture 80 passed"
+        },
+        "behavioral_diff": "Docs describe setup and archive scripts, work script, the config keys, script_runs and its logs; security.md lists work script --run|--stop and work config repo --set as never pre-allowed.",
+        "deviations": [],
+        "implementer_model": "sonnet"
+      },
+      {
+        "batch_id": "B8",
+        "actual_files": [
+          "src/core/archive/session-archive.ts",
+          "src/core/archive/session-archive-deps.ts",
+          "src/server/routes/ship-routes.ts",
+          "src/commands/remove.ts",
+          "src/core/cleanup/cleanup-deps.ts",
+          "src/server/routes/worktree-routes.ts",
+          "tests/core/archive/session-archive.test.ts",
+          "tests/server/routes/ship-routes.test.ts",
+          "tests/core/cleanup/cleanup-deps.test.ts",
+          "tests/commands/remove.test.ts",
+          "tests/server/routes/worktree-routes.test.ts"
+        ],
+        "build": {
+          "ok": true,
+          "evidence": "typecheck and lint clean"
+        },
+        "tests": {
+          "ok": true,
+          "evidence": "6 files 108 passed, 1 pre-existing skip; architecture+archive+cleanup 191 passed"
+        },
+        "behavioral_diff": "Archive cancels a running setup (pending start dropped) and, only when the worktree is about to be removed, runs each repo's archive script after the verdict and before saveIgnored; failures become ArchiveOutcome.warnings returned by the archive route; the archive always completes. Plain work remove, Cleanup delete of a tracked session and DELETE /api/sessions/:id/worktree cancel setup and run the script once before teardown; --worktree-only, sessionOnly, refused removals and untracked folders run none. If git refuses after the script ran, the worktree is kept and a warning says the script already ran.",
+        "deviations": [
+          {
+            "kind": "design",
+            "detail": "runArchiveScript dep returns {ran, warnings}; helpers archiveScriptsBeforeRemoval / cancelSetupBeforeRemoval / keptAfterArchiveScript exported; script runs before stopRunningFrom"
+          }
+        ],
+        "implementer_model": "opus"
+      },
+      {
+        "batch_id": "F1",
+        "actual_files": [
+          "src/core/pty/start-refused.ts",
+          "src/core/archive/archiving.ts",
+          "src/web/src/state/terminal-start.ts",
+          "src/web/src/components/Terminal/PtyView.tsx",
+          "src/web/src/api/panes.ts",
+          "tests/web/terminal-start.test.ts",
+          "tests/architecture/boundaries.test.ts",
+          "docs/features.md",
+          "docs/reference.md",
+          "CHANGELOG.md",
+          ".claude/references/work/repo-scripts.md"
+        ],
+        "build": {
+          "ok": true,
+          "evidence": "typecheck and lint clean"
+        },
+        "tests": {
+          "ok": true,
+          "evidence": "197 passed"
+        },
+        "behavioral_diff": "The Terminal tab reconnects once when its setup run ends; deleting a worktree shows archive-script warnings; docs corrected to the built behaviour.",
+        "deviations": [
+          {
+            "kind": "guard-test-edit",
+            "detail": "tests/architecture/boundaries.test.ts SPA_SHARED allowlist gained src/core/pty/start-refused.js"
+          }
+        ],
+        "implementer_model": "sonnet"
+      },
+      {
+        "batch_id": "R1",
+        "actual_files": [
+          "src/core/worktree/repo-scripts.ts",
+          "src/server/routes/script-routes.ts",
+          "src/server/web-server.ts",
+          "src/core/sessions/session-start.ts",
+          "src/commands/shared/attach-session.ts",
+          "tests/core/worktree/repo-scripts.test.ts",
+          "tests/server/routes/script-routes.test.ts",
+          "tests/core/sessions/session-start.test.ts",
+          "tests/commands/shared/attach-session.test.ts",
+          "tests/commands/remove.test.ts",
+          ".claude/references/work/repo-scripts.md"
+        ],
+        "build": {
+          "ok": true,
+          "evidence": "typecheck and lint clean"
+        },
+        "tests": {
+          "ok": true,
+          "evidence": "31 files 286 passed"
+        },
+        "behavioral_diff": "Review fixes: a repo's own checkout never runs a script; work attach honours the setting-up refusal; onSetupEnded hook broadcasts setup-changed for every run end; a failed after-setup start queues the prompt as a note; Run again right after Stop starts a new run; delayed SIGKILL re-checks the child.",
+        "deviations": [
+          {
+            "kind": "test-updated",
+            "detail": "script-routes.test.ts: end broadcast now asserted via onSetupEnded (behaviour moved, W2)"
+          }
+        ],
+        "implementer_model": "opus"
+      },
+      {
+        "batch_id": "R2",
+        "actual_files": [
+          "src/core/worktree/repo-scripts.ts",
+          "src/core/worktree/setup-child.ts",
+          "src/core/sessions/session-start.ts",
+          "src/server/web-server.ts",
+          "src/core/archive/session-archive-deps.ts",
+          "src/core/api-types.ts",
+          "src/commands/ship.ts",
+          "src/commands/fork.ts",
+          "src/web/src/api/client.ts",
+          "src/web/src/apps/DashboardApp.tsx",
+          "src/web/src/components/Dashboard/ShipPanel.tsx",
+          "src/web/src/components/Dashboard/SetupChip.tsx",
+          "src/web/src/components/Terminal/PtyView.tsx"
+        ],
+        "build": {
+          "ok": true,
+          "evidence": "typecheck, lint, build exit 0"
+        },
+        "tests": {
+          "ok": true,
+          "evidence": "614 files: 6139 passed, 2 failed (inherited), 43 skipped"
+        },
+        "behavioral_diff": "Review fixes round 2: durable pending start (handed list), robust end write, unstoppable script settles failed, group kill restored, unknown-created warns, per-id sweep with real test, ship merge shows archive warnings, toast label, PtyView poll, chip stale state, fork message from setupRun.",
+        "deviations": [
+          {
+            "kind": "known-gap",
+            "detail": "PR-merged auto-archive: archive-script warnings only in the log (needs pr-watch.ts change)"
+          }
+        ],
+        "implementer_model": "opus+sonnet"
+      }
+    ]
+  }
+}

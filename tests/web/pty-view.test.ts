@@ -294,6 +294,23 @@ vi.mock('../../src/web/src/api/terminal-socket.js', () => ({
 const st = vi.hoisted(() => ({ style: undefined as TerminalStyle | undefined, marker: true }));
 vi.mock('../../src/web/src/state/appearance.js', () => ({ useTerminalStyle: () => st.style!, dictationMarkerOn: () => st.marker }));
 
+// The setup state a "Setting up" refusal waits on, and the events it listens for (captured, called by the test).
+const setup = vi.hoisted(() => ({
+  fetchSetupState: vi.fn(),
+  sse: { url: undefined as string | null | undefined, events: {} as Record<string, (d?: unknown) => void> },
+}));
+vi.mock('../../src/web/src/api/panes.js', async (orig) => ({
+  ...(await orig<typeof import('../../src/web/src/api/panes.js')>()),
+  fetchSetupState: setup.fetchSetupState,
+}));
+vi.mock('../../src/web/src/api/events.js', async (orig) => ({
+  ...(await orig<typeof import('../../src/web/src/api/events.js')>()),
+  useSse: (url: string | null, handlers: { events?: Record<string, (d?: unknown) => void> }) => {
+    setup.sse.url = url;
+    setup.sse.events = handlers.events ?? {};
+  },
+}));
+
 // ---- WebSocket fake ----------------------------------------------------------
 
 type Listener = (e: { data?: unknown }) => void;
@@ -349,6 +366,7 @@ import {
   WRITE_PIECE,
   openLink,
 } from '../../src/web/src/components/Terminal/PtyView.js';
+import { SETTING_UP } from '../../src/core/pty/start-refused.js';
 import { ACK_EVERY } from '../../src/core/pty/flow-control.js';
 import { WEBGL_RETRY_MS } from '../../src/web/src/state/webgl-recovery.js';
 import { requestTerminalReconnect } from '../../src/web/src/state/terminal-reconnect.js';
@@ -706,6 +724,65 @@ describe('PtyView', () => {
       const third = FakeWebSocket.instances[2];
       act(() => third.control({ type: 'replay', data: 'x', cols: 10, rows: 5 }));
       expect(cover()).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a start refused while the setup script runs says so, and connects by itself once it ends (an event, or the 5 s poll)', async () => {
+    vi.useFakeTimers();
+    try {
+      setup.fetchSetupState.mockReset();
+      setup.fetchSetupState.mockResolvedValue({ run: { state: 'running' } });
+      const { ws } = mount();
+      ws.serverOpen();
+      act(() => ws.control({ type: 'error', message: SETTING_UP, final: true }));
+      act(() => ws.serverClose());
+      expect(container.querySelector('.wd-pty-failed')!.textContent).toContain(SETTING_UP);
+      expect(container.querySelector('.wd-pty-failed')!.textContent).toContain('connects by itself');
+      expect(setup.sse.url).toBe('/events');
+      // Another session's setup ending is not ours.
+      await act(async () => setup.sse.events['setup-changed']({ sessionId: 'other' }));
+      expect(setup.fetchSetupState).not.toHaveBeenCalled();
+      expect(FakeWebSocket.instances).toHaveLength(1);
+      // Ours, but still running: it keeps waiting.
+      await act(async () => setup.sse.events['setup-changed']({ sessionId: 's1' }));
+      expect(setup.fetchSetupState).toHaveBeenCalledTimes(1);
+      expect(FakeWebSocket.instances).toHaveLength(1);
+      // Ours, and it ended: one reconnect.
+      setup.fetchSetupState.mockResolvedValue({ run: { state: 'ok' } });
+      await act(async () => setup.sse.events['setup-changed']({ sessionId: 's1' }));
+      expect(FakeWebSocket.instances).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a missed setup event does not leave the tab waiting: it looks every 5 s while refused, and stops once it is not', async () => {
+    vi.useFakeTimers();
+    try {
+      setup.fetchSetupState.mockReset();
+      setup.fetchSetupState.mockResolvedValue({ run: { state: 'running' } });
+      const { ws } = mount();
+      ws.serverOpen();
+      act(() => ws.control({ type: 'error', message: SETTING_UP, final: true }));
+      act(() => ws.serverClose());
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5000);
+      });
+      expect(setup.fetchSetupState).toHaveBeenCalledTimes(1);
+      expect(FakeWebSocket.instances).toHaveLength(1);
+      setup.fetchSetupState.mockResolvedValue({ run: null });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5000);
+      });
+      expect(FakeWebSocket.instances).toHaveLength(2);
+      // Connecting again: no refusal, so no more polling.
+      const calls = setup.fetchSetupState.mock.calls.length;
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(20_000);
+      });
+      expect(setup.fetchSetupState.mock.calls.length).toBe(calls);
     } finally {
       vi.useRealTimers();
     }

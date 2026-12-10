@@ -8,7 +8,8 @@ import { readStatus } from '../status/session-status.js';
 import { disposePty } from '../pty/pty-pool.js';
 import { teardownWorktree } from '../worktree/worktree.js';
 import { archiveSession } from '../archive/session-archive.js';
-import { defaultArchiveDeps } from '../archive/session-archive-deps.js';
+import { archiveScriptsBeforeRemoval, cancelSetupBeforeRemoval, defaultArchiveDeps } from '../archive/session-archive-deps.js';
+import { report } from '../platform/report.js';
 import { fetchRemoteAsync } from '../git/git.js';
 import { defaultRunner, type CommandRunner } from '../pr/ship.js';
 import { normPath, type CleanupDeps, type CleanupSession } from './cleanup.js';
@@ -164,6 +165,7 @@ export function defaultCleanupDeps(opts: CleanupDepsOptions = {}): CleanupDeps {
         if (!session) throw new Error('Not archived: work does not track it.');
         const out = await archiveSession(session, defaultArchiveDeps({ release: opts.release, run }), { by: 'cleanup' });
         if (!out.ok) throw new Error(out.message);
+        for (const w of out.warnings ?? []) report('warn', w);
         return;
       }
       if (action === 'delete') {
@@ -172,14 +174,25 @@ export function defaultCleanupDeps(opts: CleanupDepsOptions = {}): CleanupDeps {
         // only the "ahead of upstream" refusal: the caller just re-checked
         // there is nothing uncommitted (or was told to discard it) and
         // nothing the main branch lacks; the branch itself is kept.
+        const cfg = config();
+        let scriptRan = false;
         if (!s.untracked) {
+          // A setup script still running in it stops (the agent start that waited on it is dropped).
+          cancelSetupBeforeRemoval(s.id);
           await disposePty(s.id);
           await opts.release?.(s.id);
+          // Its repos' archive scripts, once, before the folder goes (an untracked folder has no session: none).
+          const session = loadHistory().find((h) => sessionIdFor(h) === s.id);
+          if (session) {
+            const script = await archiveScriptsBeforeRemoval(session, cfg);
+            scriptRan = script.ran;
+            for (const w of script.warnings) report('warn', w);
+          }
         }
         // By its folder (what the scan examined), not by branch name: the
         // branch checked out there may since have changed.
-        if (!teardownWorktree(s.target, s.isGroup, s.branch, config(), true, s.paths))
-          throw new Error('git refused to remove the worktree.');
+        if (!teardownWorktree(s.target, s.isGroup, s.branch, cfg, true, s.paths))
+          throw new Error(`git refused to remove the worktree.${scriptRan ? ' Its archive script had already run.' : ''}`);
       }
       if (!s.untracked) await removeSession(s.target, s.branch); // delete and forget
     },

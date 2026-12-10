@@ -66,6 +66,7 @@ Where this page says Claude, it means the session's agent. Claude Code gets ever
 | **Kept up to date** | work updates Claude Code for you, tells you which sessions still run the old version and restarts them in place, each when its turn ends. |
 | **Send a prompt** | Saved instructions ("Review your changes", "Add tests", "Open a pull request") sent to a session from its ⋯ menu, or to many at once. Your own prompts, per repo if you like. |
 | **Ask (`Ctrl+K`)** | An assistant that knows what's on your screen: "which of these is safe to archive?", "what's blocking this one?". It looks things up by itself; anything that changes something goes through a permission prompt. |
+| **Setup script** | Set a command per repo (Repos page, or `work config repo`) and work runs it in each new worktree, after the copied files. The session shows it running, done or failed, with its log, **Run again** and **Stop**. The agent starts when it ends; if it failed, the agent is told what and where the log is. |
 | **Dev server and preview** | Each worktree gets its own port; start its dev server from the session and open the preview. |
 
 ## Reviewing what the agent did
@@ -169,6 +170,7 @@ On GitHub, GitHub Enterprise and Azure DevOps.
 | Feature | What it does for you |
 |:---|:---|
 | **Archive** | Stops the session's agent and whatever still runs from its folder, keeps the conversation, a written summary, uncommitted files and local settings, and removes the worktree when nothing would be lost. A branch that was squash-merged through its PR is removed too. |
+| **Archive script** | Set a command per repo and work runs it in the worktree folder just before it removes the worktree (Archive, `work remove`, Cleanup, Delete worktree), once per removal. Nothing runs when the worktree stays. Each repo's script has two minutes; if it fails, times out or cannot run, the archive goes on and tells you. |
 | **Restore** | Brings an archived session back as if it had never left: branch, worktree, uncommitted files, local settings, its turns and its conversation. |
 | **Clean up** | What can go and why: merged worktrees, build output in worktrees idle for a week (`node_modules`, `bin/obj`, `.next`…), and local branches already in main. Nothing with unpushed work. |
 | **Folder gone** | A session whose folder was deleted outside work says so and offers **Forget**, instead of failing to start. |

@@ -340,7 +340,9 @@ function showConfigHelp(): void {
   console.log('  remove <alias>                        - Remove a repository');
   console.log('  list                                  - List all configured repositories and groups');
   console.log('  group <sub>                           - Manage groups (add, remove, regen)');
-  console.log("  repo <alias> [--set k=v] [--unset k]  - A repo's settings (devCommand, requiredChecks, reviews, reviewFocus, color)");
+  console.log(
+    "  repo <alias> [--set k=v] [--unset k]  - A repo's settings (devCommand, setupScript, archiveScript, requiredChecks, reviews, reviewFocus, color)",
+  );
   console.log("  ignore <folder> [--off]               - Leave a repo out of the Repos page's new repos (or take it back)");
   console.log('  root <folder> [--off]                 - Scan a folder for repos (or stop)');
   console.log('  show                                  - Show configuration file contents');

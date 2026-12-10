@@ -4,7 +4,9 @@ import path from 'node:path';
 import os from 'node:os';
 import { git } from '../../src/core/git/git.js';
 import { createSingleWorktree } from '../../src/core/worktree/worktree.js';
-import { saveConfig, type WorkConfig } from '../../src/core/platform/config.js';
+import { loadConfig, saveConfig, type WorkConfig } from '../../src/core/platform/config.js';
+import { isSettingUp, runSetup } from '../../src/core/worktree/repo-scripts.js';
+import { isAlive, killTree } from '../functional/fixtures/processes.js';
 import { loadHistory, upsertSession } from '../../src/core/sessions/history.js';
 import { recordStatusEvent } from '../../src/core/status/session-status.js';
 import { sessionIdFor } from '../../src/core/sessions/session-id.js';
@@ -91,5 +93,89 @@ describe('work remove', () => {
     await only();
     expect(logged.at(-1)).toBe(`${WORKTREE_REMOVED}true`);
     expect(process.exitCode ?? 0).toBe(0);
+  });
+
+  describe('with an archive script (SC12)', () => {
+    /** A probe: `mark <file> <code>` appends its cwd and exits; `sleep <pidFile>` runs until stopped. */
+    const PROBE = `const fs = require('fs'); const [mode, file, code] = process.argv.slice(2);
+if (mode === 'mark') { fs.appendFileSync(file, process.cwd() + '\\n'); process.exit(Number(code)); }
+fs.writeFileSync(file, String(process.pid)); setInterval(() => {}, 1000); setTimeout(() => process.exit(9), 30000);`;
+    let marker: string;
+    let probe: string;
+    const pids: number[] = [];
+    const withScripts = (over: Partial<WorkConfig> = {}): WorkConfig => {
+      const config = {
+        ...(loadConfig() as WorkConfig),
+        archiveScripts: { repo: `"${process.execPath}" "${probe}" mark "${marker}" 2` },
+        ...over,
+      };
+      saveConfig(config);
+      return config;
+    };
+    beforeEach(() => {
+      marker = path.join(homeDir, 'archive-ran.txt');
+      probe = path.join(homeDir, 'probe.cjs');
+      fs.writeFileSync(probe, PROBE);
+    });
+    afterEach(() => {
+      for (const p of pids.splice(0)) killTree(p);
+    });
+    const ranIn = () => (fs.existsSync(marker) ? fs.readFileSync(marker, 'utf8').trim().split('\n') : []);
+
+    it('plain remove runs it once, in the worktree, before it goes; a failure is printed and the remove goes on', async () => {
+      withScripts();
+      const where = fs.realpathSync(wt);
+      await run();
+      expect(ranIn()).toEqual([where]);
+      expect(errors.join('\n')).toMatch(/The archive script of repo exited with code 2 — see /);
+      expect(fs.existsSync(wt)).toBe(false);
+      expect(loadHistory()).toHaveLength(0);
+      expect(process.exitCode ?? 0).toBe(0);
+    });
+
+    it("none for a removal refused (uncommitted work), none for --worktree-only (Archive's child: Archive ran it)", async () => {
+      withScripts();
+      fs.writeFileSync(path.join(wt, 'new.txt'), 'x');
+      await run();
+      expect(fs.existsSync(wt)).toBe(true);
+      process.exitCode = 0;
+      const { removeCommand } = await import('../../src/commands/remove.js');
+      await (removeCommand.handler as (argv: unknown) => unknown)({
+        _: ['remove'],
+        target: 'repo',
+        branch: 'feat/x',
+        force: false,
+        'worktree-only': true,
+      });
+      expect(fs.existsSync(wt)).toBe(false);
+      expect(ranIn()).toEqual([]);
+    });
+
+    it("a session on the repo's own checkout (`work tree repo`, no branch) runs none: never in your real folder", async () => {
+      withScripts();
+      const repo = (loadConfig() as WorkConfig).repos.repo;
+      await upsertSession('repo', false, 'main', [repo]);
+      const { removeCommand } = await import('../../src/commands/remove.js');
+      await (removeCommand.handler as (argv: unknown) => unknown)({ _: ['remove'], target: 'repo', branch: 'main', force: false });
+      expect(ranIn()).toEqual([]);
+      expect(fs.existsSync(path.join(repo, 'README.md'))).toBe(true);
+    });
+
+    it('a setup script still running is stopped before the worktree goes', async () => {
+      const pidFile = path.join(homeDir, 'setup.pid');
+      const config = withScripts({ setupScripts: { repo: `"${process.execPath}" "${probe}" sleep "${pidFile}"` } });
+      const id = sessionIdFor({ target: 'repo', branch: 'feat/x' });
+      const done = runSetup(loadHistory()[0], config);
+      await vi.waitFor(() => expect(fs.existsSync(pidFile) && fs.readFileSync(pidFile, 'utf8') !== '').toBe(true), { timeout: 10_000 });
+      const setupPid = Number(fs.readFileSync(pidFile, 'utf8'));
+      pids.push(setupPid);
+      expect(isSettingUp(id)).toBe(true);
+      await run();
+      expect(isSettingUp(id)).toBe(false);
+      expect((await done).state).toBe('failed');
+      await vi.waitFor(() => expect(isAlive(setupPid)).toBe(false), { timeout: 10_000 });
+      expect(ranIn()).toHaveLength(1);
+      expect(fs.existsSync(wt)).toBe(false);
+    });
   });
 });

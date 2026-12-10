@@ -54,7 +54,8 @@ const METHODS = new Set<MergeMethod>(['squash', 'merge', 'rebase']);
  *                                    removes the worktree when nothing would
  *                                    be lost, keeps the branch; {archived:
  *                                    false} restores it (worktree recreated,
- *                                    conversation put back)
+ *                                    conversation put back). `warnings`: an
+ *                                    archive script that failed, or a Restore's
  */
 export function mountShipRoutes(app: Hono, opts: ShipRoutesOptions): void {
   // A Restore is listed again at once, as Restoring (archiving.ts), for as long as it runs.
@@ -90,6 +91,8 @@ export function mountShipRoutes(app: Hono, opts: ShipRoutesOptions): void {
       });
       if (out.blocked) return { ok: false, blocked: out.blocked, message: out.message };
       ok = out.ok;
+      // An archive script that failed or ran past its limit: archived anyway, and said where you clicked.
+      warnings = out.warnings ?? [];
     } else if (session.paths.some((p) => !isWorktreeFolder(p))) {
       // Its worktree was removed on archive (or only in part: a folder with no git left in
       // it, leftover.ts): recreate it from the branch
@@ -197,14 +200,17 @@ export function mountShipRoutes(app: Hono, opts: ShipRoutesOptions): void {
     );
     opts.onRepoChanged?.(id);
     let archived = false;
+    let warnings: string[] = [];
     // One you asked to keep after its merge stays (asked again now: the merge took a while).
     if (outcome.mergedAny && outcome.allDone && !findSession(id)?.keepAfterMerge) {
       // Merged: drafts and notes are kept with the archive, not waited for (a turn in progress is).
-      archived = (await archive(id, true, false, true)).ok;
+      const r = await archive(id, true, false, true);
+      archived = r.ok;
+      warnings = r.warnings ?? [];
     } else {
       opts.broadcast('sessions-changed', { ts: Date.now() });
     }
-    return c.json({ results: outcome.results, archived, allDone: outcome.allDone });
+    return c.json({ results: outcome.results, archived, allDone: outcome.allDone, ...(warnings.length ? { warnings } : {}) });
   });
 
   app.post('/api/sessions/:id/archive', async (c) => {

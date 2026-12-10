@@ -86,6 +86,7 @@ const SPA_SHARED = new Set([
   'src/core/pty/resume.js', // pure: where a client stands in a PTY's output, the resume parameter (a dropped tab reconnects in place)
   'src/core/pty/terminal-replies.js', // pure, import-free: what a terminal sends on its own (a resumed tab answers no query in what it missed)
   'src/core/pty/sync-output.js', // pure, import-free: synchronized output's mode (the Terminal tab keeps the view through a repaint in one)
+  'src/core/pty/start-refused.js', // pure, import-free: why a start is refused (the Terminal tab waits on the setting-up refusal)
   'src/core/worktree/repo-rules.js',
   'src/core/worktree/terminal-path-refs.js', // pure, import-free: path-looking pieces of terminal text (the terminal's links)
   'src/core/pr/pr-stage.js',

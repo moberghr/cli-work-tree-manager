@@ -27,6 +27,8 @@ import { loadConfig, saveConfig, type WorkConfig } from '../../../src/core/platf
 import { loadHistory, upsertSession } from '../../../src/core/sessions/history.js';
 import { createSingleWorktree } from '../../../src/core/worktree/worktree.js';
 import { sessionIdFor } from '../../../src/core/sessions/web-state.js';
+import { startAgentsAfterSetup } from '../../../src/core/sessions/session-start.js';
+import { isSettingUp } from '../../../src/core/worktree/repo-scripts.js';
 import {
   childBrief,
   coordinatorSince,
@@ -230,6 +232,37 @@ describe('POST /api/worktrees with a first prompt', () => {
     expect(loadHistory().find((s) => s.branch === 'feat/bad')).toBeUndefined();
   });
 
+  it("while the new worktree's setup script runs: answered at once (after-setup), and its agent starts with the prompt when the script ends, told what failed (SC5)", async () => {
+    // A setup script that runs until the test lets it go, then fails.
+    const release = path.join(tmpHome, 'release-setup');
+    const probe = path.join(tmpHome, 'wait.cjs');
+    fs.writeFileSync(
+      probe,
+      `const fs = require('fs'); const [file, code] = process.argv.slice(2);
+setInterval(() => { if (fs.existsSync(file)) process.exit(Number(code)); }, 20);
+setTimeout(() => process.exit(9), 30000);`,
+    );
+    saveConfig({ ...(loadConfig() as WorkConfig), setupScripts: { repo: `"${process.execPath}" "${probe}" "${release}" 4` } });
+    const off = startAgentsAfterSetup(() => {});
+    try {
+      const res = await create(app, { target: 'repo', branch: 'feat/new', prompt: 'go' });
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({ sessionId: newId(), started: 'after-setup', setup: 'running' });
+      expect(isSettingUp(newId())).toBe(true); // the answer did not wait on it
+      expect(ensurePty).not.toHaveBeenCalled();
+
+      fs.writeFileSync(release, '');
+      await vi.waitFor(() => expect(ensurePty).toHaveBeenCalledTimes(1), { timeout: 10_000 });
+      const [id, spec] = ensurePty.mock.calls[0] as unknown as [string, { initialPrompt: string }];
+      expect(id).toBe(newId());
+      expect(spec.initialPrompt).toMatch(/^go\n\nNote from work: this worktree's setup script failed \(repo: exited with code 4\)/);
+    } finally {
+      fs.writeFileSync(release, '');
+      await vi.waitFor(() => expect(isSettingUp(newId())).toBe(false), { timeout: 10_000 });
+      off();
+    }
+  });
+
   it('a start that fails still reports the created worktree', async () => {
     const failing = new Hono();
     mountWorktreeRoutes(failing, {
@@ -418,6 +451,70 @@ describe('DELETE /api/sessions/:id/worktree', () => {
     expect(r.status).toBe(200);
     expect(r.json).toEqual({ ok: true, worktreeRemoved: false });
     expect(loadHistory()).toHaveLength(0);
+  });
+
+  describe('with an archive script (SC12)', () => {
+    /** A probe: `mark <file> <code>` appends its cwd and exits; `sleep <pidFile>` runs until stopped. */
+    const PROBE = `const fs = require('fs'); const [mode, file, code] = process.argv.slice(2);
+if (mode === 'mark') { fs.appendFileSync(file, process.cwd() + '\\n'); process.exit(Number(code)); }
+fs.writeFileSync(file, String(process.pid)); setInterval(() => {}, 1000); setTimeout(() => process.exit(9), 30000);`;
+    let marker: string;
+    let probe: string;
+    const pids: number[] = [];
+    beforeEach(() => {
+      marker = path.join(tmpHome, 'archive-ran.txt');
+      probe = path.join(tmpHome, 'probe.cjs');
+      fs.writeFileSync(probe, PROBE);
+      saveConfig({ ...loadConfig()!, archiveScripts: { repo: `"${process.execPath}" "${probe}" mark "${marker}" 5` } });
+    });
+    afterEach(async () => {
+      const { killTree } = await import('../../functional/fixtures/processes.js');
+      for (const p of pids.splice(0)) killTree(p);
+    });
+    const ranIn = () => (fs.existsSync(marker) ? fs.readFileSync(marker, 'utf8').trim().split('\n') : []);
+
+    it('runs once, in the worktree, before it goes; a failure is a warning in the answer and the delete goes on', async () => {
+      const where = fs.realpathSync(wtPath);
+      const r = await del({});
+      expect(r.status).toBe(200);
+      expect(r.json).toMatchObject({ ok: true, worktreeRemoved: true });
+      expect((r.json.warnings as string[])[0]).toMatch(/^The archive script of repo exited with code 5 — see /);
+      expect(ranIn()).toEqual([where]);
+      expect(fs.existsSync(wtPath)).toBe(false);
+      expect(loadHistory()).toHaveLength(0);
+    });
+
+    it('none when the folder stays: forgetting the session only, or a delete refused for uncommitted work', async () => {
+      fs.writeFileSync(path.join(wtPath, 'wip.txt'), 'dirty\n');
+      expect((await del({})).status).toBe(409);
+      expect((await del({ sessionOnly: true })).status).toBe(200);
+      expect(ranIn()).toEqual([]);
+      expect(fs.existsSync(wtPath)).toBe(true);
+    });
+
+    it('a setup script still running is stopped first, and the agent start that waited on it is dropped', async () => {
+      const { runSetup, setPendingStart, setSetupStarter } = await import('../../../src/core/worktree/repo-scripts.js');
+      const pidFile = path.join(tmpHome, 'setup.pid');
+      const config = { ...loadConfig()!, setupScripts: { repo: `"${process.execPath}" "${probe}" sleep "${pidFile}"` } };
+      saveConfig(config);
+      const starter = vi.fn();
+      setSetupStarter(starter);
+      try {
+        const done = runSetup(loadHistory()[0], config);
+        await vi.waitFor(() => expect(fs.existsSync(pidFile) && fs.readFileSync(pidFile, 'utf8') !== '').toBe(true), { timeout: 10_000 });
+        pids.push(Number(fs.readFileSync(pidFile, 'utf8')));
+        expect(isSettingUp(sessionId())).toBe(true);
+        expect(setPendingStart(sessionId(), { prompt: 'go' })).toBe(true);
+
+        expect((await del({})).status).toBe(200);
+        expect(isSettingUp(sessionId())).toBe(false);
+        expect((await done).state).toBe('failed');
+        expect(starter).not.toHaveBeenCalled();
+        expect(ranIn()).toHaveLength(1); // and the archive script, once
+      } finally {
+        setSetupStarter(null);
+      }
+    });
   });
 
   it('opens the worktree in the configured editor — a .cmd shim on Windows — with the path as one argument', async () => {

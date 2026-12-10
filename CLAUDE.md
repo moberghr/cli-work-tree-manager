@@ -110,7 +110,7 @@ How each part of work is built, and its rules (the `§` lines), is in `.claude/r
 |---|---|
 | Orientation | `source-layout.md`, `core-is-a-library.md`, `key-design.md`, `cli-commands.md`, `configuration.md`, `build.md`, `startup-and-load-costs.md` |
 | New users | `first-run.md` (the Welcome page), `guided-tour.md` (the coach-mark tour on a demo world) |
-| Sessions | `session-tracking.md` (identity, branches, repos, Add a repo), `re-entering-a-worktree.md`, `session-navigation.md` (top bar, shortcuts, session page, rail, fork, stacks, time, notes), `start-from-a-ticket-or-pr.md`, `saved-prompts.md`, `driving-a-session-from-outside-its-terminal.md` |
+| Sessions | `session-tracking.md` (identity, branches, repos, Add a repo), `re-entering-a-worktree.md`, `session-navigation.md` (top bar, shortcuts, session page, rail, fork, stacks, time, notes), `start-from-a-ticket-or-pr.md`, `repo-scripts.md` (setup and archive scripts), `saved-prompts.md`, `driving-a-session-from-outside-its-terminal.md` |
 | Terminals and agents | `pty-host.md` (the host, idle sleep, latency, restarts), `agents.md` (the agent interface, accounts), `the-ctrl-k-assistant.md`, `dev-server-preview.md`, `terminal-rendering.md` (the screen mirror, what a client attaching is sent) |
 | Status | `attention-inbox.md` (hooks, status, Inbox, snooze, search, context), `activity.md`, `usage.md`, `today.md` |
 | Diffs | `diff-review.md` (`wd`), `the-diff-tab.md`, `checkpoint-trigger-reload-loop-guard.md`, `revert-batched-review.md` |

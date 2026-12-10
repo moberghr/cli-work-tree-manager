@@ -151,6 +151,8 @@ describe("a repo's settings", () => {
     host: 'GitHub',
     requiredChecks: null,
     devCommand: null,
+    setupScript: null,
+    archiveScript: null,
     reviews: null,
     reviewFocus: null,
     color: null,

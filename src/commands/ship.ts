@@ -165,5 +165,6 @@ export const shipCommand: CommandModule = {
     else if (r.body.allDone && r.body.results.some((x) => x.merged))
       console.log(chalk.gray(`${name}: kept (it is marked to stay after its merge, or archiving it didn't go through).`));
     else if (r.body.results.some((x) => x.merged)) console.log(chalk.gray(`${name}: not archived — other work in it isn't merged yet.`));
+    for (const w of r.body.warnings ?? []) console.error(chalk.yellow(w));
   },
 };

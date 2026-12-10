@@ -59,8 +59,9 @@ function isRunRecord(x: unknown): x is RunRecord {
 /** The machine has rebooted since this run started, so its pid — if alive —
  *  belongs to someone else (Windows reuses pids quickly). Compares the boot
  *  time with the run's own start time, both on the wall clock, so a clock
- *  step of a few minutes doesn't turn a live run into "another boot". */
-function rebootedSince(r: RunRecord): boolean {
+ *  step of a few minutes doesn't turn a live run into "another boot".
+ *  Also for a setup script's run (repo-scripts.ts). */
+export function rebootedSince(r: Pick<RunRecord, 'startedAt'>): boolean {
   const started = Date.parse(r.startedAt);
   if (!Number.isFinite(started)) return true; // unknown start: don't trust it
   return bootTime() - started > REBOOT_SLACK_MS;
@@ -183,7 +184,7 @@ export function startDev(
 }
 
 /** How long ago a process started (macOS, Linux: `ps -o etime=`), or null when it can't be read. */
-function startedAgoMs(pid: number): number | null {
+export function startedAgoMs(pid: number): number | null {
   if (process.platform === 'win32') return null;
   try {
     const r = spawnSync(programPath('ps'), ['-o', 'etime=', '-p', String(pid)], { encoding: 'utf-8', timeout: 3000, windowsHide: true });
@@ -246,8 +247,12 @@ export function stopDev(
 
 /** The tail of the dev server's log. */
 export function devLogTail(id: string, maxBytes = 64 * 1024): string {
+  return fileTail(devLogFile(id), maxBytes);
+}
+
+/** The last `maxBytes` of a log file ('' when there is none). Also a setup script's log (repo-scripts.ts). */
+export function fileTail(file: string, maxBytes = 64 * 1024): string {
   try {
-    const file = devLogFile(id);
     const size = fs.statSync(file).size;
     const fd = fs.openSync(file, 'r');
     try {

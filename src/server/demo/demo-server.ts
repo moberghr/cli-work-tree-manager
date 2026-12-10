@@ -627,6 +627,19 @@ export async function startDemoServer(opts: DemoServerOptions): Promise<DiffServ
     return c.text(d.running ? `$ npm run dev   (PORT=${d.port})\n\n  VITE ready — Local: ${d.url}\n` : '(no output yet)');
   });
 
+  // Setup scripts: the demo runs none (stubs: no repo has one).
+  app.get('/api/sessions/:id/setup', (c) => {
+    if (!scenario.devState(c.req.param('id'))) return notFound(c);
+    return c.json({ configured: false, run: null });
+  });
+  app.get('/api/sessions/:id/setup/log', (c) => (scenario.devState(c.req.param('id')) ? c.text('(no output yet)') : notFound(c)));
+  app.post('/api/sessions/:id/setup/run', (c) =>
+    scenario.devState(c.req.param('id')) ? c.json({ error: 'no repo of this session has a setup script' }, 400) : notFound(c),
+  );
+  app.post('/api/sessions/:id/setup/stop', (c) =>
+    scenario.devState(c.req.param('id')) ? c.json({ ok: true, stopped: false }) : notFound(c),
+  );
+
   app.post('/api/presence', async (c) => {
     const body = await json(c);
     if (typeof body.clientId !== 'string' || !body.clientId) return c.json({ error: 'clientId required' }, 400);

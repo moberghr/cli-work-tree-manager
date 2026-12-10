@@ -23,6 +23,7 @@ export const COMMANDS: Array<{ names: string[]; load: () => Promise<CommandModul
   { names: ['fork'], load: async () => (await import('./commands/fork.js')).forkCommand },
   { names: ['add-repo'], load: async () => (await import('./commands/add-repo.js')).addRepoCommand },
   { names: ['dev'], load: async () => (await import('./commands/dev.js')).devCommand },
+  { names: ['script'], load: async () => (await import('./commands/script.js')).scriptCommand },
   { names: ['processes'], load: async () => (await import('./commands/processes.js')).processesCommand },
   { names: ['revert'], load: async () => (await import('./commands/revert.js')).revertCommand },
   { names: ['update'], load: async () => (await import('./commands/update.js')).updateCommand },
