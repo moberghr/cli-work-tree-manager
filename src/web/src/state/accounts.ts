@@ -85,8 +85,13 @@ export interface AccountPageRow {
   needsLogin: boolean;
   /** Its last usage reading in a line. */
   usage: string;
+  /** Logged in (`ok`), not (`bad`), or the server couldn't tell (`unknown`): the status pill's tone. */
+  loginState: 'ok' | 'bad' | 'unknown';
   /** Who is on it, in a few words. */
   sessions: string;
+  /** How many live and archived sessions are on it; null: an older server doesn't say. */
+  live: number | null;
+  archived: number | null;
   /** The sessions on it, live ones first (the tooltip). */
   sessionNames: string[];
   /** Make default is offered (not already the default). */
@@ -108,9 +113,10 @@ export function sessionsText(a: Pick<AccountWire, 'liveSessions' | 'archivedSess
   return [live ? plural(live, 'live') : '', archived ? plural(archived, 'archived') : ''].filter(Boolean).join(' · ');
 }
 
-/** The page's rows: the default account (~/.claude) first, as the server lists them. */
+/** The page's rows: the default account (the one new sessions use) first, then the rest by name. */
 export function accountPageRows(w: AccountsWire, now: number): AccountPageRow[] {
-  return w.accounts.map((a) => {
+  const ordered = [...w.accounts].sort((a, b) => Number(b.isDefault) - Number(a.isDefault) || a.name.localeCompare(b.name));
+  return ordered.map((a) => {
     const live = a.liveSessions?.length ?? 0;
     const removeWhy =
       a.name === DEFAULT_ACCOUNT ? 'the account at ~/.claude is always there' : live ? `${plural(live, 'live')} run on it` : '';
@@ -121,8 +127,11 @@ export function accountPageRows(w: AccountsWire, now: number): AccountPageRow[] 
       isDefault: a.isDefault,
       login: a.loggedIn === null ? 'login unknown' : a.loggedIn ? 'logged in' : 'not logged in',
       needsLogin: a.loggedIn === false,
+      loginState: a.loggedIn === null ? 'unknown' : a.loggedIn ? 'ok' : 'bad',
       usage: a.usage === undefined ? '' : usageText(a.usage, now),
       sessions: sessionsText(a),
+      live: a.liveSessions ? a.liveSessions.length : null,
+      archived: a.archivedSessions ? a.archivedSessions.length : null,
       sessionNames: [...(a.liveSessions ?? []), ...(a.archivedSessions ?? []).map((x) => `${x} (archived)`)],
       canMakeDefault: !a.isDefault,
       canRemove: !removeWhy,

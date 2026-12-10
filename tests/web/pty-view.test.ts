@@ -290,8 +290,9 @@ vi.mock('../../src/web/src/api/terminal-socket.js', () => ({
 }));
 
 // The style every terminal shares (Settings → Theme): the test sets it, a re-render hands it to PtyView.
-const st = vi.hoisted(() => ({ style: undefined as TerminalStyle | undefined }));
-vi.mock('../../src/web/src/state/appearance.js', () => ({ useTerminalStyle: () => st.style! }));
+// Setting `dictation.marker` too (default on).
+const st = vi.hoisted(() => ({ style: undefined as TerminalStyle | undefined, marker: true }));
+vi.mock('../../src/web/src/state/appearance.js', () => ({ useTerminalStyle: () => st.style!, dictationMarkerOn: () => st.marker }));
 
 // The setup state a "Setting up" refusal waits on, and the events it listens for (captured, called by the test).
 const setup = vi.hoisted(() => ({
@@ -2418,5 +2419,94 @@ describe('PtyView: the dictation box', () => {
     const { requestDictation } = await import('../../src/web/src/state/dictation-request.js');
     act(() => requestDictation('s1'));
     expect(box()).toBeNull();
+  });
+});
+
+describe('PtyView: a dictated message to an agent says so (DICTATED_MARKER)', () => {
+  const MARK = '(dictated: may contain speech-to-text errors) ';
+  const box = () => container.querySelector<HTMLTextAreaElement>('.wd-dictation-text');
+  const inputs = (ws: FakeWebSocket) => ws.sent.filter((m) => (m as { type: string }).type === 'input');
+  const open = async (props: { agent?: boolean } = { agent: true }) => {
+    vi.stubGlobal('webkitSpeechRecognition', FakeRecognition);
+    act(() => root.render(createElement(PtyView, { sessionId: 's1', dictation: true, ...props })));
+    const ws = FakeWebSocket.instances.at(-1)!;
+    const term = h.terms.at(-1)!;
+    ws.serverOpen();
+    act(() => ws.control({ type: 'replay', data: '', cols: h.FIT.cols, rows: h.FIT.rows }));
+    ws.sent.length = 0;
+    const { requestDictation } = await import('../../src/web/src/state/dictation-request.js');
+    act(() => requestDictation('s1'));
+    await act(async () => new Promise((r) => setTimeout(r, 0)));
+    return { ws, term };
+  };
+  const key = (init: KeyboardEventInit) =>
+    act(() => {
+      box()!.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }));
+    });
+  afterEach(() => {
+    st.marker = true;
+    vi.unstubAllGlobals();
+    FakeRecognition.reset();
+  });
+
+  it('speech went in, into the agent: the marker first, inside the one bracketed paste; then Enter', async () => {
+    const { ws, term } = await open();
+    term.modes.bracketedPasteMode = true;
+    act(() => FakeRecognition.last.hear('rerun the tests', true));
+    key({ key: 'Enter' });
+    expect(inputs(ws)).toEqual([{ type: 'input', data: `\x1b[200~${MARK}rerun the tests\x1b[201~` }]);
+    await act(async () => new Promise((r) => setTimeout(r, 100)));
+    expect(inputs(ws).at(-1)).toEqual({ type: 'input', data: '\r' });
+  });
+
+  it('Insert gets it too (no Enter)', async () => {
+    const { ws } = await open();
+    act(() => FakeRecognition.last.hear('look at the logs', true));
+    key({ key: 'Enter', altKey: true });
+    await act(async () => new Promise((r) => setTimeout(r, 100)));
+    expect(inputs(ws)).toEqual([{ type: 'input', data: `${MARK}look at the logs` }]);
+  });
+
+  it('typed only: no marker', async () => {
+    const { ws } = await open();
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(box()!, 'typed by hand');
+      box()!.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    key({ key: 'Enter', altKey: true });
+    expect(inputs(ws)).toEqual([{ type: 'input', data: 'typed by hand' }]);
+  });
+
+  it('a terminal not running an agent (a plain shell): no marker, it would break the command', async () => {
+    const { ws } = await open({});
+    act(() => FakeRecognition.last.hear('git status', true));
+    key({ key: 'Enter', altKey: true });
+    expect(inputs(ws)).toEqual([{ type: 'input', data: 'git status' }]);
+  });
+
+  it('the setting off: no marker', async () => {
+    st.marker = false;
+    const { ws } = await open();
+    act(() => FakeRecognition.last.hear('rerun the tests', true));
+    key({ key: 'Enter', altKey: true });
+    expect(inputs(ws)).toEqual([{ type: 'input', data: 'rerun the tests' }]);
+  });
+
+  it('an empty send still does nothing', async () => {
+    const { ws } = await open();
+    act(() => FakeRecognition.last.hear('send it', true));
+    await act(async () => new Promise((r) => setTimeout(r, 100)));
+    expect(inputs(ws)).toEqual([]);
+    expect(box()).not.toBeNull();
+  });
+
+  it('a box kept while another session showed keeps knowing speech went in', async () => {
+    const { ws } = await open();
+    act(() => FakeRecognition.last.hear('half a thought', true));
+    act(() => root.render(createElement(PtyView, { sessionId: 's1', dictation: true, agent: true, active: false })));
+    act(() => root.render(createElement(PtyView, { sessionId: 's1', dictation: true, agent: true, active: true })));
+    expect(box()!.value).toBe('half a thought');
+    key({ key: 'Enter', altKey: true });
+    expect(inputs(ws)).toEqual([{ type: 'input', data: `${MARK}half a thought` }]);
   });
 });

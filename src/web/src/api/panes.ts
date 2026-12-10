@@ -502,6 +502,33 @@ export async function saveSetupFolders(worktreesRoot: string, reposFolder: strin
   if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? `${res.status} saving folders`);
 }
 
+// ---- the guided tour (guided-tour.md) ----
+
+/** Offer the tour? (nothing said to it yet, on any browser), else what was said. */
+export function fetchTour(): Promise<import('../../../core/api-types.js').TourWire> {
+  return getJson('/api/tour');
+}
+
+/** Remember what was said: Not now, started it, went through or left it. */
+export function answerTour(
+  answer: import('../../../core/api-types.js').TourAnswer,
+): Promise<import('../../../core/api-types.js').TourWire> {
+  return postJson('/api/tour', { answer });
+}
+
+/** Start a demo world for the tour: its page's address, the tour starting there. */
+export async function startTour(): Promise<string> {
+  const res = await fetch('/api/tour/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+  const body = (await res.json().catch(() => ({}))) as { url?: string; error?: string };
+  if (!res.ok || !body.url) throw new Error(body.error ?? `${res.status} starting the tour`);
+  return body.url;
+}
+
+/** Stop the tour's demo world (back on the dashboard). */
+export function stopTour(): Promise<unknown> {
+  return postJson('/api/tour/stop', {});
+}
+
 // ---- updates and release notes ----
 
 type UpdateWire = import('../../../core/api-types.js').UpdateWire;

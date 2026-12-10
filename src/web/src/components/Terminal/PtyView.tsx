@@ -41,7 +41,7 @@ import {
 } from '../../state/terminal-links.js';
 import { Menu, type MenuItem } from '../../ui/index.js';
 import { Toast, useToast, type ToastMessage } from '../Dashboard/Toast.js';
-import { useTerminalStyle } from '../../state/appearance.js';
+import { dictationMarkerOn, useTerminalStyle } from '../../state/appearance.js';
 import type { TerminalStyle } from '../../../../core/settings/terminal-style.js';
 import { Terminal, type ILink, type ILinkProvider } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
@@ -70,6 +70,9 @@ interface Props {
   active?: boolean;
   /** A session's terminal: the dictation box (the Terminal tab's Dictate, ⌘' / Ctrl+'). Not a login's or the assistant's. */
   dictation?: boolean;
+  /** It runs the session's agent, not a plain shell: dictated text is marked for it (dictation.ts `DICTATED_MARKER`,
+   *  setting `dictation.marker`). A shell would take the marker as a command. */
+  agent?: boolean;
 }
 
 /** After a Send's text, its Enter waits this long: a write of its own, after the paste has landed. */
@@ -211,7 +214,7 @@ const ago = (ms: number | null) => {
  * Lifecycle: mounts xterm + FitAddon, opens WS, attaches keyboard input.
  * On unmount: closes WS and disposes xterm. The server-side PTY survives.
  */
-export function PtyView({ sessionId, target, branch, active = true, dictation = false }: Props) {
+export function PtyView({ sessionId, target, branch, active = true, dictation = false, agent = false }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const activeRef = useRef(active);
   activeRef.current = active;
@@ -227,7 +230,10 @@ export function PtyView({ sessionId, target, branch, active = true, dictation = 
   const restyle = useRef<((s: TerminalStyle) => void) | null>(null);
   // Set by the connect effect: the dictation box's text typed in as a paste is (`submit`: then Enter), and focus back.
   // Returns why it couldn't (the session has exited), or null once typed.
-  const typeText = useRef<((text: string, submit: boolean) => string | null) | null>(null);
+  const typeText = useRef<((text: string, submit: boolean, spoken: boolean) => string | null) | null>(null);
+  // Read when the box types (the connect effect doesn't run again for it).
+  const agentRef = useRef(agent);
+  agentRef.current = agent;
   const focusTerm = useRef<(() => void) | null>(null);
   // The dictation box: open while set (a new number is a new box), and the shortcut pressed while it is open.
   const [dictating, setDictating] = useState<number | null>(null);
@@ -235,9 +241,10 @@ export function PtyView({ sessionId, target, branch, active = true, dictation = 
   dictatingRef.current = dictating;
   const [dictToggle, setDictToggle] = useState(0);
   // The box it opens: with this text, listening at once (a new one) or not (one kept while another session showed).
-  const [dictOpen, setDictOpen] = useState({ text: '', listen: true });
+  const [dictOpen, setDictOpen] = useState({ text: '', spoken: false, listen: true });
   // The open box's text, as it changes (kept when another session is shown: dictation-drafts.ts).
   const boxText = useRef('');
+  const boxSpoken = useRef(false);
   const engine = useRef<DictationEngine | null>(null);
   const openDictation = useRef(() => {});
   openDictation.current = () => {
@@ -245,7 +252,8 @@ export function PtyView({ sessionId, target, branch, active = true, dictation = 
     else {
       engine.current ??= webSpeechEngine();
       boxText.current = '';
-      setDictOpen({ text: '', listen: true });
+      boxSpoken.current = false;
+      setDictOpen({ text: '', spoken: false, listen: true });
       setDictating(Date.now());
     }
   };
@@ -270,7 +278,7 @@ export function PtyView({ sessionId, target, branch, active = true, dictation = 
     if (!dictation) return;
     if (!active) {
       if (dictatingRef.current !== null) {
-        if (boxText.current.trim()) keepDraft(sessionId, boxText.current);
+        if (boxText.current.trim()) keepDraft(sessionId, { text: boxText.current, spoken: boxSpoken.current });
         setDictating(null);
       }
       return;
@@ -278,8 +286,9 @@ export function PtyView({ sessionId, target, branch, active = true, dictation = 
     const kept = takeDraft(sessionId);
     if (kept !== null && dictatingRef.current === null) {
       engine.current ??= webSpeechEngine();
-      boxText.current = kept;
-      setDictOpen({ text: kept, listen: false });
+      boxText.current = kept.text;
+      boxSpoken.current = kept.spoken;
+      setDictOpen({ text: kept.text, spoken: kept.spoken, listen: false });
       setDictating(Date.now());
     }
   }, [active, dictation, sessionId]);
@@ -917,9 +926,11 @@ export function PtyView({ sessionId, target, branch, active = true, dictation = 
     // The dictation box's text: what pasting it sends (dictationInput: bracketed when the program asked for it), through
     // xterm's input like a paste, so it takes the same way as your keys (onData, above); Send's Enter a moment later.
     // § Not into an exited session: onData drops the text there, and Send's Enter would start the session again.
-    typeText.current = (text, submit) => {
+    // Speech went into it, the terminal is its agent's and the setting is on: the agent is told it was dictated.
+    typeText.current = (text, submit, spoken) => {
       if (exited) return 'The session has exited: press Enter in the terminal to start it again, then send this.';
-      const [first, ...rest] = dictationInput(text, { bracketed: term.modes.bracketedPasteMode, submit });
+      const dictated = spoken && agentRef.current && dictationMarkerOn();
+      const [first, ...rest] = dictationInput(text, { bracketed: term.modes.bracketedPasteMode, submit, dictated });
       if (first !== undefined) term.input(first);
       if (rest.length)
         setTimeout(() => {
@@ -1137,13 +1148,18 @@ export function PtyView({ sessionId, target, branch, active = true, dictation = 
             platform={platformOf(navigator.userAgent)}
             toggle={dictToggle}
             initialText={dictOpen.text}
+            initialSpoken={dictOpen.spoken}
             listenAtOnce={dictOpen.listen}
-            onDraft={(t) => {
+            onDraft={(t, spoken) => {
               boxText.current = t;
+              boxSpoken.current = spoken;
             }}
-            onType={(text, submit) => (typeText.current ? typeText.current(text, submit) : 'The terminal is not connected yet.')}
+            onType={(text, submit, spoken) =>
+              typeText.current ? typeText.current(text, submit, spoken) : 'The terminal is not connected yet.'
+            }
             onClose={() => {
               boxText.current = '';
+              boxSpoken.current = false;
               dropDraft(sessionId);
               setDictating(null);
               focusTerm.current?.();

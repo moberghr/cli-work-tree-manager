@@ -106,7 +106,7 @@ function AppRoutes() {
   if (context.mode === 'review') {
     return <ReviewApp context={context} />;
   }
-  return <DashboardApp dev={context.dev === true} />;
+  return <DashboardApp dev={context.dev === true} demo={context.demo === true} tour={context.tour} />;
 }
 
 /** Detect `/diff/<hash>` or `/review/<hash>`. Returns `null` for any

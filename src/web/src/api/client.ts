@@ -597,6 +597,10 @@ export interface DashboardContext {
   mode: 'dashboard';
   /** The dev server (`work web --dev`): this checkout's build beside the real work web. */
   dev?: boolean;
+  /** The demo world (`work web --demo`, or one work web started for the tour): nothing in it is real. */
+  demo?: boolean;
+  /** A demo world started for the guided tour: the dashboard to go back to when it ends (guided-tour.md). */
+  tour?: { returnTo: string };
 }
 export type AppContext = ReviewContext | DashboardContext;
 

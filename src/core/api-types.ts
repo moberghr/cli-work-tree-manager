@@ -268,6 +268,23 @@ export interface UpdateWire {
   whatsNew: string | null;
 }
 
+// ---- The guided tour (core/setup/tour.ts, guided-tour.md) ------------------
+
+/** What was said to the tour: Not now, started it, went through or left it. */
+export type TourAnswer = 'later' | 'taken' | 'done';
+
+/** GET /api/tour, POST /api/tour {answer}: offer it (nothing said yet), else what was said and when. */
+export interface TourWire {
+  offer: boolean;
+  answer?: TourAnswer;
+  at?: string;
+}
+
+/** POST /api/tour/start: the demo world's page to show, the tour starting on it. */
+export interface TourStartWire {
+  url: string;
+}
+
 // ---- First run (first-run.ts, the Welcome page) -----------------------------
 
 /** A tool work leans on, and whether it answers here. */

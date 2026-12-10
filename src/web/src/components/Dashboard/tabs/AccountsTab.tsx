@@ -13,6 +13,7 @@ import { restartAgents } from '../../../api/panes.js';
 import { restartAllNote } from '../../../state/agent-restart-view.js';
 import { useAccounts } from '../../../hooks/use-accounts.js';
 import {
+  type AccountPageRow,
   accountPageRows,
   addAccountProblem,
   DEFAULT_ACCOUNT,
@@ -23,7 +24,19 @@ import {
   setupSources,
 } from '../../../state/accounts.js';
 import { AccountLoginPanel } from '../AccountLoginPanel.js';
-import { Button, Input, PageHeader } from '../../../ui/index.js';
+import { Badge, type BadgeTone, Button, Input, Menu, type MenuItem, PageHeader } from '../../../ui/index.js';
+
+const LOGIN_TONE: Record<AccountPageRow['loginState'], BadgeTone> = { ok: 'ok', bad: 'danger', unknown: 'neutral' };
+
+/** "3 live · 1 archived": the live count first and strongest. */
+function SessionCounts({ live, archived }: { live: number; archived: number }) {
+  return (
+    <>
+      <strong className="wd-accounts-live">{live}</strong> live
+      {archived > 0 && <span className="wd-accounts-archived"> · {archived} archived</span>}
+    </>
+  );
+}
 
 /** The calls the page makes (tests swap them). */
 export interface AccountsApi {
@@ -89,6 +102,10 @@ export function AccountsTab({ api = httpAccounts, startAdding, onAddingShown, Lo
   const [setup, setSetup] = useState<(AccountSetupWire & { done?: boolean }) | null>(null);
   /** What the last "Move all sessions here" did, by account. */
   const [movedNote, setMovedNote] = useState<Record<string, string>>({});
+  /** The ⋯ menu open, and on which account's row. */
+  const [menu, setMenu] = useState<{ name: string; x: number; y: number } | null>(null);
+  /** The rows whose sessions are listed (a click on their count). */
+  const [showSessions, setShowSessions] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     if (!startAdding) return;
@@ -97,6 +114,7 @@ export function AccountsTab({ api = httpAccounts, startAdding, onAddingShown, Lo
   }, [startAdding, onAddingShown]);
 
   const rows = useMemo(() => (data ? accountPageRows(data, now()) : []), [data, now]);
+  const menuRow = menu ? rows.find((r) => r.name === menu.name) : undefined;
   const problem = addAccountProblem(name, data);
   const canManage = data?.canManage !== false;
 
@@ -136,6 +154,27 @@ export function AccountsTab({ api = httpAccounts, startAdding, onAddingShown, Lo
         setLoggingIn(n);
       },
     );
+  };
+
+  /** A row's ⋯: what isn't its one main action — log in again, make default (when logging in comes first), copy setup, and Remove last. */
+  const menuItems = (r: AccountPageRow): MenuItem[] => {
+    const items: MenuItem[] = [];
+    if (!r.needsLogin) items.push({ label: 'Log in again', run: () => setLoggingIn(r.name) });
+    if (r.needsLogin && r.canMakeDefault)
+      items.push({ label: 'Make default', run: () => act(`default:${r.name}`, () => api.makeDefault(r.name)) });
+    for (const from of data ? setupSources(data, r.name) : [])
+      items.push({ label: `Copy setup from ${from}…`, run: () => act(`plan:${r.name}`, () => api.setupPlan(r.name, from).then(setSetup)) });
+    if (r.name !== DEFAULT_ACCOUNT)
+      items.push({
+        label: 'Remove',
+        danger: true,
+        separated: items.length > 0,
+        run: () =>
+          r.canRemove
+            ? act(`remove:${r.name}`, () => api.remove(r.name))
+            : setRowError((m) => ({ ...m, [`remove:${r.name}`]: `Can't remove it: ${r.removeWhy}.` })),
+      });
+    return items;
   };
 
   if (error && !data) return <div className="wd-tab-empty wd-tab-error">Couldn&apos;t load the Claude accounts: {error}</div>;
@@ -265,47 +304,73 @@ export function AccountsTab({ api = httpAccounts, startAdding, onAddingShown, Lo
       )}
 
       <ul className="wd-accounts-list">
-        {rows.map((r) => (
-          <li key={r.name} className={'wd-accounts-row' + (r.isDefault ? ' wd-accounts-default' : '')}>
-            <span className="wd-accounts-name">
-              <span className="wd-account-name">{r.label}</span>
-              <span className="wd-account-dir" title={r.dir}>
-                {r.dir}
-              </span>
-            </span>
-            <span className={'wd-account-login' + (r.needsLogin ? ' wd-account-login-bad' : '')}>{r.login}</span>
-            <span className="wd-accounts-usage">{r.usage}</span>
-            <span className="wd-accounts-sessions" title={r.sessionNames.join('\n') || undefined}>
-              {r.sessions}
-            </span>
-            <span className="wd-accounts-actions">
-              {canManage && (
-                <>
-                  <Button variant={r.needsLogin ? 'primary' : 'secondary'} onClick={() => setLoggingIn(r.name)} disabled={busy !== null}>
-                    {r.needsLogin ? 'Log in' : 'Log in again'}
-                  </Button>
-                  {r.canMakeDefault && (
-                    <Button
-                      onClick={() => act(`default:${r.name}`, () => api.makeDefault(r.name))}
-                      disabled={busy !== null}
-                      title="New sessions start on this account"
-                    >
-                      Make default
-                    </Button>
+        {rows.map((r) => {
+          const elsewhere = sessionsElsewhere(data, r.name);
+          const error =
+            rowError[`remove:${r.name}`] ?? rowError[`default:${r.name}`] ?? rowError[`moveall:${r.name}`] ?? rowError[`plan:${r.name}`];
+          const open = showSessions[r.name] && r.sessionNames.length > 0;
+          return (
+            <li key={r.name} className={'wd-accounts-row' + (r.isDefault ? ' wd-accounts-default' : '')}>
+              <div className="wd-accounts-facts">
+                <div className="wd-accounts-title">
+                  <span className="wd-account-name">{r.name}</span>
+                  {r.isDefault && (
+                    <Badge kind="tag" tone="accent" className="wd-accounts-default-badge" title="New sessions start on this account">
+                      Default
+                    </Badge>
                   )}
-                  {data &&
-                    setupSources(data, r.name).map((from) => (
+                  <Badge kind="status" tone={LOGIN_TONE[r.loginState]} className="wd-accounts-login">
+                    {r.login}
+                  </Badge>
+                </div>
+                {r.live !== null && (
+                  <div className="wd-accounts-sessions">
+                    {r.sessionNames.length > 0 ? (
                       <Button
-                        key={from}
-
-                        onClick={() => act(`plan:${r.name}`, () => api.setupPlan(r.name, from).then(setSetup))}
-                        disabled={busy !== null}
-                        title={`Shows what ${r.name} lacks of ${from}'s setup (its instructions, agents, commands, settings, MCP servers, plugins), then copies it INTO ${r.name} when you say so. Never a login.`}
+                        variant="link"
+                        tone="inherit"
+                        className="wd-accounts-count"
+                        aria-expanded={!!open}
+                        title={open ? 'Hide the sessions' : 'Show the sessions on it'}
+                        onClick={() => setShowSessions((m) => ({ ...m, [r.name]: !m[r.name] }))}
                       >
-                        Copy setup from {from}…
+                        <SessionCounts live={r.live} archived={r.archived ?? 0} />
                       </Button>
+                    ) : (
+                      <span className="wd-accounts-count wd-accounts-none">no sessions</span>
+                    )}
+                  </div>
+                )}
+                {r.usage && <span className="wd-accounts-usage">{r.usage}</span>}
+                <span className="wd-account-dir" title={r.dir}>
+                  {r.dir}
+                </span>
+                {open && (
+                  <ul className="wd-accounts-session-list" aria-label={`Sessions on ${r.name}`}>
+                    {r.sessionNames.map((n) => (
+                      <li key={n}>{n}</li>
                     ))}
-                  {data && sessionsElsewhere(data, r.name) > 0 && (
+                  </ul>
+                )}
+              </div>
+              {canManage && (
+                <div className="wd-accounts-actions">
+                  {r.needsLogin ? (
+                    <Button variant="primary" onClick={() => setLoggingIn(r.name)} disabled={busy !== null}>
+                      Log in
+                    </Button>
+                  ) : (
+                    r.canMakeDefault && (
+                      <Button
+                        onClick={() => act(`default:${r.name}`, () => api.makeDefault(r.name))}
+                        disabled={busy !== null}
+                        title="New sessions start on this account"
+                      >
+                        Make default
+                      </Button>
+                    )
+                  )}
+                  {elsewhere > 0 && (
                     <Button
                       onClick={() =>
                         act(`moveall:${r.name}`, () =>
@@ -313,42 +378,50 @@ export function AccountsTab({ api = httpAccounts, startAdding, onAddingShown, Lo
                         )
                       }
                       disabled={busy !== null}
-                      title={`Moves the ${sessionsElsewhere(data, r.name)} session(s) on other accounts to this one, with their conversations: a running Claude restarts on it at once (a working one's turn is interrupted)`}
+                      title={`Moves the ${elsewhere} session(s) on other accounts to this one, with their conversations: a running Claude restarts on it at once (a working one's turn is interrupted)`}
                     >
                       {busy === `moveall:${r.name}` ? 'Moving…' : 'Move all sessions here'}
                     </Button>
                   )}
-                  {r.name !== DEFAULT_ACCOUNT && (
-                    <Button
-                      onClick={() => act(`remove:${r.name}`, () => api.remove(r.name))}
-                      disabled={busy !== null || !r.canRemove}
-                      title={r.canRemove ? 'work forgets it; its folder stays as it is' : `Can't remove it: ${r.removeWhy}`}
-                    >
-                      Remove
-                    </Button>
-                  )}
-                </>
+                  <Button
+                    variant="quiet"
+                    icon
+                    className="wd-accounts-more"
+                    aria-label={`More for ${r.name}`}
+                    aria-haspopup="menu"
+                    aria-expanded={menu?.name === r.name}
+                    title="More"
+                    disabled={busy !== null}
+                    // A click on ⋯ while its menu is open closes it (the menu's own outside-click would close it and this reopen it).
+                    onMouseDown={(e) => {
+                      if (menu?.name === r.name) e.stopPropagation();
+                    }}
+                    onClick={(e) => {
+                      if (menu?.name === r.name) return setMenu(null);
+                      const b = e.currentTarget.getBoundingClientRect();
+                      setMenu({ name: r.name, x: b.right, y: b.bottom + 4 });
+                    }}
+                  >
+                    ⋯
+                  </Button>
+                </div>
               )}
-            </span>
-            {(rowError[`remove:${r.name}`] ??
-              rowError[`default:${r.name}`] ??
-              rowError[`moveall:${r.name}`] ??
-              rowError[`plan:${r.name}`]) && (
-              <span className="wd-accounts-error" role="alert">
-                {rowError[`remove:${r.name}`] ??
-                  rowError[`default:${r.name}`] ??
-                  rowError[`moveall:${r.name}`] ??
-                  rowError[`plan:${r.name}`]}
-              </span>
-            )}
-            {movedNote[r.name] && (
-              <span className="wd-start-note wd-accounts-moved" role="status">
-                {movedNote[r.name]}
-              </span>
-            )}
-          </li>
-        ))}
+              {error && (
+                <span className="wd-accounts-error" role="alert">
+                  {error}
+                </span>
+              )}
+              {movedNote[r.name] && (
+                <span className="wd-start-note wd-accounts-moved" role="status">
+                  {movedNote[r.name]}
+                </span>
+              )}
+            </li>
+          );
+        })}
       </ul>
+
+      {menuRow && menu && <Menu x={menu.x} y={menu.y} anchor="right" items={menuItems(menuRow)} onClose={() => setMenu(null)} />}
 
       {loggingIn && (
         <LoginPanel

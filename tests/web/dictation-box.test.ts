@@ -32,8 +32,14 @@ const settle = () => act(async () => new Promise((r) => setTimeout(r, 0)));
 async function open(
   platform: 'mac' | 'windows' | 'other' = 'mac',
   w: object = { webkitSpeechRecognition: FakeRecognition },
-  more: { initialText?: string; listenAtOnce?: boolean; onDraft?: (t: string) => void; toggle?: number } = {},
-  onType = vi.fn((_text: string, _submit: boolean): string | null => null),
+  more: {
+    initialText?: string;
+    initialSpoken?: boolean;
+    listenAtOnce?: boolean;
+    onDraft?: (t: string, spoken: boolean) => void;
+    toggle?: number;
+  } = {},
+  onType = vi.fn((_text: string, _submit: boolean, _spoken: boolean): string | null => null),
 ) {
   const onClose = vi.fn();
   const engine = webSpeechEngine(w, MAC_APP);
@@ -65,7 +71,7 @@ describe('DictationBox', () => {
     expect(area().value).toBe('run the tests');
     expect(q('.wd-dictation-interim')).toBeNull();
     press('Enter');
-    expect(onType).toHaveBeenCalledWith('run the tests', true);
+    expect(onType).toHaveBeenCalledWith('run the tests', true, true);
     expect(onClose).toHaveBeenCalled();
     expect(rec.aborted).toBe(true);
   });
@@ -96,7 +102,7 @@ describe('DictationBox', () => {
     act(() => FakeRecognition.last.hear('please', true));
     expect(area().value).toBe('fix the build please');
     act(() => q<HTMLButtonElement>('.wd-dictation-insert')!.click());
-    expect(onType).toHaveBeenCalledWith('fix the build please', false);
+    expect(onType).toHaveBeenCalledWith('fix the build please', false, true);
   });
 
   it('Shift+Enter is a new line (the browser’s), Alt+Enter inserts', async () => {
@@ -105,7 +111,7 @@ describe('DictationBox', () => {
     press('Enter', { shiftKey: true });
     expect(onType).not.toHaveBeenCalled();
     press('Enter', { altKey: true });
-    expect(onType).toHaveBeenCalledWith('one', false);
+    expect(onType).toHaveBeenCalledWith('one', false, true);
   });
 
   it('Esc discards: nothing is typed', async () => {
@@ -122,7 +128,7 @@ describe('DictationBox', () => {
     act(() => rec.hear('first new line', true));
     expect(area().value).toBe('first\n');
     act(() => rec.hear('second send it', true));
-    expect(onType).toHaveBeenCalledWith('first\nsecond', true);
+    expect(onType).toHaveBeenCalledWith('first\nsecond', true, true);
 
     act(() => root.unmount());
     root = createRoot(container);
@@ -175,7 +181,7 @@ describe('DictationBox', () => {
       area().dispatchEvent(new Event('input', { bubbles: true }));
     });
     press('Enter');
-    expect(onType).toHaveBeenCalledWith('typed instead', true);
+    expect(onType).toHaveBeenCalledWith('typed instead', true, false);
   });
 
   it('no engine at all: the hint from the start (macOS: Fn twice); nothing listens', async () => {
@@ -203,7 +209,7 @@ describe('DictationBox', () => {
     // The same box goes on: a phrase after it sends as usual.
     act(() => FakeRecognition.last.hear('now the real one', true));
     press('Enter');
-    expect(onType).toHaveBeenCalledWith('now the real one', true);
+    expect(onType).toHaveBeenCalledWith('now the real one', true, true);
   });
 
   it('a kept box comes back with its text and the mic off; its text is reported as it changes', async () => {
@@ -216,7 +222,7 @@ describe('DictationBox', () => {
     act(() => q<HTMLButtonElement>('.wd-dictation-mic')!.click());
     await settle();
     act(() => FakeRecognition.last.hear('and the rest', true));
-    expect(onDraft).toHaveBeenLastCalledWith('half a thought and the rest');
+    expect(onDraft).toHaveBeenLastCalledWith('half a thought and the rest', true);
   });
 
   it('sends what you see, the phrase still being heard too — once — by Enter or the Send button', async () => {
@@ -226,14 +232,14 @@ describe('DictationBox', () => {
     act(() => rec.hear('and push', false));
     press('Enter');
     expect(onType).toHaveBeenCalledTimes(1);
-    expect(onType).toHaveBeenCalledWith('run the tests and push', true);
+    expect(onType).toHaveBeenCalledWith('run the tests and push', true, true);
 
     act(() => root.unmount());
     root = createRoot(container);
     const again = await open();
     act(() => FakeRecognition.last.hear('just this', false));
     act(() => q<HTMLButtonElement>('.wd-dictation-send')!.click());
-    expect(again.onType).toHaveBeenCalledWith('just this', true);
+    expect(again.onType).toHaveBeenCalledWith('just this', true, true);
   });
 
   it('"send it" after its phrase was heard as interim sends the words once, without "send it"; alone into an empty box, nothing', async () => {
@@ -242,7 +248,7 @@ describe('DictationBox', () => {
     act(() => rec.hear('fix the build', false));
     act(() => rec.hear('fix the build send it', false));
     act(() => rec.hear('fix the build send it', true));
-    expect(onType.mock.calls).toEqual([['fix the build', true]]);
+    expect(onType.mock.calls).toEqual([['fix the build', true, true]]);
 
     act(() => root.unmount());
     root = createRoot(container);
@@ -299,13 +305,13 @@ describe('DictationBox', () => {
   });
 
   it('not typed (the session exited): the box stays with its text — the phrase being heard too — the mic off, and why', async () => {
-    const onType = vi.fn((_text: string, _submit: boolean): string | null => 'The session has exited.');
+    const onType = vi.fn((_text: string, _submit: boolean, _spoken: boolean): string | null => 'The session has exited.');
     const { onClose } = await open('mac', { webkitSpeechRecognition: FakeRecognition }, {}, onType);
     const rec = FakeRecognition.last;
     act(() => rec.hear('rerun', true));
     act(() => rec.hear('the tests', false));
     press('Enter');
-    expect(onType).toHaveBeenCalledWith('rerun the tests', true);
+    expect(onType).toHaveBeenCalledWith('rerun the tests', true, true);
     expect(onClose).not.toHaveBeenCalled();
     expect(area().value).toBe('rerun the tests');
     expect(q('.wd-dictation-problem')!.textContent).toMatch(/exited/);
@@ -368,5 +374,64 @@ describe('DictationBox', () => {
     });
     expect(FakeRecognition.instances.length).toBe(1);
     expect(area().value).toBe('half a');
+  });
+  describe('spoken: whether speech went into what it types (the agent is told: DICTATED_MARKER)', () => {
+    const typeIn = (value: string) =>
+      act(() => {
+        const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!;
+        set.call(area(), value);
+        area().dispatchEvent(new Event('input', { bubbles: true }));
+      });
+
+    it('typed only: false, by Send and by Insert', async () => {
+      const { onType } = await open();
+      typeIn('ls -la');
+      press('Enter');
+      expect(onType).toHaveBeenCalledWith('ls -la', true, false);
+      act(() => root.unmount());
+      root = createRoot(container);
+      const again = await open();
+      typeIn('just typed');
+      act(() => q<HTMLButtonElement>('.wd-dictation-insert')!.click());
+      expect(again.onType).toHaveBeenCalledWith('just typed', false, false);
+    });
+
+    it('a final phrase, then fixed by hand: still true', async () => {
+      const { onType } = await open();
+      act(() => FakeRecognition.last.hear('fix the bild', true));
+      typeIn('fix the build');
+      act(() => q<HTMLButtonElement>('.wd-dictation-insert')!.click());
+      expect(onType).toHaveBeenCalledWith('fix the build', false, true);
+    });
+
+    it('only the phrase still being heard, kept by typing: true', async () => {
+      const { onType } = await open();
+      act(() => FakeRecognition.last.hear('half heard', false));
+      typeIn('x');
+      press('Enter');
+      expect(onType).toHaveBeenCalledWith('x half heard', true, true);
+    });
+
+    it('"new line" alone adds no words: typed text after it is still false', async () => {
+      const { onType } = await open();
+      typeIn('typed');
+      act(() => q<HTMLButtonElement>('.wd-dictation-mic')!.click());
+      await settle();
+      act(() => FakeRecognition.last.hear('new line', true));
+      press('Enter');
+      expect(onType).toHaveBeenCalledWith('typed\n', true, false);
+    });
+
+    it('a kept box carries it: given, sent as true; reported with its text', async () => {
+      const onDraft = vi.fn();
+      const { onType } = await open(
+        'mac',
+        { webkitSpeechRecognition: FakeRecognition },
+        { initialText: 'said before', initialSpoken: true, listenAtOnce: false, onDraft },
+      );
+      expect(onDraft).toHaveBeenLastCalledWith('said before', true);
+      press('Enter');
+      expect(onType).toHaveBeenCalledWith('said before', true, true);
+    });
   });
 });

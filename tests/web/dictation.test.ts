@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   appendPhrase,
   applyPhrase,
+  DICTATED_MARKER,
   dictationInput,
   interimTail,
   isDictationShortcut,
@@ -72,6 +73,17 @@ describe('dictation: what reaches the terminal', () => {
 
   it('no ESC from the text (a paste can’t end itself early), no trailing line breaks (Send presses Enter once)', () => {
     expect(dictationInput('a\x1b[201~b\n\n', { bracketed: true, submit: true })).toEqual(['\x1b[200~a[201~b\x1b[201~', '\r']);
+  });
+
+  it('dictated: the marker before the text, inside the same paste (one prompt); nothing for an empty box', () => {
+    expect(dictationInput('fix the bild', { bracketed: true, submit: true, dictated: true })).toEqual([
+      `\x1b[200~${DICTATED_MARKER}fix the bild\x1b[201~`,
+      '\r',
+    ]);
+    expect(dictationInput('a\nb', { bracketed: false, submit: false, dictated: true })).toEqual([`${DICTATED_MARKER}a\rb`]);
+    expect(dictationInput(' \n', { bracketed: true, submit: true, dictated: true })).toEqual([]);
+    expect(DICTATED_MARKER).not.toMatch(/[\r\n]/);
+    expect(DICTATED_MARKER).not.toMatch(/^[/!#]/);
   });
 
   it('an empty box sends nothing — no Enter alone, which would take a permission prompt’s default — and Insert types nothing', () => {
