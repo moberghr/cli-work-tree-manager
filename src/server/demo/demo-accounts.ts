@@ -4,11 +4,20 @@ import { accountLoginId } from '../../core/pty/account-login-id.js';
 import { switchRefusal } from '../../core/sessions/account-switch-rules.js';
 import { demoUsage } from './demo-usage.js';
 
+/** Who the demo's `/login` logs in as (the default account's login too). */
+const DEMO_LOGIN = { email: 'you@example.com', organization: 'Personal' };
+
 /** The demo's Claude accounts at start: the default, a second one logged in (a switch just records it), and one nobody logged in to. */
 export const DEMO_ACCOUNTS: AccountsWire = {
   accounts: [
-    { name: 'default', dir: '~/.claude', isDefault: true, loggedIn: true },
-    { name: 'work', dir: '~/.claude-work', isDefault: false, loggedIn: true },
+    { name: 'default', dir: '~/.claude', isDefault: true, loggedIn: true, identity: { ...DEMO_LOGIN } },
+    {
+      name: 'work',
+      dir: '~/.claude-work',
+      isDefault: false,
+      loggedIn: true,
+      identity: { email: 'you@acme.example', organization: 'Acme' },
+    },
     { name: 'spare', dir: '~/.claude-spare', isDefault: false, loggedIn: false },
   ],
   default: 'default',
@@ -29,11 +38,9 @@ type Refused = { ok: false; status: 400 | 409; body: AccountRefusalWire };
  * Code's welcome, and `/login` marks the account logged in.
  */
 export class DemoAccounts {
-  private rows: Array<Pick<AccountWire, 'name' | 'dir' | 'loggedIn'>> = DEMO_ACCOUNTS.accounts.map(({ name, dir, loggedIn }) => ({
-    name,
-    dir,
-    loggedIn,
-  }));
+  private rows: Array<Pick<AccountWire, 'name' | 'dir' | 'loggedIn' | 'identity'>> = DEMO_ACCOUNTS.accounts.map(
+    ({ name, dir, loggedIn, identity }) => ({ name, dir, loggedIn, ...(identity ? { identity: { ...identity } } : {}) }),
+  );
   private chosen = DEMO_ACCOUNTS.default;
 
   has(name: string): boolean {
@@ -126,6 +133,8 @@ export class DemoAccounts {
     const row = this.rows.find((a) => a.name === name);
     if (text === '/login' && row) {
       row.loggedIn = true;
+      // The same made-up login as the default account's: the dialog then says the two are one login.
+      row.identity = { ...DEMO_LOGIN };
       return { output: `\r\n● (demo) Logged in to ${name} as you@example.com.\r\n> `, changed: true };
     }
     return { output: `\r\n● (demo) Type /login to log in.\r\n> `, changed: false };

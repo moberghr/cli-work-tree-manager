@@ -54,6 +54,9 @@
 .wd-account-login-bad {
   color: var(--status-deleted-fg);
 }
+/* Under the row: who it is logged in as, that it is the same login as another, why it can't be picked. */
+.wd-account-who,
+.wd-account-same,
 .wd-account-hint {
   grid-column: 2 / -1;
   font-size: 11px;

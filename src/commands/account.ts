@@ -8,6 +8,7 @@ import { createAccountSwitcher } from '../core/sessions/account-switch.js';
 import { defaultAccountSwitchDeps } from '../core/sessions/account-switch-deps.js';
 import { removeAgentAccount } from '../core/sessions/account-users.js';
 import { accountOverview, addAgentAccount, setDefaultAgentAccount } from '../core/sessions/account-admin.js';
+import { identityText, loginWord } from '../core/sessions/account-identity.js';
 import { listHostPtys } from '../core/pty/pty-pool.js';
 import { agedWindow, usageText } from '../core/usage/usage.js';
 import type { AccountLoginWire, AccountSwitchAllWire, AccountSwitchWire } from '../core/api-types.js';
@@ -48,6 +49,8 @@ function list(json: boolean): void {
     folder: a.dir,
     default: a.isDefault,
     loggedIn: a.loggedIn,
+    // Who it is logged in as, from the agent's own files (shown; `loggedIn` is still the check).
+    identity: a.identity ?? null,
     liveSessions: a.live.length,
     usage: a.usage
       ? {
@@ -62,14 +65,19 @@ function list(json: boolean): void {
         }
       : null,
   }));
+  // Straight to stdout, never console.log: that one is mirrored into ~/.work/debug.log (installConsoleLogger), and
+  // these lines carry an email address — it is for your terminal, not for a log.
+  const print = (line: string) => void process.stdout.write(`${line}\n`);
   if (json) {
-    console.log(JSON.stringify(rows, null, 2));
+    print(JSON.stringify(rows, null, 2));
     return;
   }
   for (const r of rows) {
-    const login = r.loggedIn === null ? 'login unknown' : r.loggedIn ? 'logged in' : 'not logged in';
-    console.log(
-      `${chalk.bold(r.name)}${r.default ? chalk.cyan(' (default)') : ''}  ${chalk.gray(r.folder)}  ${login}  ` +
+    const word = loginWord(r.loggedIn, r.identity);
+    const login = word === 'unknown' ? 'login unknown' : word;
+    const who = identityText(r.identity);
+    print(
+      `${chalk.bold(r.name)}${r.default ? chalk.cyan(' (default)') : ''}  ${chalk.gray(r.folder)}  ${login}  ${who ? `${who}  ` : ''}` +
         chalk.gray(`${r.liveSessions} live session${r.liveSessions === 1 ? '' : 's'}`) +
         `  ${usageText(overview.find((x) => x.name === r.name)?.usage, now)}`,
     );

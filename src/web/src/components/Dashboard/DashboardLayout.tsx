@@ -5,6 +5,7 @@ import type { DashboardRoute } from '../../state/dashboard-route.js';
 import type { PrLookup } from '../../state/session-display.js';
 import { TopNav } from './TopNav.js';
 import { SessionRail } from './SessionRail.js';
+import type { KnownAccounts } from '../../state/accounts.js';
 import { RAIL_SPEC, ResizeDivider, useResizableSize } from '../Layout/ResizeDivider.js';
 import type { MenuItem } from '../../ui/index.js';
 
@@ -15,6 +16,8 @@ interface Props {
   /** The session rail folded away (the Reviews tab's toggle): the main slot takes the width. */
   railFolded?: boolean;
   sessions: SessionSummary[];
+  /** The agent's accounts, when known (the rail's tooltips name a session's account by them). */
+  accounts?: KnownAccounts;
   onSelectTab: (tab: DashboardRoute['tab']) => void;
   onSelectSession: (id: string) => void;
   onHome: () => void;
@@ -68,6 +71,7 @@ export function DashboardLayout({
   route,
   railFolded = false,
   sessions,
+  accounts,
   onSelectTab,
   onSelectSession,
   onHome,
@@ -137,6 +141,7 @@ export function DashboardLayout({
         <SessionRail
           sessions={sessions}
           activeSessionId={route.sessionId}
+          accounts={accounts}
           onSelect={(id) => {
             setRailOpen(false);
             onSelectSession(id);

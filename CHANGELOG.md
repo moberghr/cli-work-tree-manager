@@ -3,6 +3,10 @@
 Notable changes per release. Releases up to 1.16.0 are described in the
 [GitHub Releases](https://github.com/moberghr/cli-work-tree-manager/releases).
 
+## Unreleased
+
+- **See which Claude account a session is on, and who that account is.** With more than one account, a session on the default one now shows its account too: in its header (`account: default · Acme`) and in its row's tooltip in the rail. Claude account… lists each account with the email and organisation it is logged in as, and says `same login as …` when two accounts are one login, since switching between them changes nothing about limits. On macOS an account whose login couldn't be checked reads "logged in" once it is known who it is (read from Claude Code's own file, not a credential check; it never decides whether you can switch to it). From a terminal: `work account list` shows the same, and `--json` gains `identity`. Without a second account nothing changes in the dashboard.
+
 ## 2.27.0 — 2026-12-08
 
 - **A guided tour, on demo data.** "Take a 2-minute tour?" — offered at the end of the Welcome page and once on the dashboard after setup (Not now is remembered for you, on every browser and in the app), and always in the version menu and the keyboard shortcuts (`?`). It opens a made-up day of work in the same window (a banner says "Demo — nothing here is real · Leave tour") and points at the real app one stop at a time: the rail, the Inbox, an agent asking for permission in its terminal, dictation, the Diff tab, the PR and Ship, Ask, Settings. Enter or → for the next stop, ← back, Esc leaves; the end brings you back to your own dashboard. Nothing of yours is read or written: the demo world lives in memory and goes when the tour ends. `work web --demo --tour` opens the demo with the tour running.

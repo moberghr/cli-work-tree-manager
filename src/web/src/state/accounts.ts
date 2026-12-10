@@ -1,4 +1,5 @@
 import type { AccountsWire, AccountSwitchWire, AccountWire } from '../../../core/api-types.js';
+import { identityText, loginWord, sameLoginAs, type AccountIdentity } from '../../../core/sessions/account-identity.js';
 import { accountNameProblem } from '../../../core/sessions/account-names.js';
 import { usageText } from '../../../core/usage/usage.js';
 import type { SessionSummary } from '../api/client.js';
@@ -31,8 +32,20 @@ export function accountRow(a: AccountWire, current: string): { disabled: boolean
   return { disabled: false, hint: '' };
 }
 
-/** The login state, in a word. */
-export const loginText = (a: AccountWire): string => (a.loggedIn === null ? 'unknown' : a.loggedIn ? 'logged in' : 'not logged in');
+/**
+ * The login state, in a word. One whose login can't be checked (macOS) but whose identity is known reads "logged in"
+ * (`loginWord`): for show only — `accountRow` and every other rule still read `loggedIn` alone.
+ */
+export const loginText = (a: Pick<AccountWire, 'loggedIn' | 'identity'>): string => loginWord(a.loggedIn, a.identity);
+
+/** Who an account is logged in as, for its row: "ana@example.com · Acme"; '' when not known. */
+export const whoText = (a: Pick<AccountWire, 'identity'>): string => identityText(a.identity);
+
+/** The row's note for an account that is the same login as another ("same login as default"): switching between them changes nothing about limits. */
+export function sameLoginNote(a: Pick<AccountWire, 'name'>, accounts: readonly Pick<AccountWire, 'name' | 'identity'>[]): string {
+  const other = sameLoginAs(a.name, accounts);
+  return other ? `same login as ${other}` : '';
+}
 
 /** What a switch's outcome says in the toast. */
 export function switchText(outcome: AccountSwitchWire['outcome'], name: string, interrupted = false, continued = false): string {
@@ -56,11 +69,35 @@ export function noSwitchText(loadError: string | null): string {
     : 'Only one Claude account is set up: add another (its own login) to move this session to it.';
 }
 
-/** The New worktree's "More options" label part, and the rail tooltip's: only an account that isn't the default says anything. */
-export const accountLabel = (account: string | undefined): string => (account && account !== DEFAULT_ACCOUNT ? `account ${account}` : '');
+/**
+ * The New worktree's "More options" label part, and the rail tooltip's. An account that isn't the default always says
+ * so; the default one only when `several` accounts exist (the rail: with one account there is nothing to tell apart).
+ * `identity`: its organisation follows in brackets when known ("account default (Acme)").
+ */
+export function accountLabel(account: string | undefined, several = false, identity?: AccountIdentity): string {
+  const name = account || DEFAULT_ACCOUNT;
+  if (name === DEFAULT_ACCOUNT && !several) return '';
+  return `account ${name}${identity?.organization ? ` (${identity.organization})` : ''}`;
+}
+
+/** The accounts as a component is handed them (never fetched there); null / absent: not known (yet). */
+export type KnownAccounts = Pick<AccountsWire, 'accounts'> | null | undefined;
 
 /** More than one account: something to move a session to. */
-export const hasMultipleAccounts = (w: Pick<AccountsWire, 'accounts'> | null | undefined): boolean => (w?.accounts.length ?? 0) > 1;
+export const hasMultipleAccounts = (w: KnownAccounts): boolean => (w?.accounts.length ?? 0) > 1;
+
+/** Who the account of that name is logged in as, when the accounts are known and say. */
+export const identityOf = (w: KnownAccounts, name: string): AccountIdentity | undefined =>
+  w?.accounts.find((a) => a.name === name)?.identity;
+
+/** The header's account chip shows for an account that isn't the default and — once several accounts exist — the default one too. */
+export const showsAccountChip = (account: string, several: boolean): boolean => account !== DEFAULT_ACCOUNT || several;
+
+/** The chip tooltip's part saying who the account is: "Logged in as ana@example.com (Acme)."; '' when not known. */
+export function loggedInAsText(identity: AccountIdentity | undefined): string {
+  if (identity?.email) return `Logged in as ${identity.email}${identity.organization ? ` (${identity.organization})` : ''}.`;
+  return identity?.organization ? `Logged in to ${identity.organization}.` : '';
+}
 
 /** What Claude account… (a menu, the header, ⇧C) does for a session: open the dialog, or say in a toast why not. */
 export type AccountAction = { kind: 'open' } | { kind: 'toast'; text: string };
@@ -125,7 +162,7 @@ export function accountPageRows(w: AccountsWire, now: number): AccountPageRow[] 
       label: accountName(a),
       dir: a.dir,
       isDefault: a.isDefault,
-      login: a.loggedIn === null ? 'login unknown' : a.loggedIn ? 'logged in' : 'not logged in',
+      login: loginText(a) === 'unknown' ? 'login unknown' : loginText(a),
       needsLogin: a.loggedIn === false,
       loginState: a.loggedIn === null ? 'unknown' : a.loggedIn ? 'ok' : 'bad',
       usage: a.usage === undefined ? '' : usageText(a.usage, now),

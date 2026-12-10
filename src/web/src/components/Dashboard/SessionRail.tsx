@@ -40,7 +40,7 @@ import {
 } from '../../state/rail-views.js';
 import { moveSession } from '../../../../core/rail/session-order.js';
 import { modalOpen } from '../../state/modal-open.js';
-import { accountLabel } from '../../state/accounts.js';
+import { accountLabel, DEFAULT_ACCOUNT, hasAccounts, hasMultipleAccounts, identityOf, type KnownAccounts } from '../../state/accounts.js';
 import { snoozeLabel } from '../../../../core/rail/snooze.js';
 import { Badge, Button, Input, Menu, Segmented, type MenuItem } from '../../ui/index.js';
 
@@ -49,6 +49,8 @@ interface Props {
   /** Currently-drilled-into session, if any. Highlights the matching
    *  rail item. */
   activeSessionId: string | null;
+  /** The agent's accounts, when known (a row's tooltip names its account by them). */
+  accounts?: KnownAccounts;
   onSelect: (id: string) => void;
   /** Open New worktree; with a project when asked from its heading (the Project view's +). */
   onNewWorktree: (project?: string) => void;
@@ -91,10 +93,18 @@ export function backgroundLine(b: { what: string | null; command?: boolean }): s
  * with where each stands (the row shows them as dots: `prs`, else the PR watch's line), notes waiting for
  * Claude, your note, where its Claude runs.
  * Not its +/− lines: those are the Diff tab's. Pure (`now` for the snooze's wording). `prs: null` leaves the PRs out
- * (the Project view's card lists them itself).
+ * (the Project view's card lists them itself). `accounts`, when known: with several, the default account is named
+ * too, and each with its organisation.
  */
-export function railDetails(s: SessionSummary, now = new Date(), prs?: { shown: RailPrMark[]; more: RailPrMark[] } | null): string {
+export function railDetails(
+  s: SessionSummary,
+  now = new Date(),
+  prs?: { shown: RailPrMark[]; more: RailPrMark[] } | null,
+  accounts?: KnownAccounts,
+): string {
   const c = s.agents ?? s.claudes;
+  // Only a session whose agent has accounts is on one of them.
+  const known = hasAccounts(s) ? accounts : null;
   const bits = [
     s.attention?.background ? backgroundLine(s.attention.background) : '',
     s.snoozed ? `snoozed ${snoozeLabel(s.snoozed, now)}` : '',
@@ -103,7 +113,7 @@ export function railDetails(s: SessionSummary, now = new Date(), prs?: { shown: 
     s.pendingForClaudeCount ? `${s.pendingForClaudeCount} waiting for Claude` : '',
     s.hasNote ? 'has notes' : '',
     s.keepAfterMerge ? 'kept after its PR merges' : '',
-    accountLabel(s.account),
+    accountLabel(s.account, hasMultipleAccounts(known), identityOf(known, s.account || DEFAULT_ACCOUNT)),
     c?.duplicate ? 'two Claudes on one conversation' : c?.inTerminal ? 'running in a terminal' : '',
   ].filter(Boolean);
   return bits.length ? `\n${bits.join(' · ')}` : '';
@@ -138,6 +148,7 @@ export function railDetails(s: SessionSummary, now = new Date(), prs?: { shown: 
 export function SessionRail({
   sessions,
   activeSessionId,
+  accounts,
   onSelect,
   onNewWorktree,
   prsFor,
@@ -525,7 +536,7 @@ export function SessionRail({
               ? undefined
               : `${s.target} · ${s.branch}${other ? ` (${other})` : ''}${s.stackedOn ? ` · stacked on ${s.stackedOn.branch}` : ''}${behind ? ` · ${behind}` : ''}${s.title ? `\n${s.title}` : ''}\n${DISPLAY_LABEL[kind]}` +
                 (summary ? ` — ${summary}` : '') +
-                railDetails(s, new Date(), marks) +
+                railDetails(s, new Date(), marks, accounts) +
                 (color ? `\nColor: ${RAIL_COLOR_LABEL[color]}` : '') +
                 (index < 9 ? `\nAlt+${index + 1}` : '')
           }

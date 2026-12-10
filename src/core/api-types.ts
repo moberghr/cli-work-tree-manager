@@ -1,3 +1,4 @@
+import type { AccountIdentity } from './sessions/account-identity.js';
 import type { AttentionLike } from './status/attention.js';
 import type { AgentUsage, UsageAccount } from './usage/usage.js';
 
@@ -1621,6 +1622,8 @@ export interface AccountWire {
   isDefault: boolean;
   /** Logged in; null: unknown (the keychain on macOS). */
   loggedIn: boolean | null;
+  /** Who it is logged in as (email, organisation), when the agent's files say; absent: not known, or an older server. */
+  identity?: AccountIdentity;
   /** The live sessions on it ("target · branch"); absent from an older server. */
   liveSessions?: string[];
   /** The archived sessions on it (their Restore would need it); absent from an older server. */
