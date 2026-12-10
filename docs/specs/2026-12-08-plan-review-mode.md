@@ -310,3 +310,6 @@ Verdict: not blocked.
 - **Files split after review**: `core/plan/plan-state.ts` into `plan-record`, `plan-state`, `plan-wire`, `plan-notes`, `plan-requests`; the SPA's view logic under `state/plan/`; the stylesheet per section.
 - **Not done**: `work sessions` (CLI) does not list a plan to review; the critic's lifecycle and the tell-then-write flow stay in the route file (`session-plan-routes.ts`) rather than core.
 - **Not verified by hand**: a hook's deny in every Claude Code permission mode, and NotebookEdit's path field (`notebook_path` assumed).
+- **The view's logic is split**: `src/web/src/state/plan/*.ts` (one module per part of the tab: `common`, `header`, `sections`, `threads`, `diff`, `code`, `decisions`, `data-model`, `diagram`, `result`), tested in `tests/web/plan/`, not one `state/plan-view.ts` with `tests/web/plan-view.test.ts` as written above.
+- **Approve and Request changes name the revision** you read (`{rev}`, `work plan approve --rev`): refused when the agent handed in another meanwhile (from review on the pull request).
+- **The gate asks the file's own session too**, not only the one the agent's cwd is in (from review on the pull request).

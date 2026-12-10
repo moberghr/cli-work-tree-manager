@@ -38,11 +38,18 @@ describe('the demo plans', () => {
     expect(wire.threads.filter((t) => t.author === 'critic')).toHaveLength(2);
     expect(wire.threads.filter((t) => t.author === 'user').map((t) => t.replies.map((r) => r.author))).toEqual([['agent']]);
     expect(plans.row(DEMO_PLAN_REVIEW)).toMatchObject({ status: 'review', rev: 2, seen: false });
-    expect((await post(`/api/sessions/${DEMO_PLAN_REVIEW}/plan/approve`)).status).toBe(409);
+    expect((await post(`/api/sessions/${DEMO_PLAN_REVIEW}/plan/approve`, { rev: 2 })).status).toBe(409);
+    // The revision you read is named: an older one, or none, is refused.
+    expect((await post(`/api/sessions/${DEMO_PLAN_REVIEW}/plan/approve`, { rev: 1 })).status).toBe(409);
+    expect((await post(`/api/sessions/${DEMO_PLAN_REVIEW}/plan/approve`)).status).toBe(400);
     await post(`/api/sessions/${DEMO_PLAN_REVIEW}/plan/answer`, { decision: 'd1', option: 'o2' });
     await post(`/api/sessions/${DEMO_PLAN_REVIEW}/plan/answer`, { decision: 'd3', option: 'o1' });
     // As the real route answers it (delivered: the demo's agent "takes" it at once).
-    expect(await (await post(`/api/sessions/${DEMO_PLAN_REVIEW}/plan/approve`)).json()).toEqual({ ok: true, rev: 2, delivered: true });
+    expect(await (await post(`/api/sessions/${DEMO_PLAN_REVIEW}/plan/approve`, { rev: 2 })).json()).toEqual({
+      ok: true,
+      rev: 2,
+      delivered: true,
+    });
     expect(plans.row(DEMO_PLAN_REVIEW)).toMatchObject({ status: 'approved' });
   });
 

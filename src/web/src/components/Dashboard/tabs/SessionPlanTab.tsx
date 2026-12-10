@@ -284,14 +284,17 @@ export function SessionPlanTab({ session }: { session: SessionSummary }) {
   };
   const setMode = (value: string) =>
     act('mode', 'mode', () => postPlanMode(id, value === 'default' ? null : (value as PlanMode)).then(() => undefined));
-  const approve = () => act('approve', 'header', () => postPlanApprove(id).then((r) => deliveryLine('approve', r)));
-  const requestChanges = () => act('changes', 'header', () => postPlanRequestChanges(id).then((r) => deliveryLine('changes', r)));
+  /** The revision on screen: Approve and Request changes are on that one, and refused once there is a newer. */
+  const shownRev = () => wire?.current?.rev ?? 0;
+  const approve = () => act('approve', 'header', () => postPlanApprove(id, shownRev()).then((r) => deliveryLine('approve', r)));
+  const requestChanges = () =>
+    act('changes', 'header', () => postPlanRequestChanges(id, shownRev()).then((r) => deliveryLine('changes', r)));
   // An approved plan sent back: its agent may be editing already, so it is asked first.
   const reopen = (w: PlanWire) =>
     void ask(reopenQuestion(w), { ok: 'Reopen' }).then((yes) => {
       if (!yes) return;
       act('changes', 'header', () =>
-        postPlanRequestChanges(id).then(
+        postPlanRequestChanges(id, shownRev()).then(
           (r) =>
             `Reopened: ${r.sent} comment${r.sent === 1 ? '' : 's'} went to the agent with your answers. Its edits are held until you approve its next revision.`,
         ),

@@ -1,3 +1,4 @@
+import path from 'node:path';
 import type { CommandModule } from 'yargs';
 import {
   findSessionForCwd,
@@ -388,31 +389,39 @@ export async function editGateOutput(
   try {
     const { filePath } = gate.read(payload);
     if (!filePath) return null;
-    const session = findSessionForCwd(cwd);
-    if (!session) return null;
+    // The session the agent runs in, and the one the file is in: the agent's cwd follows `cd` into any of its working
+    // folders (a scratch folder, a coordinator's), so the file's own session is asked too, and either may refuse.
+    const file = path.resolve(cwd, filePath);
+    const sessions = [findSessionForCwd(cwd), findSessionForCwd(file) ?? findSessionForCwd(realThroughExisting(file))].filter(
+      (s, i, all): s is WorktreeSession => !!s && all.findIndex((o) => !!o && sessionIdFor(o) === sessionIdFor(s)) === i,
+    );
+    if (!sessions.length) return null;
     const [{ readPlan, UnreadablePlanError }, { editGate }] = await Promise.all([
       import('../core/plan/plan-store.js'),
       import('../core/plan/plan-gate.js'),
     ]);
-    let record: PlanRecord | null | 'unreadable';
-    try {
-      record = (io.readPlan ?? readPlan)(sessionIdFor(session));
-    } catch (err) {
-      if (!(err instanceof UnreadablePlanError)) throw err;
-      record = 'unreadable';
-    }
     const config = (io.config ?? loadConfig)();
-    const decision = editGate({
-      record,
-      config,
-      aliases: sessionAliases(session, config),
-      // A group's own folder (its repos' parent, where its agent runs) is the session's too, as findSessionForCwd counts it.
-      sessionFolders: sessionRoots(session),
-      filePath,
-      cwd,
-      real: realThroughExisting,
-    });
-    return decision.allow ? null : gate.refuse(decision.reason);
+    for (const session of sessions) {
+      let record: PlanRecord | null | 'unreadable';
+      try {
+        record = (io.readPlan ?? readPlan)(sessionIdFor(session));
+      } catch (err) {
+        if (!(err instanceof UnreadablePlanError)) throw err;
+        record = 'unreadable';
+      }
+      const decision = editGate({
+        record,
+        config,
+        aliases: sessionAliases(session, config),
+        // A group's own folder (its repos' parent, where its agent runs) is the session's too, as findSessionForCwd counts it.
+        sessionFolders: sessionRoots(session),
+        filePath,
+        cwd,
+        real: realThroughExisting,
+      });
+      if (!decision.allow) return gate.refuse(decision.reason);
+    }
+    return null;
   } catch (err) {
     logSwallowed(`the plan's edit gate in ${cwd} (the edit is let through)`, err);
     return null;

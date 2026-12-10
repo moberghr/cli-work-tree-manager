@@ -1061,11 +1061,13 @@ export const postPlanSeen = (sessionId: string): Promise<void> =>
     () => undefined,
   );
 /** Send the plan back with your unsent comments; answers the revision and how many went. */
-export const postPlanRequestChanges = (sessionId: string): Promise<{ ok: true; rev: number; sent: number; delivered?: boolean }> =>
-  planCall(sessionId, '/request-changes', {});
-/** Approve the current revision: the agent may edit. */
-export const postPlanApprove = (sessionId: string): Promise<{ ok: true; rev: number; delivered?: boolean }> =>
-  planCall(sessionId, '/approve', {});
+export const postPlanRequestChanges = (
+  sessionId: string,
+  rev: number,
+): Promise<{ ok: true; rev: number; sent: number; delivered?: boolean }> => planCall(sessionId, '/request-changes', { rev });
+/** Approve revision `rev`, the one the page shows (refused once the agent handed in another): the agent may edit. */
+export const postPlanApprove = (sessionId: string, rev: number): Promise<{ ok: true; rev: number; delivered?: boolean }> =>
+  planCall(sessionId, '/approve', { rev });
 /** The session's own plan mode; null: the repo's or the global setting. */
 export const postPlanMode = (sessionId: string, mode: PlanMode | null): Promise<{ ok: true; mode: PlanWire['mode'] }> =>
   planCall(sessionId, '/mode', { mode });

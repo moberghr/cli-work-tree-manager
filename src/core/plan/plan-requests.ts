@@ -55,6 +55,22 @@ export function parsePlanModeBody(body: unknown): Parsed<PlanMode | null> {
   return { ok: true, value: body.mode as PlanMode | null };
 }
 
+/**
+ * POST …/plan/approve and …/plan/request-changes: `{rev}` — the revision you read. Required: the act is on what you
+ * saw, so the route refuses once the agent handed in another (`staleRevision`).
+ */
+export function parseActBody(body: unknown): Parsed<number> {
+  const rev = isObj(body) ? body.rev : undefined;
+  if (typeof rev !== 'number' || !Number.isInteger(rev) || rev < 1) return bad('expected {rev: number}: the revision you read');
+  return { ok: true, value: rev };
+}
+
+/** Why an act on revision `read` is refused when the plan is at `current` now; null when they are the same. */
+export function staleRevision(read: number, current: number): string | null {
+  if (read === current) return null;
+  return current ? `The plan is at revision ${current} now, not the revision ${read} you read: look at it again.` : 'No plan is handed in.';
+}
+
 type PlanChangedKind = 'submit' | 'reply' | 'mode';
 
 /** POST …/plan/changed: `{kind}` — what the CLI wrote to the record. */

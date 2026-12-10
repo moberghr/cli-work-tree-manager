@@ -427,12 +427,30 @@ function actCommand(act: 'approve' | 'request-changes', describe: string): Comma
   return {
     command: `${act} [target] [branch]`,
     describe,
-    builder: (b) => sessionPositionals(b),
+    builder: (b) =>
+      sessionPositionals(b).option('rev', {
+        type: 'number',
+        describe: 'The revision you read (default: the current one). Refused when the plan has moved on from it.',
+      }),
     handler: async (argv) => {
       if (refusedForAgent(`work plan ${act}`)) return;
       const s = sessionFromArgs(argv);
       if (!s) return;
-      const r = await callWorkWeb<PlanActAnswer>('POST', `/api/sessions/${sessionIdFor(s)}/plan/${act}`, {}, ACT_TIMEOUT_MS);
+      const id = sessionIdFor(s);
+      // The act is on one revision, named to work web: the one given, else the one the record holds now (printed below).
+      let acted: number;
+      try {
+        if (typeof argv.rev === 'number') acted = argv.rev;
+        else {
+          const record = readPlan(id);
+          acted = (record && currentRevision(record)?.n) || 0;
+        }
+      } catch (err) {
+        if (!(err instanceof UnreadablePlanError)) throw err;
+        return fail(UNREADABLE_PLAN);
+      }
+      if (!acted) return fail('No plan is handed in.');
+      const r = await callWorkWeb<PlanActAnswer>('POST', `/api/sessions/${id}/plan/${act}`, { rev: acted }, ACT_TIMEOUT_MS);
       if (!r.ok) return fail(r.status === 0 ? NOT_RUNNING : r.error);
       const rev = typeof r.body.rev === 'number' ? `revision ${r.body.rev}` : 'the plan';
       if (act === 'approve') return void console.log(chalk.green(`Approved ${rev} of ${label(s)}: its agent is told it may implement it.`));

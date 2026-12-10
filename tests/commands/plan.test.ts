@@ -280,9 +280,13 @@ describe('work plan approve | request-changes (through work web)', () => {
     await run('approve');
     await run('request-changes');
     expect(calls).toEqual([
-      { method: 'POST', route: `/api/sessions/${id}/plan/approve`, body: {} },
-      { method: 'POST', route: `/api/sessions/${id}/plan/request-changes`, body: {} },
+      { method: 'POST', route: `/api/sessions/${id}/plan/approve`, body: { rev: 1 } },
+      { method: 'POST', route: `/api/sessions/${id}/plan/request-changes`, body: { rev: 1 } },
     ]);
+    // --rev names the revision you read, as given.
+    calls.length = 0;
+    await run('approve', { rev: 3 });
+    expect(calls).toEqual([{ method: 'POST', route: `/api/sessions/${id}/plan/approve`, body: { rev: 3 } }]);
     expect(outText()).toContain('Approved revision 1 of api · main');
     expect(outText()).toContain('Sent revision 1 of api · main back to its agent with 2 comments');
     expect(process.exitCode).toBe(0);

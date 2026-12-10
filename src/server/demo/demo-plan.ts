@@ -5,6 +5,7 @@ import { lintPlan } from '../../core/plan/plan-lint.js';
 import { DEFAULT_DATA_MODEL_PATTERNS, planModeFrom } from '../../core/plan/plan-mode.js';
 import { currentRevision } from '../../core/plan/plan-record.js';
 import {
+  parseActBody,
   parseAnswerBody,
   parseChangedBody,
   parseCommentBody,
@@ -13,6 +14,7 @@ import {
   parseResolveBody,
   parseRevisionNumber,
   planExport,
+  staleRevision,
 } from '../../core/plan/plan-requests.js';
 import { planResult, type ChangedFile } from '../../core/plan/plan-result.js';
 import {
@@ -398,22 +400,30 @@ export function mountDemoPlans(app: Hono, deps: DemoPlanDeps): { row: (sessionId
   });
 
   // The demo hands the note to nobody: the record changes as the real route's does once the note went.
-  app.post('/api/sessions/:id/plan/request-changes', (c) => {
+  app.post('/api/sessions/:id/plan/request-changes', async (c) => {
     const id = c.req.param('id');
     const s = deps.session(id);
     if (!s) return unknown(c);
     if (s.archivedAt) return c.json({ error: 'It is archived: restore it first.' }, 409);
+    const asked = parseActBody(await bodyOf(c));
+    if (!asked.ok) return c.json({ error: asked.error }, 400);
+    const stale = staleRevision(asked.value, currentRevision(read(id))?.n ?? 0);
+    if (stale) return c.json({ error: stale }, 409);
     const r = change(id, (record) => requestChanges(record, now()));
     if (!r.ok) return c.json({ error: r.error }, 409);
     changed(id);
     return c.json({ ok: true, rev: currentRevision(r.record)?.n ?? 0, sent: r.sent.length, delivered: true });
   });
 
-  app.post('/api/sessions/:id/plan/approve', (c) => {
+  app.post('/api/sessions/:id/plan/approve', async (c) => {
     const id = c.req.param('id');
     const s = deps.session(id);
     if (!s) return unknown(c);
     if (s.archivedAt) return c.json({ error: 'It is archived: restore it first.' }, 409);
+    const asked = parseActBody(await bodyOf(c));
+    if (!asked.ok) return c.json({ error: asked.error }, 400);
+    const stale = staleRevision(asked.value, currentRevision(read(id))?.n ?? 0);
+    if (stale) return c.json({ error: stale }, 409);
     const r = change(id, (record) => approve(record, now()));
     if (!r.ok) return c.json({ error: r.error }, 409);
     changed(id);

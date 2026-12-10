@@ -134,6 +134,28 @@ describe('the edit gate hook (SC2)', () => {
     denial(await gate(edit(path.join(root, 'NOTES.md')), root));
   });
 
+  it("the agent's folder is not its session's (a `cd` into a scratch folder): the file's own session still holds it", async () => {
+    const { wt } = await session('feat/gate-cd-scratch');
+    config({ mode: 'always' });
+    const scratch = path.join(os.homedir(), 'scratch-cd');
+    fs.mkdirSync(scratch, { recursive: true });
+    denial(await gate(edit(path.join(wt, 'src', 'orders.ts')), scratch));
+    // …and a file in that scratch folder is still nobody's.
+    expect(await gate(edit(path.join(scratch, 'plan.json')), scratch)).toBeNull();
+  });
+
+  it("from another session's folder (a coordinator's): the file's session is asked, not only the folder's", async () => {
+    const child = await session('feat/gate-child');
+    const coordinator = await session('feat/gate-coordinator');
+    // The coordinator's plan is approved, the child's own mode asks for a plan it hasn't handed in.
+    plan(coordinator.id, { mode: 'always', status: 'approved', approved: { rev: 1, at: '2026-12-09T10:00:00.000Z' } });
+    plan(child.id, { mode: 'always' });
+    config(null);
+    denial(await gate(edit(path.join(child.wt, 'src', 'orders.ts')), coordinator.wt));
+    // The other way round: the folder's session holds its own files whatever the other's plan says.
+    expect(await gate(edit(path.join(coordinator.wt, 'src', 'x.ts')), child.wt)).toBeNull();
+  });
+
   it('no work session for the folder, no file in the call, or an agent with no gate: nothing said', async () => {
     config({ mode: 'always' });
     const elsewhere = path.join(os.homedir(), 'elsewhere');

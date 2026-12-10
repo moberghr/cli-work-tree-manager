@@ -6,6 +6,7 @@ import { elementIds } from '../../core/plan/plan-elements.js';
 import { planModeFor } from '../../core/plan/plan-mode.js';
 import { currentRevision } from '../../core/plan/plan-record.js';
 import {
+  parseActBody,
   parseAnswerBody,
   parseChangedBody,
   parseCommentBody,
@@ -14,6 +15,7 @@ import {
   parseResolveBody,
   parseRevisionNumber,
   planExport,
+  staleRevision,
 } from '../../core/plan/plan-requests.js';
 import { planResult, type ChangedFile } from '../../core/plan/plan-result.js';
 import {
@@ -377,12 +379,17 @@ export function mountSessionPlanRoutes(
     if (handing.has(id)) return c.json({ error: 'A note on this plan is on its way to the agent already.' }, 409);
     const transition = (record: PlanRecord, at: string): PlanChange<{ note: string; sent?: string[] }> =>
       act === 'approve' ? approve(record, at) : requestChanges(record, at);
+    // The revision the user read: the act is on that one, never on one the agent handed in meanwhile.
+    const asked = parseActBody(await bodyOf(c));
+    if (!asked.ok) return c.json({ error: asked.error }, 400);
     const before = read(id);
     if (!before) return unreadable(c, 409);
+    const rev = currentRevision(before)?.n ?? 0;
+    const stale = staleRevision(asked.value, rev);
+    if (stale) return c.json({ error: stale }, 409);
     const at = now().toISOString();
     const planned = transition(before, at);
     if (!planned.ok) return c.json({ error: planned.error }, 409);
-    const rev = currentRevision(before)?.n ?? 0;
     handing.add(id);
     try {
       let delivered: boolean;

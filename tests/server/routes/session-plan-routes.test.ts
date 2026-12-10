@@ -254,7 +254,7 @@ describe('your acts on it', () => {
     const { app: a } = app();
     await send(a, 'POST', url('/comment'), { anchor: 'entity:ScheduledMessage', body: 'Count the tries?' });
     await send(a, 'POST', url('/comment'), { anchor: 'step:m3', body: 'Copy first, drop later.' });
-    const r = await send(a, 'POST', url('/request-changes'), {});
+    const r = await send(a, 'POST', url('/request-changes'), { rev: 1 });
     expect(r.status).toBe(200);
     expect(await r.json()).toEqual({ ok: true, rev: 1, sent: 2, delivered: true });
     expect(told).toHaveLength(1);
@@ -267,7 +267,7 @@ describe('your acts on it', () => {
     expect(after.threads.every((t) => t.sentAt === NOW)).toBe(true);
 
     // Nothing left to send: refused, and the agent is told nothing.
-    const again = await send(a, 'POST', url('/request-changes'), {});
+    const again = await send(a, 'POST', url('/request-changes'), { rev: 1 });
     expect(again.status).toBe(409);
     expect(((await again.json()) as { error: string }).error).toMatch(/nothing to send/);
     expect(told).toHaveLength(1);
@@ -277,7 +277,7 @@ describe('your acts on it', () => {
     submit();
     const { app: a } = app();
     await send(a, 'POST', url('/answer'), { decision: 'd1', option: 'o3' });
-    const refused = await send(a, 'POST', url('/approve'), {});
+    const refused = await send(a, 'POST', url('/approve'), { rev: 1 });
     expect(refused.status).toBe(409);
     expect(((await refused.json()) as { error: string }).error).toMatch(/2 decisions still need an answer \(d2, d3\)/);
     expect(told).toEqual([]);
@@ -285,7 +285,7 @@ describe('your acts on it', () => {
 
     await send(a, 'POST', url('/answer'), { decision: 'd2', option: 'o1' });
     await send(a, 'POST', url('/answer'), { decision: 'd3', option: 'o1' });
-    const ok = await send(a, 'POST', url('/approve'), {});
+    const ok = await send(a, 'POST', url('/approve'), { rev: 1 });
     expect(ok.status).toBe(200);
     expect(await ok.json()).toEqual({ ok: true, rev: 1, delivered: true });
     expect(told).toHaveLength(1);
@@ -294,7 +294,29 @@ describe('your acts on it', () => {
     expect(note).toMatch(/d2: [^\n]*→ "30 days" \(your default\)/);
     expect(note).toMatch(/d3: [^\n]*\(your default\)/);
     expect(readPlan(id)).toMatchObject({ status: 'approved', approved: { rev: 1, at: NOW } });
-    expect((await send(a, 'POST', url('/approve'), {})).status).toBe(409); // approved already
+    expect((await send(a, 'POST', url('/approve'), { rev: 1 })).status).toBe(409); // approved already
+  });
+
+  it('acts only on the revision you read: a newer one handed in meanwhile, or no revision named, is refused and nothing is told', async () => {
+    submit();
+    const { app: a } = app();
+    for (const d of ['d1', 'd2', 'd3']) await send(a, 'POST', url('/answer'), { decision: d, option: 'o1' });
+    submit(); // the agent hands in revision 2 while you read revision 1
+    for (const act of ['/approve', '/request-changes']) {
+      const stale = await send(a, 'POST', url(act), { rev: 1 });
+      expect(stale.status, act).toBe(409);
+      expect(((await stale.json()) as { error: string }).error, act).toBe(
+        'The plan is at revision 2 now, not the revision 1 you read: look at it again.',
+      );
+      for (const body of [{}, { rev: '2' }, { rev: 0 }, { rev: 1.5 }]) {
+        const bad = await send(a, 'POST', url(act), body);
+        expect(bad.status, `${act} ${JSON.stringify(body)}`).toBe(400);
+      }
+    }
+    expect(told).toEqual([]);
+    expect(readPlan(id)!.status).toBe('review');
+    expect((await send(a, 'POST', url('/approve'), { rev: 2 })).status).toBe(200);
+    expect(readPlan(id)).toMatchObject({ status: 'approved', approved: { rev: 2 } });
   });
 
   it('the note not delivered: 502, and the record is as it was', async () => {
@@ -307,7 +329,7 @@ describe('your acts on it', () => {
     await send(a, 'POST', url('/comment'), { anchor: 'intent', body: 'Why not a queue?' });
     const before = stored();
     events = [];
-    const r = await send(a, 'POST', url('/request-changes'), {});
+    const r = await send(a, 'POST', url('/request-changes'), { rev: 1 });
     expect(r.status).toBe(502);
     expect(((await r.json()) as { error: string }).error).toMatch(/did not reach the agent.*posting the note failed: 500/);
     expect(stored()).toBe(before);
@@ -323,7 +345,7 @@ describe('your acts on it', () => {
       },
     });
     await send(a, 'POST', url('/comment'), { anchor: 'intent', body: 'Why not a queue?' });
-    const r = await send(a, 'POST', url('/request-changes'), {});
+    const r = await send(a, 'POST', url('/request-changes'), { rev: 1 });
     expect(r.status).toBe(409);
     expect(((await r.json()) as { error: string }).error).toMatch(/changed meanwhile/);
     const after = readPlan(id)!;
@@ -336,14 +358,19 @@ describe('your acts on it', () => {
     typedNow = false;
     const { app: a } = app();
     await send(a, 'POST', url('/comment'), { anchor: 'intent', body: 'Why not a queue?' });
-    expect(await (await send(a, 'POST', url('/request-changes'), {})).json()).toEqual({ ok: true, rev: 1, sent: 1, delivered: false });
+    expect(await (await send(a, 'POST', url('/request-changes'), { rev: 1 })).json()).toEqual({
+      ok: true,
+      rev: 1,
+      sent: 1,
+      delivered: false,
+    });
     for (const [decision, option] of [
       ['d1', 'o2'],
       ['d2', 'o1'],
       ['d3', 'o1'],
     ])
       await send(a, 'POST', url('/answer'), { decision, option });
-    expect(await (await send(a, 'POST', url('/approve'), {})).json()).toEqual({ ok: true, rev: 1, delivered: false });
+    expect(await (await send(a, 'POST', url('/approve'), { rev: 1 })).json()).toEqual({ ok: true, rev: 1, delivered: false });
   });
 
   it('approve while the note goes and a new revision is submitted: 409, still in review, not approved', async () => {
@@ -366,7 +393,7 @@ describe('your acts on it', () => {
         return { delivered: true };
       },
     });
-    const r = await send(a, 'POST', url('/approve'), {});
+    const r = await send(a, 'POST', url('/approve'), { rev: 1 });
     expect(r.status).toBe(409);
     expect(((await r.json()) as { error: string }).error).toMatch(/changed meanwhile/);
     expect(told).toHaveLength(1);
@@ -389,7 +416,7 @@ describe('your acts on it', () => {
       await send(a, 'POST', url('/answer'), { decision, option });
     const before = stored();
     events = [];
-    const r = await send(a, 'POST', url('/approve'), {});
+    const r = await send(a, 'POST', url('/approve'), { rev: 1 });
     expect(r.status).toBe(502);
     expect(((await r.json()) as { error: string }).error).toMatch(/did not reach the agent/);
     expect(stored()).toBe(before);
@@ -408,9 +435,9 @@ describe('your acts on it', () => {
       },
     });
     await send(a, 'POST', url('/comment'), { anchor: 'intent', body: 'Why not a queue?' });
-    const first = send(a, 'POST', url('/request-changes'), {});
+    const first = send(a, 'POST', url('/request-changes'), { rev: 1 });
     await vi.waitFor(() => expect(told).toHaveLength(1));
-    const second = await send(a, 'POST', url('/request-changes'), {});
+    const second = await send(a, 'POST', url('/request-changes'), { rev: 1 });
     expect(second.status).toBe(409);
     expect(await second.json()).toEqual({ error: 'A note on this plan is on its way to the agent already.' });
     expect(told).toHaveLength(1);
@@ -418,7 +445,7 @@ describe('your acts on it', () => {
     expect((await first).status).toBe(200);
     expect(readPlan(id)!.status).toBe('changes');
     // Let go: the next hand-over is judged on its own (nothing left to send — a refusal, not "on its way").
-    const third = await send(a, 'POST', url('/request-changes'), {});
+    const third = await send(a, 'POST', url('/request-changes'), { rev: 1 });
     expect(third.status).toBe(409);
     expect(((await third.json()) as { error: string }).error).toMatch(/nothing to send/);
   });
@@ -449,8 +476,8 @@ describe('your acts on it', () => {
 
   it('an archived session takes no note', async () => {
     const { app: a } = app();
-    expect((await send(a, 'POST', `/api/sessions/${archivedId}/plan/approve`, {})).status).toBe(409);
-    expect((await send(a, 'POST', `/api/sessions/${archivedId}/plan/request-changes`, {})).status).toBe(409);
+    expect((await send(a, 'POST', `/api/sessions/${archivedId}/plan/approve`, { rev: 1 })).status).toBe(409);
+    expect((await send(a, 'POST', `/api/sessions/${archivedId}/plan/request-changes`, { rev: 1 })).status).toBe(409);
     expect(told).toEqual([]);
   });
 });
@@ -627,8 +654,8 @@ describe('a plan record this work cannot read (corrupt, or a newer work’s)', (
       ['/mode', { mode: 'always' }],
       ['/mode', { mode: null }],
       ['/seen', {}],
-      ['/request-changes', {}],
-      ['/approve', {}],
+      ['/request-changes', { rev: 1 }],
+      ['/approve', { rev: 1 }],
       ['/changed', { kind: 'submit' }],
       ['/critic', {}],
     ] as const) {
