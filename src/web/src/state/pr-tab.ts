@@ -179,6 +179,8 @@ interface SessionPrFacts {
   isGroup?: boolean;
   /** Its own review, when it has one: its line is what its row says while it waits for you. */
   localReview?: { status: string; seen?: boolean; line?: string } | null;
+  /** Its plan, when it has one: its line is what its row says while it waits for your review. */
+  plan?: { status: 'none' | 'review' | 'changes' | 'approved'; seen?: boolean; line?: string } | null;
 }
 
 /**
@@ -217,6 +219,8 @@ export function prNeedsLine(s: SessionPrFacts): string | null {
     switch (o.kind) {
       case 'turn':
         return []; // a finished turn is the Diff's, not GitHub's
+      case 'plan':
+        return [s.plan?.line ?? 'a plan to review'];
       case 'reply':
         return [`${o.count} ${o.count === 1 ? 'reply' : 'replies'} to post`];
       case 'thread':
@@ -235,11 +239,14 @@ export function prNeedsLine(s: SessionPrFacts): string | null {
 }
 
 /**
- * Where the Needs-you bar's button goes: the Review tab when its own review is
- * all that waits (no PR may exist yet), else the PR tab, where the rest is.
+ * Where the Needs-you bar's button goes: the Plan tab when a plan waits for
+ * your review (it holds the agent: it comes first), the Review tab when its
+ * own review is all that waits (no PR may exist yet), else the PR tab, where
+ * the rest is.
  */
-export function needsYouTab(s: SessionPrFacts): 'pr' | 'review' {
+export function needsYouTab(s: SessionPrFacts): 'pr' | 'review' | 'plan' {
   const owed = owedToYou(s).filter((o) => o.kind !== 'turn');
+  if (owed.some((o) => o.kind === 'plan')) return 'plan';
   return owed.length > 0 && owed.every((o) => o.kind === 'review') ? 'review' : 'pr';
 }
 

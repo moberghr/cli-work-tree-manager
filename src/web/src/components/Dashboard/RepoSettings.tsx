@@ -157,6 +157,49 @@ export function RepoSettings({
               apply to its pull requests’ reviews and to a session’s own review.
             </p>
           </div>
+
+          <div className="wd-setting">
+            <label className="wd-setting-label" htmlFor={`repo-${alias}-plan`}>
+              Plan before building
+            </label>
+            <div className="wd-setting-control">
+              <SettingInput
+                id={`repo-${alias}-plan`}
+                kind={{
+                  type: 'choice',
+                  options: [
+                    { value: 'off', label: 'Off' },
+                    { value: 'data-model', label: 'When the data model is touched' },
+                    { value: 'always', label: 'Always' },
+                  ],
+                }}
+                value={data.planMode}
+                onSave={save('planMode')}
+              />
+            </div>
+            <p className="wd-setting-help">
+              Whether a session&apos;s agent must get its plan approved in the Plan tab before it edits files in this repo. Not set (—): the
+              global setting (Settings → Plans). A session&apos;s own choice still wins.
+            </p>
+          </div>
+
+          <div className="wd-setting">
+            <label className="wd-setting-label" htmlFor={`repo-${alias}-plan-paths`}>
+              Data-model paths
+            </label>
+            <div className="wd-setting-control">
+              <SettingInput
+                id={`repo-${alias}-plan-paths`}
+                kind={{ type: 'list', placeholder: '**/Models/**' }}
+                value={data.planPaths ?? NO_CHECKS}
+                onSave={save('planPaths')}
+              />
+            </div>
+            <p className="wd-setting-help">
+              Patterns, one a line, for files that count as the data model in this repo, besides the built-in ones (migrations, SQL,
+              schemas, entities). They matter when planning is set to &ldquo;When the data model is touched&rdquo;.
+            </p>
+          </div>
         </>
       )}
     </section>

@@ -1,0 +1,321 @@
+/* ── Threads (components/Plan/PlanThreads.tsx) ──────────────────────────────────────────────────────── */
+
+/* An element's comment button: its first child sits at the end of the element's line. Quiet until the element is
+   pointed at (or the button focused) while it has no thread; with threads, their count (the critic's dot beside while
+   one of its doubts is open). */
+.plan-comment {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 2.5em;
+  line-height: 1;
+  transition: opacity 0.15s;
+}
+.plan-comment-empty {
+  opacity: 0;
+}
+:hover > .plan-el-threads > .plan-comment-empty,
+.plan-decision:hover .plan-comment-empty,
+.plan-comment-empty:focus-within,
+.plan-comment-on {
+  opacity: 1;
+}
+@media (hover: none) {
+  .plan-comment-empty {
+    opacity: 1;
+  }
+}
+.plan-comment-icon {
+  display: inline-block;
+  vertical-align: -3px;
+}
+.plan-comment-n {
+  margin-left: 3px;
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+.plan-comment-critic .plan-comment-n {
+  color: var(--claude-fg);
+}
+.plan-comment-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 3px;
+  border-radius: 50%;
+  background: var(--claude-fg);
+  vertical-align: 1px;
+}
+
+/* What opens under an element: its threads, then a composer — the plan's own text size, whatever the row's. */
+.plan-thread-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+  max-width: 820px;
+  margin: var(--space-1) 0 var(--space-2);
+  font-size: var(--text-md);
+  font-family: inherit;
+  font-weight: 400;
+  font-style: normal;
+  line-height: 1.5;
+  color: var(--fg);
+  text-align: left;
+  white-space: normal;
+}
+.plan-thread-panel > * {
+  align-self: stretch;
+}
+.plan-thread-panel > .plan-thread-new {
+  align-self: flex-start;
+}
+
+/* A thread: an edge in its author's colour (the critic's tinted), the messages, the state line and its actions. */
+.plan-thread {
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+.plan-thread-agent {
+  border-left-color: var(--muted);
+}
+.plan-thread-critic {
+  border-left-color: var(--claude-fg);
+  background: color-mix(in srgb, var(--claude-fg) 6%, var(--bg));
+}
+.plan-thread-resolved {
+  border-left-color: color-mix(in srgb, var(--add-fg) 60%, var(--border));
+}
+.plan-thread-explain {
+  margin: 0 0 var(--space-2);
+  padding-bottom: var(--space-1);
+  border-bottom: 1px dashed color-mix(in srgb, var(--claude-fg) 35%, transparent);
+  font-size: var(--text-sm);
+  color: var(--claude-fg);
+}
+/* Resolved: one line until shown. */
+.plan-thread-folded {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border-left-color: color-mix(in srgb, var(--add-fg) 60%, var(--border));
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+.plan-thread-check {
+  color: var(--add-fg);
+}
+.plan-thread-folded-line {
+  flex: none;
+}
+.plan-thread-folded-text {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-style: italic;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.plan-msg-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+  font-size: var(--text-sm);
+}
+.plan-author {
+  font-weight: 600;
+}
+.plan-author-user {
+  color: var(--accent);
+}
+.plan-author-agent {
+  color: var(--fg);
+}
+.plan-author-critic {
+  color: var(--claude-fg);
+}
+.plan-msg-time {
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+.plan-msg-body {
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+.plan-msg-body p,
+.plan-msg-body ul,
+.plan-msg-body ol,
+.plan-msg-body pre {
+  margin: 0 0 var(--space-1);
+}
+.plan-msg-body p:last-child {
+  margin-bottom: 0;
+}
+.plan-msg-body code {
+  padding: 0 3px;
+  border-radius: var(--radius-sm);
+  background: var(--code-bg);
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+}
+.plan-thread-replies {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0 var(--space-1);
+  padding-left: var(--space-3);
+  border-left: 2px solid var(--border);
+}
+.plan-thread-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  margin-top: var(--space-2);
+  font-size: var(--text-sm);
+}
+.plan-thread-state {
+  color: var(--muted);
+}
+.plan-thread-state-send {
+  color: var(--warn-fg);
+}
+.plan-thread-state-resolved {
+  color: var(--add-fg);
+}
+.plan-thread-actions {
+  display: inline-flex;
+  gap: var(--space-3);
+  margin-left: auto;
+}
+.plan-thread-error,
+.plan-composer-error {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-sm);
+  color: var(--del-fg);
+}
+.plan-thread .plan-composer {
+  margin-top: var(--space-2);
+}
+
+/* Writing a comment or a reply. */
+.plan-composer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.plan-composer-input {
+  width: 100%;
+}
+.plan-composer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+.plan-composer-hint {
+  margin-right: auto;
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+
+/* The side list of every thread: a block to unfold above the plan; beside it in a wide window (below). */
+.plan-threads {
+  margin: var(--space-2) 0 var(--space-1);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--header-bg);
+}
+.plan-threads-title {
+  margin: var(--space-2) 0;
+}
+.plan-threads-toggle {
+  text-transform: inherit;
+  letter-spacing: inherit;
+}
+.plan-threads-body {
+  padding-bottom: var(--space-2);
+}
+.plan-threads-group + .plan-threads-group {
+  margin-top: var(--space-2);
+}
+.plan-threads-group-title {
+  margin: var(--space-2) 0 var(--space-1);
+}
+.plan-threads-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.plan-threads-row {
+  margin: 0 calc(-1 * var(--space-2));
+  width: calc(100% + 2 * var(--space-2));
+}
+.plan-threads-gone {
+  font-weight: 400;
+  color: var(--del-fg);
+}
+.plan-threads-excerpt {
+  overflow-wrap: anywhere;
+}
+.plan-threads-none {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+.plan-threads-orphan {
+  margin-bottom: var(--space-2);
+}
+.plan-threads-orphan-label {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--del-fg) 60%, transparent);
+}
+.plan-threads-orphan-label .plan-quiet {
+  text-decoration: none;
+  display: inline-block;
+}
+
+/* A wide window: the list stands beside the plan, each scrolling on its own (THREADS_SIDE_QUERY, state/plan/threads.ts). */
+@media (min-width: 1500px) {
+  .plan-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 360px;
+    grid-template-rows: minmax(0, 1fr);
+    overflow: hidden;
+    padding: 0;
+  }
+  .plan-main {
+    grid-column: 1;
+    grid-row: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: var(--space-2) var(--space-4) var(--space-6);
+  }
+  .plan-threads {
+    grid-column: 2;
+    grid-row: 1;
+    min-height: 0;
+    overflow-y: auto;
+    margin: 0;
+    padding: 0 var(--space-3) var(--space-4);
+    border: 0;
+    border-left: 1px solid var(--border);
+    border-radius: 0;
+  }
+}

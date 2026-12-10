@@ -1,7 +1,7 @@
 import { lastSkillsRefresh, noteSkillsRefresh, skillsDue, skillsKey } from '../core/agents/skills-refresh.js';
 import { agentOf } from '../core/agents/index.js';
 import { createStartupQuestions } from '../core/status/startup-question.js';
-import type { SessionLocalReviewWire } from '../core/api-types.js';
+import type { SessionLocalReviewWire, SessionPlanWire } from '../core/api-types.js';
 import fs from 'node:fs';
 import { mountSessionControlRoutes } from './routes/session-control-routes.js';
 import { defaultRunner } from '../core/pr/ship.js';
@@ -19,7 +19,7 @@ import { askCatchUp, catchUpFacts } from '../core/conversations/catch-up-deps.js
 import { catchUp } from '../core/conversations/catch-up.js';
 import { mountForkRoutes } from './routes/fork-routes.js';
 import { mountSessionRepoRoutes, scopeReleaser } from './routes/session-repo-routes.js';
-import { noteThroughComments } from './session-note.js';
+import { noteThroughComments, noteThroughCommentsDelivered } from './session-note.js';
 import { addRepoInChild } from '../core/worktree/add-repo-child.js';
 import { defaultForkDeps } from '../core/sessions/fork-deps.js';
 import { createInChild, keyedQueue, oneAtATime, type CreateWorktree, runWorkChild, childText } from '../core/worktree/setup-child.js';
@@ -29,10 +29,12 @@ import { sessionsWithNotes } from '../core/rail/session-notes.js';
 import { mountNoteRoutes } from './routes/note-routes.js';
 import { mountSessionProcessRoutes } from './routes/session-process-routes.js';
 import { mountSessionReviewRoutes } from './routes/session-review-routes.js';
+import { changedFiles } from '../core/plan/plan-result.js';
+import { failInterruptedCritics, mountSessionPlanRoutes } from './routes/session-plan-routes.js';
 import { mountSessionShowRoutes } from './routes/session-show-routes.js';
 import { localSignature, prepareLocalReview } from '../core/review/local-review.js';
 import { dropLocalReview, readLocalReview, saveLocalReview } from '../core/review/local-review-store.js';
-import { LOCAL_TREE_TIMEOUT_MS, localTreeRun } from '../core/review/local-review-tree.js';
+import { LOCAL_TREE_TIMEOUT_MS, localTreeRun, SEVERAL_REPOS_LINE } from '../core/review/local-review-tree.js';
 import { reviewFocus } from '../core/review/review-focus.js';
 import { internalReadOnly, runInternal, runInternalReadOnly } from '../core/diff/checkpoint-summary.js';
 import { rulesWith } from '../core/review/change-kinds.js';
@@ -117,7 +119,7 @@ import { startReviewSweeps } from '../core/review/review-keeper.js';
 import { tidyLeftOverSubmits } from '../core/review/review-submit-flow.js';
 import { compressQuietCopies, syncConversation, syncConversations } from '../core/conversations/conversation-store.js';
 import { draftCounts } from '../core/pr/pr-replies.js';
-import { bestEffort } from '../core/platform/best-effort.js';
+import { bestEffort, swallow } from '../core/platform/best-effort.js';
 import { sessionHistoryWire } from '../core/diff/session-history-wire.js';
 import { mountRevertRoutes } from './routes/revert-routes.js';
 import { mountDevRoutes } from './routes/dev-routes.js';
@@ -220,6 +222,10 @@ const startupQuestions = createStartupQuestions({
 
 /** Where a session's own review stands, for its row: the review routes' (mounted after the sessions list is first built). */
 let localReviewRow: (sessionId: string) => SessionLocalReviewWire | null = () => null;
+/** Where a session's plan stands, for its row: the plan routes' (mounted after the sessions list is first built). */
+let planRow: (sessionId: string) => SessionPlanWire | null = () => null;
+/** How long the plan's critic may read in the session's folder before it is given up. */
+const PLAN_CRITIC_TIMEOUT_MS = 240_000;
 
 function computeSessionDiff(s: WorktreeSession, base: DiffBase): SessionDiffResult {
   const resolved = s.paths.map((p) => resolveRepoDiff(p, base, s.baseBranches?.[p] ?? s.baseBranch));
@@ -466,6 +472,8 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
                 claudesFor,
                 // Its own review: being prepared, or finished and waiting for you (the Inbox, its Review tab's mark).
                 localReviewFor: (id) => localReviewRow(id),
+                // Its plan: to review, changes asked or approved (the Inbox, its Plan tab's mark).
+                planFor: (id) => planRow(id),
                 liveKnown: !!table && table.size > 0,
                 snoozeFor: (id) => snoozes.get(id) ?? null,
                 behindFor: (id, s, lastActivity) =>
@@ -1225,6 +1233,37 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
     tell: noteThroughComments(app),
     broadcast,
   }).row;
+  // A session's plan before it builds (core/plan/): read and answered in its Plan tab. Its critic is the read-only run
+  // the session's own review uses, in the session's folder, in the same lane.
+  const plans = mountSessionPlanRoutes(app, {
+    broadcast,
+    tell: noteThroughCommentsDelivered(app),
+    notify: (event, name) => (statusNotify ? statusNotify.notify(event, name) : broadcast('notify', event)),
+    config: loadConfig,
+    changes: (s) => changedFiles(computeSessionDiff(s, 'branch').repos),
+    criticAvailable: () => !!internalReadOnly()?.localLines,
+    critic: async (s, prompt) => {
+      const tree = await localTreeRun(
+        s.paths,
+        s.paths.map((p) => path.basename(p)),
+        {
+          readOnly: internalReadOnly,
+          run: (text, cwd, deny) => runInternalReadOnly(text, cwd, PLAN_CRITIC_TIMEOUT_MS, { lane: 'localReviews', deny }),
+          exists: (dir) => fs.existsSync(dir),
+        },
+      );
+      if ('why' in tree) return { unavailable: `It can't read the session's folder: ${tree.why}.` };
+      const answer = await tree.ask(tree.lines.includes(SEVERAL_REPOS_LINE) ? `${SEVERAL_REPOS_LINE}\n\n${prompt}` : prompt);
+      return answer === null ? { error: 'It gave no answer: it failed, or ran past 4 minutes.' } : { answer };
+    },
+  });
+  planRow = plans.row;
+  // A critic the last work web was running when it stopped is said failed; a plan submitted while none ran is read
+  // now, a few at a time (the dev server leaves the real one's be).
+  if (!dev) {
+    bestEffort('marking interrupted plan critics failed', () => failInterruptedCritics());
+    void plans.startPendingCritics().catch(swallow('starting the plan critics a stopped work web missed'));
+  }
   mountSessionProcessRoutes(app, { list: () => listProcessUsage(), agentPid: ptyPid, kill: killTreeAsync });
   mountCodeRoutes(app);
   // Paths a session's terminal printed: which exist, and opening one (the editor, the file manager, a viewer).

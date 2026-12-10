@@ -2,7 +2,7 @@
 
 What work does, and what each thing does for you. The [README](../README.md) is the short version; [reference.md](reference.md) has the keyboard, the commands and the settings.
 
-**On this page:** [Knowing who needs you](#knowing-who-needs-you) · [All sessions in one place](#all-sessions-in-one-place) · [A terminal for every agent](#a-terminal-for-every-agent) · [Reviewing what the agent did](#reviewing-what-the-agent-did) · [AI reviews](#ai-reviews) · [Reading the code](#reading-the-code) · [Pull requests](#pull-requests) · [Starting work](#starting-work) · [Sessions that work together](#sessions-that-work-together) · [Keeping branches healthy](#keeping-branches-healthy) · [Finishing and cleaning up](#finishing-and-cleaning-up) · [Usage and accounts](#usage-and-accounts) · [Time](#time) · [The app itself](#the-app-itself)
+**On this page:** [Knowing who needs you](#knowing-who-needs-you) · [All sessions in one place](#all-sessions-in-one-place) · [A terminal for every agent](#a-terminal-for-every-agent) · [Reviewing what the agent did](#reviewing-what-the-agent-did) · [AI reviews](#ai-reviews) · [Plan before building](#plan-before-building) · [Reading the code](#reading-the-code) · [Pull requests](#pull-requests) · [Starting work](#starting-work) · [Sessions that work together](#sessions-that-work-together) · [Keeping branches healthy](#keeping-branches-healthy) · [Finishing and cleaning up](#finishing-and-cleaning-up) · [Usage and accounts](#usage-and-accounts) · [Time](#time) · [The app itself](#the-app-itself)
 
 Where this page says Claude, it means the session's agent. Claude Code gets everything here; [another agent](../README.md#what-it-works-with) gets the parts that don't read its conversation.
 
@@ -100,6 +100,20 @@ Where this page says Claude, it means the session's agent. Claude Code gets ever
 | **You choose what is reviewed** | Per repo: every PR, only the ones that ask for you, or none. Your own PRs and drafts are hidden unless you ask for them to be listed or reviewed by themselves. An optional daily cap, and big PRs wait for a click. |
 | **Tell reviews what matters** | "Reviews pay attention to": your own list, for everything or for one repo. |
 | **Read-only by construction** | Preparing a pull request's review only reads a temporary checkout of it. Nothing from the PR is run, installed or built. |
+
+## Plan before building
+
+| Feature | What it does for you |
+|:---|:---|
+| **Plan mode** | Ask a session's agent to write a plan and get it approved before it builds. Off, *when the data model is touched* (migrations, SQL, schema, entities) or *always*: for one session, for a repo, or for everything (Settings → Plans). |
+| **The Plan tab** | The plan, in the order you need it: the data model first as an entity diagram (new, changed and the existing neighbours), each field before and after, the migration steps with what is destructive, what needs a backfill, how long it locks and how to roll it back; then the code by behaviour; then the decisions only you can make. It opens as a short list of headings with counts. |
+| **Comment on anything** | Every entity, field, relation, migration step, call and decision takes comments. **Request changes** sends them to the agent in one message; it answers in threads and submits a new revision, and the tab shows what changed since the last. |
+| **Decisions block approval** | **Approve** is disabled until every decision has an answer; the agent is told which answers differ from its own default. |
+| **Edits are held until you approve** | While a plan waits, the agent's file edits are refused (Claude Code's Edit, Write and NotebookEdit; in the data-model mode only the data-model files). A shell command that writes a file is not stopped, and neither is an agent other than Claude Code. A new revision after approval holds them again. |
+| **A second agent reads it first** | A read-only agent checks the plan against the code and leaves its doubts as comments you can resolve or pass on. Turn it off in Settings → Plans. |
+| **In the Inbox** | A session whose plan waits for you is in *needs you* until you approve or send it back, with a notification. |
+| **Plan against result** | Once it is built: which planned files were touched, which changed files the plan didn't name (data-model ones marked), and which planned entities and fields show up in the changes. |
+| **For the pull request** | `work plan export --format md` prints the plan with a diagram of the data model, to paste into the PR description. |
 
 ## Reading the code
 

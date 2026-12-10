@@ -101,6 +101,14 @@ describe('sessionWire', () => {
     expect(sessionWire(s, {}).claudes).toBeUndefined();
   });
 
+  it('carries its plan, never for an archived session; none without the option', () => {
+    const plan = { status: 'review' as const, seen: false, rev: 2, line: 'Plan to review · revision 2' };
+    expect(sessionWire(s, { planFor: () => plan }).plan).toEqual(plan);
+    expect(sessionWire(s, { planFor: () => null })).not.toHaveProperty('plan');
+    expect(sessionWire(s, {})).not.toHaveProperty('plan');
+    expect(sessionWire({ ...s, archivedAt: '2026-09-02T00:00:00Z' }, { planFor: () => plan })).not.toHaveProperty('plan');
+  });
+
   it('carries the unresolved review threads of its open PRs, never for an archived session', () => {
     expect(sessionWire(s, { reviewThreadsFor: () => 3 }).openReviewThreads).toBe(3);
     expect(sessionWire(s, { reviewThreadsFor: () => 0 }).openReviewThreads).toBeUndefined();

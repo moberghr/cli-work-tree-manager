@@ -20,6 +20,7 @@
  *   `#/s/<sessionId>/pr`             → Session detail · its pull requests (stage, checks, review threads)
  *   `#/s/<sessionId>/code`           → Session detail · code (its files, read only)
  *   `#/s/<sessionId>/timeline`       → Session detail · timeline (from its ⋯ menu; no tab of its own)
+ *   `#/s/<sessionId>/plan`           → Session detail · its plan (to review, approve, request changes)
  *   `#/reviews/<repo>/<n>`           → Reviews · a PR's review, its overview
  *   `#/reviews/<repo>/<n>/story/<k>` → Reviews · its k-th story (1-based; the kinds of change after the stories)
  *   `#/reviews/<repo>/<n>/comments/<k>` → Reviews · its draft comments, the k-th on screen
@@ -39,7 +40,7 @@ export type DashboardTab =
 
 /** Pages that no longer exist, and where their links land now. */
 const OLD_TAB: Record<string, DashboardTab> = { tasks: 'sessions', prs: 'start', jira: 'issues' };
-export type SessionSubTab = 'diff' | 'term' | 'pr' | 'code' | 'branches' | 'review' | 'timeline';
+export type SessionSubTab = 'diff' | 'term' | 'pr' | 'code' | 'branches' | 'review' | 'timeline' | 'plan';
 
 /** Sub-tabs that no longer exist, and where their links land now. */
 const OLD_SUB_TAB: Record<string, SessionSubTab> = { comments: 'diff', chat: 'term' };
@@ -79,7 +80,7 @@ export const DEFAULT_ROUTE: DashboardRoute = {
 
 const TAB_RE = /^#\/(inbox|today|sessions|cleanup|start|repos|accounts|settings|welcome|prs|jira|issues|reviews|time|tasks)\/?$/;
 const REPO_SETTINGS_RE = /^#\/repos\/([^/]+)\/?$/;
-const SESSION_RE = /^#\/s\/([^/]+)(?:\/(chat|diff|term|comments|pr|code|branches|review|timeline))?\/?$/;
+const SESSION_RE = /^#\/s\/([^/]+)(?:\/(chat|diff|term|comments|pr|code|branches|review|timeline|plan))?\/?$/;
 const REVIEW_RE = /^#\/reviews\/([^/]+)\/(\d+)(?:\/(story|comments)\/(\d+))?\/?$/;
 const REVIEW_FILES_RE = /^#\/reviews\/([^/]+)\/(\d+)\/files(?:\/([^/]+))?\/?$/;
 

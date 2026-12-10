@@ -66,6 +66,7 @@ export const COMMANDS: Array<{ names: string[]; load: () => Promise<CommandModul
   { names: ['search'], load: async () => (await import('./commands/search.js')).searchCommand },
   { names: ['pr'], load: async () => (await import('./commands/pr.js')).prCommand },
   { names: ['review'], load: async () => (await import('./commands/review.js')).reviewCommand },
+  { names: ['plan'], load: async () => (await import('./commands/plan.js')).planCommand },
   { names: ['timesheet'], load: async () => (await import('./commands/timesheet.js')).timesheetCommand },
   { names: ['prune'], load: async () => (await import('./commands/prune.js')).pruneCommand },
   { names: ['sync'], load: async () => (await import('./commands/sync.js')).syncCommand },

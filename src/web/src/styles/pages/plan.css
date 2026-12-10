@@ -1,0 +1,272 @@
+/* A session's Plan tab (SessionPlanTab, state/plan/). Its own stylesheets: this one (the header and the sections) and
+   plan-*.css (one per part), loaded after dashboard.css, in the order main.tsx lists them (the cascade is one file's
+   order). One page's rules can't change another's. Its controls are the shared pieces (ui/ui.css): this places them, and
+   styles only its own `plan-` classes, with the theme's variables (light, dark and the named themes alike).
+   New is --add-fg, changed --warn-fg, removed --del-fg (struck through), the critic --claude-fg / --claude-bg. */
+
+/* The tab fills the session's body: the header stays, the plan scrolls under it. */
+.plan-tab {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: var(--text-md);
+}
+.plan-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-2) var(--space-4) var(--space-6);
+  line-height: 1.5;
+}
+.plan-loading {
+  padding: var(--space-4);
+}
+
+/* The tab's note in the strip: to review stands out, the rest stays quiet. */
+.plan-tab-meta-review {
+  color: var(--review-fg);
+}
+.plan-tab-meta-ok {
+  color: var(--add-fg);
+}
+
+/* With no plan yet: what plan mode is, and its select. */
+.plan-none {
+  max-width: 640px;
+  padding: var(--space-4) 0;
+}
+.plan-none p {
+  margin: 0 0 var(--space-3);
+}
+.plan-none-mode {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* The header's controls wrap — under the title, then onto lines of their own — rather than run off the edge (a window
+   about 1100 px wide), right-aligned on whichever line they are; the reason Approve waits stays beside it. */
+.plan-tab .wd-tab-controls {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  row-gap: var(--space-2);
+  margin-left: auto;
+  min-width: 0;
+}
+.plan-approve-group {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+/* A quiet label before the mode, the reason Approve waits. */
+.plan-mode-label,
+.plan-approve-hint {
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+.plan-approve-hint {
+  color: var(--warn-fg);
+}
+/* Approved: said plainly beside the title, in the approved colour. */
+.plan-approved-line {
+  color: var(--add-fg);
+  font-size: var(--text-md);
+}
+.plan-mode {
+  max-width: 280px;
+}
+
+/* An action's refusal in the server's words, or what it did; under the header, beside the buttons. */
+.plan-action-error,
+.plan-action-done {
+  margin: 0;
+  padding: var(--space-1) var(--space-4);
+  font-size: var(--text-sm);
+  border-bottom: 1px solid var(--border);
+}
+.plan-action-error {
+  color: var(--del-fg);
+  background: color-mix(in srgb, var(--del-fg) 8%, var(--bg));
+}
+.plan-action-done {
+  color: var(--fg);
+  background: color-mix(in srgb, var(--add-fg) 8%, var(--bg));
+}
+
+/* Reading an earlier revision: read only, said once at the top. */
+.plan-banner {
+  margin: var(--space-2) 0;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--header-bg);
+  font-size: var(--text-sm);
+}
+
+/* How big the plan is, and what the second agent made of it. */
+.plan-size {
+  margin: var(--space-2) 0 var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.plan-critic {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+.plan-critic-review {
+  color: var(--claude-fg);
+}
+.plan-critic-warn {
+  color: var(--warn-fg);
+}
+
+/* Since revision n−1: a short list, a row each for added, changed and removed. */
+.plan-since {
+  margin: var(--space-2) 0 var(--space-3);
+  padding: var(--space-1) var(--space-3) var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--header-bg);
+}
+.plan-since-title {
+  margin-top: var(--space-1);
+  margin-bottom: var(--space-1);
+}
+.plan-since-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: var(--text-sm);
+}
+.plan-since-row {
+  display: flex;
+  gap: var(--space-3);
+  padding: 2px 0;
+}
+.plan-since-kind {
+  flex: 0 0 64px;
+  font-weight: 600;
+}
+.plan-since-added .plan-since-kind {
+  color: var(--add-fg);
+}
+.plan-since-changed .plan-since-kind {
+  color: var(--warn-fg);
+}
+.plan-since-removed .plan-since-kind,
+.plan-since-removed s {
+  color: var(--del-fg);
+}
+
+/* A section: its heading folds it; its body under it. */
+.plan-section {
+  border-top: 1px solid var(--border);
+}
+.plan-section-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: var(--space-2) 0;
+}
+.plan-caret {
+  display: inline-block;
+  width: 1em;
+}
+.plan-section-body {
+  padding: 0 0 var(--space-3) var(--space-4);
+}
+
+/* Lists of a plan's elements: dense, a hairline apart. */
+.plan-list {
+  margin: 0 0 var(--space-2);
+  padding-left: var(--space-4);
+}
+.plan-list > li {
+  margin: 0 0 var(--space-1);
+}
+.plan-sub {
+  margin-top: var(--space-3);
+  margin-bottom: var(--space-1);
+}
+.plan-sub-inline {
+  display: inline;
+  margin: 0 var(--space-1) 0 0;
+}
+.plan-element {
+  border-radius: var(--radius-sm);
+  transition: background 0.4s;
+}
+.plan-strong {
+  font-weight: 600;
+}
+.plan-quiet {
+  color: var(--muted);
+}
+.plan-why {
+  display: block;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.plan-mark,
+.plan-change {
+  margin: 0 var(--space-1);
+  vertical-align: 1px;
+}
+/* An element drawn as a line of text (the intent, an alternative, a risk): its threads' button at the end, a thread
+   opened under it (the slot's rules, "Threads"). */
+.plan-el-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--space-2);
+}
+.plan-el-main {
+  min-width: 0;
+}
+
+/* Intent: the ask in the user's words, then the approach. */
+.plan-ask {
+  margin: 0 0 var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border-left: 3px solid var(--border);
+  color: var(--fg);
+  font-style: italic;
+  white-space: pre-wrap;
+}
+.plan-approach {
+  margin: 0 0 var(--space-2);
+}
+.plan-approach p {
+  margin: 0 0 var(--space-2);
+}
+.plan-confidence {
+  margin: var(--space-3) 0 0;
+}
+
+/* Risks and checks. */
+.plan-risk {
+  margin-bottom: var(--space-2);
+}
+.plan-checks {
+  list-style: none;
+  padding-left: 0;
+}
+.plan-check {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.plan-check-level {
+  flex: 0 0 auto;
+}
+.plan-check-text {
+  flex: 1 1 320px;
+}
+
+/* What B11–B13 draw comes in through the slots; until then a short list or a note. */
+.plan-slot {
+  margin: 0 0 var(--space-2);
+}

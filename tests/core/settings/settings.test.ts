@@ -6,6 +6,8 @@ import { getConfigDir, getConfigPath, isAgentId, loadConfig } from '../../../src
 import {
   checkRepoSetting,
   checkSetting,
+  PLAN_MODES,
+  REPO_SETTING_PATH,
   repoSettingsOf,
   setValueAt,
   settingAt,
@@ -39,6 +41,19 @@ describe('the settings schema (pure)', () => {
       expect(SETTING_SECTIONS).toContain(f.section);
       if (f.default !== null) expect(checkSetting(f, f.default)).toMatchObject({ ok: true });
     }
+  });
+
+  it('plan review has two global settings: the mode (off) and the critic (on)', () => {
+    expect(field('plan.mode').section).toBe('Plans');
+    expect(field('plan.mode').default).toBe('off');
+    expect((field('plan.mode').kind as { options: { value: string }[] }).options.map((o) => o.value).sort()).toEqual(
+      [...PLAN_MODES].sort(),
+    );
+    expect(checkSetting(field('plan.mode'), 'always')).toEqual({ ok: true, value: 'always' });
+    expect(checkSetting(field('plan.mode'), 'sometimes')).toMatchObject({ ok: false });
+    expect(field('plan.critic').default).toBe(true);
+    expect(checkSetting(field('plan.critic'), false)).toEqual({ ok: true, value: false });
+    expect(checkSetting(field('plan.critic'), 'no')).toEqual({ ok: false, error: 'on or off' });
   });
 
   it('the Theme fields are the theme modules’: their defaults, ranges, themes and font rule', () => {
@@ -143,19 +158,56 @@ describe('the settings schema (pure)', () => {
       prWatch: { requiredChecks: { api: ['Test'] } },
       devCommands: { api: 'npm run dev' },
       reviews: { projects: { api: 'off' }, focusFor: { api: ['A migration has a way back', 7], web: [] } },
+      plan: { modes: { api: 'data-model' }, paths: { api: ['**/Models/**'] } },
     };
     expect(repoSettingsOf(raw, 'api')).toEqual({
       requiredChecks: ['Test'],
       devCommand: 'npm run dev',
       reviews: 'off',
       reviewFocus: ['A migration has a way back'],
+      planMode: 'data-model',
+      planPaths: ['**/Models/**'],
       color: null,
     });
-    expect(repoSettingsOf(raw, 'web')).toEqual({ requiredChecks: null, devCommand: null, reviews: null, reviewFocus: null, color: null });
+    expect(repoSettingsOf(raw, 'web')).toEqual({
+      requiredChecks: null,
+      devCommand: null,
+      reviews: null,
+      reviewFocus: null,
+      planMode: null,
+      planPaths: null,
+      color: null,
+    });
     // What a repo's reviews pay attention to: a list, an empty one is none.
     expect(checkRepoSetting('reviewFocus', ['Card data is never logged'])).toEqual({ ok: true, value: ['Card data is never logged'] });
     expect(checkRepoSetting('reviewFocus', [' '])).toEqual({ ok: true, value: null });
     expect(checkRepoSetting('requiredChecks', [' '])).toEqual({ ok: true, value: null });
+    // Plan review: a mode of three, and patterns that are non-empty, short and few.
+    expect(REPO_SETTING_PATH.planMode).toBe('plan.modes');
+    expect(REPO_SETTING_PATH.planPaths).toBe('plan.paths');
+    expect(checkRepoSetting('planMode', 'always')).toEqual({ ok: true, value: 'always' });
+    expect(checkRepoSetting('planMode', 'sometimes')).toEqual({ ok: false, error: 'off, data-model, always' });
+    expect(checkRepoSetting('planMode', null)).toEqual({ ok: true, value: null });
+    expect(checkRepoSetting('planPaths', [' **/Models/** ', '**/Models/**', 'a/*.cs'])).toEqual({
+      ok: true,
+      value: ['**/Models/**', 'a/*.cs'],
+    });
+    expect(checkRepoSetting('planPaths', [])).toEqual({ ok: true, value: null });
+    expect(checkRepoSetting('planPaths', ['a', ' '])).toMatchObject({ ok: false });
+    expect(checkRepoSetting('planPaths', ['x'.repeat(201)])).toMatchObject({ ok: false });
+    expect(
+      checkRepoSetting(
+        'planPaths',
+        Array.from({ length: 31 }, (_, i) => `p${i}/**`),
+      ),
+    ).toEqual({ ok: false, error: 'at most 30 patterns' });
+    expect(
+      checkRepoSetting(
+        'planPaths',
+        Array.from({ length: 30 }, (_, i) => `p${i}/**`),
+      ),
+    ).toMatchObject({ ok: true });
+    expect(checkRepoSetting('planPaths', 'a')).toMatchObject({ ok: false });
     expect(checkRepoSetting('reviews', 'sometimes')).toEqual({ ok: false, error: 'all, asked or off' });
   });
 });
@@ -266,6 +318,20 @@ describe('settings over config.json', () => {
     expect(raw().scanRoots).toEqual([os.homedir()]);
     await expect(writeSetting('scanRoots', ['some/where'])).rejects.toThrow(/isn't a full path/);
     await expect(writeSetting('scanRoots', [path.join(src, 'nope')])).rejects.toThrow(/isn't a folder/);
+  });
+
+  it('plan settings, once saved, are what loadConfig reads (global and a repo’s), and a bad one is refused', async () => {
+    await writeSetting('plan.mode', 'data-model');
+    await writeSetting('plan.critic', false);
+    await writeRepoSetting('api', 'planMode', 'always');
+    await writeRepoSetting('api', 'planPaths', ['**/Models/**']);
+    expect(loadConfig()?.plan).toEqual({ mode: 'data-model', critic: false, modes: { api: 'always' }, paths: { api: ['**/Models/**'] } });
+    expect(readRepoSettings('api')).toMatchObject({ planMode: 'always', planPaths: ['**/Models/**'] });
+    await expect(writeRepoSetting('api', 'planMode', 'sometimes')).rejects.toThrow(/off, data-model, always/);
+    await expect(writeRepoSetting('api', 'planPaths', [''])).rejects.toThrow(/empty/);
+    await writeRepoSetting('api', 'planMode', null);
+    await writeRepoSetting('api', 'planPaths', null);
+    expect(loadConfig()?.plan).toEqual({ mode: 'data-model', critic: false });
   });
 
   it('the Jira watch’s daily limit, once saved, is what the watch reads', async () => {

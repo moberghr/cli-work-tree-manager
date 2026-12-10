@@ -26,7 +26,18 @@ import {
   type SessionStatus,
 } from '../../../src/core/status/session-status.js';
 import { claudeEntries } from '../../../src/core/agents/claude/entries.js';
-import { attentionRank, compareAttention, compareInbox, inboxRank, needsAttention, wantsYou } from '../../../src/core/status/attention.js';
+import {
+  attentionRank,
+  compareAttention,
+  compareInbox,
+  inboxRank,
+  needsAttention,
+  owedInInbox,
+  owedToYou,
+  planWantsYou,
+  wantsYou,
+} from '../../../src/core/status/attention.js';
+import { OWED_LONG, OWED_SHORT, owedBadge } from '../../../src/core/sessions/session-view.js';
 
 const T0 = new Date('2026-09-28T10:00:00Z');
 const at = (sec: number) => new Date(T0.getTime() + sec * 1000);
@@ -335,6 +346,50 @@ describe('attention ordering', () => {
         .sort(),
     ).toEqual(['blocked', 'done', 'reply', 'review-quiet', 'review-untracked', 'working']);
     expect(inboxRank({ attention: null })).toBe(5);
+  });
+
+  it('SC8: a plan in review is owed to you until you act on it — first after a finished turn — and ranks the session in "Needs you"', () => {
+    const quiet = s('idle', true, 10);
+    const plan = { status: 'review' as const, seen: false };
+    expect(planWantsYou({ plan })).toBe(true);
+    // Looking is not acting: it still holds the agent.
+    expect(planWantsYou({ plan: { ...plan, seen: true } })).toBe(true);
+    for (const status of ['none', 'changes', 'approved'] as const) {
+      expect(planWantsYou({ plan: { status, seen: false } })).toBe(false);
+      expect(inboxRank({ attention: quiet, plan: { status, seen: false } })).toBe(4);
+    }
+    expect(planWantsYou({ plan: null })).toBe(false);
+    expect(planWantsYou({})).toBe(false);
+
+    expect(owedToYou({ attention: quiet, plan })).toEqual([{ kind: 'plan', count: 1 }]);
+    expect(owedInInbox({ attention: quiet, plan: { ...plan, seen: true } })).toBe(true);
+    expect(inboxRank({ attention: quiet, plan })).toBe(2);
+    expect(inboxRank({ attention: s('working', true, 10), plan })).toBe(2);
+    expect(inboxRank({ attention: null, plan })).toBe(2);
+    expect(wantsYou({ attention: quiet, plan })).toBe(true);
+    // Its agent asking you something, or a turn you haven't seen, still come first.
+    expect(inboxRank({ attention: s('needs_input', false, 0), plan })).toBe(0);
+    expect(inboxRank({ attention: s('idle', false, 0), plan })).toBe(1);
+
+    // A plan holds an agent: it leads what is owed, after a finished turn and before anything on its PRs or a ready review.
+    const all = owedToYou({
+      attention: s('idle', false, 0),
+      plan,
+      replyDrafts: 1,
+      openReviewThreads: 2,
+      localReview: { status: 'ready', seen: false },
+      prStage: { kind: 'ready' },
+    });
+    expect(all.map((o) => o.kind)).toEqual(['turn', 'plan', 'reply', 'thread', 'review', 'merge']);
+    expect(owedToYou({ attention: quiet, plan, localReview: { status: 'ready', seen: false } }).map((o) => o.kind)).toEqual([
+      'plan',
+      'review',
+    ]);
+
+    expect(OWED_SHORT.plan(1)).toBe('plan to review');
+    expect(OWED_LONG.plan(1)).toContain('Plan tab');
+    const badge = owedBadge({ lastAccessedAt: at(0).toISOString(), attention: null, plan } as Parameters<typeof owedBadge>[0]);
+    expect(badge).toMatchObject({ kind: 'plan', text: 'plan to review' });
   });
 });
 

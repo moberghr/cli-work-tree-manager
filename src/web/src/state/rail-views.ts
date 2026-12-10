@@ -54,7 +54,7 @@ const BUSY: ReadonlySet<DisplayKind> = new Set<DisplayKind>(['working', 'backgro
 
 /**
  * Which State heading a session is under: Snoozed whatever else is true of it (its row says `snoozed`); else Needs
- * you when its agent asks or you owe it something (the owed badge: a turn to review, replies, merge, CI — what the
+ * you when its agent asks or you owe it something (the owed badge: a turn to review, a plan to review, replies, merge, CI — what the
  * row's unseen mark says); else Working while its agent or work is at something; else Idle (one in review too).
  */
 export function stateGroupOf(s: SessionSummary, kind: DisplayKind = displayStatus(s)): StateGroup {

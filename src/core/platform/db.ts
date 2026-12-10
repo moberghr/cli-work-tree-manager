@@ -28,7 +28,7 @@ import { importLegacyState } from './db-import.js';
 export type Db = Database.Database;
 
 /** 1: the first schema (and the JSON import). 2: pr_replies. */
-export const SCHEMA_VERSION = 15;
+export const SCHEMA_VERSION = 16;
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -118,6 +118,10 @@ CREATE TABLE IF NOT EXISTS session_reviews (session_id TEXT PRIMARY KEY, data TE
 CREATE TABLE IF NOT EXISTS session_parents (session_id TEXT PRIMARY KEY, data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS session_coordinators (session_id TEXT PRIMARY KEY, data TEXT NOT NULL);
 
+-- A session's plan: its revisions, the threads on them, your answers, approval and its own plan mode
+-- (core/plan/plan-store.ts). (v16)
+CREATE TABLE IF NOT EXISTS session_plans (session_id TEXT PRIMARY KEY, data TEXT NOT NULL);
+
 -- Change counters, so a long-lived reader (work web's sidebar) can notice
 -- another process's writes by polling one row instead of watching files.
 INSERT OR IGNORE INTO meta (key, value) VALUES ('rev:sessions', '0'), ('rev:tasks', '0');
@@ -157,6 +161,10 @@ CREATE TRIGGER IF NOT EXISTS parents_rev_i AFTER INSERT ON session_parents BEGIN
 CREATE TRIGGER IF NOT EXISTS parents_rev_d AFTER DELETE ON session_parents BEGIN UPDATE meta SET value = value + 1 WHERE key = 'rev:sessions'; END;
 CREATE TRIGGER IF NOT EXISTS coordinators_rev_i AFTER INSERT ON session_coordinators BEGIN UPDATE meta SET value = value + 1 WHERE key = 'rev:sessions'; END;
 CREATE TRIGGER IF NOT EXISTS coordinators_rev_d AFTER DELETE ON session_coordinators BEGIN UPDATE meta SET value = value + 1 WHERE key = 'rev:sessions'; END;
+-- A plan submitted (by the CLI, with no work web running), approved or sent back: its status is on the session's row. (v16)
+CREATE TRIGGER IF NOT EXISTS plans_rev_i AFTER INSERT ON session_plans BEGIN UPDATE meta SET value = value + 1 WHERE key = 'rev:sessions'; END;
+CREATE TRIGGER IF NOT EXISTS plans_rev_u AFTER UPDATE ON session_plans BEGIN UPDATE meta SET value = value + 1 WHERE key = 'rev:sessions'; END;
+CREATE TRIGGER IF NOT EXISTS plans_rev_d AFTER DELETE ON session_plans BEGIN UPDATE meta SET value = value + 1 WHERE key = 'rev:sessions'; END;
 CREATE TRIGGER IF NOT EXISTS rail_sections_rev_u AFTER UPDATE ON meta WHEN NEW.key = 'ui:rail-sections' BEGIN UPDATE meta SET value = value + 1 WHERE key = 'rev:rail'; END;
 `;
 
@@ -337,6 +345,7 @@ export function purgeSessionRows(d: Db, sessionId: string): void {
     'session_reviews',
     'session_parents',
     'session_coordinators',
+    'session_plans',
   ]) {
     d.prepare(`DELETE FROM ${table} WHERE session_id = ?`).run(sessionId);
   }

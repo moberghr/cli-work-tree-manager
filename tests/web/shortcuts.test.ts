@@ -21,6 +21,7 @@ describe('the open session’s keys', () => {
     expect(sessionActionFor({ key: 'Delete', shiftKey: true })).toBe('delete');
     expect(sessionActionFor({ key: 'Delete' })).toBeNull();
     expect(sessionActionFor({ key: '2' })).toBe('tab-diff');
+    expect(sessionActionFor({ key: '7' })).toBe('tab-plan');
     expect(sessionActionFor({ key: 'A', shiftKey: true })).toBe('add-repo');
     expect(sessionActionFor({ key: 'a' })).toBeNull();
     expect(sessionActionFor({ key: 'C', shiftKey: true })).toBe('account');
@@ -86,6 +87,7 @@ describe('runSessionKey', () => {
       'tab code',
       'tab branches',
       'tab review',
+      'tab plan',
       'header timeline',
       'archived true',
       'keep',

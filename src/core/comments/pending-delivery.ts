@@ -20,6 +20,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { loadHistory, type WorktreeSession } from '../sessions/history.js';
 import { sessionIdFor } from '../sessions/session-id.js';
+import { sessionRoots } from '../sessions/session-repos.js';
 import { getCommentFileStore, readStoreComments, readStoresComments } from './comment-file-store.js';
 import { scopeHashFor } from '../diff/repo-spec.js';
 import { tx, withDb, type Db } from '../platform/db.js';
@@ -73,6 +74,24 @@ function realOrSame(p: string): string {
   }
 }
 
+/**
+ * An absolute path with its links followed as far as it exists: its deepest existing ancestor's real path, with the
+ * part not made yet appended as given (a file about to be written). As given, resolved, when nothing of it exists.
+ * The edit gate compares a tool call's path in this form too (plan-gate.ts), as `findSessionForCwd` compares cwds.
+ */
+export function realThroughExisting(p: string): string {
+  const resolved = path.resolve(p);
+  const tail: string[] = [];
+  for (let dir = resolved; ;) {
+    const real = realOrSame(dir);
+    if (real !== dir || fs.existsSync(dir)) return tail.length ? path.join(real, ...tail.reverse()) : real;
+    const parent = path.dirname(dir);
+    if (parent === dir) return resolved;
+    tail.push(path.basename(dir));
+    dir = parent;
+  }
+}
+
 function sessionAt(cwd: string, sessions: WorktreeSession[], as: (p: string) => string): WorktreeSession | null {
   const here = normalize(as(cwd));
   // Deepest root containing cwd wins, so nested worktrees disambiguate. A
@@ -80,8 +99,7 @@ function sessionAt(cwd: string, sessions: WorktreeSession[], as: (p: string) => 
   // where `work tree` launches Claude for a group, so hooks fire from there.
   let best: { session: WorktreeSession; root: string; len: number } | null = null;
   for (const s of sessions) {
-    const roots = s.isGroup && s.paths[0] ? [...s.paths, path.dirname(s.paths[0])] : s.paths;
-    for (const root of roots) {
+    for (const root of sessionRoots(s)) {
       const r = normalize(as(root));
       if (!(here === r || here.startsWith(r + '/'))) continue;
       if (!best || r.length > best.len || (r.length === best.len && owns(s, best.session, root))) {

@@ -32,6 +32,8 @@ export function createDemoSettings(repoPathOf: (alias: string) => string | null)
         devCommand: 'npm run dev',
         reviews: 'all',
         reviewFocus: ['A refund never exceeds what was paid'],
+        planMode: null,
+        planPaths: null,
         color: 'blue',
       },
     ],
@@ -45,7 +47,15 @@ export function createDemoSettings(repoPathOf: (alias: string) => string | null)
       path: p,
       origin: `https://github.com/acme/${alias}`,
       host: alias === 'payments' ? 'Azure DevOps' : 'GitHub',
-      ...(repos.get(alias) ?? { requiredChecks: null, devCommand: null, reviews: null, reviewFocus: null, color: null }),
+      ...(repos.get(alias) ?? {
+        requiredChecks: null,
+        devCommand: null,
+        reviews: null,
+        reviewFocus: null,
+        planMode: null,
+        planPaths: null,
+        color: null,
+      }),
     };
   };
   return {
@@ -62,11 +72,19 @@ export function createDemoSettings(repoPathOf: (alias: string) => string | null)
     readRepo,
     async writeRepo(alias, key, value) {
       readRepo(alias); // 404 for one that isn't a repo
-      if (!['requiredChecks', 'devCommand', 'reviews', 'reviewFocus', 'color'].includes(key))
+      if (!['requiredChecks', 'devCommand', 'reviews', 'reviewFocus', 'planMode', 'planPaths', 'color'].includes(key))
         throw new SettingsError(`no repo setting ${key}`, 404);
       const r = checkRepoSetting(key as RepoSettingKey, value);
       if (!r.ok) throw new SettingsError(r.error);
-      const now = repos.get(alias) ?? { requiredChecks: null, devCommand: null, reviews: null, reviewFocus: null, color: null };
+      const now = repos.get(alias) ?? {
+        requiredChecks: null,
+        devCommand: null,
+        reviews: null,
+        reviewFocus: null,
+        planMode: null,
+        planPaths: null,
+        color: null,
+      };
       repos.set(alias, { ...now, [key]: r.value });
       return readRepo(alias);
     },

@@ -1,7 +1,7 @@
 {
   "name": "work-tree",
-  "description": "Skills for the work-tree CLI — wd-review drives interactive `wd -c` browser diff reviews; work-sessions reads and cleans up your sessions as data",
-  "version": "1.9.1",
+  "description": "Skills for the work-tree CLI — wd-review drives interactive `wd -c` browser diff reviews; work-sessions reads and cleans up your sessions as data; work-plan writes a plan for review in the Plan tab",
+  "version": "1.10.0",
   "author": {
     "name": "Moberg HR",
     "url": "https://github.com/moberghr"
