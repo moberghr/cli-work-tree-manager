@@ -5,6 +5,7 @@ import type { StatusEvent } from '../status/status-event.js';
 import type { PermissionRequest } from '../api-types.js';
 import type { UsageAccount } from '../usage/usage.js';
 import type { EnvDelta } from '../platform/env-delta.js';
+import type { AccountIdentity } from '../sessions/account-identity.js';
 
 /**
  * What work needs from a coding agent (Claude Code today; Codex, Copilot CLI
@@ -305,6 +306,8 @@ export interface AccountInfo {
   isDefault: boolean;
   /** Logged in; null: can't tell (macOS keeps Claude's credentials in the keychain). */
   loggedIn: boolean | null;
+  /** Who it is logged in as, when the agent's own files say (shown, never a login check); absent: not known. */
+  identity?: AccountIdentity;
 }
 
 /** The sessions on an account, as "target · branch": the live ones, and the archived ones (whose Restore would need it). */

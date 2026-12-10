@@ -103,6 +103,28 @@ describe('sessionMenuItems', () => {
   });
 });
 
+describe('the rail is handed the accounts', () => {
+  it("a row's tooltip names the default account once there are several, with its organisation", () => {
+    const account = (name: string, identity?: { email: string; organization: string }) => ({
+      name,
+      dir: `~/.claude-${name}`,
+      isDefault: name === 'default',
+      loggedIn: true,
+      ...(identity ? { identity } : {}),
+    });
+    const props = { sessions: [session('a')], activeSessionId: null, onSelect: () => {}, onNewWorktree: () => {} };
+    const title = () => container.querySelector<HTMLElement>('.wd-dash-rail-item')!.title;
+    act(() => root.render(createElement(SessionRail, props)));
+    expect(title()).not.toContain('account');
+    const accounts = { accounts: [account('default', { email: 'ana@example.com', organization: 'Acme' }), account('work')] };
+    act(() => root.render(createElement(SessionRail, { ...props, accounts })));
+    expect(title()).toContain('account default (Acme)');
+    // One account: nothing to tell apart.
+    act(() => root.render(createElement(SessionRail, { ...props, accounts: { accounts: [accounts.accounts[0]!] } })));
+    expect(title()).not.toContain('account');
+  });
+});
+
 describe('the rail menu', () => {
   it('right-click: Rename, then what the app gives it, run on that session', async () => {
     const a = actions();

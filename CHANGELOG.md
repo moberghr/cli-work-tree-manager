@@ -5,6 +5,17 @@ Notable changes per release. Releases up to 1.16.0 are described in the
 
 ## Unreleased
 
+- **See which Claude account a session is on, and who that account is.** With
+  more than one account, a session on the default one now shows its account
+  too: in its header (`account: default · Acme`) and in its row's tooltip in
+  the rail. Claude account… lists each account with the email and organisation
+  it is logged in as, and says `same login as …` when two accounts are one
+  login, since switching between them changes nothing about limits. On macOS an
+  account whose login couldn't be checked reads "logged in" once it is known
+  who it is (read from Claude Code's own file, not a credential check; it never
+  decides whether you can switch to it). From a terminal: `work account list`
+  shows the same, and `--json` gains `identity`. Without a second account
+  nothing changes in the dashboard.
 - **Color your sessions.** Right-click a session in the rail → Color, and pick
   one of six (red, orange, yellow, green, blue, purple). Its row gets a thin
   bar down its left edge, so sessions of one color stand out as a group

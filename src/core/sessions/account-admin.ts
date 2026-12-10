@@ -1,6 +1,7 @@
 import { AccountAdminError, type AgentAccountAdmin, type AgentAccounts } from '../agents/index.js';
 import type { ActivityLog } from '../platform/activity.js';
 import type { UsageAccount } from '../usage/usage.js';
+import type { AccountIdentity } from './account-identity.js';
 import { sessionsOnAccount } from './account-users.js';
 import { loadHistory } from './history.js';
 import type { WorktreeSession } from './session-types.js';
@@ -19,6 +20,8 @@ export interface AccountOverview {
   isDefault: boolean;
   /** Null: can't tell (macOS keeps Claude's credentials in the keychain). */
   loggedIn: boolean | null;
+  /** Who it is logged in as, when known (account-identity.ts). */
+  identity?: AccountIdentity;
   /** The sessions on it as "target · branch": the live ones, and the archived ones (whose Restore needs it). */
   live: string[];
   archived: string[];
@@ -38,6 +41,7 @@ export function accountOverview(
       dir: a.dir,
       isDefault: a.isDefault,
       loggedIn: a.loggedIn,
+      ...(a.identity ? { identity: a.identity } : {}),
       live: users.live,
       archived: users.archived,
       usage: readings.find((r) => r.account === a.name) ?? null,

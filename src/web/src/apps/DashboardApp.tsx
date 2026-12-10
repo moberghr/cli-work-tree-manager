@@ -7,6 +7,7 @@ import { UpdateStrip } from '../components/Dashboard/UpdateStrip.js';
 import { StatusLineAsk } from '../components/Dashboard/StatusLineAsk.js';
 import { WhatsNew } from '../components/Dashboard/WhatsNew.js';
 import { useUpdates } from '../hooks/use-updates.js';
+import { useAccounts } from '../hooks/use-accounts.js';
 import { useOutdatedAgents } from '../hooks/use-outdated-agents.js';
 import { useTaskbar } from '../hooks/use-taskbar.js';
 import { AgentsRestartCard } from '../components/Dashboard/AgentsRestartCard.js';
@@ -143,6 +144,8 @@ export function DashboardApp({ dev = false }: { dev?: boolean } = {}) {
   const [sessionRows, setSessions] = useState<SessionSummary[]>([]);
   // Archiving shows from the click (archive-pending.ts), before the server's own flag comes.
   const sessions = useMarkArchiving(sessionRows);
+  // The agent's accounts, read once here and handed down: the header chip and the rail tooltip name a session's account by them.
+  const accounts = useAccounts().data;
   const [error, setError] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
   // Archived sessions come only while something on screen shows them (wantsArchived):
@@ -885,6 +888,7 @@ export function DashboardApp({ dev = false }: { dev?: boolean } = {}) {
           <ReviewQueueBar position={position} total={reviewQueue.ids.length} onNext={reviewNext} onStop={() => setReviewQueue(null)} />
         )}
         <SessionDetail
+          accounts={accounts}
           startOnLastTurn={lastTurnFor === activeSession.id}
           onTermSlot={setTermSlot}
           onOpenSession={(id) => openSession(id)}
@@ -1032,6 +1036,7 @@ export function DashboardApp({ dev = false }: { dev?: boolean } = {}) {
         route={route}
         railFolded={route.tab === 'reviews' && !route.sessionId && reviewsRailFolded}
         sessions={sessions}
+        accounts={accounts}
         onSelectTab={goTab}
         onSelectSession={hopTo}
         sessionOrder={sessionOrder}

@@ -6,6 +6,7 @@ import { isOwnCheckout } from '../../worktree/own-checkout.js';
 import type { AccountInfo, AgentAccounts } from '../types.js';
 import { accountDir, claudeAccounts, defaultAccountName, isLoggedIn, sessionAccount } from './accounts.js';
 import { claudeAccountAdmin } from './account-admin.js';
+import { readAccountIdentity } from './account-identity.js';
 import { encodeProjectDir, projectsRootOf, sessionRunFolders } from './activity.js';
 
 /**
@@ -245,7 +246,10 @@ export function moveConversations(
 /** Claude's account part of the adapter (types.ts): which accounts there are, and a switch's file move. */
 export const claudeAccountSwitch: AgentAccounts = {
   list(): AccountInfo[] {
-    return claudeAccounts().map((a) => ({ name: a.name, dir: a.dir, isDefault: a.isDefault, loggedIn: isLoggedIn(a.dir) }));
+    return claudeAccounts().map((a) => {
+      const identity = readAccountIdentity(a.dir);
+      return { name: a.name, dir: a.dir, isDefault: a.isDefault, loggedIn: isLoggedIn(a.dir), ...(identity ? { identity } : {}) };
+    });
   },
   defaultName: () => defaultAccountName(),
   has: (name) => accountDir(name) !== null,

@@ -9,6 +9,8 @@ import {
   loginText,
   noSwitchText,
   pendingText,
+  sameLoginNote,
+  whoText,
 } from '../../state/accounts.js';
 import { useBackdropClose } from '../../hooks/use-backdrop-close.js';
 import { Button } from '../../ui/index.js';
@@ -30,7 +32,8 @@ interface Props {
 
 /**
  * Claude account… (accounts.ts, POST /api/sessions/:id/account): the logins work
- * knows, the one the session runs on marked, those not logged in shown but not
+ * knows, each with who it is logged in as (and a note when two are the same
+ * login), the one the session runs on marked, those not logged in shown but not
  * pickable. A switch stops its Claude, moves its conversation across and starts
  * it again, which takes a moment: the dialog says so until it's done. A refusal
  * is shown here.
@@ -141,6 +144,8 @@ export function AccountDialog({
             <ul className="wd-account-list" role="radiogroup" aria-label="Accounts">
               {data.accounts.map((a) => {
                 const row = accountRow(a, current);
+                const who = whoText(a);
+                const same = sameLoginNote(a, data.accounts);
                 return (
                   <li key={a.name}>
                     <label className={'wd-account-row' + (row.disabled ? ' wd-account-row-off' : '')}>
@@ -155,6 +160,8 @@ export function AccountDialog({
                       <span className="wd-account-name">{accountName(a)}</span>
                       <span className="wd-account-dir">{a.dir}</span>
                       <span className={'wd-account-login' + (a.loggedIn === false ? ' wd-account-login-bad' : '')}>{loginText(a)}</span>
+                      {who && <span className="wd-account-who">{who}</span>}
+                      {same && <span className="wd-account-same">{same}</span>}
                       {row.hint && <span className="wd-account-hint">{row.hint}</span>}
                     </label>
                   </li>

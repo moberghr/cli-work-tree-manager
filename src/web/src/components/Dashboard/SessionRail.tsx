@@ -31,7 +31,15 @@ import { relativeTime } from '../../utils/time.js';
 import { moveSession } from '../../../../core/rail/session-order.js';
 import { lastActiveAt } from '../../state/session-display.js';
 import { modalOpen } from '../../state/modal-open.js';
-import { accountLabel, pendingLabel } from '../../state/accounts.js';
+import {
+  accountLabel,
+  DEFAULT_ACCOUNT,
+  hasAccounts,
+  hasMultipleAccounts,
+  identityOf,
+  pendingLabel,
+  type KnownAccounts,
+} from '../../state/accounts.js';
 import { snoozeLabel } from '../../../../core/rail/snooze.js';
 import { Badge, Input, Menu, type MenuItem } from '../../ui/index.js';
 
@@ -40,6 +48,8 @@ interface Props {
   /** Currently-drilled-into session, if any. Highlights the matching
    *  rail item. */
   activeSessionId: string | null;
+  /** The agent's accounts, when known (a row's tooltip names its account by them). */
+  accounts?: KnownAccounts;
   onSelect: (id: string) => void;
   onNewWorktree: () => void;
   /** Open PRs for a session (from the PRs pane data); optional — rows just
@@ -77,10 +87,13 @@ export function backgroundLine(b: { what: string | null; command?: boolean }): s
  * What a rail row doesn't show on its face, for its tooltip: what runs in
  * the background while its prompt is free, until when it's snoozed, what it waits on, where its PRs stand (the pills show which
  * are open), notes waiting for Claude, your note, where its Claude runs.
- * Not its +/− lines: those are the Diff tab's. Pure (`now` for the snooze's wording).
+ * Not its +/− lines: those are the Diff tab's. Pure (`now` for the snooze's wording). `accounts`, when known: with
+ * several, the default account is named too, and each with its organisation.
  */
-export function railDetails(s: SessionSummary, now = new Date()): string {
+export function railDetails(s: SessionSummary, now = new Date(), accounts?: KnownAccounts): string {
   const c = s.agents ?? s.claudes;
+  // Only a session whose agent has accounts is on one of them.
+  const known = hasAccounts(s) ? accounts : null;
   const bits = [
     s.attention?.background ? backgroundLine(s.attention.background) : '',
     s.snoozed ? `snoozed ${snoozeLabel(s.snoozed, now)}` : '',
@@ -89,7 +102,7 @@ export function railDetails(s: SessionSummary, now = new Date()): string {
     s.pendingForClaudeCount ? `${s.pendingForClaudeCount} waiting for Claude` : '',
     s.hasNote ? 'has notes' : '',
     s.keepAfterMerge ? 'kept after its PR merges' : '',
-    accountLabel(s.account),
+    accountLabel(s.account, hasMultipleAccounts(known), identityOf(known, s.account || DEFAULT_ACCOUNT)),
     pendingLabel(s.accountPending),
     c?.duplicate ? 'two Claudes on one conversation' : c?.inTerminal ? 'running in a terminal' : '',
   ].filter(Boolean);
@@ -137,6 +150,7 @@ function statusSlot(s: SessionSummary, kind: DisplayKind): { text: string; cls: 
 export function SessionRail({
   sessions,
   activeSessionId,
+  accounts,
   onSelect,
   onNewWorktree,
   prsFor,
@@ -374,7 +388,7 @@ export function SessionRail({
           title={
             `${s.target} · ${s.branch}${other ? ` (${other})` : ''}${s.stackedOn ? ` · stacked on ${s.stackedOn.branch}` : ''}${behind ? ` · ${behind}` : ''}${s.title ? `\n${s.title}` : ''}\n${DISPLAY_LABEL[kind]}` +
             (summary ? ` — ${summary}` : '') +
-            railDetails(s) +
+            railDetails(s, undefined, accounts) +
             (color ? `\nColor: ${RAIL_COLOR_LABEL[color]}` : '') +
             (index < 9 ? `\nAlt+${index + 1}` : '')
           }

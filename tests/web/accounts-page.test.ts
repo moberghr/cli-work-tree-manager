@@ -94,6 +94,25 @@ describe('the page rows (pure)', () => {
     expect(rows[1].sessions).toBe('1 archived session');
     expect(rows[1].sessionNames).toEqual(['web · old (archived)']);
     expect(sessionsText({ liveSessions: [], archivedSessions: [] })).toBe('no sessions');
+    // A login that can't be checked (macOS): "logged in" once it is known who, "login unknown" otherwise; a checked
+    // "no" stays "no" and still needs a login, whatever its file says.
+    const who = { email: 'ana@example.com', organization: 'Acme' };
+    const mac = accountPageRows(
+      {
+        ...WIRE,
+        accounts: [
+          { ...WIRE.accounts[0]!, loggedIn: null, identity: who },
+          { ...WIRE.accounts[1]!, loggedIn: null },
+          { ...WIRE.accounts[2]!, identity: who },
+        ],
+      },
+      NOW,
+    );
+    expect(mac.map((r) => [r.login, r.needsLogin])).toEqual([
+      ['logged in', false],
+      ['login unknown', false],
+      ['not logged in', true],
+    ]);
     expect(sessionsText({})).toBe('');
   });
 

@@ -87,6 +87,7 @@ export function mountAccountRoutes(
           dir: a.dir,
           isDefault: a.isDefault,
           loggedIn: a.loggedIn,
+          ...(a.identity ? { identity: a.identity } : {}),
           liveSessions: a.live,
           archivedSessions: a.archived,
           usage: a.usage,
