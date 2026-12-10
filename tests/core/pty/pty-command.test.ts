@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { PtySession, resolvePtyCommand, startsAsBatch } from '../../../src/core/pty/pty-session.js';
+import { PtySession, resolvePtyCommand, startsAsBatch, terminalEnv, utf8Locale } from '../../../src/core/pty/pty-session.js';
 import type { AiToolSpec } from '../../../src/core/platform/ai-launcher.js';
 
 const SHIM = path.resolve(__dirname, '../../functional/fixtures/echo-ai.cmd');
@@ -50,10 +50,10 @@ describe.runIf(win)('resolvePtyCommand with batch files on PATH and in the worki
   it('another batch file goes through cmd.exe, and only with arguments cmd.exe would leave alone', () => {
     const r = resolvePtyCommand('plainagent', ['--continue', 'fix it'], { env: env(), cwd });
     expect(path.basename(r.file).toLowerCase()).toBe('cmd.exe');
-    // One verbatim command line: /d /s /c "<the file PATH gave> <each argument quoted, cmd's characters ^-escaped>".
+    // One verbatim command line (cross-spawn 7.1.2): /d /e:on /v:off /s /c ""<the file PATH gave>" <each argument quoted>".
     const file = path.join(bin, 'plainagent.cmd');
     expect(file).not.toMatch(/[()\][%!^"`<>&|;, *?]/); // a temp path cmd.exe has nothing to escape in
-    expect(r.args).toBe(`/d /s /c "${file} ^"--continue^" ^"fix^ it^""`);
+    expect(r.args).toBe(`/d /e:on /v:off /s /c ""${file}" "--continue" "fix it""`);
     expect(startsAsBatch('plainagent', env())).toBe(true);
     expect(() => resolvePtyCommand('plainagent', [NASTY], { env: env(), cwd })).toThrow(/refused: an argument has/);
   });
@@ -68,7 +68,7 @@ describe.runIf(win)('resolvePtyCommand with batch files on PATH and in the worki
     expect(startsAsBatch(agent, env())).toBe(true);
     const r = resolvePtyCommand(agent, ['--continue'], { env: env(), cwd });
     expect(path.basename(r.file).toLowerCase()).toBe('cmd.exe');
-    expect(r.args).toBe(`/d /s /c "${path.join(bin, 'plainagent.cmd')} ^"--continue^""`);
+    expect(r.args).toBe(`/d /e:on /v:off /s /c ""${path.join(bin, 'plainagent.cmd')}" "--continue""`);
     expect(() => resolvePtyCommand(agent, [NASTY], { env: env(), cwd })).toThrow(/refused: an argument has/);
   });
 });
@@ -211,4 +211,37 @@ describe.runIf(win)('the first prompt reaches a batch-file agent intact (Windows
     },
     40_000,
   );
+});
+
+describe('terminalEnv', () => {
+  it('says 24-bit colour (what xterm.js draws) unless the environment says something itself', () => {
+    const L = { LANG: 'en_US.UTF-8' };
+    expect(terminalEnv({ ...L, TERM: 'xterm-256color' })).toEqual({ ...L, TERM: 'xterm-256color', COLORTERM: 'truecolor' });
+    expect(terminalEnv({ ...L, COLORTERM: '24bit' })).toEqual({ ...L, COLORTERM: '24bit' });
+  });
+
+  it('keeps the launching terminal\'s identity (terminal-rendering.md, "Terminal identity")', () => {
+    const env = { TERM_PROGRAM: 'ghostty', WT_SESSION: 'x' };
+    expect(terminalEnv(env)).toMatchObject(env);
+  });
+});
+
+describe('utf8Locale (reported: a copied table pasted as ‚îå‚îÄ Bygg√∞ab√≥l)', () => {
+  it('no locale named: a UTF-8 encoding — macOS `UTF-8`, Linux `C.UTF-8`; only the encoding', () => {
+    expect(utf8Locale({}, 'darwin')).toEqual({ LC_CTYPE: 'UTF-8' });
+    expect(utf8Locale({}, 'linux')).toEqual({ LC_CTYPE: 'C.UTF-8' });
+  });
+  it('a locale of yours wins, whichever it is; Windows has none', () => {
+    expect(utf8Locale({ LANG: 'hr_HR.UTF-8' }, 'darwin')).toEqual({});
+    expect(utf8Locale({ LC_ALL: 'C' }, 'linux')).toEqual({});
+    expect(utf8Locale({ LC_CTYPE: 'is_IS.UTF-8' }, 'darwin')).toEqual({});
+    expect(utf8Locale({}, 'win32')).toEqual({});
+  });
+  it('is part of the terminal environment', () => {
+    expect(terminalEnv({ TERM: 'xterm-256color' }, 'darwin')).toEqual({
+      TERM: 'xterm-256color',
+      COLORTERM: 'truecolor',
+      LC_CTYPE: 'UTF-8',
+    });
+  });
 });

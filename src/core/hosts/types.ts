@@ -114,6 +114,12 @@ export type SubmitReviewResult =
       inDoubt?: { comments: number[]; summary: boolean; rest?: boolean };
     };
 
+/**
+ * How a conversation comment went. `inDoubt`: the call failed without a clear refusal (timed out, a server error, a
+ * dropped connection), so the host may have posted it: look at the PR before posting it again.
+ */
+export type CommentResult = { ok: true; url?: string } | { ok: false; error: string; inDoubt?: true };
+
 export interface GitHost {
   /** Stable id, on the wire and in config (`github`, `azure`). */
   readonly id: string;
@@ -197,6 +203,11 @@ export interface GitHost {
    * says why (in the host's words: `rateLimited` reads them).
    */
   discussion(run: CommandRunner, cwd: string, number: number): Promise<HostResult<{ discussion: PrDiscussion }>>;
+  /**
+   * Post a comment on a PR's conversation (not on a line, not in a thread: GitHub's issue comment, an Azure DevOps
+   * thread with no file) in the user's name — only on the user's yes (`work pr comment`, security.md §1.7).
+   */
+  comment(run: CommandRunner, cwd: string, number: number, body: string): Promise<CommentResult>;
   /** A PR's review threads, reviews and comments, and who you are; null when it couldn't say. */
   reviewFeedback(run: CommandRunner, cwd: string, number: number): Promise<ReviewFeedback | null>;
 

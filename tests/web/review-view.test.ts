@@ -449,6 +449,9 @@ describe('where a review would be, while none is prepared', () => {
   it('says why and what to do; nothing once it is ready', () => {
     expect(notPreparedLine({ status: 'ready', why: null })).toBeNull();
     expect(notPreparedLine({ status: 'waiting', held: 'size', why: 'x' })).toMatch(/size limit .* Prepare it now reads it anyway/);
+    expect(notPreparedLine({ status: 'waiting', held: 'listed', why: 'your own' })).toBe(
+      'Listed, not reviewed by itself (your own): Settings → Reviews says so. Prepare it now reads it; you can still comment below.',
+    );
     expect(notPreparedLine({ status: 'waiting', held: 'cap', why: 'x' })).toMatch(/day’s automatic reviews are done/);
     expect(notPreparedLine({ status: 'failed', why: 'git fetch failed' })).toBe(
       'Preparing it failed (git fetch failed). Prepare it now tries again; you can still approve or comment below.',

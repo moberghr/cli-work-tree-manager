@@ -20,7 +20,10 @@ import {
 } from '../../../../src/core/agents/claude/activity.js';
 import { latestTranscript, listTranscripts, listUsageFiles } from '../../../../src/core/agents/claude/files.js';
 import { accountOf } from '../../../../src/core/agents/claude/rate-limits.js';
-import { claudeSkillsWith } from '../../../../src/core/agents/claude/skills.js';
+import { claudeSkillsWith, PLUGIN_SPEC } from '../../../../src/core/agents/claude/skills.js';
+
+/** Only work's own plugin (the toolkit and the like have their own test: skills.test.ts). */
+const ONLY_WORK = () => [PLUGIN_SPEC];
 import { runStatusLineHook } from '../../../../src/core/agents/claude/statusline-hook.js';
 import { originalStatusLine, savedPath, userStatusLine } from '../../../../src/core/agents/claude/statusline-run.js';
 import { claudeUsage } from '../../../../src/core/agents/claude/usage.js';
@@ -246,10 +249,14 @@ describe('old hooks taken out of every account’s settings', () => {
     await claudeAgent.events!.removeInstalled(hooks);
     await claudeUsage.setup!({ enabled: true, lean: false });
     const installs: Array<Record<string, string | null> | undefined> = [];
-    await claudeSkillsWith((args, env) => {
-      if (args[1] === 'install') installs.push(env);
-      return { ok: true, stdout: 'moberg-plugins' };
-    }).install({ skillsDir: null });
+    await claudeSkillsWith(
+      (args, env) => {
+        if (args[1] === 'install') installs.push(env);
+        return { ok: true, stdout: 'moberg-plugins' };
+      },
+      undefined,
+      ONLY_WORK,
+    ).install({ skillsDir: null });
     expect(fs.existsSync(alt)).toBe(false);
     expect(installs.map((e) => e?.CLAUDE_CONFIG_DIR)).toEqual([null, work]);
   });
@@ -352,7 +359,7 @@ describe('skills per account', () => {
   it('installs the plugin once per account, each with its own CLAUDE_CONFIG_DIR', async () => {
     withAccounts();
     const { calls, run } = recorder();
-    const r = await claudeSkillsWith(run).install({ skillsDir: null });
+    const r = await claudeSkillsWith(run, undefined, ONLY_WORK).install({ skillsDir: null });
     expect(r.ok).toBe(true);
     expect(r.message).toContain('work: ');
     const installs = calls.filter((c) => c.args[1] === 'install');
@@ -368,7 +375,7 @@ describe('skills per account', () => {
       if (args[1] === 'list' && args[2] === '--json') return { ok: true, stdout: '[]' };
       return { ok: true, stdout: 'moberg-plugins' };
     };
-    const r = await claudeSkillsWith(run).install({ skillsDir: null });
+    const r = await claudeSkillsWith(run, undefined, ONLY_WORK).install({ skillsDir: null });
     expect(r.ok).toBe(false);
     expect(r.message).toContain('work: could not install');
     expect(r.message).toContain('default: installed');
@@ -378,7 +385,7 @@ describe('skills per account', () => {
   it('with no accounts it is the one plain run, with no environment given', async () => {
     writeConfig();
     const { calls, run } = recorder();
-    await claudeSkillsWith(run).install({ skillsDir: null });
+    await claudeSkillsWith(run, undefined, ONLY_WORK).install({ skillsDir: null });
     expect(calls.every((c) => c.env === undefined)).toBe(true);
   });
 });

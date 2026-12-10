@@ -33,6 +33,36 @@ describe('Claude’s trust question on a screen', () => {
     expect(claudeStartupQuestion(older)).toBe(TRUST_QUESTION);
   });
 
+  it('is recognised in 2.1.3xx’s layout too: unnumbered, "No, exit" first (reported: such a session showed Idle)', () => {
+    const now = [
+      ' ⚠ This folder pre-approves 3 tool permissions in .claude/settings.json:',
+      '   Bash(dotnet build:*), Bash(dotnet test:*), and Bash(dotnet format:*)',
+      ' These will apply without asking. Only proceed if you trust this configuration.',
+      '',
+      ' Security guide',
+      '',
+      '   No, exit',
+      ' ❯ Yes, I trust this folder',
+      '',
+      ' Enter to confirm · Esc to cancel',
+    ].join('\n');
+    expect(claudeStartupQuestion(now)).toBe(TRUST_QUESTION);
+  });
+
+  // Reported: a child session showed "Idle · 1h" while its Claude waited at this (a coordinator's scratch folder, --add-dir).
+  it('so is 2.1.33x’s question about a folder it is started with besides its own ("Yes, add it")', () => {
+    const added = [
+      ' Adding a new directory:',
+      ' /private/tmp/claude-501/-Users-me-source-repos-bearing',
+      " This session hasn't worked here before. Is this a directory you created or one you trust?",
+      ' Security guide',
+      ' ❯ No, exit',
+      '   Yes, add it',
+      ' Enter to confirm · Esc to cancel',
+    ].join('\n');
+    expect(claudeStartupQuestion(added)).toBe(TRUST_QUESTION);
+  });
+
   it('a conversation that only mentions it isn’t one: Claude’s prompt comes after', () => {
     const talk = [
       'It showed "❯ 1. Yes, I trust this folder" and',

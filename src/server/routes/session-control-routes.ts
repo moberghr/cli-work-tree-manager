@@ -6,9 +6,10 @@ import { agentsBySession } from '../../core/sessions/live-agents.js';
 import { liveAgents } from '../../core/agents/index.js';
 import { markAgentStopped, readStatus } from '../../core/status/session-status.js';
 import { NOTE_NUDGE } from '../../core/comments/pending-delivery.js';
-import { sendToSession, type SendDeps } from '../../core/sessions/session-control.js';
+import { archivedRefusal, sendToSession, type SendDeps } from '../../core/sessions/session-control.js';
 import { legacyUnsafeCheck } from '../../core/sessions/legacy-unsafe-io.js';
-import type { AgentControlWire, LastReplyWire, ScreenWire, SendWire } from '../../core/api-types.js';
+import type { AgentControlWire, BackgroundStopWire, LastReplyWire, ScreenWire, SendWire } from '../../core/api-types.js';
+import { stopBackgroundWork } from '../../core/sessions/background-work.js';
 import { agentOf } from '../../core/agents/index.js';
 import { lastReplyOf } from '../../core/conversations/last-reply.js';
 
@@ -19,6 +20,7 @@ import { lastReplyOf } from '../../core/conversations/last-reply.js';
  *   POST /api/sessions/:id/send         {text}         → SendWire
  *   POST /api/sessions/:id/agent/start  {force?}       → AgentControlWire (resumes its conversation)
  *   POST /api/sessions/:id/agent/stop                  → AgentControlWire
+ *   POST /api/sessions/:id/background/stop             → BackgroundStopWire (its agent's background commands, at its prompt)
  *   GET  /api/sessions/:id/screen                      → ScreenWire (the terminal as text; nothing started)
  *   GET  /api/sessions/:id/last-reply                  → LastReplyWire (its agent's newest message, as written)
  *
@@ -31,6 +33,8 @@ export interface ControlDeps extends SendDeps {
   screen: (id: string) => Promise<string | null>;
   /** Its agent's newest message as written (null: none yet), or why it can't be read. */
   lastReply: (id: string) => { text: string | null } | { error: string };
+  /** Stop its agent's background commands (background-work.ts): what was stopped, or why nothing was. */
+  stopBackground: (id: string) => Promise<BackgroundStopWire | { error: string }>;
 }
 
 function realDeps(app: Hono): ControlDeps {
@@ -54,7 +58,10 @@ function realDeps(app: Hono): ControlDeps {
     start: async (id) => !!(await ensurePty(id, { initialPrompt: NOTE_NUDGE }).catch(() => null)),
     resume: async (id) => !!(await ensurePty(id).catch(() => null)),
     state: (id) => readStatus(id)?.state ?? null,
-    archived: (id) => !!findSession(id)?.archivedAt,
+    archived: (id) => {
+      const s = findSession(id);
+      return s?.archivedAt ? { target: s.target, branch: s.branch } : null;
+    },
     // From before --unsafe was retired (legacy-unsafe.ts; remove next release).
     stillUnsafe: legacyUnsafeCheck(ptyPids),
     // `work stop`: recorded like a sleep, so the Terminal tab starts it again when opened.
@@ -68,6 +75,12 @@ function realDeps(app: Hono): ControlDeps {
       const agent = s ? agentOf(s) : null;
       if (!s || !agent?.conversation) return { error: `work can't read ${agent?.name ?? 'its agent'}'s conversations yet` };
       return { text: lastReplyOf(agent.conversation.read(s, { last: 40 })) };
+    },
+    stopBackground: async (id) => {
+      const s = findSession(id);
+      const toolShell = s ? agentOf(s).live?.toolShell : undefined;
+      if (!s || !toolShell) return { error: `work can't tell ${s ? agentOf(s).name : 'its agent'}'s background commands apart yet` };
+      return stopBackgroundWork(agentsBySession(liveAgents(), loadHistory()).get(id) ?? [], toolShell);
     },
   };
 }
@@ -99,7 +112,7 @@ export function mountSessionControlRoutes(
     const id = c.req.param('id');
     const s = findSession(id);
     if (!s) return c.json({ error: 'unknown session' }, 404);
-    if (s.archivedAt) return c.json({ error: 'it is archived: restore it first' }, 409);
+    if (s.archivedAt) return c.json({ error: archivedRefusal(s) }, 409);
     if (deps.hostRuns(id)) return c.json({ how: 'running' } satisfies AgentControlWire);
     // A second Claude on the same conversation broke the user's own terminal once (terminal-ws.ts).
     if (deps.runningOutside(id) && (await body(c)).force !== true) {
@@ -123,6 +136,16 @@ export function mountSessionControlRoutes(
     await deps.stop(id);
     opts.broadcast('sessions-changed', { ts: Date.now() });
     return c.json({ how: 'stopped' } satisfies AgentControlWire);
+  });
+
+  // A POST: it stops processes (§1.5).
+  app.post('/api/sessions/:id/background/stop', async (c) => {
+    const id = c.req.param('id');
+    if (!findSession(id)) return c.json({ error: 'unknown session' }, 404);
+    const r = await deps.stopBackground(id);
+    if ('error' in r) return c.json(r, 409);
+    if (r.stopped.length) opts.broadcast('sessions-changed', { ts: Date.now() });
+    return c.json(r satisfies BackgroundStopWire);
   });
 
   // A read: never starts anything (§1.5).

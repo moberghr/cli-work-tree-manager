@@ -40,6 +40,8 @@ export interface ReviewMeta {
   host?: string;
   /** From a fork (its branch isn't on origin). */
   fork?: true;
+  /** Your own PR (shown by `reviews.own`). */
+  mine?: true;
 }
 
 /** What git said beyond the diff: files whose change is whitespace only, files .gitattributes marks generated. */

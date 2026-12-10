@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import type { ChecksState, FailingCheck, MergeMethod, ShipPr } from '../../api-types.js';
 import { RUN_TIMED_OUT, type CommandRunner } from '../../platform/command-runner.js';
-import type { HostResult, OpenPr, PrForStart, PrLookup, SubmitReviewResult } from '../types.js';
+import type { CommentResult, HostResult, OpenPr, PrForStart, PrLookup, SubmitReviewResult } from '../types.js';
 import { refusedClearly } from '../submit-doubt.js';
 import { ghApi } from './server.js';
 
@@ -413,6 +413,37 @@ export async function githubSubmitReview(
     }
   } finally {
     // Tidying the temp folder never turns a call that went through into a failure (a retry would post it again).
+    try {
+      fs.rmSync(dir, { recursive: true, force: true });
+    } catch {
+      /* a leftover temp file; the OS clears its temp folder */
+    }
+  }
+}
+
+/**
+ * A comment on a PR's conversation: GitHub's issue comment on the PR (`gh api`, the body through a temp `--input`
+ * file — free text never on argv). One call: it went, or it didn't, or (no clear refusal) it may have.
+ */
+export async function githubComment(run: CommandRunner, cwd: string, number: number, body: string): Promise<CommentResult> {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'work-gh-'));
+  try {
+    const file = path.join(dir, 'comment.json');
+    fs.writeFileSync(file, JSON.stringify({ body }));
+    const r = await ghApi(run, cwd, ['--method', 'POST', `repos/{owner}/{repo}/issues/${number}/comments`, '--input', file]);
+    // Which server the repo is on wasn't known: nothing was asked, so nothing went out.
+    if ('serverUnknown' in r) return { ok: false, error: r.stderr };
+    if (r.code !== 0) {
+      const error = oneLineErr(r.stderr) || (r.code === RUN_TIMED_OUT ? 'gh timed out' : 'gh could not post the comment');
+      return refusedClearly(r.code, r.stderr, GH_REFUSAL) ? { ok: false, error } : { ok: false, error, inDoubt: true };
+    }
+    try {
+      const url = (JSON.parse(r.stdout) as { html_url?: unknown }).html_url;
+      return { ok: true, ...(typeof url === 'string' ? { url } : {}) };
+    } catch {
+      return { ok: true };
+    }
+  } finally {
     try {
       fs.rmSync(dir, { recursive: true, force: true });
     } catch {

@@ -48,21 +48,19 @@ export function sameLoginNote(a: Pick<AccountWire, 'name'>, accounts: readonly P
 }
 
 /** What a switch's outcome says in the toast. */
-export function switchText(outcome: AccountSwitchWire['outcome'], name: string): string {
-  if (outcome === 'switched') return `Moved to ${name}`;
-  if (outcome === 'queued') return 'Switches after its current turn';
+export function switchText(outcome: AccountSwitchWire['outcome'], name: string, interrupted = false, continued = false): string {
+  if (outcome === 'switched')
+    return continued
+      ? `Moved to ${name}: its turn was interrupted, so it is told to continue`
+      : interrupted
+        ? `Moved to ${name}: its turn was interrupted, tell it to continue`
+        : `Moved to ${name}`;
   return `Its next start uses ${name}`;
 }
 
 /** An account as a list names it: the one new sessions use marked "(default)" — unless its name already says so. */
 export const accountName = (a: { name: string; isDefault: boolean }): string =>
   a.isDefault && a.name !== DEFAULT_ACCOUNT ? `${a.name} (default)` : a.name;
-
-/** A switch waiting for its turn to end, in a few words (the header chip, the dialog). */
-export const pendingText = (to: string): string => `→ ${to} after this turn`;
-
-/** The rail tooltip's part for a switch waiting for its turn. */
-export const pendingLabel = (to: string | undefined): string => (to ? `moves to account ${to} after this turn` : '');
 
 /** What Claude account… says when there is nothing to move to: the accounts couldn't be read (and why), or there is only one. */
 export function noSwitchText(loadError: string | null): string {
@@ -92,9 +90,8 @@ export const hasMultipleAccounts = (w: KnownAccounts): boolean => (w?.accounts.l
 export const identityOf = (w: KnownAccounts, name: string): AccountIdentity | undefined =>
   w?.accounts.find((a) => a.name === name)?.identity;
 
-/** The header's account chip shows for an account that isn't the default, a switch waiting for its turn, and — once several accounts exist — the default one too. */
-export const showsAccountChip = (account: string, pending: string | undefined, several: boolean): boolean =>
-  account !== DEFAULT_ACCOUNT || !!pending || several;
+/** The header's account chip shows for an account that isn't the default and — once several accounts exist — the default one too. */
+export const showsAccountChip = (account: string, several: boolean): boolean => account !== DEFAULT_ACCOUNT || several;
 
 /** The chip tooltip's part saying who the account is: "Logged in as ana@example.com (Acme)."; '' when not known. */
 export function loggedInAsText(identity: AccountIdentity | undefined): string {
@@ -109,9 +106,6 @@ export function accountAction(s: Pick<SessionSummary, 'agent' | 'archivedAt'>): 
   if (!canSwitchAccount(s)) return { kind: 'toast', text: 'Only a live session of an agent with accounts can change its account' };
   return { kind: 'open' };
 }
-
-/** The toast after the dialog cancelled a switch waiting for its turn. */
-export const cancelledText = (to: string): string => `It stays on its account: the switch to ${to} is cancelled`;
 
 // ---- the Accounts page ----
 
@@ -128,8 +122,13 @@ export interface AccountPageRow {
   needsLogin: boolean;
   /** Its last usage reading in a line. */
   usage: string;
+  /** Logged in (`ok`), not (`bad`), or the server couldn't tell (`unknown`): the status pill's tone. */
+  loginState: 'ok' | 'bad' | 'unknown';
   /** Who is on it, in a few words. */
   sessions: string;
+  /** How many live and archived sessions are on it; null: an older server doesn't say. */
+  live: number | null;
+  archived: number | null;
   /** The sessions on it, live ones first (the tooltip). */
   sessionNames: string[];
   /** Make default is offered (not already the default). */
@@ -151,9 +150,10 @@ export function sessionsText(a: Pick<AccountWire, 'liveSessions' | 'archivedSess
   return [live ? plural(live, 'live') : '', archived ? plural(archived, 'archived') : ''].filter(Boolean).join(' · ');
 }
 
-/** The page's rows: the default account (~/.claude) first, as the server lists them. */
+/** The page's rows: the default account (the one new sessions use) first, then the rest by name. */
 export function accountPageRows(w: AccountsWire, now: number): AccountPageRow[] {
-  return w.accounts.map((a) => {
+  const ordered = [...w.accounts].sort((a, b) => Number(b.isDefault) - Number(a.isDefault) || a.name.localeCompare(b.name));
+  return ordered.map((a) => {
     const live = a.liveSessions?.length ?? 0;
     const removeWhy =
       a.name === DEFAULT_ACCOUNT ? 'the account at ~/.claude is always there' : live ? `${plural(live, 'live')} run on it` : '';
@@ -164,8 +164,11 @@ export function accountPageRows(w: AccountsWire, now: number): AccountPageRow[] 
       isDefault: a.isDefault,
       login: loginText(a) === 'unknown' ? 'login unknown' : loginText(a),
       needsLogin: a.loggedIn === false,
+      loginState: a.loggedIn === null ? 'unknown' : a.loggedIn ? 'ok' : 'bad',
       usage: a.usage === undefined ? '' : usageText(a.usage, now),
       sessions: sessionsText(a),
+      live: a.liveSessions ? a.liveSessions.length : null,
+      archived: a.archivedSessions ? a.archivedSessions.length : null,
       sessionNames: [...(a.liveSessions ?? []), ...(a.archivedSessions ?? []).map((x) => `${x} (archived)`)],
       canMakeDefault: !a.isDefault,
       canRemove: !removeWhy,

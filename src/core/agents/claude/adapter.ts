@@ -1,4 +1,9 @@
+import { checkQuestionMenu, questionMenuKeys } from './questions.js';
+import { keepClaudeUpdated, updateCheckText } from './tool-update.js';
 import { claudeStartupQuestion } from './startup-question.js';
+import { sessionTempFolders } from './temp-folders.js';
+import { trustSessionFolder } from './folder-trust.js';
+import { claudeToolShell } from './tool-shell.js';
 import path from 'node:path';
 import { backgroundWorkSince, listTranscripts, listUsageFiles } from './files.js';
 import { backgroundCommandNames, backgroundCommandsRunning } from './background-commands.js';
@@ -71,6 +76,10 @@ export const claudeAgent: AgentAdapter = {
     // (`write: false`: the dev server names the file the installed work wrote, never its own build.)
     sessionTool: (tool, o) => withSessionSettings(tool, sessionSettingsFile(o)),
     startedWithSessionHooks: startedWithSessionSettings,
+    // Its folder marked trusted on the session's account (`projects[<cwd>].hasTrustDialogAccepted`).
+    trustFolder: (s, cwd) => void trustSessionFolder(s, cwd),
+    // `--add-dir=<folder>` each, one argument, never twice (a restore's stored tool may have them already).
+    withFolders: (tool, folders) => claudeWithFolders(tool, folders),
   },
   conversation: {
     files: (s) => listTranscripts(s),
@@ -101,13 +110,16 @@ export const claudeAgent: AgentAdapter = {
   events: claudeEvents,
   // Its transcripts, and the per-process state files (a Claude opened or closed in a terminal tab shows at once), of every account.
   activityRoots: () => [...new Set([...claudeProjectsRoots(), ...claudeSessionsDirs()])],
-  live: { running: (table) => readLiveClaudes(undefined, undefined, table) },
+  // Its scratch folders for the session (an artifact's HTML before it is published): the pane beside the terminal shows files there.
+  tempFolders: (s) => sessionTempFolders(s),
+  live: { running: (table) => readLiveClaudes(undefined, undefined, table), toolShell: claudeToolShell },
   input: {
     submit: typeThenEnter,
     // Before its first turn in a folder it wasn't told to trust: its own question, which no hook reports.
     startupQuestion: claudeStartupQuestion,
     // Its dialog: "Do you want to …?" over a menu with "❯ 1. Yes"; Enter takes Yes, Esc is "No, and tell Claude what to do differently".
     permissionDialog: { check: checkDialog, keys: { allow: ANSWER_KEYS.allow, deny: ANSWER_KEYS.deny } },
+    questionMenu: { check: checkQuestionMenu, keys: questionMenuKeys },
   },
   // `claude -p --tools "" --strict-mcp-config [--model haiku]` in a neutral folder, tagged internal.
   // Read-only in a folder (a PR's checkout): `claude -p --restricted --tools Read,Grep,Glob --setting-sources user --add-dir <it> …`.
@@ -132,6 +144,47 @@ export const claudeAgent: AgentAdapter = {
   instructionsImport: (relPath) => `@${relPath}`,
   workspace: claudeWorkspace,
   skills: claudeSkills,
+  // Claude Code kept up to date the way it was installed (tool-update.ts).
+  selfUpdate: {
+    enabled: (config) => (config as { claudeCode?: { autoUpdate?: boolean } } | null)?.claudeCode?.autoUpdate !== false,
+    run: async () => {
+      const r = await keepClaudeUpdated();
+      return {
+        text: updateCheckText(r),
+        failed: r.kind === 'cannot' || (r.kind === 'not-yet' && r.why.startsWith('the update failed')),
+        updated: r.kind === 'updated',
+      };
+    },
+  },
   usage: claudeUsage,
   accounts: claudeAccountSwitch,
 };
+
+/**
+ * Claude with more folders: `--add-dir=<folder>` each. Never `--add-dir <folder>`: Claude's `--add-dir` takes any
+ * number of folders, so the session's first prompt, which comes next on the command line, was taken for another
+ * folder and Claude started with no task (reported: every `work child spawn` lost its task; the coordinator re-sent
+ * each one by hand, as a note, and the children answered in the review UI instead of `work report`). A pair of ours
+ * from before (a restored session's stored tool, a folder we add) becomes the one-argument form; never twice. Pure.
+ */
+export function claudeWithFolders<T extends { baseArgs: string[] }>(tool: T, folders: readonly string[]): T {
+  if (!folders.length) return tool;
+  const ours = new Set(folders);
+  const args: string[] = [];
+  const have = new Set<string>();
+  for (let i = 0; i < tool.baseArgs.length; i++) {
+    const a = tool.baseArgs[i];
+    const next = tool.baseArgs[i + 1];
+    if (a === '--add-dir' && next !== undefined && ours.has(next)) {
+      args.push(`--add-dir=${next}`);
+      have.add(next);
+      i++;
+      continue;
+    }
+    if (a.startsWith('--add-dir=')) have.add(a.slice('--add-dir='.length));
+    args.push(a);
+  }
+  const add = folders.filter((f) => !have.has(f));
+  const changed = add.length || args.length !== tool.baseArgs.length;
+  return changed ? { ...tool, baseArgs: [...args, ...add.map((f) => `--add-dir=${f}`)] } : tool;
+}

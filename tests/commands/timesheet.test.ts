@@ -89,7 +89,7 @@ describe('work timesheet', () => {
     delete process.env.TEMPO_API_TOKEN;
     try {
       await expect(run(['post', '2026-10-08'])).rejects.toThrow('exit 1');
-      expect(err.join('\n')).toContain('No Tempo token');
+      expect(err.join('\n')).toContain("Tempo isn't set up");
     } finally {
       if (before !== undefined) process.env.TEMPO_API_TOKEN = before;
     }

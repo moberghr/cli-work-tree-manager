@@ -281,10 +281,14 @@ export interface CreateWorktreeRequest {
   issueKey?: string;
   /** Start Claude with this as its first message. */
   prompt?: string;
+  /** Images pasted with the prompt (`uploadPastedImage` ids), in order: pasted into Claude before the prompt is typed. */
+  images?: string[];
   /** A name for the session, shown instead of the branch. */
   name?: string;
   /** The Claude account it runs on (absent: the default one). */
   account?: string;
+  /** It may start and drive sessions of its own without asking (`work child`): your tick is the grant. */
+  coordinate?: boolean;
 }
 
 export interface CreateWorktreeResponse {
@@ -298,6 +302,23 @@ export interface CreateWorktreeResponse {
   startError?: string;
   /** What setting it up warned about (a repo not in your config any more, a pull that failed…). */
   warnings?: string[];
+}
+
+/** Keep an image pasted into New worktree's prompt until its session starts; its id. */
+export async function uploadPastedImage(image: Blob): Promise<string> {
+  const res = await fetch('/api/pasted-images', {
+    method: 'POST',
+    headers: { 'Content-Type': image.type || 'application/octet-stream' },
+    body: image,
+  });
+  const body = (await res.json().catch(() => ({}))) as { id?: string; error?: string };
+  if (!res.ok || !body.id) throw new Error(body.error || `${res.status} ${res.statusText}`);
+  return body.id;
+}
+
+/** Forget a pasted image (removed from the prompt, or the dialog closed). Best effort: the sweep takes what this misses. */
+export function discardPastedImage(id: string): void {
+  void fetch(`/api/pasted-images/${encodeURIComponent(id)}`, { method: 'DELETE' }).catch(() => {});
 }
 
 export function createWorktree(req: CreateWorktreeRequest): Promise<CreateWorktreeResponse> {
@@ -361,6 +382,21 @@ export function openInEditor(
   file?: { repo: string; path: string; line?: number },
 ): Promise<{ ok: true; opened: string }> {
   return postJson(`/api/sessions/${encodeURIComponent(sessionId)}/open-editor`, file ?? {});
+}
+
+/** Which of the paths a session's terminal shows exist, and how a click opens each: one result per path, in the order asked. */
+export function resolveTerminalPaths(sessionId: string, paths: string[]): Promise<import('../../../core/api-types.js').TerminalPathsWire> {
+  return postJson(`/api/sessions/${encodeURIComponent(sessionId)}/terminal-paths/resolve`, { paths });
+}
+
+/** How to open a path from the terminal: `default` is the server's choice by its kind (terminal-paths.ts). */
+export type TerminalPathHow = 'default' | 'editor' | 'reveal';
+
+/** Open a path the terminal shows (as printed, `:line` included): the server resolves it again. Rejects with its reason. */
+export function openTerminalPath(sessionId: string, path: string, how: TerminalPathHow): Promise<{ ok: true; opened: string }> {
+  return postJson<{ ok: true; opened: string }>(`/api/sessions/${encodeURIComponent(sessionId)}/terminal-paths/open`, { path, how }).catch(
+    (e) => Promise.reject(reason(e)),
+  );
 }
 
 /**
@@ -428,6 +464,33 @@ export async function saveSetupFolders(worktreesRoot: string, reposFolder: strin
     body: JSON.stringify({ worktreesRoot, reposFolder }),
   });
   if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? `${res.status} saving folders`);
+}
+
+// ---- the guided tour (guided-tour.md) ----
+
+/** Offer the tour? (nothing said to it yet, on any browser), else what was said. */
+export function fetchTour(): Promise<import('../../../core/api-types.js').TourWire> {
+  return getJson('/api/tour');
+}
+
+/** Remember what was said: Not now, started it, went through or left it. */
+export function answerTour(
+  answer: import('../../../core/api-types.js').TourAnswer,
+): Promise<import('../../../core/api-types.js').TourWire> {
+  return postJson('/api/tour', { answer });
+}
+
+/** Start a demo world for the tour: its page's address, the tour starting there. */
+export async function startTour(): Promise<string> {
+  const res = await fetch('/api/tour/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+  const body = (await res.json().catch(() => ({}))) as { url?: string; error?: string };
+  if (!res.ok || !body.url) throw new Error(body.error ?? `${res.status} starting the tour`);
+  return body.url;
+}
+
+/** Stop the tour's demo world (back on the dashboard). */
+export function stopTour(): Promise<unknown> {
+  return postJson('/api/tour/stop', {});
 }
 
 // ---- updates and release notes ----
@@ -558,6 +621,12 @@ export function fetchReviewSettings(): Promise<ReviewSettingsWire> {
 }
 export function saveReviewMode(project: string, mode: 'all' | 'asked' | 'off'): Promise<ReviewSettingsWire> {
   return postJson('/api/reviews/settings', { project, mode }, 'PUT');
+}
+export function saveReviewShown(
+  shown: keyof ReviewSettingsWire['shown'],
+  as: ReviewSettingsWire['shown'][keyof ReviewSettingsWire['shown']],
+): Promise<ReviewSettingsWire> {
+  return postJson('/api/reviews/settings', { shown, as }, 'PUT');
 }
 
 // ---- settings (core/settings) ----

@@ -10,9 +10,19 @@ import {
 import { isInternalRun } from '../core/platform/internal-run.js';
 import { isOwnCheckout, ownCheckoutNote } from '../core/worktree/own-checkout.js';
 import { workSessionIntro } from '../core/sessions/work-intro.js';
+import { workSessionsSkillText } from '../core/agents/skills.js';
 import { loadConfig } from '../core/platform/config.js';
-import { readWebUrl } from '../core/platform/web-discovery.js';
-import { agentEnded, markAgentEnded, recordStatusEvent, type StatusEvent } from '../core/status/session-status.js';
+import { callWorkWeb, readWebUrl } from '../core/platform/web-discovery.js';
+import {
+  CHILD_ASKS_BY_REPORT,
+  childPromptMessage,
+  childStoppedMessage,
+  parentOf,
+  turnFailedText,
+} from '../core/sessions/session-children.js';
+import { questionsText } from '../core/sessions/session-control.js';
+import type { WorktreeSession } from '../core/sessions/session-types.js';
+import { agentEnded, markAgentEnded, readStatus, recordStatusEvent, type StatusEvent } from '../core/status/session-status.js';
 import { recordCheckedOutBranches } from '../core/sessions/session-branches.js';
 import { bestEffort, bestEffortAsync, logSwallowed } from '../core/platform/best-effort.js';
 import { assistantContextDay, assistantContextMonth, assistantContextReview, readAssistantContext } from '../core/agents/assistant.js';
@@ -46,7 +56,13 @@ export type HookEvent =
   /** A conversation starts (or resumes, clears, compacts): what its agent is told about work (work-intro.ts). */
   | 'session-start'
   /** Its agent exits: a turn or question it was in is over (session-status.ts `markAgentEnded`). */
-  | 'session-end';
+  | 'session-end'
+  /** Its turn ended on an API error (Claude Code's StopFailure, fired instead of Stop): idle, said, its coordinator told. */
+  | 'stop-failure'
+  /** Its question menu is about to open (Claude's PreToolUse on AskUserQuestion): waiting on you — or, a coordinator's session, refused. */
+  | 'question-open'
+  /** Its question menu was answered (PostToolUse): working again. */
+  | 'question-done';
 
 const STATUS_EVENTS = new Set<HookEvent>(['status-prompt', 'status-stop', 'status-notify']);
 
@@ -197,6 +213,9 @@ const HOOK_EVENTS = [
   'turn-end',
   'session-start',
   'session-end',
+  'stop-failure',
+  'question-open',
+  'question-done',
 ] as const;
 
 /** `work hook <event> [--agent <id>]` without the yargs router (bin.ts's fast path). An
@@ -252,10 +271,101 @@ export async function sessionEnded(cwd: string, reason: unknown, now: Date = new
   return true;
 }
 
+/**
+ * A turn in `cwd` ended on an API error (StopFailure): no Stop hook comes, so without this the session stayed "working"
+ * until its next prompt — and a coordinator waiting on it waited for good. Recorded as a stop whose line says what
+ * happened, and the coordinator that started it (if any) is told. Nothing outside a work session; never throws.
+ */
+export async function turnFailed(
+  payload: HookPayload,
+  cwd: string,
+  io: {
+    record?: (id: string, event: StatusEvent) => Promise<void>;
+    post?: (route: string, cwd: string) => Promise<void>;
+    tell?: (parentId: string, text: string) => Promise<unknown>;
+  } = {},
+): Promise<{ sessionId: string; told: string | null } | null> {
+  const session = findSessionForCwd(cwd);
+  if (!session) return null;
+  const id = sessionIdFor(session);
+  const text = turnFailedText(payload.error, payload.error_details);
+  await bestEffortAsync(`record the failed turn of ${session.target}:${session.branch}`, async () => {
+    await (io.record ?? recordStatusEvent)(id, { kind: 'stop', lastMessage: text });
+    return true;
+  });
+  await (io.post ?? postToWeb)('api/status-changed', cwd);
+  const link = bestEffort('read who started this session', () => parentOf(id), null);
+  if (!link) return { sessionId: id, told: null };
+  const label = session.title?.trim() || `${session.target} · ${session.branch}`;
+  const message = childStoppedMessage(label, session.target, session.branch, text);
+  const tell = io.tell ?? ((to: string, t: string) => callWorkWeb('POST', `/api/sessions/${to}/send`, { text: t }, 5000));
+  await bestEffortAsync(`tell ${link.parentId} its child stopped`, async () => {
+    await tell(link.parentId, message);
+    return true;
+  });
+  return { sessionId: id, told: link.parentId };
+}
+
+/** Its coordinator answers its prompts for you (`childPromptsToCoordinator`): the coordinator's id, else null. */
+export function answeringCoordinator(
+  sessionId: string,
+  io: { parentOf?: typeof parentOf; config?: () => { childPromptsToCoordinator?: boolean } | null } = {},
+): string | null {
+  if ((io.config ?? loadConfig)()?.childPromptsToCoordinator !== true) return null;
+  return bestEffort('read who started this session', () => (io.parentOf ?? parentOf)(sessionId), null)?.parentId ?? null;
+}
+
+const labelOf = (s: WorktreeSession) => s.title?.trim() || `${s.target} · ${s.branch}`;
+const tellOver = (to: string, text: string) => callWorkWeb('POST', `/api/sessions/${to}/send`, { text }, 5000);
+
+/**
+ * Its question menu is about to open (PreToolUse on AskUserQuestion). A session whose coordinator answers for you:
+ * refused — the question goes to the coordinator by `work report` (the hook's output says so to the agent). Any other:
+ * recorded as waiting on you with what it asks (no notification comes for a menu), and work web nudged. Returns the
+ * hook's output; null: nothing to say. Never throws.
+ */
+export async function questionOpens(
+  payload: HookPayload,
+  cwd: string,
+  agent: AgentAdapter,
+  io: {
+    record?: (id: string, event: StatusEvent) => Promise<void>;
+    post?: (route: string, cwd: string) => Promise<void>;
+    coordinator?: (id: string) => string | null;
+  } = {},
+): Promise<string | null> {
+  const session = findSessionForCwd(cwd);
+  const q = agent.events?.question;
+  if (!session || !q) return null;
+  const id = sessionIdFor(session);
+  if ((io.coordinator ?? answeringCoordinator)(id)) return q.refuse(CHILD_ASKS_BY_REPORT);
+  const questions = bestEffort('read the question it asks', () => q.read(payload), null);
+  if (!questions) return null;
+  const recorded = await bestEffortAsync(`record the question of ${session.target}:${session.branch}`, async () => {
+    await (io.record ?? recordStatusEvent)(id, { kind: 'notification', type: 'question', message: questions[0].question, questions });
+    return true;
+  });
+  if (recorded) await (io.post ?? postToWeb)('api/status-changed', cwd);
+  return null;
+}
+
+/** Its question menu was answered (PostToolUse): working again — unless it was answered from outside (already so). */
+export async function questionDone(cwd: string): Promise<void> {
+  const session = findSessionForCwd(cwd);
+  if (!session) return;
+  const id = sessionIdFor(session);
+  if (!readStatus(id)?.questions) return;
+  const recorded = await bestEffortAsync(`record the answered question of ${session.target}:${session.branch}`, async () => {
+    await recordStatusEvent(id, { kind: 'answered', answer: 'question' });
+    return true;
+  });
+  if (recorded) await postToWeb('api/status-changed', cwd);
+}
+
 /** What a conversation starting in `cwd` is told about work: null outside a work session. */
 export function sessionStartNote(cwd: string): string | null {
   const session = findSessionForCwd(cwd);
-  return session ? workSessionIntro(session) : null;
+  return session ? workSessionIntro(session, workSessionsSkillText()) : null;
 }
 
 /** The note for a turn starting in a repo's own checkout (the session for that folder), or null. */
@@ -317,15 +427,27 @@ async function recordStatus(
   agent: AgentAdapter = agentById('claude'),
 ): Promise<void> {
   const session = findSessionForCwd(cwd);
-  const statusEvent = override ?? statusEventFor(event, payload, agent);
-  if (!session || !statusEvent) return;
+  const read = override ?? statusEventFor(event, payload, agent);
+  if (!session || !read) return;
+  const id = sessionIdFor(session);
+  // A prompt its coordinator answers for you: marked so (not in your Inbox), and the coordinator told what it asks.
+  const coordinator = read.kind === 'notification' && (read.request || read.questions) ? answeringCoordinator(id) : null;
+  const statusEvent: StatusEvent = coordinator && read.kind === 'notification' ? { ...read, forCoordinator: true } : read;
   // Best-effort — never block Claude's turn on bookkeeping — but logged,
   // so "why does the inbox not show this session?" has an answer.
   const recorded = await bestEffortAsync(`record status ${event} for ${session.target}:${session.branch}`, async () => {
-    await recordStatusEvent(sessionIdFor(session), statusEvent);
+    await recordStatusEvent(id, statusEvent);
     return true;
   });
   if (recorded) await post('api/status-changed', cwd);
+  const now = recorded && coordinator ? readStatus(id) : null;
+  if (coordinator && now?.state === 'needs_input' && now.forCoordinator && (now.request || now.questions)) {
+    const prompt = now.questions ? { questions: questionsText(now.questions) } : { request: now.request! };
+    await bestEffortAsync(`tell ${coordinator} its session waits on a prompt`, async () => {
+      await tellOver(coordinator, childPromptMessage(labelOf(session), session.target, session.branch, prompt));
+      return true;
+    });
+  }
 }
 
 /**
@@ -396,6 +518,20 @@ async function handleHook(event: HookEvent, agentId = 'claude'): Promise<void> {
     // Its agent exited: a turn or question it was in is over.
     if (event === 'session-end') {
       await sessionEnded(cwd, payload.reason);
+      return;
+    }
+    if (event === 'question-open') {
+      const out = await questionOpens(payload, cwd, agent);
+      if (out) process.stdout.write(out);
+      return;
+    }
+    if (event === 'question-done') {
+      await questionDone(cwd);
+      return;
+    }
+    // Its turn ended on an API error: no Stop comes (fire-and-forget: its output is ignored).
+    if (event === 'stop-failure') {
+      await turnFailed(payload, cwd);
       return;
     }
     // Its stdout becomes the conversation's context: that it runs in work, and how to reach the other sessions.

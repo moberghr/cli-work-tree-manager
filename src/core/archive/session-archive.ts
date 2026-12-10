@@ -28,9 +28,10 @@ import type { ConversationEntry } from '../agents/types.js';
  *      the branch tips — and, in the background, a few sentences on what was
  *      done and why (`writeArchiveSummary`, an internal `claude -p`);
  *   4. the worktree is removed — only when cleanup's own check says nothing
- *      would be lost (merged, clean) — and then its checkpoint refs go, and a
- *      branch already merged into the main branch is deleted (its tip is
- *      recorded; Restore recreates it). Otherwise the worktree stays, the
+ *      would be lost (merged, clean) — and then a branch already merged into
+ *      the main branch is deleted, or one merged through a PR (squash, rebase)
+ *      whose head is the branch's tip, that tip kept under a ref first (the
+ *      tip is recorded; Restore recreates it). Otherwise the worktree stays, the
  *      reason is recorded, and its build output (node_modules, bin/obj, …)
  *      is cleared to give the disk back anyway;
  *   5. the session is marked archived.
@@ -95,6 +96,10 @@ export interface ArchiveRecord {
   heads?: Record<string, string>;
   /** Repos whose local branch was deleted (merged): Restore recreates it at its tip. */
   branchesDeleted?: string[];
+  /** Each branch deleted (both the session's and the one checked out), and why. One merged through a PR (squash or
+   *  rebase: git can't see it merged) was at that PR's head, and its tip is kept under `ref` so Restore can always
+   *  recreate it (nothing else reaches it; deleted with the session). */
+  deletedBranches?: DeletedBranch[];
   /** Build output cleared from a kept worktree. */
   buildFolders?: { folders: number; bytes: number };
   /** Uncommitted work saved because the worktree was removed (repo alias → where it is): Restore puts it back (archive-uncommitted.ts). */
@@ -127,6 +132,23 @@ export function archivedForMerge(id: string): boolean {
 /** Who archived it, as stored (archive.json is read back as JSON): only a value work writes. */
 export function archivedByOf(rec: { archivedBy?: unknown }): ArchivedBy | undefined {
   return ARCHIVED_BY.find((b) => b === rec.archivedBy);
+}
+
+/** A local branch archiving deleted (`tidy`). */
+export interface DeletedBranch {
+  repo: string;
+  branch: string;
+  tip: string;
+  /** Merged through this PR (its head was the branch's tip); absent: merged into the main branch. */
+  pr?: { number: number; url: string };
+  /** Where its tip is kept (refs/work/archive/<id>/<repo>/branch/<branch>/<time>): for one merged through a PR. */
+  ref?: string;
+}
+
+/** What `tidy` deleted: `branchesDeleted` (the repos whose checked-out branch went: what Restore recreates) and every branch. */
+export interface TidyResult {
+  deleted: string[];
+  branches: DeletedBranch[];
 }
 
 export interface ArchiveKept {
@@ -178,8 +200,9 @@ export interface ArchiveDeps {
   tips?: (s: WorktreeSession, heads: Record<string, string>) => Promise<Record<string, string>>;
   /** A kept worktree: clear its git-ignored build output. */
   clearBuildFolders?: (s: WorktreeSession) => Promise<{ folders: number; bytes: number }>;
-  /** A removed worktree: its checkpoint refs, and merged local branches — the session's and the one checked out (returns the repos whose checked-out branch went). */
-  tidy?: (s: WorktreeSession, heads: Record<string, string>) => Promise<string[]>;
+  /** A removed worktree: merged local branches — the session's and the one checked out: merged into the main branch,
+   *  or merged through a PR whose head is the branch's tip (kept under a ref first, `stamp` names it). */
+  tidy?: (s: WorktreeSession, heads: Record<string, string>, stamp: number) => Promise<TidyResult>;
   /** A few sentences on what was done (background; null: none). */
   summarize?: (rec: ArchiveRecord) => Promise<string | null>;
   archiveRoot?: string;
@@ -196,6 +219,8 @@ export interface ArchiveOutcome {
   blocked?: string[];
   /** What waited in it and was kept with it ("2 reply drafts, 1 note for its Claude"). */
   kept?: string;
+  /** The local branches it deleted and why ("feat/x in api (merged via PR #12)"). */
+  branches?: string;
 }
 
 /** Most prompts kept in the summary: the first ones (what it was about) and the latest. */
@@ -368,13 +393,14 @@ async function archiveSteps(s: WorktreeSession, deps: ArchiveDeps, opts: Archive
   // Work an earlier Restore couldn't put back stays known (its ref and patch are still there).
   const earlier = readArchive(id, root);
   const unrestored = [...(earlier?.unrestored ?? []), ...Object.values(earlier?.uncommitted ?? {}).filter((u) => !u.restoredAt)];
-  let branchesDeleted: string[] = [];
+  let tidied: TidyResult = { deleted: [], branches: [] };
   let buildFolders: ArchiveRecord['buildFolders'];
-  if (worktreeRemoved) branchesDeleted = (await deps.tidy?.(s, heads).catch(() => [])) ?? [];
+  if (worktreeRemoved) tidied = (await deps.tidy?.(s, heads, now()).catch(() => null)) ?? tidied;
   // Not under what still runs from it (a dev server's node_modules): kept so as to leave it alone.
   else if (keptBecause !== "it is the repo's own checkout" && runningThere.length === 0 && deps.clearBuildFolders) {
     buildFolders = await deps.clearBuildFolders(s).catch(() => undefined);
   }
+  const branchesDeleted = tidied.deleted;
 
   const all = promptsSince(entries, 0);
   const prompts = all.length > SUMMARY_PROMPTS ? [...all.slice(0, SUMMARY_PROMPTS / 2), ...all.slice(-SUMMARY_PROMPTS / 2)] : all;
@@ -400,6 +426,7 @@ async function archiveSteps(s: WorktreeSession, deps: ArchiveDeps, opts: Archive
     ...(Object.keys(tips).length ? { tips } : {}),
     ...(Object.keys(heads).length ? { heads } : {}),
     ...(branchesDeleted.length ? { branchesDeleted } : {}),
+    ...(tidied.branches.length ? { deletedBranches: tidied.branches } : {}),
     ...(buildFolders && buildFolders.folders ? { buildFolders } : {}),
     ...(Object.keys(saved).length ? { uncommitted: saved } : {}),
     ...(Object.keys(ignored).length ? { ignored } : {}),
@@ -416,6 +443,7 @@ async function archiveSteps(s: WorktreeSession, deps: ArchiveDeps, opts: Archive
     /* best effort */
   }
   if (deps.summarize) void writeArchiveSummary(id, deps.summarize, root).catch(() => {});
+  const branches = deletedList(tidied.branches);
   return {
     ok: true,
     worktreeRemoved,
@@ -426,8 +454,10 @@ async function archiveSteps(s: WorktreeSession, deps: ArchiveDeps, opts: Archive
         ? `Archived; worktree removed, conversation kept${savedFiles(saved) ? `, ${savedFiles(saved)} uncommitted file${savedFiles(saved) === 1 ? '' : 's'} saved for Restore` : ''}${leftovers.length ? `; git stopped at a file in use, so part of the folder is left (${leftovers.join(', ')}): close what holds it and delete it, or Restore puts it back` : ''}`
         : `Archived; worktree kept (${keptBecause})`) +
       (keptList(kept) ? `; kept for Restore: ${keptList(kept)}` : '') +
-      (stopped.length ? `; stopped what still ran from it: ${stopped.join(', ')}` : ''),
+      (stopped.length ? `; stopped what still ran from it: ${stopped.join(', ')}` : '') +
+      (branches ? `; deleted the local branch${tidied.branches.length === 1 ? '' : 'es'} ${branches}` : ''),
     ...(keptList(kept) ? { kept: keptList(kept) } : {}),
+    ...(branches ? { branches } : {}),
   };
 }
 
@@ -442,6 +472,13 @@ export function keptList(k: ArchiveKept | undefined): string {
     ...(k.notes.length ? [plural(k.notes.length, 'note for its Claude', 'notes for its Claude')] : []),
     ...(k.askingYou ? ['its question to you'] : []),
   ].join(', ');
+}
+
+/** "feat/x in api (merged via PR #12), feat/y in web (merged into the main branch)" (empty: none). */
+export function deletedList(branches: readonly DeletedBranch[]): string {
+  return branches
+    .map((b) => `${b.branch} in ${b.repo} (${b.pr ? `merged via PR #${b.pr.number}` : 'merged into the main branch'})`)
+    .join(', ');
 }
 
 /** Ask for the written summary and store it in the record (background, after archiving). */
@@ -499,6 +536,19 @@ function isSavedIgnored(v: unknown): v is SavedIgnored {
   return typeof o.files === 'number' && typeof o.bytes === 'number' && typeof o.skipped === 'number';
 }
 
+function isDeletedBranch(v: unknown): v is DeletedBranch {
+  if (!v || typeof v !== 'object') return false;
+  const o = v as Record<string, unknown>;
+  const pr = o.pr as Record<string, unknown> | undefined;
+  return (
+    typeof o.repo === 'string' &&
+    typeof o.branch === 'string' &&
+    typeof o.tip === 'string' &&
+    (o.ref === undefined || (typeof o.ref === 'string' && o.ref.startsWith('refs/work/archive/'))) &&
+    (pr === undefined || (!!pr && typeof pr === 'object' && typeof pr.number === 'number' && typeof pr.url === 'string'))
+  );
+}
+
 /** Saved work comes back only in its known shape (stored JSON); anything else is dropped from the record read. */
 function withValidSaves(r: ArchiveRecord): ArchiveRecord {
   const out = { ...r };
@@ -512,6 +562,11 @@ function withValidSaves(r: ArchiveRecord): ArchiveRecord {
     const valid = Array.isArray(r.unrestored) ? r.unrestored.filter(isSavedUncommitted) : [];
     if (valid.length) out.unrestored = valid;
     else delete out.unrestored;
+  }
+  if (r.deletedBranches !== undefined) {
+    const valid = Array.isArray(r.deletedBranches) ? r.deletedBranches.filter(isDeletedBranch) : [];
+    if (valid.length) out.deletedBranches = valid;
+    else delete out.deletedBranches;
   }
   if (r.ignored !== undefined) {
     const valid = typeof r.ignored === 'object' && r.ignored ? Object.entries(r.ignored).filter(([, v]) => isSavedIgnored(v)) : [];

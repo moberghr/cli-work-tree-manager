@@ -22,6 +22,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import spawn from 'cross-spawn';
 import { packCliArchive, smokeTest, stageCli } from './stage-cli.mjs';
+import { macInfoPlist, usageDescriptions } from './mac-plist.mjs';
 import { workVersion } from '../../scripts/version.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -51,6 +52,18 @@ export function target(platform = process.platform, arch = process.arch) {
       pkgTag: '-linux',
     };
   throw new Error(`no desktop package for ${platform}-${arch} (win-x64, osx-arm64 and linux-x64 are built)`);
+}
+
+/** The shipped .app's Info.plist (vpk copies it as is): its keys, the icon vpk copies under its own name, why it asks. */
+export function osxInfoPlist(t, version) {
+  return macInfoPlist({
+    name: PACK_TITLE,
+    bundleId: BUNDLE_ID,
+    version,
+    exe: t.exe,
+    iconFile: path.basename(t.icon),
+    extra: usageDescriptions(),
+  });
 }
 
 /** The assets a published release must carry for this channel (vpk names the win package without a channel). */
@@ -115,7 +128,11 @@ function main() {
   if (t.channel === 'win') extra.push('--shortcuts', 'StartMenuRoot');
   if (t.channel === 'linux') extra.push('--categories', 'Development');
   if (t.channel === 'osx') {
-    extra.push('--bundleId', BUNDLE_ID);
+    // Our Info.plist, not vpk's (it can't take the microphone's and speech recognition's usage keys, without which
+    // macOS kills the app when dictation starts): mac-plist.mjs. --plist and --bundleId are exclusive; the id is in it.
+    const plist = path.join(work, 'Info.plist');
+    fs.writeFileSync(plist, osxInfoPlist(t, version));
+    extra.push('--plist', plist);
     // Unsigned unless these are set (no Developer ID yet): one Gatekeeper step for the user.
     if (process.env.SIGN_APP_IDENTITY) extra.push('--signAppIdentity', process.env.SIGN_APP_IDENTITY);
     if (process.env.SIGN_INSTALL_IDENTITY) extra.push('--signInstallIdentity', process.env.SIGN_INSTALL_IDENTITY);

@@ -22,7 +22,6 @@ const {
   accountName,
   accountRow,
   canSwitchAccount,
-  cancelledText,
   currentAccount,
   hasMultipleAccounts,
   loggedInAsText,
@@ -110,9 +109,8 @@ describe('account helpers', () => {
     expect(accountAction(session({ agent: codex })).kind).toBe('toast');
   });
 
-  it('the toasts after a switch and after a cancel (T4)', () => {
+  it('the toast after a switch (T4)', () => {
     expect(switchText('recorded', 'work')).toBe('Its next start uses work');
-    expect(cancelledText('work')).toBe('It stays on its account: the switch to work is cancelled');
   });
 
   it('the account dialog counts as an open dialog: the shortcuts stop meanwhile (T4)', () => {
@@ -146,7 +144,9 @@ describe('account helpers', () => {
 
   it('what each outcome says', () => {
     expect(switchText('switched', 'work')).toBe('Moved to work');
-    expect(switchText('queued', 'work')).toBe('Switches after its current turn');
+    expect(switchText('switched', 'work', true)).toBe('Moved to work: its turn was interrupted, tell it to continue');
+    // work continues the interrupted turn itself (asked for): the toast says so, not "tell it".
+    expect(switchText('switched', 'work', true, true)).toBe('Moved to work: its turn was interrupted, so it is told to continue');
     expect(switchText('recorded', 'work')).toBe('Its next start uses work');
   });
 
@@ -166,11 +166,10 @@ describe('account helpers', () => {
     expect(accountLabel('default', false, { organization: 'Acme' })).toBe('');
   });
 
-  it('the chip rule: a non-default account, a waiting switch, or — with several accounts — the default one', () => {
-    expect(showsAccountChip('default', undefined, false)).toBe(false);
-    expect(showsAccountChip('default', undefined, true)).toBe(true);
-    expect(showsAccountChip('work', undefined, false)).toBe(true);
-    expect(showsAccountChip('default', 'work', false)).toBe(true);
+  it('the chip rule: a non-default account, or — with several accounts — the default one', () => {
+    expect(showsAccountChip('default', false)).toBe(false);
+    expect(showsAccountChip('default', true)).toBe(true);
+    expect(showsAccountChip('work', false)).toBe(true);
   });
 
   it('the login word: an unknown login reads "logged in" once it is known who — and the row rules do not move', () => {
@@ -345,8 +344,8 @@ describe('AccountDialog', () => {
     expect(switchTo).toHaveBeenCalledWith('s1', 'work');
     expect(container.querySelector('.wd-spinner')).not.toBeNull();
     expect(submit().disabled).toBe(true);
-    await act(async () => finish({ ok: true, outcome: 'queued' }));
-    expect(props.onSwitched).toHaveBeenCalledWith('work', { ok: true, outcome: 'queued' });
+    await act(async () => finish({ ok: true, outcome: 'switched', interrupted: true }));
+    expect(props.onSwitched).toHaveBeenCalledWith('work', { ok: true, outcome: 'switched', interrupted: true });
   });
 
   it('a refusal stays in the dialog and lets you try again', async () => {
@@ -386,13 +385,6 @@ describe('the account chip and the rail tooltip', () => {
     expect(container.querySelector('.wd-account-chip')).toBeNull();
   });
 
-  it('a switch waiting for its turn shows where it goes, on the default account too', () => {
-    act(() => root.render(createElement(AccountChip, { session: session({ accountPending: 'work' }) })));
-    expect(container.querySelector('.wd-account-chip')!.textContent).toBe('account: default → work after this turn');
-    act(() => root.render(createElement(AccountChip, { session: session({ account: 'work', accountPending: 'default' }) })));
-    expect(container.querySelector('.wd-account-chip')!.textContent).toBe('account: work → default after this turn');
-  });
-
   it('with several accounts the default one shows too, with its organisation; the tooltip says who it is', () => {
     const who = { email: 'ana@example.com', organization: 'Acme' };
     const several: AccountsWire = { ...ACCOUNTS, accounts: [{ ...ACCOUNTS.accounts[0]!, identity: who }, ACCOUNTS.accounts[1]!] };
@@ -415,8 +407,8 @@ describe('the account chip and the rail tooltip', () => {
     expect(container.querySelector('.wd-account-chip')).toBeNull();
     act(() => root.render(createElement(AccountChip, { session: session(), accounts: null })));
     expect(container.querySelector('.wd-account-chip')).toBeNull();
-    expect(railDetails(session(), undefined, one)).toBe('');
-    expect(railDetails(session(), undefined, null)).toBe('');
+    expect(railDetails(session(), undefined, undefined, one)).toBe('');
+    expect(railDetails(session(), undefined, undefined, null)).toBe('');
   });
 
   it('a session of an agent without accounts is on none of them: no chip, nothing in the tooltip, however many there are', () => {
@@ -424,22 +416,23 @@ describe('the account chip and the rail tooltip', () => {
     const several: AccountsWire = { ...ACCOUNTS, accounts: [{ ...ACCOUNTS.accounts[0]!, identity: who }, ACCOUNTS.accounts[1]!] };
     act(() => root.render(createElement(AccountChip, { session: session({ agent: codex }), accounts: several })));
     expect(container.querySelector('.wd-account-chip')).toBeNull();
-    expect(railDetails(session({ agent: codex }), undefined, several)).toBe('');
+    expect(railDetails(session({ agent: codex }), undefined, undefined, several)).toBe('');
   });
 
   it('the rail tooltip names the default account too once there are several, with its organisation', () => {
     const who = { email: 'ana@example.com', organization: 'Acme' };
     const several: AccountsWire = { ...ACCOUNTS, accounts: [{ ...ACCOUNTS.accounts[0]!, identity: who }, ACCOUNTS.accounts[1]!] };
-    expect(railDetails(session(), undefined, several)).toBe('\naccount default (Acme)');
-    expect(railDetails(session({ account: 'work' }), undefined, several)).toBe('\naccount work');
-    expect(railDetails(session({ keepAfterMerge: true }), undefined, several)).toBe('\nkept after its PR merges · account default (Acme)');
+    expect(railDetails(session(), undefined, undefined, several)).toBe('\naccount default (Acme)');
+    expect(railDetails(session({ account: 'work' }), undefined, undefined, several)).toBe('\naccount work');
+    expect(railDetails(session({ keepAfterMerge: true }), undefined, undefined, several)).toBe(
+      '\nkept after its PR merges · account default (Acme)',
+    );
   });
 
-  it('the rail tooltip mentions only a non-default account, and a switch waiting for its turn', () => {
+  it('the rail tooltip mentions only a non-default account', () => {
     expect(railDetails(session({ account: 'work' }))).toBe('\naccount work');
     expect(railDetails(session())).toBe('');
     expect(railDetails(session({ keepAfterMerge: true }))).toBe('\nkept after its PR merges');
-    expect(railDetails(session({ accountPending: 'work' }))).toBe('\nmoves to account work after this turn');
   });
 });
 
@@ -538,7 +531,7 @@ describe('UsageMeter names accounts', () => {
   });
 });
 
-describe('review fixes: names, a pending switch, a failed load', () => {
+describe('review fixes: names, a failed load', () => {
   it('accountName marks the default only when its name does not say so already', () => {
     expect(accountName({ name: 'default', isDefault: true })).toBe('default');
     expect(accountName({ name: 'work', isDefault: true })).toBe('work (default)');
@@ -573,48 +566,20 @@ describe('review fixes: names, a pending switch, a failed load', () => {
     expect(container.querySelector('.wd-usage-panel')!.textContent).toContain('account work (default)');
   });
 
-  it('the dialog shows a switch waiting for its turn and cancels it', async () => {
-    const cancelSwitch = vi.fn().mockResolvedValue(undefined);
-    const onCancelled = vi.fn();
+  it('the dialog says a switch is done at once, even mid-turn', async () => {
     act(() =>
       root.render(
         createElement(AccountDialog, {
-          session: session({ accountPending: 'work' }),
+          session: session(),
           onSwitched: vi.fn(),
           onClose: vi.fn(),
-          onCancelled,
           load: () => Promise.resolve(ACCOUNTS),
-          cancelSwitch,
         }),
       ),
     );
     await flush();
-    expect(container.textContent).toContain('→ work after this turn');
-    // No second switch while one waits.
-    expect(container.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(true);
-    await click([...container.querySelectorAll('button')].find((b) => b.textContent === 'Cancel the switch')!);
-    await flush();
-    expect(cancelSwitch).toHaveBeenCalledWith('s1');
-    expect(onCancelled).toHaveBeenCalledWith('work');
-  });
-
-  it('a cancel the server refuses (it is being done now) stays in the dialog', async () => {
-    const cancelSwitch = vi.fn().mockRejectedValue(new Error('the switch is being done right now'));
-    act(() =>
-      root.render(
-        createElement(AccountDialog, {
-          session: session({ accountPending: 'work' }),
-          onSwitched: vi.fn(),
-          onClose: vi.fn(),
-          load: () => Promise.resolve(ACCOUNTS),
-          cancelSwitch,
-        }),
-      ),
-    );
-    await flush();
-    await click([...container.querySelectorAll('button')].find((b) => b.textContent === 'Cancel the switch')!);
-    await flush();
-    expect(container.querySelector('[role="alert"]')!.textContent).toContain('being done right now');
+    expect(container.textContent).toContain('right away, even mid-turn');
+    expect(container.textContent).not.toContain('Cancel the switch');
   });
 
   it('useAccounts says why a read failed (kept until one succeeds); ⇧C says so instead of "only one account"', async () => {

@@ -243,12 +243,24 @@ describe('tempoSetup and the client', () => {
   it('needs a token (from the env, never config) and your account id', () => {
     expect(tempoSetup(undefined, {})).toMatchObject({ ready: false, why: expect.stringContaining('TEMPO_API_TOKEN') });
     expect(tempoSetup(undefined, { TEMPO_API_TOKEN: 't' })).toMatchObject({ ready: false, why: expect.stringContaining('account id') });
-    expect(tempoSetup({ accountId: 'a' }, { TEMPO_API_TOKEN: 't' })).toEqual({ ready: true, token: 't', accountId: 'a' });
+    expect(tempoSetup({ accountId: 'a' }, { TEMPO_API_TOKEN: 't' })).toEqual({ ready: true, token: 't', accountId: 'a', fromApp: false });
     expect(tempoSetup({ tokenEnv: 'MY_TEMPO' }, { MY_TEMPO: 't', JIRA_ACCOUNT_ID: 'b' })).toEqual({
       ready: true,
       token: 't',
       accountId: 'b',
+      fromApp: false,
     });
+  });
+
+  it('asked for: set up from the app — the token kept there is used when the environment has none; the environment wins', () => {
+    expect(tempoSetup({ accountId: 'a' }, {}, 'kept')).toEqual({ ready: true, token: 'kept', accountId: 'a', fromApp: true });
+    expect(tempoSetup({ accountId: 'a' }, { TEMPO_API_TOKEN: 'env' }, 'kept')).toEqual({
+      ready: true,
+      token: 'env',
+      accountId: 'a',
+      fromApp: false,
+    });
+    expect(tempoSetup(undefined, {}, null)).toMatchObject({ ready: false, why: expect.stringContaining('Set up Tempo') });
   });
 
   it('lists a day page by page, posts and deletes with the bearer token; a 404 delete is fine', async () => {

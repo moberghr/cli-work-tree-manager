@@ -58,7 +58,23 @@ function owns(candidate: WorktreeSession, current: WorktreeSession, root: string
 }
 
 export function findSessionForCwd(cwd: string, sessions: WorktreeSession[] = loadHistory()): WorktreeSession | null {
-  const here = normalize(cwd);
+  // As written first (this runs on every hook); then by real paths, links followed on both sides: a session recorded
+  // through a link isn't found from its real folder otherwise (reported: `work attach` in a worktree under macOS's
+  // /var — really /private/var, which the process's cwd says — answered "not inside a work session").
+  return sessionAt(cwd, sessions, (p) => p) ?? sessionAt(cwd, sessions, realOrSame);
+}
+
+/** A path with its links followed; as it is when it can't be (gone, unreadable). */
+function realOrSame(p: string): string {
+  try {
+    return fs.realpathSync.native(p);
+  } catch {
+    return p;
+  }
+}
+
+function sessionAt(cwd: string, sessions: WorktreeSession[], as: (p: string) => string): WorktreeSession | null {
+  const here = normalize(as(cwd));
   // Deepest root containing cwd wins, so nested worktrees disambiguate. A
   // group's roots include the group root (the sub-repos' parent) — that's
   // where `work tree` launches Claude for a group, so hooks fire from there.
@@ -66,7 +82,7 @@ export function findSessionForCwd(cwd: string, sessions: WorktreeSession[] = loa
   for (const s of sessions) {
     const roots = s.isGroup && s.paths[0] ? [...s.paths, path.dirname(s.paths[0])] : s.paths;
     for (const root of roots) {
-      const r = normalize(root);
+      const r = normalize(as(root));
       if (!(here === r || here.startsWith(r + '/'))) continue;
       if (!best || r.length > best.len || (r.length === best.len && owns(s, best.session, root))) {
         best = { session: s, root, len: r.length };
@@ -80,9 +96,9 @@ export function findSessionForCwd(cwd: string, sessions: WorktreeSession[] = loa
   // if it were the parent. Any `.git` between cwd and the matched root —
   // other than the session's own repos — marks a different checkout.
   // (Plain fs checks: this runs on every hook.)
-  const own = new Set(best.session.paths.map(normalize));
-  const top = normalize(best.root);
-  for (let dir = path.resolve(cwd); normalize(dir) !== top && normalize(dir).startsWith(top + '/'); dir = path.dirname(dir)) {
+  const own = new Set(best.session.paths.map((p) => normalize(as(p))));
+  const top = normalize(as(best.root));
+  for (let dir = path.resolve(as(cwd)); normalize(dir) !== top && normalize(dir).startsWith(top + '/'); dir = path.dirname(dir)) {
     if (!own.has(normalize(dir)) && fs.existsSync(path.join(dir, '.git'))) return null;
     if (path.dirname(dir) === dir) break;
   }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { reviewLimits, reviewModeOf, reviewProjects } from '../../../src/core/review/review-config.js';
+import { narrower, reviewLimits, reviewShown, reviewModeOf, reviewProjects } from '../../../src/core/review/review-config.js';
 import { demoReview } from '../../../src/server/demo/demo-reviews.js';
 import { describeReview } from '../../../src/core/review/review-build.js';
 
@@ -26,6 +26,17 @@ describe('which repos get automatic reviews', () => {
   it('no daily cap by default (config sets one), and 3000 lines', () => {
     expect(reviewLimits({})).toEqual({ maxPerDay: null, maxLines: 3000 });
     expect(reviewLimits({ reviews: { maxPerDay: 2, maxLines: 500 } })).toEqual({ maxPerDay: 2, maxLines: 500 });
+  });
+
+  it('your own PRs, drafts and those not asking you are hidden unless config says; a value it does not know is hidden', () => {
+    expect(reviewShown({})).toEqual({ own: 'hide', drafts: 'hide', notAsked: 'hide' });
+    expect(reviewShown({ reviews: { own: 'review', drafts: 'list', notAsked: 'nonsense' as never } })).toEqual({
+      own: 'review',
+      drafts: 'list',
+      notAsked: 'hide',
+    });
+    expect(narrower('review', 'list')).toBe('list');
+    expect(narrower('list', 'hide')).toBe('hide');
   });
 });
 

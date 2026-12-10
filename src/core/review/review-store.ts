@@ -53,6 +53,7 @@ export function isReview(v: unknown): v is PrReviewWire {
         Array.isArray(r.submitting.drafts))) &&
     (r.lastDraft === undefined || typeof r.lastDraft === 'number') &&
     (r.fork === undefined || r.fork === true) &&
+    (r.mine === undefined || r.mine === true) &&
     (r.discussion === undefined || isDiscussion(r.discussion)) &&
     (r.fixingMyself === undefined || (Array.isArray(r.fixingMyself) && r.fixingMyself.every(isFix))) &&
     (r.fixing === undefined ||

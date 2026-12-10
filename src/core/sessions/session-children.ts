@@ -1,4 +1,5 @@
 import { json, tx, withDb } from '../platform/db.js';
+import { isOwnCheckout } from '../worktree/own-checkout.js';
 
 /**
  * A coordinating session and the sessions it starts (`work child …`, `work report`, `work coordinate`).
@@ -72,26 +73,61 @@ export function childrenOf(parentId: string): Array<{ id: string } & ParentLink>
     .sort((a, b) => a.at.localeCompare(b.at));
 }
 
-/** Since when `id` may drive its children without asking (null: not granted). */
-export function coordinatorSince(id: string): string | null {
+type GrantRow = { since: string } | { off: string };
+
+function grantRow(id: string): GrantRow | null {
   const row = withDb(
     (d) => d.prepare('SELECT data FROM session_coordinators WHERE session_id = ?').get(id) as { data: string } | undefined,
   );
-  const v = row ? (json.parse(row.data) as { since?: unknown } | null) : null;
-  return typeof v?.since === 'string' ? v.since : null;
+  const v = row ? (json.parse(row.data) as Record<string, unknown> | null) : null;
+  if (typeof v?.since === 'string') return { since: v.since };
+  if (typeof v?.off === 'string') return { off: v.off };
+  return null;
 }
 
-/** Grant (`on`) or take back the coordinator's say-so. */
+/** Since when `id` was granted it itself (`work coordinate --on`, or Coordinate when you started it); null: not. */
+export function coordinatorSince(id: string): string | null {
+  const g = grantRow(id);
+  return g && 'since' in g ? g.since : null;
+}
+
+/**
+ * Grant (`on`) or take back the coordinator's say-so. Taken back is remembered (`off`), so it beats the setting that
+ * lets a repo's own checkout coordinate (`coordinateOwnCheckout`): you said no to this one.
+ */
 export function setCoordinator(id: string, on: boolean, now = new Date()): void {
   tx((d) => {
-    if (!on) {
-      d.prepare('DELETE FROM session_coordinators WHERE session_id = ?').run(id);
-      return;
-    }
+    const row = d.prepare('SELECT data FROM session_coordinators WHERE session_id = ?').get(id) as { data: string } | undefined;
     // Granted again: since the first time.
-    if (d.prepare('SELECT 1 FROM session_coordinators WHERE session_id = ?').get(id)) return;
-    d.prepare('INSERT INTO session_coordinators (session_id, data) VALUES (?, ?)').run(id, JSON.stringify({ since: now.toISOString() }));
+    if (on && row && typeof (json.parse(row.data) as { since?: unknown } | null)?.since === 'string') return;
+    d.prepare('INSERT OR REPLACE INTO session_coordinators (session_id, data) VALUES (?, ?)').run(
+      id,
+      JSON.stringify(on ? { since: now.toISOString() } : { off: now.toISOString() }),
+    );
   });
+}
+
+/**
+ * May `session` coordinate (start, message and finish sessions of its own without asking)? Its own grant, or —
+ * with the setting `coordinateOwnCheckout` (your say-so once, for all of them) — being a repo's own checkout, where a
+ * coordinator usually lives; a `work coordinate --off` on it wins over the setting. Pure but for the grant's row.
+ */
+export function mayCoordinate(
+  id: string,
+  session: { paths: string[] } | null | undefined,
+  config: { repos: Record<string, string>; coordinateOwnCheckout?: boolean } | null | undefined,
+): boolean {
+  const g = grantRow(id);
+  if (g) return 'since' in g;
+  return grantedBySetting(session, config);
+}
+
+/** The setting covers it: on, and the session is a repo's own checkout. Pure. */
+export function grantedBySetting(
+  session: { paths: string[] } | null | undefined,
+  config: { repos: Record<string, string>; coordinateOwnCheckout?: boolean } | null | undefined,
+): boolean {
+  return !!session && config?.coordinateOwnCheckout === true && isOwnCheckout(session, config.repos);
 }
 
 /**
@@ -132,7 +168,8 @@ export function releaseChild(parentId: string, childId: string): boolean {
 
 // -- The checks (pure) ---------------------------------------------------------------------------------------------
 
-export const GRANT_HINT = 'run `work coordinate --on` in it first (it asks you once)';
+export const GRANT_HINT =
+  'run `work coordinate --on` in it first (it asks you once; for a repo\'s own checkout, the setting "A repo\'s own checkout may coordinate" does it for all of them)';
 
 export type Check = { ok: true } | { ok: false; error: string };
 
@@ -176,13 +213,22 @@ export function newBranchCheck(
   return { ok: true };
 }
 
-/** A child's first prompt: its task, who started it, and how to report back. */
-export function childBrief(parentLabel: string, task: string): string {
+/**
+ * A child's first prompt: its task, who started it, and how to report back. `shared`: the coordinator's scratch
+ * folders, which the child may read and write as its own (`--add-dir`, `coordinatorFolders`).
+ */
+export function childBrief(parentLabel: string, task: string, shared: readonly string[] = []): string {
   return [
     `You were started by the work session "${parentLabel}", which coordinates this task and gave you a part of it:`,
     '',
     task.trim(),
     '',
+    ...(shared.length
+      ? [
+          `Its scratch folder${shared.length === 1 ? ' is' : 's are'} yours to read and write too (files it hands you, and what you hand back): ${shared.join(', ')}`,
+          '',
+        ]
+      : []),
     'Work in this folder and commit on this branch. When your part is done, or you are stuck and need a decision, say so with',
     '`work report -m "<what you did, what is left, anything it must decide>"` (it reaches that session as a message), then',
     'stop. Its follow-ups come to you as messages.',
@@ -201,9 +247,77 @@ export function reportMessage(childLabel: string, text: string): string {
   ].join('\n');
 }
 
+/**
+ * What `work send` sends: from the session that started the one it reaches (reported: a coordinator used plain
+ * `work send` for its children's tasks, which arrived as bare notes, and the children answered in the review UI, so
+ * the coordinator never heard back), the same as `work child send` — who it is from and to answer with `work report`;
+ * from anyone else, as written. `caller`: the session `work send` runs in, if any.
+ */
+export function asCoordinatorSend(
+  caller: { id: string; label: string } | null,
+  targetId: string,
+  text: string,
+  linkOf: (id: string) => ParentLink | null = parentOf,
+): string {
+  return caller && linkOf(targetId)?.parentId === caller.id ? coordinatorMessage(caller.label, text) : text;
+}
+
 /** A coordinator's message to its child (`work child send`): from whom, and how to answer — an adopted child never got the brief. */
 export function coordinatorMessage(parentLabel: string, text: string): string {
   return `From the work session "${parentLabel}", which coordinates this one (answer it with \`work report -m "…"\`, not by your own session messaging):
 
 ${text.trim()}`;
+}
+
+/**
+ * What a session's turn that ended on an API error says, as its status line (`StopFailure`: Claude Code fires it
+ * instead of Stop). `error` is Claude Code's kind of error (rate_limit, overloaded, …; `unknown` for a network one). Pure.
+ */
+export function turnFailedText(error: unknown, details?: unknown): string {
+  const kind = typeof error === 'string' && error.trim() && error !== 'unknown' ? error.trim().replace(/_/g, ' ') : 'an API error';
+  const more = typeof details === 'string' && details.trim() ? `: ${details.trim().split('\n')[0]!.slice(0, 160)}` : '';
+  return `Stopped on ${kind === 'an API error' ? kind : `an API error (${kind})`}${more}. Its turn didn't finish: send it a message to carry on.`;
+}
+
+/**
+ * What work tells a coordinator when a session it started stopped on an API error (asked for: a coordinator waited
+ * an hour on a child shown as working, whose turn had ended on a network error). work's own words, not the child's. Pure.
+ */
+/**
+ * What a coordinator's session is told instead of opening a question menu (`childPromptsToCoordinator`): the user never
+ * answers its sessions, its coordinator does — by message. Pure.
+ */
+export const CHILD_ASKS_BY_REPORT =
+  'Not asked here: you were started by a coordinating session, which answers for the user. Send the question to it instead — ' +
+  '`work report -m "<the question, each option with what it means, and which you recommend>"` — then end your turn: ' +
+  'its answer comes as a message.';
+
+/**
+ * What work tells a coordinator when a session it started waits on a prompt it answers for the user
+ * (`childPromptsToCoordinator`): what it asks, and how to answer. work's own words around the child's request. Pure.
+ */
+export function childPromptMessage(
+  childLabel: string,
+  target: string,
+  branch: string,
+  prompt: { request: { tool: string; detail: string } } | { questions: string },
+): string {
+  if ('request' in prompt)
+    return (
+      `work: the session "${childLabel}" you started waits on a permission prompt — ${prompt.request.tool}: ${prompt.request.detail}\n` +
+      `You answer it for the user: \`work child answer ${target} ${branch} --allow\` or \`--deny\` (it then waits for a message). ` +
+      `Ask the user first when it's theirs to decide.`
+    );
+  return (
+    `work: the session "${childLabel}" you started asks:\n${prompt.questions}\n` +
+    `You answer it for the user: \`work child answer ${target} ${branch} --choose <option number or your words>\` (one --choose per question, in order). ` +
+    `Ask the user first when it's theirs to decide.`
+  );
+}
+
+export function childStoppedMessage(childLabel: string, target: string, branch: string, failed: string): string {
+  return (
+    `work: the session "${childLabel}" you started stopped before finishing its turn. ${failed}\n` +
+    `It is idle now; a message sent to it while it was working may not have reached it. To carry on: \`work child send ${target} ${branch} -m "…"\`.`
+  );
 }

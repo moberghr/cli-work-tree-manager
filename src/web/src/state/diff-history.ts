@@ -468,3 +468,45 @@ export function linesRef(
   const key = Object.keys(checkpointRepos).find((root) => (root.split(/[\\/]/).filter(Boolean).pop() ?? root) === repo);
   return key ? (checkpointRepos[key] ?? null) : null;
 }
+
+/** One place the Diff tab may go when what it shows is empty, and what it says it did. */
+export interface EmptyFallback {
+  to: DiffSelection;
+  why: string;
+}
+
+/**
+ * Where the Diff tab goes, in order, when what it chose by itself shows nothing — never empty while the session
+ * changed anything (reported: "the diff tab appears empty most of the time … I don't want to ever see empty unless
+ * there were really no changes in the session"): everything on the branch (Claude committed it), the last turn, every
+ * turn (a last turn may have changed nothing), then each other branch the session worked on, newest first (a branch
+ * merged and deleted is only there). The caller takes the first it hasn't shown yet; past the last, the session
+ * changed nothing. Never for a pick of yours. Pure.
+ */
+export function emptyFallbacks(
+  items: HistoryItem[],
+  groups: readonly BranchGroup[] = [],
+  spans: SessionBranchSpan[] = [],
+  repo: string | null = null,
+): EmptyFallback[] {
+  const out: EmptyFallback[] = [{ to: SINCE_BRANCH, why: 'Nothing uncommitted: showing everything on the branch' }];
+  const last = lastTurn(items);
+  if (last) out.push({ to: last, why: 'Nothing on the branch: showing the last turn' });
+  const turns = items.filter((x) => x.kind === 'turn' && !x.branch);
+  const idOf = (x: HistoryItem) => (x.after.kind === 'checkpoint' ? x.after.id : -1);
+  if (turns.length > 1) {
+    const sorted = [...turns].sort((a, b) => idOf(a) - idOf(b));
+    out.push({
+      to: { kind: 'range', fromKey: sorted[0].key, toKey: sorted[sorted.length - 1].key, label: 'Every turn' },
+      why: 'The last turn changed nothing: showing every turn',
+    });
+  }
+  for (const g of groups) {
+    const sel = branchSelection(items, g.branch, spans, repo);
+    if (sel) out.push({ to: sel, why: `Nothing here: showing what it did on ${g.branch}` });
+  }
+  return out;
+}
+
+/** What the tab says when even every fallback was empty: the session really changed nothing. */
+export const NOTHING_IN_SESSION = 'This session hasn’t changed anything yet.';

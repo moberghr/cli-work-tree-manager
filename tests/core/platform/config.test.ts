@@ -135,6 +135,18 @@ describe('loadConfig', () => {
     expect(loadConfig()?.notifications).toBe(true);
   });
 
+  it('reads terminalApp (a name) beside terminal (how work’s own terminals look), keeping both', () => {
+    const configDir = path.join(tmpDir, '.work');
+    fs.mkdirSync(configDir, { recursive: true });
+    const terminal = { theme: 'dracula', fontSize: 14 };
+    fs.writeFileSync(path.join(configDir, 'config.json'), JSON.stringify({ worktreesRoot: '/wt', terminalApp: 'kitty', terminal }));
+    const c = loadConfig() as WorkConfig & { terminal?: unknown };
+    expect(c.terminalApp).toBe('kitty');
+    expect(c.terminal).toEqual(terminal);
+    fs.writeFileSync(path.join(configDir, 'config.json'), JSON.stringify({ worktreesRoot: '/wt', terminalApp: 3 }));
+    expect(loadConfig()?.terminalApp).toBeUndefined();
+  });
+
   it('coerces notifications to false when absent (opt-in default off)', () => {
     const configDir = path.join(tmpDir, '.work');
     fs.mkdirSync(configDir, { recursive: true });
@@ -217,6 +229,38 @@ describe('loadConfig', () => {
     const loaded = loadConfig();
     expect(loaded?.statusHooks).toEqual([]);
     expect(Array.isArray(loaded?.statusHooks)).toBe(true);
+  });
+});
+
+describe('keys loadConfig does not model', () => {
+  it("kept as written through a load and a save: the Settings page's theme and terminal, even a value no list knows, and anything else", () => {
+    fs.mkdirSync(path.join(tmpDir, '.work'), { recursive: true });
+    const file = path.join(tmpDir, '.work', 'config.json');
+    const written = {
+      theme: 'solarized',
+      terminal: { theme: 'midnight', fontSize: 15, colors: { background: '#101014', cursor: 'red', nope: '#fff' } },
+      fromANewerWork: { on: true },
+    };
+    fs.writeFileSync(file, JSON.stringify({ worktreesRoot: '/w', repos: {}, ...written }));
+    saveConfig(loadConfig()!);
+    expect(JSON.parse(fs.readFileSync(file, 'utf-8'))).toMatchObject(written);
+  });
+
+  it('a key it models is still checked: a bad value goes', () => {
+    fs.mkdirSync(path.join(tmpDir, '.work'), { recursive: true });
+    const file = path.join(tmpDir, '.work', 'config.json');
+    fs.writeFileSync(file, JSON.stringify({ worktreesRoot: '/w', repos: {}, launchViaHost: 'yes', notifications: 'on' }));
+    expect(loadConfig()).toMatchObject({ launchViaHost: undefined, notifications: false });
+    saveConfig(loadConfig()!);
+    const saved = JSON.parse(fs.readFileSync(file, 'utf-8'));
+    expect(saved.launchViaHost).toBeUndefined();
+    expect(saved.notifications).toBe(false);
+  });
+
+  it('a file that is not an object adds nothing', () => {
+    fs.mkdirSync(path.join(tmpDir, '.work'), { recursive: true });
+    fs.writeFileSync(path.join(tmpDir, '.work', 'config.json'), JSON.stringify(['a']));
+    expect(Object.keys(loadConfig()!)).not.toContain('0');
   });
 });
 

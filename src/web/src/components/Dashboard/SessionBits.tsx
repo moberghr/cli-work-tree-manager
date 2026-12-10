@@ -1,3 +1,4 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import type { SessionSummary } from '../../api/client.js';
 import { StatusIcon } from './StatusIcon.js';
 import type { PrInfo } from '../../api/panes.js';
@@ -10,11 +11,11 @@ import {
   hasMultipleAccounts,
   identityOf,
   loggedInAsText,
-  pendingText,
   showsAccountChip,
   type KnownAccounts,
 } from '../../state/accounts.js';
 import { lastActiveAt, statusHint } from '../../state/session-display.js';
+import { railPillsFit, type RailPrMark } from '../../state/rail-row.js';
 import { prsBeyondStage, stagePhrase, stageTone, type PrStageKind } from '../../../../core/pr/pr-stage.js';
 
 /**
@@ -89,49 +90,97 @@ export function PrStageChip({ session, prs = [] }: { session: SessionSummary; pr
 }
 
 /**
- * The rail's PR pills: "#212" per PR, coloured by where it stands, and a
- * click opens it (the row itself is a button, so not a link). From the PR
- * watch when it has looked, and from the dashboard's PR list for the rest
- * (all of them before the watch has looked; after, a second PR from the same
- * branch, which the watch doesn't hold).
+ * The rail's PR marks (`railPrMarks`): each PR as its numbered pill (`#12`, in its stage's tone) when every one of
+ * them fits and the row's text (`data-rail-fill`: its project, or its name on a one-line row) stays whole; else a
+ * small dot per PR in the same colour (green can merge, red can't, purple merged, grey otherwise, a ring for a draft),
+ * at most five, then `+N`. Never some pills and some dots. Measured on the row itself (`railPillsFit`): a hidden
+ * copy of the pills gives their width, and the row's line is watched so a wider rail brings them back. A click on a
+ * mark opens its PR without selecting the row (the row itself is a button, so not a link); hovering says
+ * `repo #number · stage`.
  */
-export function RailPrPills({ session, prs }: { session: SessionSummary; prs: PrInfo[] }) {
-  const pills = [
-    ...(session.prStage?.prs ?? []).map((p) => ({
-      key: `${p.repo}#${p.number}`,
-      url: p.url,
-      label: `#${p.number}`,
-      cls: toneClass(p.kind),
-      tone: prTone(p.kind),
-      title: `${p.repo} #${p.number} · ${stagePhrase(p.kind)}`,
-    })),
-    ...prsBeyondStage(session.prStage, prs).map((p) => ({
-      key: `${p.repoAlias}#${p.number}`,
-      url: p.url,
-      label: `#${p.number}`,
-      cls: p.isDraft ? ' wd-pr-chip-draft' : '',
-      tone: 'neutral' as BadgeTone,
-      title: `${p.repoAlias} #${p.number} · ${p.isDraft ? 'draft' : 'open'}`,
-    })),
-  ];
-  if (pills.length === 0) return null;
+export function RailPrMarks({ marks, plain }: { marks: { shown: RailPrMark[]; more: RailPrMark[] }; plain?: boolean }) {
+  const boxRef = useRef<HTMLSpanElement>(null);
+  const measureRef = useRef<HTMLSpanElement>(null);
+  const [pills, setPills] = useState(false);
+  const all = [...marks.shown, ...marks.more];
+  const fit = useCallback(() => {
+    const box = boxRef.current;
+    const measure = measureRef.current;
+    const line = box?.closest('.wd-dash-rail-line');
+    const fill = line?.querySelector<HTMLElement>('[data-rail-fill]');
+    if (!box || !measure || !fill) return;
+    const range = document.createRange();
+    // No layout (a test's DOM): dots.
+    if (typeof range.getBoundingClientRect !== 'function') return;
+    range.selectNodeContents(fill);
+    const slack = fill.clientWidth - range.getBoundingClientRect().width;
+    setPills(railPillsFit({ slack, current: box.getBoundingClientRect().width, pills: measure.getBoundingClientRect().width }));
+  }, []);
+  // Every render: what is beside the marks (a status, keep) changes with the row.
+  useLayoutEffect(fit);
+  useEffect(() => {
+    const line = boxRef.current?.closest('.wd-dash-rail-line');
+    if (!line || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(fit);
+    ro.observe(line);
+    if (measureRef.current) ro.observe(measureRef.current);
+    return () => ro.disconnect();
+  }, [fit, all.length]);
+  if (all.length === 0) return null;
+  const open = (m: RailPrMark) => (e: MouseEvent) => {
+    e.stopPropagation();
+    window.open(m.url, '_blank', 'noopener');
+  };
+  const pillClass = (m: RailPrMark, extra: string) =>
+    prChipClass(m.kind, ' wd-rail-pr-pill' + (m.draft ? ' wd-pr-chip-draft' : '') + extra);
   return (
-    <span className="wd-rail-prs">
-      {pills.map((p) => (
-        <span
-          key={p.key}
-          className={badgeClass('tag', p.tone, 'wd-pr-chip wd-pr-chip-open' + p.cls)}
-          role="link"
-          tabIndex={-1}
-          title={`${p.title}\nClick to open it`}
-          onClick={(e) => {
-            e.stopPropagation();
-            window.open(p.url, '_blank', 'noopener');
-          }}
-        >
-          {p.label}
-        </span>
-      ))}
+    <span ref={boxRef} className={'wd-rail-pr-marks' + (pills ? ' wd-rail-pr-marks-pills' : '')}>
+      {/* Every PR's pill, laid out but never seen: how wide they would be. */}
+      <span ref={measureRef} className="wd-rail-pr-measure" aria-hidden="true">
+        {all.map((m) => (
+          <span key={m.key} className={pillClass(m, '')}>
+            {m.number}
+          </span>
+        ))}
+      </span>
+      {pills ? (
+        all.map((m) => (
+          <span
+            key={m.key}
+            className={pillClass(m, '')}
+            role="link"
+            tabIndex={-1}
+            aria-label={m.label}
+            title={plain ? undefined : `${m.label}\nClick to open it`}
+            onClick={open(m)}
+          >
+            {m.number}
+          </span>
+        ))
+      ) : (
+        <>
+          {marks.shown.map((m) => (
+            <span
+              key={m.key}
+              className={`wd-rail-pr-mark wd-rail-pr-mark-${m.tone}`}
+              role="link"
+              tabIndex={-1}
+              aria-label={m.label}
+              title={plain ? undefined : `${m.label}\nClick to open it`}
+              onClick={open(m)}
+            />
+          ))}
+          {marks.more.length > 0 && (
+            <span
+              className="wd-rail-pr-more"
+              title={plain ? undefined : marks.more.map((m) => m.label).join('\n')}
+              aria-label={`${marks.more.length} more: ${marks.more.map((m) => m.label).join(', ')}`}
+            >
+              +{marks.more.length}
+            </span>
+          )}
+        </>
+      )}
     </span>
   );
 }
@@ -401,17 +450,13 @@ export function OtherBranchChip({ session }: { session: SessionSummary }) {
  */
 export function AccountChip({ session, onOpen, accounts }: { session: SessionSummary; onOpen?: () => void; accounts?: KnownAccounts }) {
   const account = session.account ?? DEFAULT_ACCOUNT;
-  const pending = session.accountPending;
   // The accounts handed in are those of an agent that has them: a session of another agent (no accounts) is not on one.
   const known = hasAccounts(session) ? accounts : null;
-  if (!showsAccountChip(account, pending, hasMultipleAccounts(known))) return null;
+  if (!showsAccountChip(account, hasMultipleAccounts(known))) return null;
   const identity = identityOf(known, account);
   const who = loggedInAsText(identity);
   const title =
-    `Its ${agentName(session)} runs on the “${account}” account.` +
-    (who ? ` ${who}` : '') +
-    (pending ? ` It moves to “${pending}” when its turn ends.` : '') +
-    (onOpen ? ' Click to change it.' : '');
+    `Its ${agentName(session)} runs on the “${account}” account.` + (who ? ` ${who}` : '') + (onOpen ? ' Click to change it.' : '');
   // The status line's chip style (the stack chip's): muted text, the account a link when it opens the dialog.
   return (
     <span className="wd-stack wd-account-chip" title={title}>
@@ -424,7 +469,6 @@ export function AccountChip({ session, onOpen, accounts }: { session: SessionSum
         <span className="wd-overlap-name">{account}</span>
       )}
       {identity?.organization && <span className="wd-account-org"> · {identity.organization}</span>}
-      {pending && <span className="wd-account-pending"> {pendingText(pending)}</span>}
     </span>
   );
 }

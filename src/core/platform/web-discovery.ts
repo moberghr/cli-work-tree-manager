@@ -249,7 +249,7 @@ export type WorkWebAnswer<T> =
  * it, and doing it here too would do it twice (two posts to Tempo).
  */
 export async function callWorkWeb<T>(
-  method: 'GET' | 'POST' | 'PUT',
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
   route: string,
   body?: unknown,
   timeoutMs = 15_000,

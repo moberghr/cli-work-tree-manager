@@ -1,7 +1,7 @@
 import type { Hono } from 'hono';
 import { parseGitDiff, type ParsedFile } from '../../core/diff/diff-parse.js';
 import { buildReview, splitIgnored, summaryOf } from '../../core/review/review-build.js';
-import { isReviewMode } from '../../core/review/review-config.js';
+import { isReviewMode, isShownAs, isShownKind } from '../../core/review/review-config.js';
 import type {
   PrDiscussionWire,
   PrReviewWire,
@@ -11,7 +11,7 @@ import type {
   ReviewsWire,
 } from '../../core/api-types.js';
 import type { SubmitReviewResult } from '../../core/hosts/types.js';
-import { addDraft, clearDropped, removeDraft } from '../../core/review/review-submit.js';
+import { addDraft, clearDropped, editDraft, removeDraft } from '../../core/review/review-submit.js';
 import { settlePrReview, shownReview, submitPrReview } from '../../core/review/review-submit-flow.js';
 import { fixItMyself } from '../../core/review/review-fix.js';
 
@@ -392,10 +392,12 @@ export function mountDemoReviews(
     ['api#236', waitingReview(new Date(now.getTime() - 3_600_000))],
   ]);
   const modes: Record<string, ReviewMode> = { api: 'all', web: 'asked', docs: 'off' };
+  const shown: ReviewSettingsWire['shown'] = { own: 'hide', drafts: 'hide', notAsked: 'hide' };
   const settings = (): ReviewSettingsWire => ({
     projects: Object.entries(modes).map(([name, mode]) => ({ name, kind: 'repo' as const, mode, from: 'repo' as const })),
     maxPerDay: null,
     maxLines: 3000,
+    shown: { ...shown },
   });
   const key = (repo: string, n: string) => `${repo}#${n}`;
   // The submit flow's store and claim owner, as work web's (one process that never stops: no claim is left over).
@@ -422,10 +424,11 @@ export function mountDemoReviews(
   );
   app.get('/api/reviews/settings', (c) => c.json(settings()));
   app.put('/api/reviews/settings', async (c) => {
-    const body = (await c.req.json().catch(() => null)) as { project?: unknown; mode?: unknown } | null;
-    if (!body || typeof body.project !== 'string' || !isReviewMode(body.mode))
-      return c.json({ error: 'expected {project, mode: all|asked|off}' }, 400);
-    modes[body.project] = body.mode;
+    const body = (await c.req.json().catch(() => null)) as { project?: unknown; mode?: unknown; shown?: unknown; as?: unknown } | null;
+    if (body && isShownKind(body.shown) && isShownAs(body.as)) shown[body.shown] = body.as;
+    else if (!body || typeof body.project !== 'string' || !isReviewMode(body.mode))
+      return c.json({ error: 'expected {project, mode: all|asked|off} or {shown: own|drafts|notAsked, as: hide|list|review}' }, 400);
+    else modes[body.project] = body.mode;
     broadcast('reviews-changed', { settings: true });
     return c.json(settings());
   });
@@ -536,6 +539,17 @@ export function mountDemoReviews(
     reviews.set(k, next);
     broadcast('reviews-changed', { repo: r.repo, number: r.number });
     return c.json(next);
+  });
+  app.put('/api/reviews/:repo/:number/drafts/:id', async (c) => {
+    const k = key(c.req.param('repo'), c.req.param('number'));
+    const r = reviews.get(k);
+    if (!r) return c.json({ error: 'no review of that PR' }, 404);
+    const input = (await c.req.json().catch(() => null)) as { body?: unknown } | null;
+    const out = editDraft(r, c.req.param('id'), input?.body);
+    if ('error' in out) return c.json({ error: out.error }, out.status);
+    reviews.set(k, out.review);
+    broadcast('reviews-changed', { repo: r.repo, number: r.number });
+    return c.json(out.review);
   });
   app.delete('/api/reviews/:repo/:number/drafts/:id', (c) => {
     const k = key(c.req.param('repo'), c.req.param('number'));

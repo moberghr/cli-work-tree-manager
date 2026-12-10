@@ -333,11 +333,12 @@ describe('work account switch', () => {
     expect(process.exitCode).toBeUndefined();
   });
 
-  it('says what each outcome means: queued for its turn, recorded for a Claude that is not running', async () => {
+  it('says what each outcome means: an interrupted turn, recorded for a Claude that is not running', async () => {
     saveHistory([row()]);
-    callWeb.mockResolvedValue({ ok: true, body: { ok: true, outcome: 'queued' } });
+    callWeb.mockResolvedValue({ ok: true, body: { ok: true, outcome: 'switched', interrupted: true } });
     await run({ action: 'switch', name: 'api', folder: 'feat/x', to: 'work' });
-    expect(text()).toContain('when its turn ends');
+    expect(text()).toContain('restarted on it');
+    expect(text()).toContain('that turn was interrupted: tell it to continue');
     out = [];
     callWeb.mockResolvedValue({ ok: true, body: { ok: true, outcome: 'recorded', moved: 0 } });
     await run({ action: 'switch', name: 'api', folder: 'feat/x', to: 'work' });
@@ -403,7 +404,9 @@ describe('work account switch', () => {
       expect(loadHistory()[0].account).toBeUndefined();
     });
 
-    it('an account nobody is logged in to is refused', async () => {
+    // macOS keeps Claude's login in the Keychain: a missing credentials file says nothing there (isLoggedIn → null), so
+    // the switch isn't refused for it — that case is `isLoggedIn`'s own test. CI runs these on Linux and Windows.
+    it.skipIf(process.platform === 'darwin')('an account nobody is logged in to is refused', async () => {
       saveHistory([row()]);
       fs.rmSync(path.join(home, '.claude-work', '.credentials.json'));
       await run({ action: 'switch', name: 'api', folder: 'feat/x', to: 'work' });
@@ -411,5 +414,76 @@ describe('work account switch', () => {
       expect(text()).toContain('logged in');
       expect(loadHistory()[0].account).toBeUndefined();
     });
+  });
+});
+
+describe('work account login', () => {
+  it('opens the login terminal in work web and says how the user finishes it', async () => {
+    callWeb.mockResolvedValue({ ok: true, body: { ok: true, id: 'account-login:work' } });
+    await run({ action: 'login', name: 'work' });
+    expect(callWeb).toHaveBeenCalledWith('POST', '/api/accounts/work/login', {}, expect.any(Number));
+    expect(text()).toContain('account-login:work');
+    expect(text()).toContain('Accounts page');
+    expect(text()).toContain('/login');
+    expect(text()).toContain('work account login work --stop');
+    expect(process.exitCode).toBeUndefined();
+  });
+
+  it('--json gives the terminal id', async () => {
+    callWeb.mockResolvedValue({ ok: true, body: { ok: true, id: 'account-login:work' } });
+    await run({ action: 'login', name: 'work', json: true });
+    expect(JSON.parse(text())).toMatchObject({ ok: true, id: 'account-login:work' });
+  });
+
+  it('--stop closes it and says when work’s skills go in', async () => {
+    callWeb.mockResolvedValue({ ok: true, body: { ok: true, installingSkills: true } });
+    await run({ action: 'login', name: 'work', stop: true });
+    expect(callWeb).toHaveBeenCalledWith('DELETE', '/api/accounts/work/login', undefined, expect.any(Number));
+    expect(text()).toContain('closed');
+    expect(text()).toContain('skills');
+  });
+
+  it('says plainly when work web is not running, and prints its refusals; exit 1 either way', async () => {
+    callWeb.mockResolvedValue({ ok: false, status: 0, error: 'none' });
+    await run({ action: 'login', name: 'work' });
+    expect(text()).toContain('work web is not running');
+    expect(process.exitCode).toBe(1);
+    out = [];
+    callWeb.mockResolvedValue({ ok: false, status: 400, error: 'no account “work”' });
+    await run({ action: 'login', name: 'work' });
+    expect(text()).toContain('no account');
+  });
+
+  it('--here needs a terminal of the user’s own: from an agent (no TTY) nothing starts', async () => {
+    await run({ action: 'add', name: 'work', login: false });
+    spawnSync.mockClear();
+    out = [];
+    await run({ action: 'login', name: 'work', here: true });
+    expect(process.exitCode).toBe(1);
+    expect(text()).toContain('your own terminal');
+    expect(spawnSync).not.toHaveBeenCalled();
+    expect(callWeb).not.toHaveBeenCalled();
+  });
+
+  it('needs a name', async () => {
+    await run({ action: 'login' });
+    expect(process.exitCode).toBe(1);
+    expect(callWeb).not.toHaveBeenCalled();
+  });
+});
+
+describe('work account switch --json', () => {
+  it('prints work web’s answer', async () => {
+    saveHistory([{ ...session('api'), paths: [path.join(home, 'wt', 'api')] } as WorktreeSession]);
+    callWeb.mockResolvedValue({ ok: true, body: { ok: true, outcome: 'switched', moved: 2 } });
+    await run({ action: 'switch', name: 'api', folder: 'feat/x', to: 'work', json: true });
+    expect(JSON.parse(text())).toMatchObject({ session: 'api · feat/x', to: 'work', outcome: 'switched', moved: 2 });
+  });
+
+  it('--all prints the summary and each session', async () => {
+    const body = { ok: true, summary: '1 moved', sessions: [{ label: 'api · feat/x', outcome: 'switched' }] };
+    callWeb.mockResolvedValue({ ok: true, body });
+    await run({ action: 'switch', all: true, to: 'work', json: true });
+    expect(JSON.parse(text())).toEqual(body);
   });
 });

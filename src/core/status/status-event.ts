@@ -1,4 +1,4 @@
-import type { PermissionRequest } from '../api-types.js';
+import type { PermissionRequest, SessionQuestion } from '../api-types.js';
 
 /**
  * What happened to a session's agent, in work's terms — from its hooks (an
@@ -9,8 +9,17 @@ import type { PermissionRequest } from '../api-types.js';
 export type StatusEvent =
   | { kind: 'prompt'; prompt?: string }
   | { kind: 'stop'; lastMessage?: string }
-  | { kind: 'notification'; message?: string; request?: PermissionRequest; type?: string }
-  /** The user answered the permission prompt from the dashboard. */
-  | { kind: 'answered'; answer: 'allow' | 'deny' }
+  | {
+      kind: 'notification';
+      message?: string;
+      request?: PermissionRequest;
+      type?: string;
+      /** It shows a question menu (Claude's AskUserQuestion): what it asks. */
+      questions?: SessionQuestion[];
+      /** A session a coordinator started, whose prompts its coordinator answers (`childPromptsToCoordinator`): not yours. */
+      forCoordinator?: boolean;
+    }
+  /** Its permission prompt or question menu was answered from outside its terminal (`work answer`, the Inbox). */
+  | { kind: 'answered'; answer: 'allow' | 'deny' | 'question' }
   /** A Stop that handed the agent more to do (pending comments, a PR note): the turn goes on. */
   | { kind: 'continue'; what?: string };

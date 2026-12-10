@@ -1,3 +1,4 @@
+import { backgroundRunsLong } from './background-work.js';
 import type { SessionClaudes } from '../api-types.js';
 import type { LiveAgent } from '../agents/types.js';
 import type { WorktreeSession } from './history.js';
@@ -30,7 +31,7 @@ export function agentsBySession(list: LiveAgent[], sessions: WorktreeSession[]):
  * started in a terminal. `duplicate`: two or more on one conversation — they
  * would both write to it.
  */
-export function summarizeAgents(list: LiveAgent[], appPids: ReadonlySet<number>): SessionClaudes | null {
+export function summarizeAgents(list: LiveAgent[], appPids: ReadonlySet<number>, now: number = Date.now()): SessionClaudes | null {
   if (list.length === 0) return null;
   const inApp = list.filter((c) => appPids.has(c.pid)).length;
   const perConversation = new Map<string, number>();
@@ -47,6 +48,8 @@ export function summarizeAgents(list: LiveAgent[], appPids: ReadonlySet<number>)
           state: pick.state,
           ...(pick.stateAt ? { stateAt: pick.stateAt } : {}),
           ...(pick.waitingFor ? { waitingFor: pick.waitingFor } : {}),
+          // Its background commands have run this long with no turn (background-work.ts): flagged, with a Stop.
+          ...(pick.state === 'shell' && backgroundRunsLong(pick, now) ? { backgroundLong: true as const } : {}),
         }
       : {}),
   };

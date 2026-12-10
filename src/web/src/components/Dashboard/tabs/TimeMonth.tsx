@@ -1,3 +1,4 @@
+import { TempoSetup } from './TempoSetup.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { TimeMonthWire } from '../../../../../core/api-types.js';
 import { fetchTimeMonth, gatherTimeMonth, postTimeDay, saveTimeDay } from '../../../api/panes.js';
@@ -169,6 +170,12 @@ export function TimeMonth({
           Post {plan.days.length} day{plan.days.length === 1 ? '' : 's'} to Tempo…
         </button>
       </div>
+      {/* Posting off: why, and Set up Tempo right here (the day view has the same). */}
+      {m.posting && !m.posting.ready && (
+        <div className="wd-time-month-pad">
+          <TempoSetup posting={m.posting} />
+        </div>
+      )}
       {m.gatherError && <p className="wd-time-error-inline wd-time-month-pad">{m.gatherError}</p>}
       {error && (
         <p className="wd-time-error-inline wd-time-month-pad" role="alert">

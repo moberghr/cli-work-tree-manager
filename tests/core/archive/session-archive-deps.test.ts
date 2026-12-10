@@ -84,7 +84,7 @@ describe("the PR watch's archive and busy (web-server wires these as they are)",
     const s = { ...session([repo]), branch: 'feat/merged-x' };
     saveHistory([s]);
     const changed = vi.fn();
-    expect(await archiveMergedSession(sessionIdFor(s), fake(), changed)).toBe('1 reply draft');
+    expect(await archiveMergedSession(sessionIdFor(s), fake(), changed)).toEqual({ kept: '1 reply draft' });
     expect(changed).toHaveBeenCalled();
     expect(readArchive(sessionIdFor(s))?.archivedBy).toBe('pr-merged'); // not you: the PR watch did it
   });

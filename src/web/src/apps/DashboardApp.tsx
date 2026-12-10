@@ -19,10 +19,18 @@ import { runSessionKey, SESSION_ACTION_EVENT, sessionActionFor, type SessionActi
 import { Toast, useToast } from '../components/Dashboard/Toast.js';
 import { sessionMenuItems } from '../state/session-menu.js';
 import type { SnoozeFor } from '../../../core/rail/snooze.js';
-import { ACTION_WARNINGS, changeRailSections, fetchHostHealth, fetchRailLayout, placeSession, RESTORE_WARNINGS } from '../api/client.js';
+import {
+  ACTION_WARNINGS,
+  changeRailSections,
+  fetchHostHealth,
+  fetchRailLayout,
+  placeSession,
+  RESTORE_WARNINGS,
+  saveRailView,
+} from '../api/client.js';
 import type { HostHealth } from '../../../core/pty/host-health.js';
 import { HostHealthBanner } from '../components/Dashboard/HostHealthBanner.js';
-import { EMPTY_RAIL_LAYOUT, type PlacePatch, type RailLayout, type SectionOp } from '../../../core/rail/rail-layout.js';
+import { EMPTY_RAIL_LAYOUT, type PlacePatch, type RailLayout, type RailViewId, type SectionOp } from '../../../core/rail/rail-layout.js';
 import {
   fetchSessionOrder,
   fetchSessions,
@@ -51,12 +59,16 @@ import { fetchSetup } from '../api/panes.js';
 import { needsSetup } from '../state/setup.js';
 import { fetchProjects, fetchPrs, fetchReviews, openInEditor, openInTerminal, type PrInfo } from '../api/panes.js';
 import { reviewsWaiting } from '../state/review-view.js';
-import { isArchived, prsForSession, railGroups, type PrLookup } from '../state/session-display.js';
+import { isArchived, OLDER_GROUP, prsForSession, type PrLookup } from '../state/session-display.js';
+import { groupsForView, readRailView } from '../state/rail-views.js';
 import { useSse } from '../api/events.js';
 import { DashboardLayout } from '../components/Dashboard/DashboardLayout.js';
 import { ActivityIndicator } from '../components/Dashboard/ActivityIndicator.js';
 import { UsageMeter } from '../components/Dashboard/UsageMeter.js';
 import { HelpMenu } from '../components/Dashboard/HelpMenu.js';
+import { Tour } from '../components/Tour/Tour.js';
+import { TourBanner, TourOffer } from '../components/Tour/TourOffer.js';
+import { useGuidedTour } from '../hooks/use-tour.js';
 import { SessionsTab } from '../components/Dashboard/tabs/SessionsTab.js';
 import { StartTab } from '../components/Dashboard/tabs/StartTab.js';
 import { taskSlug } from '../components/Dashboard/tabs/TasksTab.js';
@@ -75,7 +87,7 @@ import { DeleteSessionModal } from '../components/Dashboard/DeleteSessionModal.j
 import { ForkSessionModal } from '../components/Dashboard/ForkSessionModal.js';
 import { AddRepoDialog } from '../components/Dashboard/AddRepoDialog.js';
 import { AccountDialog } from '../components/Dashboard/AccountDialog.js';
-import { accountAction, cancelledText, switchText } from '../state/accounts.js';
+import { accountAction, switchText } from '../state/accounts.js';
 import { AccountsTab } from '../components/Dashboard/tabs/AccountsTab.js';
 import { SettingsTab } from '../components/Dashboard/tabs/SettingsTab.js';
 import { addedRepoText, canAddRepo, withWarnings } from '../state/add-repo.js';
@@ -94,6 +106,7 @@ import {
 } from '../state/dashboard-route.js';
 import { readRailFolded, writeRailFolded } from '../state/review-prefs.js';
 import { dashboardDialogOpen, modalOpen as aModalIsOpen } from '../state/modal-open.js';
+import { useAppearanceUpdates } from '../state/appearance.js';
 import { Menu, type MenuItem } from '../ui/index.js';
 
 const TAB_LABEL: Record<DashboardTab, string> = {
@@ -131,8 +144,15 @@ function safeLocalStorage(): Storage | null {
   }
 }
 
-/** `dev`: served by the dev server (`work web --dev`) — the top bar says so. */
-export function DashboardApp({ dev = false }: { dev?: boolean } = {}) {
+/**
+ * `dev`: served by the dev server (`work web --dev`) — the top bar says so. `demo`: a demo world; `tour`: one work web
+ * started for the guided tour, and the dashboard to go back to (guided-tour.md).
+ */
+export function DashboardApp({
+  dev = false,
+  demo = false,
+  tour: tourCtx,
+}: { dev?: boolean; demo?: boolean; tour?: { returnTo: string } } = {}) {
   // A bare URL (`work web` reopened the browser, or a PC restart) resumes
   // on the last route this browser was on; an explicit hash always wins.
   const [route, setRoute] = useState<DashboardRoute>(() => {
@@ -141,6 +161,9 @@ export function DashboardApp({ dev = false }: { dev?: boolean } = {}) {
     return parseHash(hash);
   });
   useEffect(() => saveLastRoute(route, safeLocalStorage()), [route]);
+  // The app's theme and the terminals' style (Settings → Theme), kept in config.json on this page: read now, in before a
+  // terminal's first replay (so it is fitted once), and again when a setting is saved.
+  useAppearanceUpdates();
   const [sessionRows, setSessions] = useState<SessionSummary[]>([]);
   // Archiving shows from the click (archive-pending.ts), before the server's own flag comes.
   const sessions = useMarkArchiving(sessionRows);
@@ -251,6 +274,12 @@ export function DashboardApp({ dev = false }: { dev?: boolean } = {}) {
   // Session being marked as waiting on other work.
   const [blocking, setBlocking] = useState<SessionSummary | null>(null);
   const { toast, show: showToast, hide: hideToast } = useToast();
+  const tour = useGuidedTour({ demo, tour: tourCtx });
+  const beginTour = useCallback(
+    () => void tour.begin().catch((e: Error) => showToast({ text: e.message, kind: 'error' })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- tour.begin is what changes; showToast is stable
+    [tour.begin],
+  );
 
   // What a Restore warned about (a repo not in your config any more…), from whichever button restored it.
   useEffect(() => {
@@ -567,6 +596,11 @@ export function DashboardApp({ dev = false }: { dev?: boolean } = {}) {
       void placeSession(id, patch).then(setRailLayout, (err: Error) => showToast({ text: err.message, kind: 'error' })),
     [showToast],
   );
+  // The view picked in the rail: kept on the server, since the browser's storage is lost with work web's next address.
+  const rememberRailView = useCallback(
+    (view: RailViewId) => void saveRailView(view).then(setRailLayout, (err: Error) => showToast({ text: err.message, kind: 'error' })),
+    [showToast],
+  );
   const changeSections = useCallback(
     (op: SectionOp) =>
       changeRailSections(op).then(setRailLayout, (err: Error) => {
@@ -724,15 +758,18 @@ export function DashboardApp({ dev = false }: { dev?: boolean } = {}) {
         return;
       }
       // j / k — move down/up through the rail, in the order it shows them
-      // (the rail reports its rows: older ones unfolded, headings folded, a
-      // search); before it has, the same grouping it starts with. (Walking
+      // (the rail reports its rows: headings folded or not, Older among
+      // them); before it has, the same grouping it starts with, in the view
+      // it is on (Mine or State: groupsForView). (Walking
       // all sessions by recency jumped to rows the rail doesn't show.)
       if (e.key === 'j' || e.key === 'k') {
         const byId = new Map(sessions.map((s) => [s.id, s]));
         const shown = railShownRef.current.map((id) => byId.get(id)).filter((s): s is SessionSummary => !!s);
         const sorted = shown.length
           ? shown
-          : railGroups(sessions, { order: sessionOrder, layout: railLayout, activeId: route.sessionId }).groups.flatMap((g) => g.sessions);
+          : groupsForView(readRailView(), sessions, { order: sessionOrder, layout: railLayout, activeId: route.sessionId })
+              .groups.filter((g) => g.key !== OLDER_GROUP) // folded at first
+              .flatMap((g) => g.sessions);
         if (sorted.length === 0) return;
         const currentIdx = route.sessionId ? sorted.findIndex((s) => s.id === route.sessionId) : -1;
         const delta = e.key === 'j' ? 1 : -1;
@@ -874,7 +911,8 @@ export function DashboardApp({ dev = false }: { dev?: boolean } = {}) {
   const needingYou = useMemo(() => new Set(needingYouKey ? needingYouKey.split(',') : []), [needingYouKey]);
   // Which sessions still run the old Claude Code, by name (the card and the version menu list them).
   const agentNames = useMemo(() => outdatedNames(outdatedAgents.agents, sessions), [outdatedAgents.agents, sessions]);
-  const taskbar = useTaskbar(inboxCount, needingYou, { ready: sessionsLoaded });
+  // A demo world's Inbox is not yours: the app's taskbar badge keeps your real count.
+  const taskbar = useTaskbar(inboxCount, needingYou, { ready: sessionsLoaded, ...(demo ? { inApp: false } : {}) });
 
   // -- Render --------------------------------------------------------------
   let body: React.ReactNode;
@@ -1024,7 +1062,7 @@ export function DashboardApp({ dev = false }: { dev?: boolean } = {}) {
         body = <SettingsTab />;
         break;
       case 'welcome':
-        body = <WelcomeTab onNewWorktree={() => openNew(null)} onDone={() => goTab('start')} />;
+        body = <WelcomeTab onNewWorktree={() => openNew(null)} onDone={() => goTab('start')} onTour={beginTour} />;
         break;
     }
   }
@@ -1045,9 +1083,10 @@ export function DashboardApp({ dev = false }: { dev?: boolean } = {}) {
         railLayout={railLayout}
         onPlaceSession={placeInRail}
         onRailSections={changeSections}
+        onRailView={rememberRailView}
         onRailShownChange={onRailShownChange}
         onHome={goHome}
-        onNewWorktree={() => openNew(null)}
+        onNewWorktree={(project) => openNew(project ? { target: project } : null)}
         inboxCount={inboxCount}
         reviewsCount={reviewsCount}
         prsFor={prsFor}
@@ -1062,6 +1101,7 @@ export function DashboardApp({ dev = false }: { dev?: boolean } = {}) {
             note={desk ? desk.note : upd.note}
             onWhatsNew={() => setWhatsNew({ focus: null })}
             onShortcuts={() => setHelpOpen(true)}
+            onTour={beginTour}
             onAccounts={() => goTab('accounts')}
             onSettings={() => goTab('settings')}
             onRestart={() => void restartToUpdate()}
@@ -1117,7 +1157,15 @@ export function DashboardApp({ dev = false }: { dev?: boolean } = {}) {
       <HostHealthBanner health={hostHealth} />
       <Toast toast={toast} onClose={hideToast} />
       {switcherOpen && <QuickSwitcher sessions={sessions} onOpen={(id) => openSession(id)} onClose={closeSwitcher} layout={railLayout} />}
-      {helpOpen && <ShortcutsHelp onClose={() => setHelpOpen(false)} />}
+      {helpOpen && (
+        <ShortcutsHelp
+          onClose={() => setHelpOpen(false)}
+          onTour={() => {
+            setHelpOpen(false);
+            beginTour();
+          }}
+        />
+      )}
       <UpdateStrip
         updates={updates}
         onRestart={restartToUpdate}
@@ -1135,8 +1183,13 @@ export function DashboardApp({ dev = false }: { dev?: boolean } = {}) {
           note={outdatedAgents.note}
         />
       )}
-      {/* Asked once, when that corner is free. */}
-      {!updates?.available && !outdatedText(outdatedAgents.agents) && !outdatedAgents.note && <StatusLineAsk />}
+      {/* Asked once, when that corner is free: the tour first, then the status line. */}
+      {!updates?.available &&
+        !outdatedText(outdatedAgents.agents) &&
+        !outdatedAgents.note &&
+        (tour.offer ? <TourOffer onTake={tour.begin} onLater={tour.later} /> : <StatusLineAsk />)}
+      {tour.touring && <Tour stops={tour.stops} onEnd={tour.end} />}
+      {tour.returnTo && <TourBanner touring={tour.touring} onLeave={tour.end} />}
       {whatsNew && <WhatsNew focus={whatsNew.focus} onClose={closeWhatsNew} />}
       {keyMenu && <Menu x={keyMenu.x} y={keyMenu.y} anchor="right" items={keyMenu.items} onClose={() => setKeyMenu(null)} />}
       {blocking && (
@@ -1200,12 +1253,7 @@ export function DashboardApp({ dev = false }: { dev?: boolean } = {}) {
           onSwitched={(to, w) => {
             setSwitchingAccount(null);
             refetch.trigger();
-            showToast({ text: switchText(w.outcome, to) });
-          }}
-          onCancelled={(to) => {
-            setSwitchingAccount(null);
-            refetch.trigger();
-            showToast({ text: cancelledText(to) });
+            showToast({ text: switchText(w.outcome, to, w.interrupted, w.continued) });
           }}
           onAddAccount={() => {
             setSwitchingAccount(null);

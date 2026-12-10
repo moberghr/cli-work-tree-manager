@@ -4,16 +4,16 @@ import { MAX_ALSO_CHARS } from '../../core/review/local-review.js';
 import type { Hono } from 'hono';
 import type { ParsedFile } from '../../core/diff/diff-parse.js';
 import type { PrReviewWire, ReviewSettingsWire, ReviewsWire } from '../../core/api-types.js';
-import { addDraft, clearDropped, removeDraft } from '../../core/review/review-submit.js';
+import { addDraft, clearDropped, editDraft, removeDraft } from '../../core/review/review-submit.js';
 import { settlePrReview, shownReview, submitPrReview, type SubmitFlowDeps } from '../../core/review/review-submit-flow.js';
 import { fixItMyself, type FixMyselfDeps } from '../../core/review/review-fix.js';
 import type { ReviewFixResultWire } from '../../core/api-types.js';
 import { splitIgnored, summaryOf } from '../../core/review/review-build.js';
-import { isReviewMode } from '../../core/review/review-config.js';
+import { isReviewMode, isShownAs, isShownKind, type ShownAs } from '../../core/review/review-config.js';
 
 /**
  * Prepared PR reviews (#64): the list, a review, its diff, preparing one now,
- * its draft comments (the AI step's and yours), and submitting them as one
+ * its draft comments (the AI step's and yours: add, edit, remove), and submitting them as one
  * review — only on your click (POST …/submit, `submitPrReview` in core: a
  * durable claim in the review's row, so one submit at a time across
  * processes; what a submit that stopped part way sent is recorded and never
@@ -35,6 +35,10 @@ export interface ReviewRouteDeps extends SubmitFlowDeps {
   diff: (repoPath: string, from: string, number: number) => Promise<ParsedFile[] | null>;
   settings: () => ReviewSettingsWire;
   setMode: (project: string, mode: 'all' | 'asked' | 'off') => Promise<void>;
+  /** Your own PRs, drafts, those not asking you: hidden, listed or reviewed (config `reviews.own` …). */
+  setShown: (kind: keyof ReviewSettingsWire['shown'], as: ShownAs) => Promise<void>;
+  /** Look at the open PRs again now (a setting changed); absent: at the next sweep. */
+  sweep?: () => void;
   broadcast: (event: string, data: unknown) => void;
   /** Fix it myself's session side (the PR's lookup, the live session on its branch, making one, telling it); absent: refused. */
   fixMyself?: Omit<FixMyselfDeps, 'read' | 'update'>;
@@ -55,15 +59,18 @@ export function mountReviewRoutes(app: Hono, deps: ReviewRouteDeps): void {
 
   app.get('/api/reviews/settings', (c) => c.json(deps.settings()));
   app.put('/api/reviews/settings', async (c) => {
-    const body = (await c.req.json().catch(() => null)) as { project?: unknown; mode?: unknown } | null;
-    if (!body || typeof body.project !== 'string' || !isReviewMode(body.mode))
-      return c.json({ error: 'expected {project, mode: all|asked|off}' }, 400);
+    const body = (await c.req.json().catch(() => null)) as { project?: unknown; mode?: unknown; shown?: unknown; as?: unknown } | null;
+    const shown = body && isShownKind(body.shown) && isShownAs(body.as) ? { kind: body.shown, as: body.as } : null;
+    if (!shown && (!body || typeof body.project !== 'string' || !isReviewMode(body.mode)))
+      return c.json({ error: 'expected {project, mode: all|asked|off} or {shown: own|drafts|notAsked, as: hide|list|review}' }, 400);
     try {
-      await deps.setMode(body.project, body.mode);
+      if (shown) await deps.setShown(shown.kind, shown.as);
+      else await deps.setMode(body!.project as string, body!.mode as 'all' | 'asked' | 'off');
     } catch (err) {
       return c.json({ error: (err as Error).message }, 400);
     }
     deps.broadcast('reviews-changed', { settings: true });
+    deps.sweep?.();
     return c.json(deps.settings());
   });
 
@@ -181,6 +188,29 @@ export function mountReviewRoutes(app: Hono, deps: ReviewRouteDeps): void {
     const n = num(c.req.param('number'));
     const next = n === null ? null : deps.update(repo, n, clearDropped);
     if (!next || n === null) return c.json({ error: 'no review of that PR' }, 404);
+    changed(repo, n);
+    return c.json(next);
+  });
+
+  // A draft's text changed ({body}; `work review draft edit`): it stays whose it was.
+  app.put('/api/reviews/:repo/:number/drafts/:id', async (c) => {
+    const repo = c.req.param('repo');
+    const n = num(c.req.param('number'));
+    if (n === null || !deps.read(repo, n)) return c.json({ error: 'no review of that PR' }, 404);
+    const id = c.req.param('id');
+    const input = (await c.req.json().catch(() => null)) as { body?: unknown } | null;
+    let refused: { error: string; status: 400 | 404 | 409 } | null = null;
+    const next = deps.update(repo, n, (cur) => {
+      const out = editDraft(cur, id, input?.body);
+      if ('error' in out) {
+        refused = out;
+        return cur;
+      }
+      return out.review;
+    });
+    const no = refused as { error: string; status: 400 | 404 | 409 } | null;
+    if (no) return c.json({ error: no.error }, no.status);
+    if (!next) return c.json({ error: 'no review of that PR' }, 404);
     changed(repo, n);
     return c.json(next);
   });

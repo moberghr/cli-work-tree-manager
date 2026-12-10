@@ -4,6 +4,7 @@ import { githubCommands } from './commands.js';
 import { githubRepoId, onGithub, parseGithubPrUrl } from './origin.js';
 import { defaultPrListDeps, githubPrList } from './pr-list.js';
 import {
+  githubComment,
   githubCreatePr,
   githubMergedPr,
   githubMergePr,
@@ -50,6 +51,7 @@ export const github: GitHost = {
   mergedPr: githubMergedPr,
   openPrs: githubOpenPrs,
   submitReview: githubSubmitReview,
+  comment: githubComment,
   reviewFeedback: (run, cwd, n) => githubReviewFeedback(run, cwd, n),
   discussion: (run, cwd, n) => githubDiscussion(run, cwd, n),
 

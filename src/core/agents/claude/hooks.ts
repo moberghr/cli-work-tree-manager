@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { setUpAccounts } from './accounts.js';
 import { pendingToolUse } from './permission.js';
+import { parseQuestions, pendingQuestions } from './questions.js';
 import { contentBlocks, readTranscriptTail } from './transcript.js';
 import type { StatusEvent } from '../../status/status-event.js';
 import type { AgentEvents, TurnEdge } from '../types.js';
@@ -71,8 +72,12 @@ export function claudeStatusEvent(edge: TurnEdge, payload: unknown): StatusEvent
     case 'notify': {
       // Which call the permission prompt is about: the transcript has it,
       // the hook message only names the tool.
-      const request = pendingToolUse(readTranscriptTail(str(p.transcript_path)));
+      const tail = readTranscriptTail(str(p.transcript_path));
       const type = str(p.notification_type);
+      // A question menu sends no notification of its own: the "idle at its prompt" one a minute later finds it here.
+      const questions = pendingQuestions(tail);
+      if (questions) return { kind: 'notification', message: questions[0].question, type: 'question', questions };
+      const request = pendingToolUse(tail);
       return { kind: 'notification', message: str(p.message), ...(type ? { type } : {}), ...(request ? { request } : {}) };
     }
   }
@@ -108,4 +113,12 @@ export const claudeEvents: AgentEvents = {
   // turn-start: stdout is added to the prompt. turn-end: `decision: block`
   // keeps Claude in the turn and feeds `reason` back to it.
   handOver: (edge, text) => (edge === 'turn-start' ? text + '\n' : JSON.stringify({ decision: 'block', reason: text }) + '\n'),
+  // PreToolUse on AskUserQuestion: its input is the questions; `deny` stops the call, its reason going to Claude.
+  question: {
+    read: (payload) => parseQuestions((payload as { tool_input?: unknown } | null)?.tool_input),
+    refuse: (reason) =>
+      JSON.stringify({
+        hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason },
+      }) + '\n',
+  },
 };

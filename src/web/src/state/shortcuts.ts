@@ -141,8 +141,7 @@ export function shortcutGroups(): Array<{ title: string; rows: ShortcutRow[] }> 
         { keys: 'n', label: 'Next session that wants you (next in the review queue)' },
         { keys: 'j / k', label: 'Next / previous session in the list on the left' },
         { keys: 'Alt+1…9', label: 'Open the first nine sessions on the left' },
-        { keys: '/', label: 'Search sessions' },
-        { keys: 'Ctrl+P', label: 'Switch to a session by name' },
+        { keys: 'Ctrl+P or /', label: 'Switch to a session by name' },
         { keys: 'Ctrl+K', label: 'Ask (the assistant)' },
         { keys: '?', label: 'These shortcuts' },
       ],
@@ -168,6 +167,7 @@ export function shortcutGroups(): Array<{ title: string; rows: ShortcutRow[] }> 
       title: 'The open session',
       rows: [
         ...Object.values(SESSION_KEYS).map((d) => ({ keys: keyText(d), label: d.label })),
+        { keys: "⌘' / Ctrl+'", label: "Dictate into its terminal (Terminal tab; ⌘' on a Mac, Ctrl+' elsewhere)" },
         { keys: 'F2', label: 'Rename' },
         { keys: 'Ctrl+T', label: "Search its code: types and members, files, text (in the app; in a browser, the Code tab's button)" },
         { keys: 'Alt+↑ / ↓', label: 'Move it up / down the list (on its row)' },

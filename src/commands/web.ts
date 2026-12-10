@@ -14,7 +14,7 @@ import { resolveWorkBinPath } from '../core/platform/work-bin.js';
 import { setAutostart } from '../core/platform/autostart.js';
 import { startDemoServer } from '../server/demo/demo-server.js';
 import { resolveWebRoot } from '../core/platform/web-static.js';
-import { isPidAlive } from '../core/platform/process.js';
+import { isPidAlive, isPidRunning } from '../core/platform/process.js';
 import {
   clearDevWebDiscovery,
   clearWebDiscovery,
@@ -122,9 +122,9 @@ export async function stopExisting(kill: (pid: number) => void = (pid) => proces
     .catch(() => false);
   if (asked) {
     const until = Date.now() + graceMs;
-    while (Date.now() < until && isPidAlive(pid)) await new Promise((r) => setTimeout(r, 100));
+    while (Date.now() < until && isPidRunning(pid)) await new Promise((r) => setTimeout(r, 100));
   }
-  if (isPidAlive(pid)) {
+  if (isPidRunning(pid)) {
     try {
       kill(pid);
     } catch {
@@ -155,6 +155,11 @@ export const webCommand: CommandModule = {
         default: false,
         describe:
           'Run the dashboard against a simulated, in-memory world (no repos, agents or ~/.work touched) — for screenshots, UI work and demos. Runs beside a real work web.',
+      })
+      .option('tour', {
+        type: 'boolean',
+        default: false,
+        describe: 'With --demo: open it with the guided tour running (its coach marks over the demo world).',
       })
       .option('dev', {
         type: 'boolean',
@@ -196,7 +201,7 @@ export const webCommand: CommandModule = {
       process.exit(outcome === 'failed' || outcome === 'unresponsive' ? 1 : 0);
     }
     if (argv.demo) {
-      await runDemo(argv.open as boolean);
+      await runDemo(argv.open as boolean, argv.tour as boolean);
       return;
     }
     if (argv.autostart) {
@@ -403,11 +408,11 @@ async function stopDev(): Promise<boolean> {
   // Gone before the next start, or that start would find it still there and reuse the old build.
   const waitGone = async (ms: number) => {
     const until = Date.now() + ms;
-    while (Date.now() < until && isPidAlive(found.pid)) await new Promise((r) => setTimeout(r, 100));
+    while (Date.now() < until && isPidRunning(found.pid)) await new Promise((r) => setTimeout(r, 100));
   };
   if (asked) await waitGone(10_000);
   // Still there: end it, as `work web --stop` does. It is ours — it answered as the dev server with this pid.
-  if (isPidAlive(found.pid)) {
+  if (isPidRunning(found.pid)) {
     try {
       process.kill(found.pid);
     } catch {
@@ -415,7 +420,7 @@ async function stopDev(): Promise<boolean> {
     }
     await waitGone(3000);
   }
-  const gone = !isPidAlive(found.pid);
+  const gone = !isPidRunning(found.pid);
   if (gone) clearDevWebDiscovery(found.pid);
   info(gone ? chalk.gray('Stopped the dev server.') : chalk.red(`The dev server (PID ${found.pid}) did not stop.`));
   return gone;
@@ -426,16 +431,18 @@ async function stopDev(): Promise<boolean> {
  * the singleton — no web.url / web.pid, no Claude hooks, no PTY host — so it
  * can run next to a real work web without either noticing the other.
  */
-async function runDemo(open: boolean): Promise<void> {
+async function runDemo(open: boolean, tour = false): Promise<void> {
   const webRoot = resolveWebRoot();
   if (!webRoot) {
     info(chalk.red('Could not find dist/web/. Run `npm run build` first.'));
     process.exit(1);
   }
   const handle = await startDemoServer({ webRoot });
-  info(chalk.cyan(`work web DEMO at ${handle.url}`));
+  // --tour: the page starts the guided tour (guided-tour.md); it runs in place and ends there.
+  const page = tour ? `${handle.url}?tour=1` : handle.url;
+  info(chalk.cyan(`work web DEMO at ${page}`));
   info(chalk.gray('Simulated data only: nothing here touches your repos, agents or ~/.work. Ctrl+C to stop.'));
-  if (open) openUrl(handle.url);
+  if (open) openUrl(page);
   const stop = () => {
     void handle.stop().finally(() => process.exit(0));
   };

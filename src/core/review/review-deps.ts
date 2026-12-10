@@ -6,12 +6,12 @@ import { reviewFocus } from './review-focus.js';
 import type { AgentReadOnly } from '../agents/types.js';
 import { sweepReviewTrees, withReviewTree, type ReviewTreeAt } from './review-tree.js';
 import { bootTime, isPidAlive } from '../platform/process.js';
-import { setReviewMode } from '../worktree/repo-admin.js';
+import { setReviewMode, setReviewShown } from '../worktree/repo-admin.js';
 import type { ReviewEvent, ReviewSettingsWire } from '../api-types.js';
 import type { WorkConfig } from '../platform/config.js';
 import type { ActivityLog } from '../platform/activity.js';
 import { rulesWith } from './change-kinds.js';
-import { reviewLimits, reviewModeOf, reviewProjects } from './review-config.js';
+import { reviewLimits, reviewShown, reviewModeOf, reviewProjects } from './review-config.js';
 import { createReviewQueue, type ReviewQueue, type ReviewQueueDeps } from './review-queue.js';
 import { dropReviewRef, preparePr, reviewDiff, reviewRef } from './review-source.js';
 import { allReviews, keepOnly, readReview, updateReview, upsertReview } from './review-store.js';
@@ -98,6 +98,7 @@ export function realReviewQueueDeps(opts: { activity?: ActivityLog; changed: () 
     attention: (alias) => reviewFocus(config(), [alias]),
     store: { read: readReview, update: updateReview, upsert: upsertReview, all: allReviews, keepOnly },
     limits: () => reviewLimits(config()),
+    shown: () => reviewShown(config()),
     changed: opts.changed,
     ...(opts.activity ? { activity: opts.activity } : {}),
   };
@@ -122,6 +123,7 @@ export function reviewSettings(): ReviewSettingsWire {
       })),
     ],
     ...reviewLimits(config),
+    shown: reviewShown(config),
   };
 }
 
@@ -146,6 +148,7 @@ export function realReviewRouteIo() {
     alive: isPidAlive,
     settings: reviewSettings,
     setMode: setReviewMode,
+    setShown: setReviewShown,
   };
 }
 

@@ -2,26 +2,40 @@ import chalk from 'chalk';
 import type { CommandModule } from 'yargs';
 import { loadConfig } from '../core/platform/config.js';
 import { loadHistory } from '../core/sessions/history.js';
-import { jiraWorklogPoster, loggedDays, logWorkDay, worklogSettings } from '../core/jira/jira-worklog.js';
+import { jiraWorklogPoster, loggedDays, logWorkDay, worklogPlan, worklogSettings, worklogToken } from '../core/jira/jira-worklog.js';
 import { sessionIdFor } from '../core/sessions/session-id.js';
 import { sessionWorkTime } from '../core/conversations/work-time-source.js';
 import { dayKey, formatWorked, worklogTime } from '../core/conversations/work-time-view.js';
 import { sessionFromArgs, sessionPositionals } from './shared/session-arg.js';
+import { timeGraphCommand } from './shared/time-graph.js';
+import { timeTempoCommand } from './shared/time-tempo.js';
 
 /**
  * `work time` — how long a session's Claude worked (work-time.ts), per day;
  * `--all` this week (or `--days N`) across every session; `--log` writes a
- * day of it to the session's Jira issue as a worklog (jira-worklog.ts).
+ * day of it to the session's Jira issue as a worklog (jira-worklog.ts) — under the `work review submit` rule
+ * (security.md §1.7): without `--yes` it prints what would be written and a token of it, and writes nothing;
+ * `--yes <token>` writes it only while that is still what would go. `tempo` and `graph`: connecting the Time tab's
+ * Tempo and Outlook & Teams (time-tempo.ts, time-graph.ts).
  */
 export const timeCommand: CommandModule = {
   command: 'time [target] [branch]',
-  describe: "How long sessions' Claude worked: one session per day, or --all (a weekly report); --log writes it to Jira",
+  describe:
+    "How long sessions' Claude worked: one session per day, or --all (a weekly report); --log writes a day to Jira " +
+    '(without --yes: what it would write and its token; for an agent, --yes <token> only once the user said yes to that). ' +
+    'tempo | graph: connect the Time tab to Tempo and to Outlook & Teams',
   builder: (yargs) =>
     sessionPositionals(yargs)
+      .command(timeTempoCommand)
+      .command(timeGraphCommand)
       .option('all', { type: 'boolean', describe: 'Every session, the last --days days (default 7)' })
       .option('days', { type: 'number', default: 7, describe: 'With --all: how many days back' })
       .option('log', { type: 'boolean', describe: "Write a day's work to the session's Jira issue as a worklog (what isn't logged yet)" })
       .option('day', { type: 'string', describe: 'With --log: which day (YYYY-MM-DD; default: the latest it worked)' })
+      .option('yes', {
+        type: 'string',
+        describe: 'With --log: write it — the token the preview printed (refused if what would be written changed since)',
+      })
       .conflicts('all', 'log'),
   handler: async (argv) => {
     if (argv.all) {
@@ -66,7 +80,33 @@ export const timeCommand: CommandModule = {
         process.exitCode = 1;
         return;
       }
-      const r = await logWorkDay(id, s.issueKey, day.day, day.ms, jiraWorklogPoster(settings));
+      const plan = worklogPlan(id, s.issueKey, day.day, day.ms);
+      if (plan.more <= 0) {
+        console.error(
+          chalk.red(plan.already ? `Already logged (${worklogTime(plan.already * 1000)} on ${day.day}).` : 'No work that day to log.'),
+        );
+        process.exitCode = 1;
+        return;
+      }
+      const token = worklogToken(settings, id, plan);
+      const given = typeof argv.yes === 'string' ? argv.yes.trim() : '';
+      const what = `In Jira (${settings.site}, as ${settings.email}): ${worklogTime(plan.more * 1000)} on ${s.issueKey} for ${day.day}${plan.already ? ` (on top of ${worklogTime(plan.already * 1000)} logged)` : ''}`;
+      if (given !== token) {
+        const how = `work time ${s.target} ${s.branch} --log --day ${day.day} --yes ${token}`;
+        console.log(what);
+        console.log(`Token: ${token}`);
+        if (argv.yes === undefined) return void console.log(chalk.yellow(`\nNothing logged. Once the user says yes to this: ${how}`));
+        process.exitCode = 1;
+        console.error(
+          chalk.red(
+            given
+              ? `Nothing logged: what would be logged changed since token ${given}. This is what would go now; once the user says yes to it: ${how}`
+              : `Nothing logged: --yes needs the token of the preview the user said yes to. Once they say yes to this: ${how}`,
+          ),
+        );
+        return;
+      }
+      const r = await logWorkDay(id, s.issueKey, day.day, day.ms, jiraWorklogPoster(settings), new Date(), { expectMore: plan.more });
       if (!r.ok) {
         console.error(chalk.red(r.error));
         process.exitCode = 1;

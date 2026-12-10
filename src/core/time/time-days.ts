@@ -233,11 +233,16 @@ async function placeTheRest(
   const promptTitles: Record<string, string> = { ...titles };
   for (const c of shown) promptTitles[c.key] ??= c.title;
   const own = [...activityOf(ev).map((a) => a.key), settings.gapTicket, settings.timeOffTicket].filter((k): k is string => !!k);
-  const keys = [...new Set([...own, ...shown.map((c) => c.key)])];
+  // Never the time-off ticket: work you did isn't leave (reported: two Sunday commits were placed on the sick/leave
+  // ticket, 0.5 h of leave nobody took). It stays in `own` for the hash, so days already asked aren't asked again;
+  // an earlier answer that put something there is dropped (`noTimeOff`).
+  const keys = [...new Set([...own, ...shown.map((c) => c.key)])].filter((k) => k !== settings.timeOffTicket);
+  const noTimeOff = (placed: Record<string, string>): Record<string, string> =>
+    Object.fromEntries(Object.entries(placed).filter(([, key]) => key !== settings.timeOffTicket));
   // Asked again when the day's items or its own tickets change — not when an issue is assigned or closed somewhere
   // in your backlog: that would ask again about every day, and move placements on days long done.
   const hash = unplacedHash(items, [...new Set(own)]);
-  if (prev?.classifiedFor === hash) return applyPlacement(ev, placementOf(prev), hash);
+  if (prev?.classifiedFor === hash) return applyPlacement(ev, noTimeOff(placementOf(prev)), hash);
   const answer = await deps
     .classify(
       classifyPrompt(
@@ -248,7 +253,8 @@ async function placeTheRest(
     )
     .catch(() => null);
   // It couldn't run (busy, timed out): the last answer stands, so the hours don't move; asked again next time (its key is the old one).
-  if (answer === null) return prev?.classifiedFor ? applyPlacement(ev, placementOf(prev), prev.classifiedFor) : ev;
+  if (answer === null) return prev?.classifiedFor ? applyPlacement(ev, noTimeOff(placementOf(prev)), prev.classifiedFor) : ev;
+  // `keys` leaves the time-off ticket out, and parsePlacement takes only keys from it: a new answer can't name it.
   return applyPlacement(
     ev,
     parsePlacement(

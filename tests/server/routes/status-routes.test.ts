@@ -12,7 +12,7 @@ vi.mock('../../../src/core/status/status-hooks.js', () => ({ runStatusHooks: (..
 import { mountStatusRoutes } from '../../../src/server/routes/status-routes.js';
 import { saveHistory, type WorktreeSession } from '../../../src/core/sessions/history.js';
 import { sessionIdFor } from '../../../src/core/sessions/web-state.js';
-import { readStatus, recordStatusEvent } from '../../../src/core/status/session-status.js';
+import { markReported, readStatus, recordStatusEvent } from '../../../src/core/status/session-status.js';
 import { createPresence, devPresence, PRESENCE_TTL_MS, type Presence } from '../../../src/server/presence.js';
 import { createSeenStores } from '../../../src/core/pr/pr-watch-store.js';
 import { stageSeenKey } from '../../../src/core/sessions/session-wire.js';
@@ -85,6 +85,26 @@ describe('status routes', () => {
     expect(order).toEqual(['sessions-changed']); // replied: bookkeeping not yet
     await new Promise((r) => setImmediate(r));
     expect(order).toEqual(['sessions-changed', 'bookkeeping']);
+  });
+
+  it("asked for: a child's turn that ended after it reported to its coordinator is not notified; your own hooks still run", async () => {
+    const id = sessionIdFor(session);
+    await recordStatusEvent(id, { kind: 'prompt', prompt: 'your part' });
+    await markReported(id);
+    await recordStatusEvent(id, { kind: 'stop', lastMessage: 'Reported.' });
+    await post('/api/status-changed', { cwd: wt });
+    expect(notifyDesktop).not.toHaveBeenCalled();
+    expect(events).not.toContain('notify');
+    expect(runStatusHooks).toHaveBeenCalledWith('idle', wt, 'api · feat/x', expect.anything());
+  });
+
+  it('review: a turn you interrupted (it ends seen, nothing reported) is still notified as before', async () => {
+    const id = sessionIdFor(session);
+    await recordStatusEvent(id, { kind: 'prompt', prompt: 'go' });
+    await recordStatusEvent(id, { kind: 'notification', type: 'idle_prompt', message: 'waiting' });
+    expect(readStatus(id)).toMatchObject({ state: 'idle', seen: true });
+    await post('/api/status-changed', { cwd: wt });
+    expect(events).toContain('notify');
   });
 
   it('a session snoozed for a while is not notified about; one snoozed until it changes is (this is the change)', async () => {
@@ -365,5 +385,72 @@ describe("the dev server's presence (work web --dev): the real work web, which a
       focused: true,
       canNotify: false,
     });
+  });
+});
+
+describe('POST /api/sessions/:id/answer — a question menu', () => {
+  const colour = { question: 'Pick a colour', multiSelect: false, options: [{ label: 'Red' }, { label: 'Green' }, { label: 'Blue' }] };
+  const MENU = [
+    'Pick a colour',
+    '❯ 1. Red',
+    '  2. Green',
+    '  3. Blue',
+    '  4. Type something.',
+    'Enter to select · ↑/↓ to navigate · Esc to cancel',
+  ].join('\n');
+  let screen: string | null;
+  let typed: string[];
+  let app2: Hono;
+  let id: string;
+
+  beforeEach(async () => {
+    id = sessionIdFor(session);
+    screen = MENU;
+    typed = [];
+    app2 = new Hono();
+    mountStatusRoutes(app2, {
+      broadcast: (e) => events.push(e),
+      presence,
+      pty: { screen: async () => screen, write: async (_id, d) => (typed.push(d), true) },
+      pause: async () => undefined,
+    });
+    await recordStatusEvent(id, { kind: 'prompt', prompt: 'ask me' });
+    await recordStatusEvent(id, { kind: 'notification', type: 'question', questions: [colour] });
+  });
+  const answer = (body: unknown) =>
+    app2.request(`/api/sessions/${id}/answer`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+
+  it('an option: its number typed, the session working again; your words after "Type something"', async () => {
+    expect((await answer({ answers: [{ option: 2 }], questions: [colour] })).status).toBe(200);
+    expect(typed).toEqual(['2']);
+    expect(readStatus(id)).toMatchObject({ state: 'working', seen: true });
+    await recordStatusEvent(id, { kind: 'notification', type: 'question', questions: [colour] });
+    typed = [];
+    expect((await answer({ answers: [{ text: 'Purple' }], questions: [colour] })).status).toBe(200);
+    expect(typed).toEqual(['4', 'Purple', '\r']);
+  });
+
+  it('types nothing unless the screen shows that very menu, nor for a question that changed or an answer that does not fit', async () => {
+    const refused = async (body: unknown, status: number, why: RegExp) => {
+      const res = await answer(body);
+      expect(res.status).toBe(status);
+      expect(((await res.json()) as { error: string }).error).toMatch(why);
+    };
+    const ok = { answers: [{ option: 1 }], questions: [colour] };
+    screen = '❯ ';
+    await refused(ok, 409, /no longer on screen/);
+    screen = MENU.replace('Pick a colour', 'Pick a shape');
+    await refused(ok, 409, /another question/);
+    screen = null;
+    await refused(ok, 409, /not running in the PTY host/);
+    screen = MENU;
+    await refused({ answers: [{ option: 1 }], questions: [{ ...colour, question: 'Other' }] }, 409, /changed since you saw it/);
+    await refused({ answers: [{ option: 9 }], questions: [colour] }, 400, /options 1 to 3/);
+    expect(typed).toEqual([]);
+    expect(readStatus(id)?.state).toBe('needs_input');
   });
 });

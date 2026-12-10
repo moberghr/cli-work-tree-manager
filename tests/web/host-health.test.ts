@@ -115,6 +115,13 @@ describe('HostHealthBanner: Restart', () => {
     await act(async () => button.click());
     expect(restart).toHaveBeenCalledTimes(1);
     expect(container.textContent).toContain('Restarting the terminal host: sessions resume in a moment.');
+    // Gone once the new host answers, up to date (reported: it stayed up for minutes after).
+    act(() =>
+      root.render(createElement(HostHealthBanner, { health: { state: 'none', latencyMs: null, quietMs: 0, error: null }, restart })),
+    );
+    expect(container.textContent).toContain('sessions resume in a moment');
+    act(() => root.render(createElement(HostHealthBanner, { health: { state: 'ok', latencyMs: 4, quietMs: 1000, error: null }, restart })));
+    expect(container.textContent).toBe('');
   });
 
   it('a refusal says why; a slow host has no Restart; a healthy one shows nothing', async () => {

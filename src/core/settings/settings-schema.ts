@@ -65,14 +65,20 @@ export const SETTING_PATTERNS = {
   project: '^[A-Z][A-Z0-9]{1,9}$',
   customField: '^customfield_\\d+$',
   agentId: '^[\\w.-]+$',
+  /** A plugin of the moberg-plugins marketplace (agents/claude/skills.ts PLUGIN_NAME_PATTERN). */
+  pluginName: '^[a-z0-9][a-z0-9-]*$',
   envName: '^[A-Za-z_][A-Za-z0-9_]*$',
+  /** A font name or several, comma-separated (the terminal's font; it refuses what would end a CSS value). */
+  fontFamily: '^[^;{}<>\\\\]+$',
 } as const;
 
-export type SettingSection = 'General' | 'Agents & terminals' | 'Pull requests' | 'Reviews' | 'Issues' | 'Time' | 'Archive & usage';
+export type SettingSection =
+  'General' | 'Agents & terminals' | 'Theme' | 'Pull requests' | 'Reviews' | 'Issues' | 'Time' | 'Archive & usage';
 
 export const SETTING_SECTIONS: readonly SettingSection[] = [
   'General',
   'Agents & terminals',
+  'Theme',
   'Pull requests',
   'Reviews',
   'Issues',
@@ -89,6 +95,13 @@ const bool = (path: string, section: SettingSection, label: string, help: string
   default: def,
   ...(when ? { when } : {}),
 });
+
+/** What the Reviews tab does with a kind of PR it leaves out by default (review-config.ts `ShownAs`). */
+const SHOWN_OPTIONS = [
+  { value: 'hide', label: 'Hidden' },
+  { value: 'list', label: 'Listed, reviewed when I click' },
+  { value: 'review', label: 'Reviewed automatically' },
+];
 
 export const SETTINGS: readonly SettingField[] = [
   // ---- General
@@ -108,6 +121,16 @@ export const SETTINGS: readonly SettingField[] = [
     help: 'The command Open in editor runs (code, cursor, idea, subl…).',
     kind: { type: 'text', placeholder: 'code' },
     default: 'code',
+  },
+  {
+    path: 'terminalApp',
+    section: 'General',
+    label: 'Terminal app',
+    help:
+      'The terminal Open in terminal starts: a name (ptyxis, gnome-terminal, konsole, kitty, wezterm, ghostty, alacritty, foot, xterm…; ' +
+      'Terminal or iTerm on macOS; wt or conhost on Windows). Empty: Windows Terminal, Terminal.app, or on Linux $TERMINAL, else the first one installed.',
+    kind: { type: 'text', placeholder: 'automatic' },
+    default: null,
   },
   bool(
     'notifications',
@@ -211,6 +234,13 @@ export const SETTINGS: readonly SettingField[] = [
     'at the next terminal start',
   ),
   bool(
+    'dictation.marker',
+    'Agents & terminals',
+    'Tell the agent a message was dictated',
+    'Text from the dictation box that speech went into reaches an agent with "(dictated: may contain speech-to-text errors)" before it, so it reads a wrong word as what it sounds like. Never into a plain shell; typed text gets nothing.',
+    true,
+  ),
+  bool(
     'agentsLowPriority',
     'Agents & terminals',
     'Run agents below normal priority',
@@ -218,6 +248,109 @@ export const SETTINGS: readonly SettingField[] = [
     false,
     'at the next agent start (a running one: restart it)',
   ),
+  {
+    path: 'claudePlugins',
+    section: 'Agents & terminals',
+    label: 'Claude plugins installed with work',
+    help: "From Moberg's plugin marketplace (moberg-plugins), one name a line: installed into every Claude account beside work's own and kept up to date. mtk is the Moberg toolkit. Empty: only work's.",
+    kind: {
+      type: 'list',
+      placeholder: 'mtk',
+      pattern: SETTING_PATTERNS.pluginName,
+      patternError: 'a plugin name: lower case, digits and dashes (mtk)',
+    },
+    default: ['mtk'],
+    when: 'when work web next starts',
+  },
+  bool(
+    'claudeCode.autoUpdate',
+    'Agents & terminals',
+    'Keep Claude Code up to date',
+    "work looks for a newer Claude Code every hour and installs it the way you installed it (Homebrew, Claude's installer or npm). Sessions then restart onto it between turns, conversations kept; one you were typing in waits.",
+    true,
+  ),
+  bool(
+    'coordinateOwnCheckout',
+    'Agents & terminals',
+    "A repo's own checkout may coordinate",
+    'Its Claude may start, message and finish sessions of its own (work child) without first asking you for work coordinate --on. Their permission prompts still come to you, and work coordinate --off in one takes it back there.',
+    false,
+  ),
+  bool(
+    'childPromptsToCoordinator',
+    'Agents & terminals',
+    'A coordinator answers for its sessions',
+    'The sessions a coordinator started never ask you: their questions go to it as reports, and it answers their permission prompts itself (work child answer), asking you in its own conversation when it wants to. Off: their prompts come to you.',
+    false,
+  ),
+  // ---- Theme
+  {
+    path: 'theme',
+    section: 'Theme',
+    label: 'App theme',
+    help: "The colours of the whole app; System follows the computer's light or dark mode.",
+    kind: {
+      type: 'choice',
+      options: [
+        { value: 'system', label: 'System' },
+        { value: 'light', label: 'Light' },
+        { value: 'dark', label: 'Dark' },
+        { value: 'midnight', label: 'Midnight' },
+        { value: 'dracula', label: 'Dracula' },
+        { value: 'tokyo-night', label: 'Tokyo Night' },
+        { value: 'kanagawa', label: 'Kanagawa' },
+      ],
+    },
+    default: 'system',
+  },
+  {
+    path: 'terminal.theme',
+    section: 'Theme',
+    label: 'Terminal theme',
+    help: "The colours of every terminal in work (sessions, the Ctrl+K assistant, an account's sign-in): they follow the app's theme unless you pick one here. On GitHub Light, switch Claude Code to its light theme (/theme) so its own colours read. Single colours can be changed in config.json (terminal.colors).",
+    kind: {
+      type: 'choice',
+      options: [
+        { value: 'app', label: 'Match the app' },
+        { value: 'default', label: 'Default dark' },
+        { value: 'midnight', label: 'Midnight' },
+        { value: 'dracula', label: 'Dracula' },
+        { value: 'tokyo-night', label: 'Tokyo Night' },
+        { value: 'kanagawa', label: 'Kanagawa' },
+        { value: 'github-light', label: 'GitHub Light' },
+      ],
+    },
+    default: 'app',
+  },
+  {
+    path: 'terminal.fontFamily',
+    section: 'Theme',
+    label: 'Terminal font',
+    help: "A font installed on this computer (work doesn't ship fonts). Several, comma-separated, are tried in order; work's own list comes after yours, so a name that isn't installed falls back to it.",
+    kind: {
+      type: 'text',
+      placeholder: 'Hack, JetBrains Mono…',
+      pattern: SETTING_PATTERNS.fontFamily,
+      patternError: "a font's name (Hack), or several separated by commas",
+    },
+    default: null,
+  },
+  {
+    path: 'terminal.fontSize',
+    section: 'Theme',
+    label: 'Terminal font size',
+    help: 'In pixels.',
+    kind: { type: 'number', min: 8, max: 32 },
+    default: 13,
+  },
+  {
+    path: 'terminal.lineHeight',
+    section: 'Theme',
+    label: 'Terminal line height',
+    help: '1 is as tight as today; 1.2 gives each line a little more room.',
+    kind: { type: 'number', min: 1, max: 2 },
+    default: 1,
+  },
   // ---- Pull requests
   bool(
     'prWatch.autoArchive',
@@ -278,6 +411,33 @@ export const SETTINGS: readonly SettingField[] = [
     kind: { type: 'list', placeholder: 'e.g. every new endpoint checks permissions' },
     default: [],
     when: 'the next review prepared',
+  },
+  {
+    path: 'reviews.own',
+    section: 'Reviews',
+    label: 'My own PRs',
+    help: 'Listed: on the Reviews tab, prepared only when you click. On GitHub you can only comment on your own PR, not approve it.',
+    kind: { type: 'choice', options: SHOWN_OPTIONS },
+    default: 'hide',
+    when: 'the next look at open PRs',
+  },
+  {
+    path: 'reviews.drafts',
+    section: 'Reviews',
+    label: 'Draft PRs',
+    help: 'A draft of yours goes by the stricter of this and My own PRs.',
+    kind: { type: 'choice', options: SHOWN_OPTIONS },
+    default: 'hide',
+    when: 'the next look at open PRs',
+  },
+  {
+    path: 'reviews.notAsked',
+    section: 'Reviews',
+    label: 'PRs not asking for me',
+    help: 'Only for a project set to review just the PRs asking for you (Which PRs… on the Reviews tab): what happens to the rest.',
+    kind: { type: 'choice', options: SHOWN_OPTIONS },
+    default: 'hide',
+    when: 'the next look at open PRs',
   },
   {
     path: 'reviews.maxPerDay',
@@ -448,7 +608,7 @@ export const SETTINGS: readonly SettingField[] = [
     path: 'time.tempo.accountId',
     section: 'Time',
     label: 'Your Jira account id (Tempo)',
-    help: 'Else JIRA_ACCOUNT_ID.',
+    help: 'Filled in by itself when you set up Tempo on the Time tab; else JIRA_ACCOUNT_ID.',
     kind: { type: 'text' },
     default: null,
   },
@@ -456,7 +616,7 @@ export const SETTINGS: readonly SettingField[] = [
     path: 'time.tempo.tokenEnv',
     section: 'Time',
     label: 'Environment variable with the Tempo token',
-    help: 'The token itself is never stored here.',
+    help: 'Set up Tempo on the Time tab instead, or set this variable for work web (it wins). The token is never stored in config.',
     kind: { type: 'text', placeholder: 'TEMPO_API_TOKEN' },
     default: 'TEMPO_API_TOKEN',
   },
@@ -489,7 +649,7 @@ export const SETTINGS: readonly SettingField[] = [
 
 /** What the Settings page says isn't on it (edit config.json for those: `work config edit`). */
 export const SETTINGS_ELSEWHERE =
-  'Repos and groups are on the Repos page, Claude accounts on Accounts, which PRs are reviewed on Reviews. Saved prompts, status hooks, the agent’s flags, the port range, git hosts and the Time tab’s hints, holidays and vacation are in config.json: work config edit opens it.';
+  'Repos and groups are on the Repos page, Claude accounts on Accounts, which PRs are reviewed on Reviews. Saved prompts, status hooks, the agent’s flags, the port range, git hosts, the terminal’s own colours over its theme (terminal.colors) and the Time tab’s hints, holidays and vacation are in config.json: work config edit opens it.';
 
 export const settingAt = (path: string): SettingField | undefined => SETTINGS.find((f) => f.path === path);
 

@@ -73,9 +73,9 @@ describe('archive deps (real git)', () => {
     const d = defaultArchiveDeps();
     const tip = git(repo, 'rev-parse', 'feat/merged');
     expect(await d.tips!(session('feat/merged'), {})).toEqual({ api: tip });
-    expect(await d.tidy!(session('feat/merged'), {})).toEqual(['api']);
+    expect((await d.tidy!(session('feat/merged'), {}, 1)).deleted).toEqual(['api']);
     expect(git(repo, 'branch', '--list', 'feat/merged')).toBe('');
-    expect(await d.tidy!(session('feat/squashed'), {})).toEqual([]);
+    expect((await d.tidy!(session('feat/squashed'), {}, 1)).deleted).toEqual([]); // no merged PR known of it
     expect(git(repo, 'branch', '--list', 'feat/squashed')).toContain('feat/squashed');
   });
 
@@ -123,7 +123,7 @@ describe('archive deps (real git)', () => {
     expect(heads).toEqual({ api: 'feat/merged' });
     expect(await d.tips!(s, heads)).toEqual({ api: git(repo, 'rev-parse', 'feat/merged') });
     git(repo, 'worktree', 'remove', wt);
-    expect(await d.tidy!(s, heads)).toEqual(['api']); // the checked-out one went (reported), and the session's
+    expect((await d.tidy!(s, heads, 1)).deleted).toEqual(['api']); // the checked-out one went (reported), and the session's
     expect(git(repo, 'branch', '--list', 'feat/merged', 'feat/start')).toBe('');
   });
 

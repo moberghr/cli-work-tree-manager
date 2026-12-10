@@ -97,6 +97,9 @@ export interface SessionSummary {
   restoring?: boolean;
   /** Its Claude was stopped while idle and hasn't run since (SessionWire.asleep): opening the session starts it again. */
   asleep?: boolean;
+  /** Its folder isn't on disk, so its Claude can't start (SessionWire.folderGone): "Folder gone", and its Terminal tab
+   *  offers to forget it (FolderGone.tsx). */
+  folderGone?: boolean;
   target: string;
   branch: string;
   isGroup: boolean;
@@ -108,6 +111,8 @@ export interface SessionSummary {
   baseBranch?: string;
   issueKey?: string;
   createdAt: string;
+  /** A repo's own checkout, not a worktree work made: first in its Project card (SessionWire.baseCheckout). */
+  baseCheckout?: true;
   lastAccessedAt: string;
   /** Dashboard-only; absent when fetching from the wd -c review server. */
   draftCount?: number;
@@ -144,8 +149,6 @@ export interface SessionSummary {
   agent?: import('../../../core/api-types.js').SessionAgentWire;
   /** The account (login) its agent runs on; absent = the default account. */
   account?: string;
-  /** The account a switch waiting for its turn to end will move it to. */
-  accountPending?: string;
   /** What its archive kept (archived sessions). */
   archive?: SessionArchiveInfo;
   /** Its name: yours, else its first prompt, else its Jira key. */
@@ -154,6 +157,8 @@ export interface SessionSummary {
   snoozed?: { until: string | null };
   /** Behind its main branch, as of the last fetch (absent when level). */
   behind?: { base: string; commits: number; conflicts: boolean; stacked?: true };
+  /** The session that started this one (a coordinator's child): the rail nests it under it. */
+  startedBy?: string;
   /** The live session it is stacked on (stack.ts). */
   stackedOn?: { id: string; branch: string; title?: string };
   /** How many live sessions are stacked on this one. */
@@ -349,8 +354,8 @@ export function fetchAccounts(): Promise<import('../../../core/api-types.js').Ac
 }
 
 /**
- * Move a session's Claude to another account (POST /api/sessions/:id/account): switched, queued
- * for when its turn ends, or recorded for its next start. Throws the server's reason when refused.
+ * Move a session's Claude to another account (POST /api/sessions/:id/account): switched at once (even
+ * mid-turn: `interrupted`), or recorded for its next start. Throws the server's reason when refused.
  */
 type AccountSetup = import('../../../core/api-types.js').AccountSetupWire;
 
@@ -376,6 +381,7 @@ export async function copyAccountSetup(to: string, from: string): Promise<Accoun
 
 /** Move every session on another account to `name` (POST /api/accounts/:name/sessions). Throws the server's reason when refused. */
 type SessionShown = import('../../../core/api-types.js').SessionShownWire;
+type PaneTab = NonNullable<SessionShown['pane']>['tab'];
 
 /** The file a session shows beside its terminal (GET …/show), or none. */
 export async function fetchSessionShown(sessionId: string): Promise<SessionShown> {
@@ -396,7 +402,44 @@ export async function showSessionFile(sessionId: string, repo: string, path: str
   return body;
 }
 
+/** Show a file by where it is on disk (POST …/show {file}): a session's file, or one in its agent's scratch folder — a
+ *  path clicked in the terminal. Throws the server's reason when refused. */
+export async function showSessionPath(sessionId: string, file: string): Promise<SessionShown> {
+  const res = await fetch(`/api/sessions/${encodeURIComponent(sessionId)}/show`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ file }),
+  });
+  const body = (await res.json().catch(() => ({}))) as SessionShown & { error?: string };
+  if (!res.ok) throw new Error(body.error ?? `show: ${res.status}`);
+  return body;
+}
+
+/** A shown scratch file's text (GET …/show/text), as the Code tab's read answers. */
+export async function fetchShownText(sessionId: string): Promise<{ text: string | null; reason?: string }> {
+  const res = await fetch(`/api/sessions/${encodeURIComponent(sessionId)}/show/text`);
+  const body = (await res.json().catch(() => ({}))) as { text?: string | null; reason?: string; error?: string };
+  if (!res.ok) throw new Error(body.error ?? `read: ${res.status}`);
+  return { text: body.text ?? null, ...(body.reason ? { reason: body.reason } : {}) };
+}
+
 /** Stop showing it (DELETE …/show). */
+/** Open the pane beside the session's terminal on one of its views (POST …/show {view}). Throws the server's reason when refused. */
+export async function openSessionPane(
+  sessionId: string,
+  view: PaneTab,
+  place?: { repo: string; path: string; line?: number },
+): Promise<SessionShown> {
+  const res = await fetch(`/api/sessions/${encodeURIComponent(sessionId)}/show`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ view, ...(place ?? {}) }),
+  });
+  const body = (await res.json().catch(() => ({}))) as SessionShown & { error?: string };
+  if (!res.ok) throw new Error(body.error ?? `open: ${res.status}`);
+  return body;
+}
+
 export async function closeSessionShown(sessionId: string): Promise<void> {
   const res = await fetch(`/api/sessions/${encodeURIComponent(sessionId)}/show`, { method: 'DELETE' });
   if (!res.ok) throw new Error(`close: ${res.status}`);
@@ -456,14 +499,6 @@ export async function switchSessionAccount(sessionId: string, to: string): Promi
     throw new Error(why || text || `${res.status} ${res.statusText}`);
   }
   return JSON.parse(text) as import('../../../core/api-types.js').AccountSwitchWire;
-}
-
-/** Drop the switch of account waiting for its turn (DELETE /api/sessions/:id/account). Throws the server's reason when refused. */
-export async function cancelAccountSwitch(sessionId: string): Promise<void> {
-  const res = await fetch(`/api/sessions/${encodeURIComponent(sessionId)}/account`, { method: 'DELETE' });
-  if (res.ok) return;
-  const body = (await res.json().catch(() => null)) as { error?: unknown } | null;
-  throw new Error(typeof body?.error === 'string' ? body.error : `${res.status} ${res.statusText}`);
 }
 
 // ---- the Accounts page (account-routes.ts) ----
@@ -562,6 +597,10 @@ export interface DashboardContext {
   mode: 'dashboard';
   /** The dev server (`work web --dev`): this checkout's build beside the real work web. */
   dev?: boolean;
+  /** The demo world (`work web --demo`, or one work web started for the tour): nothing in it is real. */
+  demo?: boolean;
+  /** A demo world started for the guided tour: the dashboard to go back to when it ends (guided-tour.md). */
+  tour?: { returnTo: string };
 }
 export type AppContext = ReviewContext | DashboardContext;
 
@@ -1150,6 +1189,11 @@ export function changeRailSections(op: import('../../../core/rail/rail-layout.js
   return sendJson('POST', '/api/rail/sections', op);
 }
 
+/** Remember the rail's view picked last (a window opens in it). */
+export function saveRailView(view: import('../../../core/rail/rail-layout.js').RailViewId): Promise<RailLayout> {
+  return sendJson('PUT', '/api/rail/view', { view });
+}
+
 /** Pin / unpin, or move into (`section: id`) or out of (`null`) a section. */
 export function placeSession(sessionId: string, patch: import('../../../core/rail/rail-layout.js').PlacePatch): Promise<RailLayout> {
   return sendJson('PUT', `/api/sessions/${encodeURIComponent(sessionId)}/rail`, patch);
@@ -1196,4 +1240,30 @@ export async function askClaudeToFixCi(sessionId: string, prUrl: string): Promis
     const body = (await res.json().catch(() => ({}))) as { error?: string };
     throw new Error(body.error ?? `${res.status} ${res.statusText}`);
   }
+}
+
+/** Stop a session's background commands (its agent at its prompt): what was stopped. */
+export async function stopBackgroundCommands(sessionId: string): Promise<import('../../../core/api-types.js').BackgroundStopWire> {
+  const res = await fetch(`/api/sessions/${encodeURIComponent(sessionId)}/background/stop`, { method: 'POST' });
+  const body = (await res.json().catch(() => ({}))) as import('../../../core/api-types.js').BackgroundStopWire & { error?: string };
+  if (!res.ok) throw new Error(body.error ?? `failed (${res.status})`);
+  return body;
+}
+
+/** Set Tempo up from the app: the token is tried on Tempo, then kept by work web (never sent back). */
+export async function connectTempo(token: string, accountId?: string): Promise<{ accountId: string }> {
+  const res = await fetch('/api/time/tempo', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(accountId ? { token, accountId } : { token }),
+  });
+  const body = (await res.json().catch(() => ({}))) as { accountId?: string; error?: string; needsAccountId?: boolean };
+  if (!res.ok) throw Object.assign(new Error(body.error ?? `failed (${res.status})`), { needsAccountId: body.needsAccountId === true });
+  return { accountId: body.accountId ?? '' };
+}
+
+/** Forget the Tempo token kept from the app. */
+export async function disconnectTempo(): Promise<void> {
+  const res = await fetch('/api/time/tempo', { method: 'DELETE' });
+  if (!res.ok) throw new Error(`failed (${res.status})`);
 }

@@ -148,6 +148,30 @@ export function restartNotesSummary(notes: readonly RestartNote[]): string {
   return restartCountsText({ restarted: n('action'), later: n('info'), failed: n('warn') });
 }
 
+/** An automatic restart (Claude Code updated: web-server's keepClaude) leaves an idle terminal that printed in this
+ *  long alone until the next look: you may be typing a prompt in it, which a restart would lose. */
+export const AUTO_RESTART_QUIET_MS = 5 * 60_000;
+
+/**
+ * The agents an automatic restart moves onto the tool installed now: outdated ones (`outdatedPtys`) that are working
+ * or waiting on you (the restarter keeps them for their turn's end), or idle with a terminal quiet for
+ * AUTO_RESTART_QUIET_MS. An idle one that printed lately is left for the next look: you may be typing in it. Pure.
+ */
+export function autoRestartIds(
+  ptys: readonly PtyInfo[],
+  toolInstalledAt: (tool: string) => number | null,
+  busy: (id: string) => boolean,
+  lastOutputMs: (id: string) => number | null,
+  now = Date.now(),
+): string[] {
+  return outdatedPtys(
+    ptys.filter((p) => !p.exited),
+    toolInstalledAt,
+  )
+    .map((p) => p.id)
+    .filter((id) => busy(id) || now - (lastOutputMs(id) ?? 0) >= AUTO_RESTART_QUIET_MS);
+}
+
 /** While anything waits, how often it is looked at again: a turn whose end no hook reported, or a terminal that was
  *  only redrawing (the printing check) — never left for the 5-minute sweep, which `--dev` and lean don't run. */
 export const QUEUE_RECHECK_MS = 15_000;

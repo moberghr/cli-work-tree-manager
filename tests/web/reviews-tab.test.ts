@@ -19,6 +19,7 @@ const api = vi.hoisted(() => ({
   discardReviewDraft: vi.fn(),
   fetchReviewSettings: vi.fn(),
   saveReviewMode: vi.fn(),
+  saveReviewShown: vi.fn(),
   settleReviewInDoubt: vi.fn(),
   clearReviewDropped: vi.fn(),
   fixReviewMyself: vi.fn(),
@@ -547,8 +548,10 @@ describe('submitting, in every mode', () => {
       ],
       maxPerDay: null,
       maxLines: 3000,
+      shown: { own: 'hide', drafts: 'hide', notAsked: 'hide' },
     });
     api.saveReviewMode.mockImplementation(async () => api.fetchReviewSettings());
+    api.saveReviewShown.mockImplementation(async () => api.fetchReviewSettings());
     await render({ start: null });
     act(() => button('Which PRs').click());
     await flush();
@@ -560,6 +563,14 @@ describe('submitting, in every mode', () => {
       select.dispatchEvent(new Event('change', { bubbles: true }));
     });
     expect(api.saveReviewMode).toHaveBeenCalledWith('api', 'off');
+    // Your own PRs: hidden, listed or reviewed — showing apart from reviewing.
+    const own = container.querySelector<HTMLSelectElement>('select[aria-label="My own PRs"]')!;
+    expect(own.value).toBe('hide');
+    await act(async () => {
+      own.value = 'list';
+      own.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(api.saveReviewShown).toHaveBeenCalledWith('own', 'list');
   });
 
   it('a submit that stopped part way: the error is said and the review shows what went out (partly submitted)', async () => {

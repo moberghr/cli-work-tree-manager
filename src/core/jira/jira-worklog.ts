@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { json, tx, withDb, type Db } from '../platform/db.js';
 import type { WorkConfig } from '../platform/config.js';
 import { worklogTime } from '../conversations/work-time-view.js';
@@ -75,6 +76,33 @@ export function loggedDays(sessionId: string): Record<string, LoggedDay> {
   return out;
 }
 
+/** What logging a day would write now: `more` seconds (rounded up to a quarter hour) on top of what is logged. */
+export interface WorklogPlan {
+  issueKey: string;
+  day: string;
+  /** Logged already for that day, on this issue. */
+  already: number;
+  /** What would be posted now (0: nothing). */
+  more: number;
+}
+
+/** What `logWorkDay` would post now, without posting or claiming anything. */
+export function worklogPlan(sessionId: string, issueKey: string, day: string, ms: number): WorklogPlan {
+  const prev = withDb((db) => readDay(db, sessionId, day));
+  const already = prev && prev.issueKey === issueKey ? prev.seconds : 0;
+  return { issueKey, day, already, more: ms < 60_000 ? 0 : Math.max(0, quarterSeconds(ms) - already) };
+}
+
+/**
+ * A short token for exactly what would be written to Jira (the site and user, the session, issue, day and seconds):
+ * `work time --log --yes <token>` writes only while it still hashes the same — the `work review submit` rule
+ * (security.md §1.7). Pure.
+ */
+export function worklogToken(s: Pick<WorklogSettings, 'site' | 'email'>, sessionId: string, plan: WorklogPlan): string {
+  const what = { site: s.site, email: s.email, sessionId, issueKey: plan.issueKey, day: plan.day, more: plan.more };
+  return createHash('sha256').update(JSON.stringify(what)).digest('hex').slice(0, 12);
+}
+
 export type WorklogResult =
   { ok: true; logged: number; total: number; text: string } | { ok: false; status: 400 | 409 | 502; error: string };
 
@@ -90,6 +118,7 @@ export async function logWorkDay(
   ms: number,
   post: (issueKey: string, body: { timeSpentSeconds: number; started: string; comment: unknown }) => Promise<string>,
   now = new Date(),
+  opts: { expectMore?: number } = {},
 ): Promise<WorklogResult> {
   if (!isIssueKey(issueKey)) return { ok: false, status: 400, error: `not a Jira issue key: ${issueKey}` };
   if (ms < 60_000) return { ok: false, status: 409, error: 'no work that day to log' };
@@ -103,6 +132,8 @@ export async function logWorkDay(
     const already = prev && prev.issueKey === issueKey ? prev.seconds : 0;
     const more = total - already;
     if (more <= 0) return { already, more };
+    // What the user said yes to (worklogPlan, the --yes token): not posted when that's no longer what would go.
+    if (opts.expectMore !== undefined && more !== opts.expectMore) return { changed: more };
     const held: LoggedDay = {
       ...(prev ?? { issueKey, seconds: 0, ids: [], at: now.toISOString() }),
       postingUntil: new Date(now.getTime() + CLAIM_MS).toISOString(),
@@ -111,6 +142,12 @@ export async function logWorkDay(
     return { prev, already, more };
   });
   if ('busy' in claim) return { ok: false, status: 409, error: `already being logged for ${day}` };
+  if ('changed' in claim && typeof claim.changed === 'number')
+    return {
+      ok: false,
+      status: 409,
+      error: `what would be logged changed since (${worklogTime(claim.changed * 1000)} now): nothing logged`,
+    };
   const { already, more } = claim;
   if (more <= 0) return { ok: false, status: 409, error: `already logged (${worklogTime(already * 1000)} on ${day})` };
   const prev = claim.prev;

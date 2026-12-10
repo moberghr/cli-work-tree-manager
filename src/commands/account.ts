@@ -2,7 +2,7 @@ import chalk from 'chalk';
 import type { CommandModule } from 'yargs';
 import { AccountAdminError, agentFor, type AgentAccounts } from '../core/agents/index.js';
 import { loadConfig } from '../core/platform/config.js';
-import { callWorkWeb } from '../core/platform/web-discovery.js';
+import { callWorkWeb, readWebUrl } from '../core/platform/web-discovery.js';
 import { sessionIdFor } from '../core/sessions/session-id.js';
 import { createAccountSwitcher } from '../core/sessions/account-switch.js';
 import { defaultAccountSwitchDeps } from '../core/sessions/account-switch-deps.js';
@@ -11,7 +11,7 @@ import { accountOverview, addAgentAccount, setDefaultAgentAccount } from '../cor
 import { identityText, loginWord } from '../core/sessions/account-identity.js';
 import { listHostPtys } from '../core/pty/pty-pool.js';
 import { agedWindow, usageText } from '../core/usage/usage.js';
-import type { AccountSwitchAllWire, AccountSwitchWire } from '../core/api-types.js';
+import type { AccountLoginWire, AccountSwitchAllWire, AccountSwitchWire } from '../core/api-types.js';
 import { sessionFromArgs } from './shared/session-arg.js';
 
 /**
@@ -134,32 +134,87 @@ async function remove(name: string | undefined, force: boolean): Promise<void> {
   console.log(chalk.green(`Removed account ${name} (its folder is left as it is).`));
 }
 
+const NO_WEB = 'work web is not running: start it (or open the app) and run this again';
+
+/**
+ * The account's login terminal in the PTY host (`POST /api/accounts/:name/login`), the one the Accounts page's Log in
+ * shows; `stop`: closes it (`DELETE`; after an account's first login work's skills then go into its folder). Logging in
+ * is the user's: they type `/login` there and follow it (a browser sign-in, maybe a code pasted back). An agent never
+ * types into it — no password, token or code. `here`: Claude on the account in this terminal instead (needs a real one).
+ */
+async function login(name: string | undefined, opts: { stop: boolean; here: boolean; json: boolean }): Promise<void> {
+  if (!name) return fail('Usage: work account login <name> [--stop | --here]');
+  if (opts.here) {
+    const found = accountsOrFail();
+    if (!found) return;
+    if (!found.accounts.admin) return fail('its accounts are not managed by work');
+    if (!found.accounts.has(name)) return fail(`no account “${name}”`);
+    if (!process.stdin.isTTY || !process.stdout.isTTY)
+      return fail(`--here needs your own terminal: run \`work account login ${name} --here\` in one (not from an agent)`);
+    console.log(chalk.gray(`Starting ${found.name} on ${name} so you can log in: type /login, then exit when done.`));
+    found.accounts.admin.login(name);
+    const skills = found.accounts.admin.installSkills(name);
+    console.log(skills.ok ? chalk.gray(skills.message) : chalk.yellow(skills.message));
+    return;
+  }
+  const route = `/api/accounts/${encodeURIComponent(name)}/login`;
+  if (opts.stop) {
+    const r = await callWorkWeb<{ ok: true; installingSkills: boolean }>('DELETE', route, undefined, 30_000);
+    if (!r.ok) return fail(r.status === 0 ? NO_WEB : r.error);
+    if (opts.json) return void console.log(JSON.stringify({ ok: true, installingSkills: r.body.installingSkills }, null, 2));
+    console.log(chalk.green(`${name}'s login terminal is closed.`));
+    if (r.body.installingSkills) console.log(chalk.gray(`Work's skills are going into its folder (Activity says how it went).`));
+    console.log(chalk.gray(`\`work account list\` says whether it is logged in.`));
+    return;
+  }
+  const r = await callWorkWeb<AccountLoginWire>('POST', route, {}, 30_000);
+  if (!r.ok) return fail(r.status === 0 ? NO_WEB : r.error);
+  const web = readWebUrl();
+  const page = web ? `${web.replace(/\/?$/, '/')}#/accounts` : null;
+  if (opts.json) return void console.log(JSON.stringify({ ok: true, id: r.body.id, page }, null, 2));
+  console.log(chalk.green(`${name}'s login terminal is open in work web (${r.body.id}).`));
+  console.log(
+    `To log in: the dashboard's Accounts page${page ? ` (${page})` : ''} → ${name} → Log in shows it; type /login there and follow it.`,
+  );
+  console.log(chalk.gray(`Or in a terminal of your own: work account login ${name} --here`));
+  console.log(chalk.gray(`When done: Done on the page, or work account login ${name} --stop`));
+}
+
+const INTERRUPTED_TEXT = 'It was working or waiting on you, so that turn was interrupted: tell it to continue.';
+const CONTINUED_TEXT = 'It was working or waiting on you, so that turn was interrupted: work tells it to continue once it is up.';
+
 const OUTCOME_TEXT: Record<AccountSwitchWire['outcome'], string> = {
   switched: 'its Claude restarted on it (its conversation goes on)',
-  queued: 'it is working or waiting on you: the switch happens when its turn ends',
   recorded: 'its Claude is not running: the next start uses it',
 };
 
 /** Copy `from`'s setup to `to` (`work account copy-setup <to> --from <from>`); `dryRun`: only say what it would do. */
-async function copySetup(to: string | undefined, from: string | undefined, dryRun: boolean): Promise<void> {
+async function copySetup(to: string | undefined, from: string | undefined, dryRun: boolean, json = false): Promise<void> {
   if (!to || !from) return fail('Usage: work account copy-setup <to> --from <from> [--dry-run]');
   const found = accountsOrFail();
   if (!found) return;
   const admin = found.accounts.admin;
   if (!admin?.setupPlan || !admin.copySetup) return fail(`${found.name} has no setup to copy`);
   const plan = admin.setupPlan(from, to);
+  if (json && (dryRun || plan.length === 0)) return void console.log(JSON.stringify({ from, to, done: false, items: plan }, null, 2));
   if (plan.length === 0) return void console.log(chalk.green(`${to} already has ${from}'s setup: nothing to copy.`));
   if (dryRun) {
     console.log(`Copying ${from}'s setup to ${to} would do ${plan.length} thing${plan.length === 1 ? '' : 's'}:`);
     for (const i of plan) console.log(`  ${i.does} ${i.kind} ${i.name}${i.note ? chalk.gray(` — ${i.note}`) : ''}`);
     return;
   }
-  console.log(
-    chalk.gray(
-      `Copying ${plan.length} thing${plan.length === 1 ? '' : 's'} from ${from} to ${to} (plugins are installed from their marketplaces: this can take a minute)…`,
-    ),
-  );
+  if (!json)
+    console.log(
+      chalk.gray(
+        `Copying ${plan.length} thing${plan.length === 1 ? '' : 's'} from ${from} to ${to} (plugins are installed from their marketplaces: this can take a minute)…`,
+      ),
+    );
   const done = await admin.copySetup(from, to);
+  if (json) {
+    console.log(JSON.stringify({ from, to, done: true, items: done }, null, 2));
+    if (done.some((i) => !i.ok)) process.exitCode = 1;
+    return;
+  }
   for (const i of done)
     console.log(
       i.ok
@@ -176,7 +231,7 @@ async function copySetup(to: string | undefined, from: string | undefined, dryRu
 }
 
 /** Move every session (or those on `from`) to the account `to`: work web does it, one session after another. */
-async function switchAll(to: string | undefined, from: string | undefined): Promise<void> {
+async function switchAll(to: string | undefined, from: string | undefined, json = false): Promise<void> {
   if (!to) return fail('Usage: work account switch --all --to <name> [--from <name>]');
   const r = await callWorkWeb<AccountSwitchAllWire>(
     'POST',
@@ -185,13 +240,20 @@ async function switchAll(to: string | undefined, from: string | undefined): Prom
     900_000,
   );
   if (!r.ok) return fail(r.status === 0 ? 'work web is not running: start it (or open the app) and run this again' : r.error);
+  if (json) return void console.log(JSON.stringify(r.body, null, 2));
   console.log(chalk.green(r.body.summary));
   for (const s of r.body.sessions)
-    console.log(s.outcome ? chalk.gray(`  ${s.label}: ${OUTCOME_TEXT[s.outcome]}`) : chalk.yellow(`  ${s.label}: ${s.error}`));
+    console.log(
+      s.outcome
+        ? chalk.gray(
+            `  ${s.label}: ${OUTCOME_TEXT[s.outcome]}${s.continued ? '; its turn was interrupted: told to continue' : s.interrupted ? '; its turn was interrupted: tell it to continue' : ''}`,
+          )
+        : chalk.yellow(`  ${s.label}: ${s.error}`),
+    );
 }
 
 /** Move the session for `target` / `branch` (or this folder) to the account `to`. */
-async function switchSession(target: string | undefined, branch: string | undefined, to: string | undefined): Promise<void> {
+async function switchSession(target: string | undefined, branch: string | undefined, to: string | undefined, json = false): Promise<void> {
   if (!to) return fail('Usage: work account switch [target] [branch] --to <name>');
   const s = sessionFromArgs({ target, branch });
   if (!s) return;
@@ -200,8 +262,11 @@ async function switchSession(target: string | undefined, branch: string | undefi
   // Only work web can drive its terminal; waits for the old process to stop and the move to finish.
   const r = await callWorkWeb<AccountSwitchWire>('POST', `/api/sessions/${id}/account`, { to }, 90_000);
   if (r.ok) {
+    if (json) return void console.log(JSON.stringify({ session: label, to, ...r.body }, null, 2));
     console.log(chalk.green(`${label}: moved to the ${to} account${r.body.moved ? ` (${r.body.moved} conversation entries moved)` : ''}`));
     console.log(chalk.gray(OUTCOME_TEXT[r.body.outcome]));
+    if (r.body.continued) console.log(chalk.gray(CONTINUED_TEXT));
+    else if (r.body.interrupted) console.log(chalk.yellow(INTERRUPTED_TEXT));
     return;
   }
   if (r.status !== 0) return fail(`${label}: ${r.error}`);
@@ -211,6 +276,7 @@ async function switchSession(target: string | undefined, branch: string | undefi
   }
   const local = await createAccountSwitcher(defaultAccountSwitchDeps({ busy: () => false, hostRuns: () => false })).switchAccount(id, to);
   if (!local.ok) return fail(`${label}: ${local.error}`);
+  if (json) return void console.log(JSON.stringify({ session: label, to, ...local, web: false }, null, 2));
   console.log(chalk.green(`${label}: moved to the ${to} account${local.moved ? ` (${local.moved} conversation entries moved)` : ''}`));
   console.log(chalk.gray(`${OUTCOME_TEXT.recorded}. (work web is not running.)`));
 }
@@ -218,12 +284,13 @@ async function switchSession(target: string | undefined, branch: string | undefi
 export const accountCommand: CommandModule = {
   command: 'account <action> [name] [folder]',
   describe:
-    "The agent's accounts (Claude Code logins): add, list, default, remove, switch, copy-setup (also on the dashboard's Accounts page)",
+    "The agent's accounts (Claude Code logins): add, list, default, remove, switch, copy-setup, login (also on the dashboard's Accounts page). " +
+    'login opens its login terminal for the user: an agent never types a password, token or code into it',
   builder: (yargs) =>
     yargs
       .positional('action', {
         describe: 'What to do',
-        choices: ['add', 'list', 'default', 'remove', 'switch', 'skills', 'copy-setup'] as const,
+        choices: ['add', 'list', 'default', 'remove', 'switch', 'skills', 'copy-setup', 'login'] as const,
         type: 'string',
         demandOption: true,
       })
@@ -241,8 +308,10 @@ export const accountCommand: CommandModule = {
         type: 'string',
         describe: 'switch --all: only the sessions on this account; copy-setup: the account whose setup is copied',
       })
+      .option('stop', { type: 'boolean', describe: 'login: close its login terminal' })
+      .option('here', { type: 'boolean', describe: 'login: Claude on the account in this terminal instead (your own terminal)' })
       .option('dry-run', { type: 'boolean', describe: 'copy-setup: only say what it would copy' })
-      .option('json', { type: 'boolean', describe: 'list: print JSON' })
+      .option('json', { type: 'boolean', describe: 'list, login, copy-setup, switch: print JSON' })
       .option('force', {
         type: 'boolean',
         describe: 'remove: even though archived sessions use it (their Restore starts on the default account)',
@@ -264,15 +333,17 @@ export const accountCommand: CommandModule = {
         case 'default':
           return await setDefault(name);
         case 'copy-setup':
-          return await copySetup(name, argv.from as string | undefined, argv.dryRun === true);
+          return await copySetup(name, argv.from as string | undefined, argv.dryRun === true, argv.json === true);
         case 'switch':
           // For a switch the two positionals are the session's: <target> [branch] (none: the session for this folder).
-          if (argv.all) return await switchAll(argv.to as string | undefined, argv.from as string | undefined);
-          return await switchSession(name, argv.folder as string | undefined, argv.to as string | undefined);
+          if (argv.all) return await switchAll(argv.to as string | undefined, argv.from as string | undefined, argv.json === true);
+          return await switchSession(name, argv.folder as string | undefined, argv.to as string | undefined, argv.json === true);
         case 'remove':
           return await remove(name, argv.force === true);
         case 'skills':
           return skills(name);
+        case 'login':
+          return await login(name, { stop: argv.stop === true, here: argv.here === true, json: argv.json === true });
       }
     } catch (e) {
       if (!(e instanceof AccountAdminError)) throw e;

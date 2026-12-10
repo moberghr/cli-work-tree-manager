@@ -384,3 +384,18 @@
     padding: 12px;
   }
 }
+
+/* Setting Tempo up from the tab (TempoSetup.tsx). */
+.wd-tempo-setup-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.wd-tempo-setup-form .wd-time-note {
+  flex-basis: 100%;
+  margin: 0;
+}
+.wd-tempo-setup-form input {
+  flex: 1 1 220px;
+}

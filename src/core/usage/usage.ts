@@ -77,7 +77,8 @@ export function formatTokens(n: number): string {
   if (x < 1e3) return String(x);
   if (x < 1e4) return `${one(x / 1e3)}k`;
   if (Math.round(x / 1e3) < 1e3) return `${Math.round(x / 1e3)}k`;
-  if (x < 1e7) return `${one(x / 1e6)}M`;
+  // One decimal below 100M: whole millions made 13.7M and 14.1M both "14M".
+  if (x < 1e8) return `${one(x / 1e6)}M`;
   if (Math.round(x / 1e6) < 1e3) return `${Math.round(x / 1e6)}M`;
   return `${one(x / 1e9)}B`;
 }

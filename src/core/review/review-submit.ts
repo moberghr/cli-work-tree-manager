@@ -82,6 +82,13 @@ export function submitBlocked(r: PrReviewWire, now: Date = new Date()): string |
   return null;
 }
 
+/**
+ * Your own PR on GitHub: it refuses an Approve or a Request changes from its author ("Can not approve your own pull
+ * request"), so only Comment goes. Other hosts decide by their own policy: left to them. The SPA reads it too.
+ */
+export const verdictsBarred = (r: Pick<PrReviewWire, 'mine' | 'host'>): boolean => !!r.mine && (!r.host || r.host === 'github');
+export const VERDICT_BARRED = "it's your own pull request: GitHub lets its author only comment, not approve or ask for changes";
+
 /** A submit request as sent, checked; a reason when it can't go. */
 export function submitRefusal(r: PrReviewWire, input: unknown, now: Date = new Date()): string | null {
   const blocked = submitBlocked(r, now);
@@ -89,6 +96,7 @@ export function submitRefusal(r: PrReviewWire, input: unknown, now: Date = new D
   const i = input as Partial<ReviewSubmitInput> | null;
   if (!i || typeof i !== 'object') return 'expected {event, body, drafts}';
   if (!EVENTS.has(i.event as ReviewEvent)) return 'event must be comment, approve or request-changes';
+  if (i.event !== 'comment' && verdictsBarred(r)) return VERDICT_BARRED;
   if (typeof i.body !== 'string' || i.body.length > MAX_DRAFT) return 'the summary is too long';
   if (!Array.isArray(i.drafts)) return 'expected drafts: [{id, body}]';
   const byId = new Map(r.drafts.map((d) => [d.id, d]));
@@ -341,6 +349,26 @@ export function removeDraft(r: PrReviewWire, id: string): { review: PrReviewWire
     return { error: 'Fix it myself is taking it to a session: once that is done', status: 409 };
   // The id is kept as used: a later draft never takes it.
   return { review: { ...r, drafts: r.drafts.filter((x) => x.id !== id), lastDraft: lastDraftNumber(r) } };
+}
+
+/**
+ * A draft's text changed (yours or the AI step's; it stays whose it was): never one already posted, one a submit may
+ * have sent, or one Fix it myself is taking — as removing it. A reason when it can't be.
+ */
+export function editDraft(
+  r: PrReviewWire,
+  id: string,
+  body: unknown,
+): { review: PrReviewWire } | { error: string; status: 400 | 404 | 409 } {
+  const d = r.drafts.find((x) => x.id === id);
+  if (!d) return { error: 'no such draft', status: 404 };
+  if (d.state === 'posted') return { error: 'it was posted: it stays as a record', status: 409 };
+  if (heldIds(r).has(id)) return { error: 'a submit may have sent it: say whether it went out first', status: 409 };
+  if (fixClaimActive(r, new Date()) && r.fixing?.drafts.includes(id))
+    return { error: 'Fix it myself is taking it to a session: once that is done', status: 409 };
+  if (typeof body !== 'string' || !body.trim() || body.length > MAX_DRAFT)
+    return { error: 'the comment is empty or too long', status: 400 };
+  return { review: { ...r, drafts: r.drafts.map((x) => (x.id === id ? { ...x, body: body.trim() } : x)) } };
 }
 
 /**
