@@ -305,6 +305,8 @@ function signalTree(pid: number, signal: NodeJS.Signals): boolean {
  *  settles when it cannot be stopped. Removed when the script settles: its log may be closed after that. */
 interface StopHooks {
   log: (text: string) => void;
+  /** We are stopping it: whatever code it then exits with (taskkill's 1 on Windows), it did not exit by itself. */
+  stopping: () => void;
   stuck: () => void;
 }
 const stopHooks = new WeakMap<ChildProcess, StopHooks>();
@@ -343,6 +345,7 @@ function stopChildTree(child: ChildProcess): void {
   const pid = child.pid;
   // Signalled only while the child in hand has not exited: before that its pid (the group's id) is ours.
   const exited = () => child.exitCode !== null || child.signalCode !== null;
+  if (!exited()) stopHooks.get(child)?.stopping();
   if (pid === undefined || exited()) return;
   const log = (text: string) => stopHooks.get(child)?.log(text);
   const sent = signalTree(pid, 'SIGTERM');
@@ -454,6 +457,7 @@ function runScript(
   return new Promise<ScriptResult>((resolve) => {
     let timedOut = false;
     let stuck = false;
+    let stopping = false;
     let done = false;
     const timer = setTimeout(() => {
       timedOut = true;
@@ -475,7 +479,7 @@ function runScript(
           ? 'could not be stopped'
           : why
             ? why
-            : exitCode === null
+            : exitCode === null || stopping
               ? `stopped (${child.signalCode ?? 'killed'})`
               : `exit ${exitCode}`;
       try {
@@ -483,7 +487,7 @@ function runScript(
       } catch (err) {
         logSwallowed(`script log of ${entry.alias}`, err);
       }
-      resolve({ exitCode: timedOut || stuck ? null : exitCode, timedOut, seconds: s, ...(stuck ? { stuck: true } : {}) });
+      resolve({ exitCode: timedOut || stuck || stopping ? null : exitCode, timedOut, seconds: s, ...(stuck ? { stuck: true } : {}) });
     };
     stopHooks.set(child, {
       log: (text) => {
@@ -492,6 +496,9 @@ function runScript(
         } catch (err) {
           logSwallowed(`script log of ${entry.alias}`, err);
         }
+      },
+      stopping: () => {
+        stopping = true;
       },
       // Given up on: it settles failed, and this process no longer waits on it (its pipes, its exit).
       stuck: () => {
