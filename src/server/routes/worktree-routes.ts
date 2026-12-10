@@ -315,7 +315,8 @@ export function mountWorktreeRoutes(app: Hono, opts: WorktreeMutOptions): void {
         // Its repos' archive scripts, once, before the folder goes: one that fails is a warning, not a refusal.
         const script = await archiveScriptsBeforeRemoval(session, config);
         warnings = script.warnings;
-        const ok = teardownWorktree(session.target, session.isGroup, session.branch, config, force ?? false);
+        // By its folders: the worktree is the one there, whatever branch is checked out in it now.
+        const ok = teardownWorktree(session.target, session.isGroup, session.branch, config, force ?? false, session.paths);
         if (!ok) {
           const ran = script.ran ? [keptAfterArchiveScript('git refused to remove it')] : [];
           return { body: { error: REFUSED, ...(warnings.length + ran.length ? { warnings: [...warnings, ...ran] } : {}) }, status: 409 };

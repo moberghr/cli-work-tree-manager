@@ -428,6 +428,15 @@ describe('DELETE /api/sessions/:id/worktree', () => {
     expect(loadHistory()).toHaveLength(0);
   });
 
+  it('removes the worktree at the session’s folder when another branch is checked out in it now', async () => {
+    git(['switch', '-c', 'feat/later'], wtPath);
+    const r = await del({ force: true });
+    expect(r.status).toBe(200);
+    expect(r.json).toEqual({ ok: true, worktreeRemoved: true });
+    expect(fs.existsSync(wtPath)).toBe(false);
+    expect(loadHistory()).toHaveLength(0);
+  });
+
   it('sessionOnly forgets the session but leaves the worktree on disk', async () => {
     const r = await del({ sessionOnly: true });
     expect(r.status).toBe(200);
