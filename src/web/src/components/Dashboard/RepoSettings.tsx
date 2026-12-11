@@ -94,8 +94,9 @@ export function RepoSettings({
               />
             </div>
             <p className="wd-setting-help">
-              Its sessions&apos; colour in the rail, the Sessions table, the Inbox and Ctrl+P, to tell projects apart. A session you colour
-              yourself (right-click it in the rail) keeps its own; No color there brings this one back. Not set (—): no colour.
+              Its sessions&apos; colour in the rail, the Sessions table, the Inbox and the session switcher, to tell projects apart. A
+              session you colour yourself (right-click it in the rail) keeps its own; No color there brings this one back. Not set (—): no
+              colour.
             </p>
           </div>
 

@@ -3,6 +3,42 @@
 Notable changes per release. Releases up to 1.16.0 are described in the
 [GitHub Releases](https://github.com/moberghr/cli-work-tree-manager/releases).
 
+## Unreleased
+
+- **Keyboard shortcuts, rethought: they work from the terminal now.** The
+  single-letter keys (`e`, `z`, `j`/`k`, `g i`, `1`–`6`…) never fired while
+  you were in a terminal, which is most of the time. The defaults are now all
+  modifier keys and fire from anywhere: `Alt+J`/`Alt+K` next / previous
+  session, `Alt+I` next that wants you, `Alt+N` New worktree (also `Ctrl+N`
+  in the desktop app), `Ctrl+1…6` the session's tabs (`Alt+Shift+1…6` in a
+  browser), `Alt+S` Ship, `Alt+]`/`Alt+[` diff comments, `Ctrl+/` the shortcuts list; `Ctrl+P`, `Ctrl+K`, `Ctrl+T`,
+  `Alt+1…9` and `F2` are as before. Letters are the letter they type (`z` snoozes on a
+  Croatian keyboard too); other keys are physical keys, so `Alt+]` is `Alt+Đ`
+  on a Croatian keyboard, no AltGr needed.
+- **Want the letters back? Turn on the leader** (Settings → Keyboard →
+  Leader, e.g. Ctrl+Space): the leader then `e` archives, `z` snoozes, `s`
+  ships, `g` then `i` goes to the Inbox — one plain letter each, no Shift. A
+  strip shows what can follow; it waits until you press a key (Esc cancels).
+- **Reviews: the same keys everywhere.** A session's Review tab now takes
+  the Reviews page's keys: `Alt+]` / `Alt+[` (`Alt+Đ` / `Alt+Š` on Croatian)
+  the next / previous story or note of the view shown, `Alt+Shift+O/S/M/F`
+  Overview, Stories, Notes, Files.
+- **Tasks opened by a key start in its Add field**; ↓/↑ (and `j`/`k`) move
+  through the tasks, and the menus (⋯, Send a prompt…) take `j`/`k` too.
+- **Command palette.** In `Ctrl+P`, type `>` (or press `Ctrl+Shift+P`) for
+  every command that applies now — Archive, Snooze, Ship, Go to Settings… —
+  each with its key.
+- **Session tab keys match the tab bar.** `Ctrl+5` is Review and `Ctrl+6`
+  Branches, in the bar's order; the key of a tab that isn't shown (PR without
+  a PR, Branches with one branch) does nothing instead of opening an empty
+  tab.
+- **New worktree asks for the project first.** It no longer picks the first
+  project in the list for you; you start in the project field (unless you
+  have only one), and picking one moves you on to what Claude should do.
+- **Every key is configurable** in Settings → Keyboard (Record, remove,
+  Reset; a key two commands share says which one runs), or by hand in
+  config.json's `keys`.
+
 ## 2.27.0 — 2026-12-08
 
 - **A guided tour, on demo data.** "Take a 2-minute tour?" — offered at the end of the Welcome page and once on the dashboard after setup (Not now is remembered for you, on every browser and in the app), and always in the version menu and the keyboard shortcuts (`?`). It opens a made-up day of work in the same window (a banner says "Demo — nothing here is real · Leave tour") and points at the real app one stop at a time: the rail, the Inbox, an agent asking for permission in its terminal, dictation, the Diff tab, the PR and Ship, Ask, Settings. Enter or → for the next stop, ← back, Esc leaves; the end brings you back to your own dashboard. Nothing of yours is read or written: the demo world lives in memory and goes when the tour ends. `work web --demo --tour` opens the demo with the tour running.

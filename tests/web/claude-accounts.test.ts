@@ -4,6 +4,7 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import type { AccountsWire, AccountSwitchWire, UsageWire } from '../../src/core/api-types.js';
 import type { SessionSummary } from '../../src/web/src/api/client.js';
+import { resetKeyboard, takeKeysConfig } from '../../src/web/src/state/keyboard.js';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -182,9 +183,11 @@ describe('the menus offer Claude account…', () => {
 
   it('in the header menu, with its key, when the dashboard gives the action', () => {
     const run = vi.fn();
+    takeKeysConfig({ leader: null, labels: 'auto', bind: { 'session.account': ['Alt+Shift+KeyC'] } });
     const items = sessionHeaderItems(session(), null, header(run));
     const item = items.find((i) => i.label === 'Claude account…')!;
-    expect(item.hint).toBe('⇧C');
+    resetKeyboard();
+    expect(item.hint).toBe('Alt+Shift+C');
     item.run();
     expect(run).toHaveBeenCalled();
   });
@@ -192,8 +195,10 @@ describe('the menus offer Claude account…', () => {
   it('in the rail menu, with its key', () => {
     const run = vi.fn();
     const s = session();
+    takeKeysConfig({ leader: null, labels: 'auto', bind: { 'session.account': ['Alt+Shift+KeyC'] } });
     const item = sessionMenuItems(s, rail(run)).find((i) => i.label === 'Claude account…')!;
-    expect(item.hint).toBe('⇧C');
+    resetKeyboard();
+    expect(item.hint).toBe('Alt+Shift+C');
     item.run();
     expect(run).toHaveBeenCalledWith(s);
   });

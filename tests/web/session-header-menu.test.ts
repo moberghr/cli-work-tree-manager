@@ -1,7 +1,12 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { resetKeyboard, takeKeysConfig } from '../../src/web/src/state/keyboard.js';
 import type { DevServerState, SessionSummary } from '../../src/web/src/api/client.js';
 import { contextFooter, sessionHeaderItems, type HeaderMenuActions } from '../../src/web/src/state/session-header-menu.js';
 import { prNeedsLine } from '../../src/web/src/state/pr-tab.js';
+
+// A leader set, so the session actions have keys to show (by default they have none: the palette runs them).
+beforeEach(() => takeKeysConfig({ leader: 'Ctrl+Space', labels: 'auto', bind: {} }));
+afterEach(() => resetKeyboard());
 
 const session = (over: Partial<SessionSummary> = {}) => ({ id: 's1', target: 'api', branch: 'feat/x', ...over }) as SessionSummary;
 const actions = (): HeaderMenuActions => ({
@@ -30,29 +35,32 @@ const dev = (over: Partial<DevServerState> = {}): DevServerState => ({
 const labels = (s: SessionSummary, d: DevServerState | null) => sessionHeaderItems(s, d, actions()).map((i) => i.label + (i.hint ?? ''));
 
 describe('session header ⋯ menu', () => {
-  it("Copy Claude's last reply (⇧Y) is there for every session, after Catch me up", () => {
+  it("Copy Claude's last reply (no key: the palette's) is there for every session, after Catch me up", () => {
     for (const s of [session(), session({ archivedAt: '2026-10-01T00:00:00Z' })]) {
       const a = actions();
       const items = sessionHeaderItems(s, null, a);
       const i = items.findIndex((x) => x.label === 'Copy Claude’s last reply');
       expect(items[i - 1].label).toBe('Catch me up');
-      expect(items[i].hint).toBe('⇧Y');
+      expect(items[i].hint ?? '').toBe('');
       items[i].run();
       expect(a.copyReply).toHaveBeenCalled();
     }
   });
 
-  it('Reconnect terminal (⇧R) comes first, beside Open in terminal; an archived session has neither', () => {
+  it('Reconnect terminal (no key) comes first, beside Open in terminal; an archived session has neither', () => {
     const a = actions();
     const items = sessionHeaderItems(session(), null, a);
-    expect(items.slice(0, 2).map((i) => i.label + ' ' + i.hint)).toEqual(['Reconnect terminal ⇧R', 'Open in terminal ⇧T']);
+    expect(items.slice(0, 2).map((i) => `${i.label} ${i.hint ?? ''}`.trim())).toEqual([
+      'Reconnect terminal',
+      'Open in terminal Ctrl+Space then T',
+    ]);
     items[0].run();
     expect(a.reconnectTerminal).toHaveBeenCalled();
     expect(labels(session({ archivedAt: '2026-10-01T00:00:00Z' }), null).some((l) => l.startsWith('Reconnect'))).toBe(false);
   });
 
   it('a running dev server is stopped from it; one with no command and nothing running is left out', () => {
-    expect(labels(session(), dev({ running: { pid: 1, startedAt: '' } }))).toContain('Stop dev server:3028 · ⇧D');
+    expect(labels(session(), dev({ running: { pid: 1, startedAt: '' } }))).toContain('Stop dev server:3028 · Ctrl+Space then D');
     expect(labels(session(), dev({ command: null })).some((l) => l.includes('dev server'))).toBe(false);
     expect(labels(session(), dev({ port: null })).some((l) => l.includes('dev server'))).toBe(false);
     expect(labels(session(), null).some((l) => l.includes('dev server'))).toBe(false);
@@ -72,12 +80,14 @@ describe('session header ⋯ menu', () => {
     expect(a.devStop).not.toHaveBeenCalled();
   });
 
-  it('Add a repo… (⇧A) for a session folder only, never an archived one', () => {
+  it('Add a repo… (Leader A) for a session folder only, never an archived one', () => {
     const items = (s: SessionSummary) =>
       sessionHeaderItems(s, null, { ...actions(), addRepo: vi.fn() }).map((i) => i.label + (i.hint ?? ''));
-    expect(items(session({ isGroup: true, folder: true }))).toContain('Add a repo…⇧A');
-    expect(items(session({ isGroup: false, folder: false }))).not.toContain('Add a repo…⇧A');
-    expect(items(session({ isGroup: true, folder: true, archivedAt: '2026-10-01T00:00:00Z' }))).not.toContain('Add a repo…⇧A');
+    expect(items(session({ isGroup: true, folder: true }))).toContain('Add a repo…Ctrl+Space then A');
+    expect(items(session({ isGroup: false, folder: false }))).not.toContain('Add a repo…Ctrl+Space then A');
+    expect(items(session({ isGroup: true, folder: true, archivedAt: '2026-10-01T00:00:00Z' }))).not.toContain(
+      'Add a repo…Ctrl+Space then A',
+    );
   });
 
   it('footer: how full the conversation is, when known', () => {

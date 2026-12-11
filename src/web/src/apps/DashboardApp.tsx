@@ -3,6 +3,7 @@ import { setKeepAfterMerge } from '../api/client.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { QuickSwitcher, useQuickSwitcher } from '../components/Dashboard/QuickSwitcher.js';
 import { ShortcutsHelp } from '../components/Dashboard/ShortcutsHelp.js';
+import { LeaderStrip } from '../components/Dashboard/LeaderStrip.js';
 import { UpdateStrip } from '../components/Dashboard/UpdateStrip.js';
 import { StatusLineAsk } from '../components/Dashboard/StatusLineAsk.js';
 import { WhatsNew } from '../components/Dashboard/WhatsNew.js';
@@ -14,7 +15,14 @@ import { outdatedNames, outdatedText } from '../state/agent-restart-view.js';
 import { desktopWire, useDesktop } from '../hooks/use-desktop.js';
 import { versionMismatch } from '../../../core/updates/updates.js';
 import { useMarkArchiving } from '../api/archive-pending.js';
-import { runSessionKey, SESSION_ACTION_EVENT, sessionActionFor, type SessionActionDetail } from '../state/shortcuts.js';
+import {
+  runSessionKey,
+  SESSION_ACTION_EVENT,
+  SESSION_ACTIONS,
+  type SessionActionDetail,
+  type SessionKeyHandlers,
+} from '../state/shortcuts.js';
+import { useKeyboardDispatcher, useKeyCommand, useKeyCommands } from '../state/keyboard.js';
 import { Toast, useToast } from '../components/Dashboard/Toast.js';
 import { sessionMenuItems } from '../state/session-menu.js';
 import type { SnoozeFor } from '../../../core/rail/snooze.js';
@@ -104,7 +112,7 @@ import {
   type SessionSubTab,
 } from '../state/dashboard-route.js';
 import { readRailFolded, writeRailFolded } from '../state/review-prefs.js';
-import { dashboardDialogOpen, modalOpen as aModalIsOpen } from '../state/modal-open.js';
+import { dashboardDialogOpen } from '../state/modal-open.js';
 import { useAppearanceUpdates } from '../state/appearance.js';
 import { Menu, type MenuItem } from '../ui/index.js';
 
@@ -240,22 +248,13 @@ export function DashboardApp({
     setAssistantMounted(true);
     setAssistantOpen((o) => !o);
   }, []);
-  useEffect(() => {
-    // Capture phase, so it works from inside a terminal too (xterm would
-    // otherwise take the key).
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        e.stopPropagation();
-        toggleAssistant();
-      }
-    };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
-  }, [toggleAssistant]);
+  // The page's one key dispatcher (state/keyboard.ts); every key below and in the components registers with it.
+  useKeyboardDispatcher();
+  // Ask: from anywhere, a field or a dialog included (as Ctrl+K always was).
+  useKeyCommand('ask', () => toggleAssistant(), { inFields: true, overModal: true });
 
   // Ctrl+P: the quick switcher (QuickSwitcher.tsx), from anywhere.
-  const { open: switcherOpen, close: closeSwitcher } = useQuickSwitcher();
+  const { open: switcherOpen, initial: switcherInitial, openCount: switcherCount, close: closeSwitcher } = useQuickSwitcher();
 
   // Session pending delete confirmation (card trash button / detail header).
   const [deleting, setDeleting] = useState<SessionSummary | null>(null);
@@ -673,159 +672,92 @@ export function DashboardApp({
 
   const modalOpen = dashboardDialogOpen({ newOpen, deleting, forking, addingRepo, switchingAccount, snoozingUntil, blocking });
 
-  // Keyboard shortcuts. `g s/p/j/t` chord for tabs (gmail/github style);
-  // `j/k` walks the rail. Ignore when typing in an input.
-  useEffect(() => {
-    let pendingG = false;
-    let pendingGTimer: ReturnType<typeof setTimeout> | null = null;
-    const inField = () => {
-      const el = document.activeElement;
-      return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || (el as HTMLElement).isContentEditable);
+  // The dashboard's keys (core/settings/keymap.ts → state/keyboard.ts): navigation, Go to, the open session's.
+  // None while one of the dashboard's own dialogs is up (the dispatcher already stops them over any dialog or menu).
+  const navKeys = useMemo(() => {
+    const go = (t: DashboardTab) => () => goTab(t);
+    const walk = (delta: 1 | -1) => () => {
+      // Down/up through the rail, in the order it shows them (the rail reports its rows: headings folded or not,
+      // Older among them); before it has, the same grouping it starts with, in the view it is on (Mine or State:
+      // groupsForView). (Walking all sessions by recency jumped to rows the rail doesn't show.)
+      const byId = new Map(sessions.map((s) => [s.id, s]));
+      const shown = railShownRef.current.map((id) => byId.get(id)).filter((s): s is SessionSummary => !!s);
+      const sorted = shown.length
+        ? shown
+        : groupsForView(readRailView(), sessions, { order: sessionOrder, layout: railLayout, activeId: route.sessionId })
+            .groups.filter((g) => g.key !== OLDER_GROUP) // folded at first
+            .flatMap((g) => g.sessions);
+      if (sorted.length === 0) return false;
+      const currentIdx = route.sessionId ? sorted.findIndex((s) => s.id === route.sessionId) : -1;
+      const next = sorted[Math.max(0, Math.min(sorted.length - 1, currentIdx + delta))];
+      if (!next) return false;
+      walkTo(next.id);
     };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
-      if (inField()) return;
-      // Any dialog on screen (Ship, confirm-merge, new worktree, delete…)
-      // owns the keyboard: navigating out from under it swapped the Ship
-      // panel to another session mid-confirmation.
-      if (aModalIsOpen()) return;
-      // A modal is up — don't navigate out from under it.
-      if (modalOpen) return;
-      if (pendingG) {
-        pendingG = false;
-        if (pendingGTimer) clearTimeout(pendingGTimer);
-        const map: Record<string, DashboardTab> = {
-          i: 'inbox',
-          d: 'today',
-          s: 'sessions',
-          w: 'start',
-          r: 'repos',
-          a: 'accounts',
-          ',': 'settings',
-          c: 'cleanup',
-          j: 'issues',
-          h: 'time',
-          v: 'reviews',
-          // The old chord for the PRs page: they're on Start.
-          p: 'start',
-        };
-        if (e.key === 't') {
-          e.preventDefault();
-          setTasksOpen((o) => !o);
-          return;
-        }
-        if (map[e.key]) {
-          e.preventDefault();
-          goTab(map[e.key]);
-          return;
-        }
-      }
-      if (e.key === '?') {
-        e.preventDefault();
-        setHelpOpen((o) => !o);
-        return;
-      }
-      if (e.key === 'c') {
-        e.preventDefault();
-        openNew(null);
-        return;
-      }
-      if (e.key === 'g') {
-        pendingG = true;
-        pendingGTimer = setTimeout(() => {
-          pendingG = false;
-        }, 750);
-        return;
-      }
-      // n — jump to the next session that wants you, in inbox order,
-      // cycling past the one you're on. Opens it where you'd act on it.
-      if (e.key === 'n') {
-        // In the review queue, n is "next in the queue".
-        if (reviewQueue && queuePosition(reviewQueue, route.sessionId) !== null) {
-          e.preventDefault();
-          reviewNextRef.current();
-          return;
-        }
+    const handlers: Record<string, () => boolean | void> = {
+      'help.shortcuts': () => setHelpOpen((o) => !o),
+      'nav.new-worktree': () => openNew(null),
+      'nav.next': walk(1),
+      'nav.prev': walk(-1),
+      // The next session that wants you, in inbox order, cycling past the one you're on; in the review queue, the
+      // next in the queue.
+      'nav.next-wants-you': () => {
+        if (reviewQueue && queuePosition(reviewQueue, route.sessionId) !== null) return void reviewNextRef.current();
         const queue = sessions.filter((s) => !isArchived(s) && wantsYou(s)).sort(compareInbox);
         const next = queue.find((s) => s.id !== route.sessionId) ?? queue[0];
-        if (next) {
-          e.preventDefault();
-          hopTo(next.id); // its terminal, as every move to another session but j/k
-        }
-        return;
-      }
-      // j / k — move down/up through the rail, in the order it shows them
-      // (the rail reports its rows: headings folded or not, Older among
-      // them); before it has, the same grouping it starts with, in the view
-      // it is on (Mine or State: groupsForView). (Walking
-      // all sessions by recency jumped to rows the rail doesn't show.)
-      if (e.key === 'j' || e.key === 'k') {
-        const byId = new Map(sessions.map((s) => [s.id, s]));
-        const shown = railShownRef.current.map((id) => byId.get(id)).filter((s): s is SessionSummary => !!s);
-        const sorted = shown.length
-          ? shown
-          : groupsForView(readRailView(), sessions, { order: sessionOrder, layout: railLayout, activeId: route.sessionId })
-              .groups.filter((g) => g.key !== OLDER_GROUP) // folded at first
-              .flatMap((g) => g.sessions);
-        if (sorted.length === 0) return;
-        const currentIdx = route.sessionId ? sorted.findIndex((s) => s.id === route.sessionId) : -1;
-        const delta = e.key === 'j' ? 1 : -1;
-        const nextIdx = Math.max(0, Math.min(sorted.length - 1, currentIdx + delta));
-        const next = sorted[nextIdx];
-        if (next) {
-          e.preventDefault();
-          walkTo(next.id);
-        }
-        return;
-      }
-      // The open session's keys (state/shortcuts.ts): what the header's buttons and its row's menu do.
-      const s = route.sessionId ? sessions.find((x) => x.id === route.sessionId) : undefined;
-      const action = s ? sessionActionFor(e) : null;
-      if (!s || !action) return;
-      e.preventDefault();
+        if (!next) return false;
+        hopTo(next.id); // its terminal, as every move to another session but j/k
+      },
+      'go.inbox': go('inbox'),
+      'go.sessions': go('sessions'),
+      'go.today': go('today'),
+      'go.start': go('start'),
+      'go.issues': go('issues'),
+      'go.time': go('time'),
+      'go.reviews': go('reviews'),
+      'go.repos': go('repos'),
+      'go.accounts': go('accounts'),
+      'go.settings': go('settings'),
+      'go.cleanup': go('cleanup'),
+      'tasks.toggle': () => setTasksOpen((o) => !o),
+    };
+    // The open session's actions (state/shortcuts.ts): what the header's buttons and its row's menu do.
+    const s = route.sessionId ? sessions.find((x) => x.id === route.sessionId) : undefined;
+    if (s) {
       const near = () => {
         const r = document.querySelector('.wd-session-more')?.getBoundingClientRect();
         return r ? { x: r.right, y: r.bottom + 4 } : { x: window.innerWidth - 16, y: 64 };
       };
-      runSessionKey(
-        action,
-        { archived: isArchived(s) },
-        {
-          tab: setSubTab,
-          setArchived: (archived) => menuActions.setArchived(s, archived),
-          toggleKeep: () => menuActions.setKeep(s, !s.keepAfterMerge),
-          snoozeMenu: () => {
-            const items = sessionMenu(s).filter((i) => /^(Snooze|Unsnooze)/.test(i.label));
-            setKeyMenu({ items: items.map((i) => ({ ...i, separated: false })), ...near() });
-          },
-          blockBy: () => menuActions.blockBy(s),
-          openEditor: () => menuActions.openEditor(s),
-          copyBranch: () => menuActions.copyBranch(s),
-          fork: () => menuActions.fork(s),
-          addRepo: () => menuActions.addRepo(s),
-          account: () => openAccount(s),
-          remove: () => menuActions.remove(s),
-          header: (a) =>
-            window.dispatchEvent(new CustomEvent<SessionActionDetail>(SESSION_ACTION_EVENT, { detail: { id: s.id, action: a } })),
+      const sessionHandlers: SessionKeyHandlers = {
+        tab: setSubTab,
+        setArchived: (archived) => menuActions.setArchived(s, archived),
+        toggleKeep: () => menuActions.setKeep(s, !s.keepAfterMerge),
+        snoozeMenu: () => {
+          const items = sessionMenu(s).filter((i) => /^(Snooze|Unsnooze)/.test(i.label));
+          setKeyMenu({ items: items.map((i) => ({ ...i, separated: false })), ...near() });
         },
-      );
-    };
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      if (pendingGTimer) clearTimeout(pendingGTimer);
-    };
+        blockBy: () => menuActions.blockBy(s),
+        openEditor: () => menuActions.openEditor(s),
+        copyBranch: () => menuActions.copyBranch(s),
+        fork: () => menuActions.fork(s),
+        addRepo: () => menuActions.addRepo(s),
+        account: () => openAccount(s),
+        remove: () => menuActions.remove(s),
+        header: (a) =>
+          window.dispatchEvent(new CustomEvent<SessionActionDetail>(SESSION_ACTION_EVENT, { detail: { id: s.id, action: a } })),
+      };
+      // Its tabs' keys are SessionDetail's: it knows which tabs show.
+      for (const action of SESSION_ACTIONS.filter((a) => !a.startsWith('tab-')))
+        handlers[`session.${action}`] = () => runSessionKey(action, { archived: isArchived(s) }, sessionHandlers);
+    }
+    return handlers;
   }, [
     goTab,
-    showToast,
-    openSession,
     hopTo,
     walkTo,
     route.sessionId,
     sessions,
     sessionOrder,
     railLayout,
-    modalOpen,
     reviewQueue,
     openNew,
     setSubTab,
@@ -833,11 +765,16 @@ export function DashboardApp({
     sessionMenu,
     openAccount,
   ]);
+  useKeyCommands(navKeys, { enabled: !modalOpen });
 
   // Archived sessions while they're wanted (see wantArchived): the switcher lists
   // them last; a session page for one that isn't live needs its row. A change in
   // what's wanted fetches the list again at once.
   useEffect(() => wantArchived('switcher', switcherOpen), [switcherOpen, wantArchived]);
+  // The palette's commands: the open session's only with one open, an archived one's only what it still does.
+  const switcherSession = route.sessionId ? sessions.find((x) => x.id === route.sessionId) : undefined;
+  const switcherArchived = switcherSession ? isArchived(switcherSession) : null;
+  const switcherCurrent = useMemo(() => (switcherArchived === null ? null : { archived: switcherArchived }), [switcherArchived]);
   const routedOff = !!route.sessionId && !sessions.some((s) => s.id === route.sessionId && !isArchived(s));
   useEffect(() => wantArchived('session-page', routedOff), [routedOff, wantArchived]);
   const firstWant = useRef(true);
@@ -1151,7 +1088,17 @@ export function DashboardApp({
       )}
       <HostHealthBanner health={hostHealth} />
       <Toast toast={toast} onClose={hideToast} />
-      {switcherOpen && <QuickSwitcher sessions={sessions} onOpen={(id) => openSession(id)} onClose={closeSwitcher} layout={railLayout} />}
+      {switcherOpen && (
+        <QuickSwitcher
+          key={switcherCount}
+          sessions={sessions}
+          onOpen={(id) => openSession(id)}
+          onClose={closeSwitcher}
+          layout={railLayout}
+          initial={switcherInitial}
+          current={switcherCurrent}
+        />
+      )}
       {helpOpen && (
         <ShortcutsHelp
           onClose={() => setHelpOpen(false)}
@@ -1161,6 +1108,7 @@ export function DashboardApp({
           }}
         />
       )}
+      <LeaderStrip />
       <UpdateStrip
         updates={updates}
         onRestart={restartToUpdate}

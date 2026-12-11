@@ -1,5 +1,6 @@
 import type { AttentionLike } from './status/attention.js';
 import type { AgentUsage, UsageAccount } from './usage/usage.js';
+import type { KeysConfig } from './settings/keymap.js';
 
 /**
  * Wire types shared by the server (core) and the browser SPA — ONE
@@ -2057,6 +2058,11 @@ export interface SettingsWire {
   ownStatusLine?: boolean;
   /** config.json's `terminal.colors`, written by hand: the terminal's own colours over its theme — only the ones that fit. */
   terminalColors?: Record<string, string>;
+  /** config.json's `keys`, as checked (keymap.ts `checkKeys`): the leader, key labels, the bindings that differ from
+   *  the defaults. Absent: nothing written. */
+  keys?: KeysConfig;
+  /** What of the written `keys` was dropped, and why (Settings → Keyboard shows it). */
+  keysDropped?: string[];
   /** Where config.json is, for what isn't on the page. */
   configPath: string;
 }

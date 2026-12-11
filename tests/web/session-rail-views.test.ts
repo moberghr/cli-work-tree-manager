@@ -5,8 +5,10 @@ import { createRoot, type Root } from 'react-dom/client';
 import type { SessionSummary } from '../../src/web/src/api/client.js';
 import type { RailLayout, SectionOp } from '../../src/core/rail/rail-layout.js';
 import { SessionRail } from '../../src/web/src/components/Dashboard/SessionRail.js';
+import { withKeyDispatcher } from './keyboard-dispatcher.js';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+withKeyDispatcher();
 
 const now = new Date().toISOString();
 const old = new Date(Date.now() - 60 * 24 * 3600_000).toISOString();
@@ -209,7 +211,8 @@ describe('State is read-only for placement', () => {
     const p = render();
     choose('State');
     act(() => {
-      row('feat/b').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', altKey: true, bubbles: true }));
+      row('feat/b').focus();
+      row('feat/b').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', code: 'ArrowUp', altKey: true, bubbles: true }));
     });
     expect(p.onReorder).not.toHaveBeenCalled();
     rightClick(heading('Needs you'));
@@ -495,7 +498,8 @@ describe('the Project view', () => {
       hoverNow('feat/a');
       expect(card()).not.toBeNull();
       act(() => {
-        row('feat/a').dispatchEvent(new KeyboardEvent('keydown', { key: 'F2', bubbles: true }));
+        row('feat/a').focus();
+        row('feat/a').dispatchEvent(new KeyboardEvent('keydown', { key: 'F2', code: 'F2', bubbles: true }));
       });
       expect(card()).toBeNull();
     } finally {
@@ -737,7 +741,8 @@ describe('sessions a coordinator started, under it (asked for: grouped like in a
       b.textContent?.includes('feat/lone'),
     )!;
     act(() => {
-      lone.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true }));
+      lone.focus();
+      lone.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', code: 'ArrowDown', altKey: true, bubbles: true }));
     });
     const saved = (p.onReorder as ReturnType<typeof vi.fn>).mock.calls.at(-1)?.[0] as string[];
     expect(saved.indexOf('k1')).toBeLessThan(saved.indexOf('boss'));

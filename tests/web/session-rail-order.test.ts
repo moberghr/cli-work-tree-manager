@@ -4,8 +4,10 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import type { SessionSummary } from '../../src/web/src/api/client.js';
 import { SessionRail } from '../../src/web/src/components/Dashboard/SessionRail.js';
+import { withKeyDispatcher } from './keyboard-dispatcher.js';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+withKeyDispatcher();
 
 const now = new Date().toISOString();
 const session = (id: string, target: string): SessionSummary =>
@@ -43,12 +45,12 @@ afterEach(() => {
   container.remove();
 });
 
-const render = (order: string[], onReorder = vi.fn()) => {
+const render = (order: string[], onReorder = vi.fn(), activeSessionId: string | null = null) => {
   act(() =>
     root.render(
       createElement(SessionRail, {
         sessions: SESSIONS,
-        activeSessionId: null,
+        activeSessionId,
         onSelect: () => {},
         onNewWorktree: () => {},
         order,
@@ -81,9 +83,18 @@ describe('SessionRail order', () => {
     const onReorder = render([]);
     const third = container.querySelectorAll<HTMLButtonElement>('.wd-dash-rail-item')[2];
     act(() => {
-      third.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', altKey: true, bubbles: true }));
+      third.focus();
+      third.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', code: 'ArrowUp', altKey: true, bubbles: true }));
     });
     expect(onReorder).toHaveBeenCalledWith(['a', 'c', 'b']);
+  });
+
+  it('Alt+↓ with no row focused moves the open session (focus is in its terminal)', () => {
+    const onReorder = render([], vi.fn(), 'a');
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', code: 'ArrowDown', altKey: true, bubbles: true }));
+    });
+    expect(onReorder).toHaveBeenCalledWith(['b', 'a', 'c']);
   });
 
   it('dragging a row onto the top half of another puts it in front', () => {

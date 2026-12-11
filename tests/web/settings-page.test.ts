@@ -14,7 +14,7 @@ const { RepoSettings } = await import('../../src/web/src/components/Dashboard/Re
 const { defaultText, parseList, settingSections, shownValue } = await import('../../src/web/src/state/settings-view.js');
 const { settingAt } = await import('../../src/core/settings/settings-schema.js');
 const { parseHash, toHash } = await import('../../src/web/src/state/dashboard-route.js');
-const { shortcutGroups } = await import('../../src/web/src/state/shortcuts.js');
+const { commandById } = await import('../../src/core/settings/keymap.js');
 
 /** The Settings page (#/settings) and a repo's settings (#/repos/<alias>). */
 
@@ -50,11 +50,7 @@ describe('reading settings for the screen (pure)', () => {
     expect(parseHash('#/repos')).toMatchObject({ tab: 'repos' });
     expect(parseHash('#/repos').repo).toBeUndefined();
     expect(toHash(parseHash('#/repos/a.b'))).toBe('#/repos/a.b');
-    expect(
-      shortcutGroups()
-        .flatMap((g) => g.rows)
-        .some((r) => r.keys === 'g ,' && r.label === 'Settings'),
-    ).toBe(true);
+    expect(commandById('go.settings')).toMatchObject({ title: 'Go to Settings', leader: ['KeyG Comma'] });
   });
 });
 
@@ -100,6 +96,7 @@ describe('the Settings page', () => {
       'Issues',
       'Time',
       'Archive & usage',
+      'Keyboard',
     ]);
     expect(host.textContent).toContain('/home/me/.work/config.json');
     const fixCi = host.querySelector<HTMLInputElement>('#setting-prWatch\\.fixCi')!;

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { keyLabel } from '../../state/keyboard.js';
 import { StatusIcon } from './StatusIcon.js';
 import { DISPLAY_LABEL, DISPLAY_MEANING, LEGEND_KINDS } from '../../state/session-display.js';
 import { owedBadgeClass, prChipClass } from './SessionBits.js';
@@ -66,8 +67,14 @@ export function StatusLegend() {
           <h3 className="wd-legend-title">On a row</h3>
           <ul className="wd-legend-list wd-legend-marks">
             <li>
-              <b>Bold</b> — it wants you (its Claude needs input or finished, or something waits on you). The Inbox lists these in order;{' '}
-              <kbd>n</kbd> jumps to the next.
+              <b>Bold</b> — it wants you (its Claude needs input or finished, or something waits on you). The Inbox lists these in order
+              {keyLabel('nav.next-wants-you') ? (
+                <>
+                  ; <kbd>{keyLabel('nav.next-wants-you')}</kbd> jumps to the next.
+                </>
+              ) : (
+                '.'
+              )}
             </li>
             <li>
               On the right, what waits on <i>you</i>, whatever its Claude is doing:{' '}
@@ -89,9 +96,11 @@ export function StatusLegend() {
               <span className="wd-legend-overlap">⚠</span> another session changes the same files
             </li>
           </ul>
-          <p className="wd-legend-keys">
-            <kbd>?</kbd> lists every keyboard shortcut.
-          </p>
+          {keyLabel('help.shortcuts') && (
+            <p className="wd-legend-keys">
+              <kbd>{keyLabel('help.shortcuts')}</kbd> lists every keyboard shortcut.
+            </p>
+          )}
         </div>
       )}
     </div>

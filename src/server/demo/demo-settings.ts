@@ -9,6 +9,7 @@ import {
   type RepoSettingsValues,
 } from '../../core/settings/settings-schema.js';
 import type { SettingsSource } from '../../core/settings/settings-source.js';
+import { checkKeys, keysToWrite } from '../../core/settings/keymap.js';
 
 /**
  * The demo's settings: a pretend config.json in memory, changed by the real rules (settings-schema.ts), so the
@@ -36,7 +37,12 @@ export function createDemoSettings(repoPathOf: (alias: string) => string | null)
       },
     ],
   ]);
-  const read = (): SettingsWire => ({ values: { ...values }, configPath: '~/.work/config.json (demo: kept in memory)' });
+  let keys: Record<string, unknown> | null = null;
+  const read = (): SettingsWire => ({
+    values: { ...values },
+    ...(keys ? { keys: checkKeys(keys).config } : {}),
+    configPath: '~/.work/config.json (demo: kept in memory)',
+  });
   const readRepo = (alias: string): RepoSettingsWire => {
     const p = repoPathOf(alias);
     if (!p) throw new SettingsError(`${alias} isn't one of your repos`, 404);
@@ -57,6 +63,12 @@ export function createDemoSettings(repoPathOf: (alias: string) => string | null)
       if (!r.ok) throw new SettingsError(`${f.label}: ${r.error}`);
       if (r.value === null) delete values[path];
       else values[path] = r.value;
+      return read();
+    },
+    async writeKeys(value) {
+      const r = keysToWrite(value);
+      if (!r.ok) throw new SettingsError(`Keys: ${r.error}`);
+      keys = r.value;
       return read();
     },
     readRepo,
@@ -86,6 +98,17 @@ export function mountDemoSettings(app: Hono, broadcast: (event: string, data: un
     if (typeof b.path !== 'string' || !('value' in b)) return c.json({ error: 'path and value are required' }, 400);
     try {
       const out = await src.write(b.path, b.value);
+      broadcast('settings-changed', { ts: Date.now() });
+      return c.json(out);
+    } catch (err) {
+      return refused(c, err);
+    }
+  });
+  app.put('/api/settings/keys', async (c) => {
+    const b = await body(c);
+    if (!('keys' in b)) return c.json({ error: 'keys is required' }, 400);
+    try {
+      const out = await src.writeKeys(b.keys);
       broadcast('settings-changed', { ts: Date.now() });
       return c.json(out);
     } catch (err) {

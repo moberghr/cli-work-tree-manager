@@ -8,6 +8,7 @@ import type { RepoSettingsWire, SettingsWire } from '../../core/api-types.js';
  *
  *   GET /api/settings                         the settings written in config.json
  *   PUT /api/settings                {path, value}   one of them (null: back to its default)
+ *   PUT /api/settings/keys           {keys}          config.json's `keys` whole (null: the defaults; keymap.ts)
  *   GET /api/repos/:alias/settings            a repo's settings and what is known of it
  *   PUT /api/repos/:alias/settings   {key, value}    one of them (null: taken out)
  *
@@ -29,6 +30,18 @@ export function mountSettingsRoutes(app: Hono, opts: { broadcast: (event: string
     if (typeof b.path !== 'string' || !('value' in b)) return c.json({ error: 'path and value are required' }, 400);
     try {
       const out = await src.write(b.path, b.value);
+      opts.broadcast('settings-changed', { ts: Date.now() });
+      return c.json(out satisfies SettingsWire);
+    } catch (err) {
+      return refused(c, err);
+    }
+  });
+
+  app.put('/api/settings/keys', async (c) => {
+    const b = await body(c);
+    if (!('keys' in b)) return c.json({ error: 'keys is required' }, 400);
+    try {
+      const out = await src.writeKeys(b.keys);
       opts.broadcast('settings-changed', { ts: Date.now() });
       return c.json(out satisfies SettingsWire);
     } catch (err) {
