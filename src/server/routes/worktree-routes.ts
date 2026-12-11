@@ -5,6 +5,7 @@ import { archiveWaiting } from '../../core/archive/session-archive-deps.js';
 import path from 'node:path';
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
+import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 import { loadConfig } from '../../core/platform/config.js';
 import { teardownWorktree, wouldRefuseRemoval } from '../../core/worktree/worktree.js';
@@ -12,7 +13,7 @@ import { removeSession } from '../../core/sessions/history.js';
 import { disposeSessionWatcher, findSession, sessionIdFor } from '../../core/sessions/web-state.js';
 import { disposePty, getWorkBin, spawnSpecFor } from '../../core/pty/pty-pool.js';
 import { git } from '../../core/git/git.js';
-import { detectParentBranch } from '../../core/diff/diff-scope.js';
+import { fetchAndPull, rebaseOnParent } from '../../core/worktree/session-pull.js';
 import { toBaseSpec } from '../../core/git/base-spec.js';
 import { createInProcess, type CreateWorktree } from '../../core/worktree/setup-child.js';
 import { startSessionWithPrompt, type StartOutcome } from '../../core/sessions/session-start.js';
@@ -30,11 +31,18 @@ import type { PrStartWire } from '../../core/api-types.js';
 import { codeFilePath } from '../../core/worktree/code-browse.js';
 import { startEditor } from '../../core/platform/launch.js';
 import { openTerminal } from '../../core/platform/terminal-launch.js';
+import {
+  MAX_PASTED_IMAGE_BYTES,
+  MAX_PASTED_IMAGES,
+  pastedImagePath,
+  removePastedImages,
+  savePastedImage,
+} from '../../core/sessions/pasted-images.js';
 
 export interface WorktreeMutOptions {
   broadcast: (event: string, data: unknown) => void;
   /** Start the new session's Claude with a first prompt (tests inject). */
-  startSession?: (sessionId: string, prompt: string) => Promise<StartOutcome>;
+  startSession?: (sessionId: string, prompt: string, opts?: { images?: string[] }) => Promise<StartOutcome>;
   /** Drop the session's diff scope (its watch and bookkeeping) before deleting it. */
   releaseScope?: (paths: string[]) => void;
   /** How a worktree is made: work web runs it in a child process (setup-child.ts), so its git doesn't hold up the server. */
@@ -81,6 +89,8 @@ export function mountWorktreeRoutes(app: Hono, opts: WorktreeMutOptions): void {
     issueKey: z.string().optional(),
     /** Start Claude with this as its first message. */
     prompt: z.string().max(20_000).optional(),
+    /** Images pasted with the prompt (ids from `POST /api/pasted-images`), in order: pasted in before it is typed. */
+    images: z.array(z.string()).max(MAX_PASTED_IMAGES).optional(),
     /** Name the session (its title); the branch stays its identity. */
     name: z.string().max(120).optional(),
     /** The Claude account a new session runs on (a name from `work account list`); empty: the configured default. */
@@ -107,8 +117,28 @@ export function mountWorktreeRoutes(app: Hono, opts: WorktreeMutOptions): void {
     const r = await resolvePr(ref, c.req.query('target') || undefined);
     return r.ok ? c.json<PrStartWire>({ pr: r.pr }) : c.json<PrStartWire>({ error: r.error }, 400);
   });
+  // An image pasted into New worktree's prompt: kept as a file until its session's agent starts (pasted-images.ts).
+  // The body is the image itself; what it is is judged from its bytes.
+  app.post(
+    '/api/pasted-images',
+    bodyLimit({ maxSize: MAX_PASTED_IMAGE_BYTES, onError: (c) => c.json({ error: 'image is too large' }, 413) }),
+    async (c) => {
+      const r = savePastedImage(new Uint8Array(await c.req.arrayBuffer()));
+      return r.ok ? c.json({ id: r.id }) : c.json({ error: r.error }, 400);
+    },
+  );
+  // Removed from the prompt, or the dialog closed without creating.
+  app.delete('/api/pasted-images/:id', (c) => {
+    removePastedImages([c.req.param('id')]);
+    return c.json({ ok: true });
+  });
   app.post('/api/worktrees', zValidator('json', createSchema), async (c) => {
     const { target, base, issueKey, prompt, name } = c.req.valid('json');
+    // Your pastes in the dialog, as their files; one gone (swept, removed in another window) refuses before anything is made.
+    const imageIds = c.req.valid('json').images ?? [];
+    const imageFiles = imageIds.map(pastedImagePath);
+    if (imageFiles.some((f) => f === null)) return c.json({ error: 'a pasted image is gone: paste it again' }, 400);
+    const images = imageFiles as string[];
     const account = c.req.valid('json').account?.trim() || undefined;
     const loaded = loadConfig();
     if (!loaded) return c.json({ error: 'no config' }, 400);
@@ -181,9 +211,12 @@ export function mountWorktreeRoutes(app: Hono, opts: WorktreeMutOptions): void {
                     agentOf(parent).tempFolders?.(parent) ?? [],
                   )
                 : prompt.trim(),
+              // Your pastes in the dialog only: a child's task (work child spawn) is text.
+              ...(images.length && !parent ? [{ images }] : []),
             );
           } catch (err) {
             startError = (err as Error).message;
+            removePastedImages(images);
           }
           opts.broadcast('sessions-changed', { ts: Date.now() });
         }
@@ -284,41 +317,18 @@ export function mountWorktreeRoutes(app: Hono, opts: WorktreeMutOptions): void {
 
   // -- Sync (fetch + try to pull) ---------------------------------------
   app.post('/api/sessions/:id/sync', (c) => {
-    const id = c.req.param('id');
-    const session = findSession(id);
+    const session = findSession(c.req.param('id'));
     if (!session) return c.json({ error: 'unknown session' }, 404);
-    const results = session.paths.map((p) => {
-      const fetch = git(['fetch', '--all', '--prune', '--quiet'], p);
-      const pull = git(['pull', '--ff-only', '--quiet'], p);
-      return {
-        path: p,
-        fetched: fetch.exitCode === 0,
-        pulled: pull.exitCode === 0,
-        pullError: pull.exitCode === 0 ? undefined : pull.stderr.trim(),
-      };
-    });
+    const results = fetchAndPull(session);
     opts.broadcast('sessions-changed', { ts: Date.now() });
     return c.json({ results });
   });
 
   // -- Rebase on parent --------------------------------------------------
   app.post('/api/sessions/:id/rebase', (c) => {
-    const id = c.req.param('id');
-    const session = findSession(id);
+    const session = findSession(c.req.param('id'));
     if (!session) return c.json({ error: 'unknown session' }, 404);
-    const results = session.paths.map((p) => {
-      const parent = session.baseBranch ?? detectParentBranch(p);
-      if (!parent) {
-        return { path: p, ok: false, error: 'no parent branch detected' };
-      }
-      const r = git(['rebase', parent], p);
-      return {
-        path: p,
-        ok: r.exitCode === 0,
-        parent,
-        error: r.exitCode === 0 ? undefined : r.stderr.trim(),
-      };
-    });
+    const results = rebaseOnParent(session);
     opts.broadcast('sessions-changed', { ts: Date.now() });
     return c.json({ results });
   });

@@ -390,6 +390,38 @@ fn belongs_in_browser(url: &Url) -> bool {
     }
 }
 
+/// The origin (scheme, host, port) of the work web the window shows: set before each navigation to it, the first and
+/// each time the app follows work web to a new port. Only that page may use the microphone (`may_use_microphone`).
+static WORK_WEB_ORIGIN: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+/// The window is about to show the work web at `url`.
+fn showing_work_web(url: &Url) {
+    if let Ok(mut o) = WORK_WEB_ORIGIN.lock() {
+        *o = Some(url.origin().ascii_serialization());
+    }
+}
+
+/// May the page at `url` use the microphone (dictation)? Only work web, the one the window shows (`origin`, its
+/// scheme + host + port), on this machine — not another local server navigated to in the window (a dev server on
+/// localhost:3000 stays in the window: `belongs_in_browser`), not the loading page, nothing before work web is found.
+fn may_use_microphone(url: &Url, origin: Option<&str>) -> bool {
+    (url.scheme() == "http" || url.scheme() == "https")
+        && !belongs_in_browser(url)
+        && origin.is_some_and(|o| url.origin().ascii_serialization() == o)
+}
+
+/// The window's answer to a page asking for a permission. The microphone: allowed when `mic_ok` (`may_use_microphone`
+/// for the page shown), otherwise denied, never left to a prompt. The camera: always denied (nothing in work uses it).
+/// Anything else: the webview's own default.
+fn permission_response(kind: tauri::webview::PermissionKind, mic_ok: impl FnOnce() -> bool) -> tauri::webview::PermissionResponse {
+    use tauri::webview::{PermissionKind, PermissionResponse};
+    match kind {
+        PermissionKind::Microphone if mic_ok() => PermissionResponse::Allow,
+        PermissionKind::Microphone | PermissionKind::Camera => PermissionResponse::Deny,
+        _ => PermissionResponse::Default,
+    }
+}
+
 /// Register the Claude Code plugin (the `work` npm package's postinstall),
 /// in the background: it may take a minute, and failing is fine.
 fn register_plugin(rt: &runtime::Runtime) {
@@ -462,6 +494,13 @@ fn main() {
                 .on_new_window(|url, _features| {
                     open_in_browser(&url);
                     tauri::webview::NewWindowResponse::Deny
+                })
+                // The microphone, for dictation into a terminal: work web's own page only (wry grants every page
+                // when no handler is set). The camera never; anything else as the WebView decides.
+                .on_permission_request(|webview, kind| {
+                    permission_response(kind, || {
+                        webview.url().is_ok_and(|u| may_use_microphone(&u, WORK_WEB_ORIGIN.lock().ok().as_deref().and_then(|o| o.as_deref())))
+                    })
                 });
             // The page knows it's in the app (and asks for the update status once it's up).
             // Not in the dev app: it has no updater, so the dev server's own view stands.
@@ -575,6 +614,7 @@ fn main() {
                 };
                 log(&format!("showing {current}"));
                 if let Ok(url) = Url::parse(&current) {
+                    showing_work_web(&url);
                     let _ = window.navigate(url);
                 }
                 if std::env::var("WORK_DESKTOP_URL").is_ok() {
@@ -610,6 +650,7 @@ fn main() {
                     let fragment = window.url().ok().and_then(|u| u.fragment().map(str::to_string));
                     if let Ok(mut url) = Url::parse(&next) {
                         url.set_fragment(fragment.as_deref());
+                        showing_work_web(&url);
                         let _ = window.navigate(url);
                     }
                     current = next;
@@ -624,6 +665,43 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_microphone_only_for_work_web_the_camera_never_the_rest_as_the_webview_would() {
+        use tauri::webview::{PermissionKind as K, PermissionResponse as R};
+        assert_eq!(permission_response(K::Microphone, || true), R::Allow);
+        assert_eq!(permission_response(K::Microphone, || false), R::Deny);
+        // The camera: denied even for work web, and without asking whether it is work web.
+        assert_eq!(permission_response(K::Camera, || true), R::Deny);
+        assert_eq!(permission_response(K::Camera, || panic!("not asked for the camera")), R::Deny);
+        assert_eq!(permission_response(K::Camera, || false), R::Deny);
+        for k in [K::Geolocation, K::Notifications, K::DisplayCapture, K::Other] {
+            assert_eq!(permission_response(k, || true), R::Default);
+        }
+    }
+
+    #[test]
+    fn only_the_work_web_the_window_shows_may_use_the_microphone() {
+        let work = Some("http://127.0.0.1:4723");
+        let ok = |s: &str, origin: Option<&str>| may_use_microphone(&Url::parse(s).unwrap(), origin);
+        assert!(ok("http://127.0.0.1:4723/sessions/abc#/x", work));
+        assert!(ok("http://127.0.0.1:4723/", work));
+        // Another local server in the window (a dev server: it stays in the window), or another host name for it.
+        assert!(!ok("http://127.0.0.1:3000/", work));
+        assert!(!ok("http://localhost:4723/", work));
+        assert!(!ok("https://127.0.0.1:4723/", work));
+        // Before work web is found, nothing.
+        assert!(!ok("http://127.0.0.1:4723/", None));
+        // Never off this machine or the loading page, whatever the origin says.
+        assert!(!ok("http://192.168.1.5:4723/", Some("http://192.168.1.5:4723")));
+        assert!(!ok("tauri://localhost/index.html", Some("tauri://localhost")));
+        assert!(!ok("about:blank", work));
+        assert!(ok("http://[::1]:4723/", Some("http://[::1]:4723")));
+        // What the app records is the origin of the address it navigates to (path and route dropped).
+        showing_work_web(&Url::parse("http://127.0.0.1:5555/dictation-demo/index.html#/s").unwrap());
+        let recorded = WORK_WEB_ORIGIN.lock().unwrap().clone();
+        assert_eq!(recorded.as_deref(), Some("http://127.0.0.1:5555"));
+    }
 
     #[test]
     fn works_from_dot_work_or_home_never_the_install_folder() {

@@ -447,6 +447,21 @@ describe('setting Tempo up from the app (POST / DELETE /api/time/tempo)', () => 
     expect(store).not.toHaveBeenCalled();
   });
 
+  it('GET says whether it can post and as whom, never the token', async () => {
+    const api = { list: async () => [], create: async () => 1, remove: async () => {} };
+    const a = new Hono();
+    mountTimeRoutes(a, { deps, broadcast: vi.fn(), tempo: () => ({ api, accountId: '557058:me', fromApp: true }) });
+    expect(await (await a.request('/api/time/tempo')).json()).toEqual({ ready: true, why: null, accountId: '557058:me', fromApp: true });
+    const b = new Hono();
+    mountTimeRoutes(b, { deps, broadcast: vi.fn(), tempo: () => ({ why: "Tempo isn't set up" }) });
+    expect(await (await b.request('/api/time/tempo')).json()).toEqual({
+      ready: false,
+      why: "Tempo isn't set up",
+      accountId: null,
+      fromApp: false,
+    });
+  });
+
   it('DELETE forgets the token kept from the app; a day says when the app’s token is the one in use', async () => {
     const a = new Hono();
     const forget = vi.fn();

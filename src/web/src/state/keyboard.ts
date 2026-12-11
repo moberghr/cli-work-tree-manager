@@ -14,6 +14,7 @@ import {
   type KeysConfig,
 } from '../../../core/settings/keymap.js';
 import { inDesktopApp } from '../hooks/use-desktop.js';
+import { dictationShortcutText } from './dictation.js';
 import { modalOpen } from './modal-open.js';
 import { platformOf } from './terminal-links.js';
 
@@ -454,6 +455,8 @@ export function shortcutGroups(): Array<{ title: string; rows: ShortcutRow[] }> 
     const keys = liveBindings(c.id).map((b) => labelOf(b.text, true));
     if (keys.length) add(c.group, { keys, label: c.title });
   }
+  // Not a keymap command: the terminal catches it itself (PtyView, `isDictationShortcut`).
+  add('Session', { keys: [dictationShortcutText(mac)], label: 'Dictate into its terminal (Terminal tab)' });
   return [...groups].map(([title, rows]) => ({ title, rows }));
 }
 

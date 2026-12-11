@@ -176,6 +176,14 @@ async function readUntilCurrent(): Promise<void> {
   }
 }
 
+/**
+ * Setting `dictation.marker` (default on): a dictated message to an agent says it was dictated (dictation.ts
+ * `DICTATED_MARKER`). Not a look, but these are the page's settings as read; until they are, its default.
+ */
+export function dictationMarkerOn(): boolean {
+  return values?.['dictation.marker'] !== false;
+}
+
 export function getTerminalStyle(): TerminalStyle {
   return terminal;
 }

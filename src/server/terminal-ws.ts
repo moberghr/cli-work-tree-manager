@@ -4,6 +4,7 @@ import type { Socket } from 'node:net';
 import type EventEmitter from 'node:events';
 import { WebSocket, WebSocketServer } from 'ws';
 import { ensurePty, peekPty, ptyPids, syncPtyPool } from '../core/pty/pty-pool.js';
+import { isFinalStart } from '../core/pty/start-refused.js';
 import { agentsBySession } from '../core/sessions/live-agents.js';
 import { liveAgents } from '../core/agents/index.js';
 import { loadHistory } from '../core/sessions/history.js';
@@ -248,9 +249,9 @@ async function bridgeToHost(
   try {
     hostUrl = await ensurePty(sessionId, { ...(grid ? { grid } : {}), ...(resume ? { attachOnly: true } : {}) });
   } catch (err) {
-    // Said once, with the reason (an archived session, a host that won't start).
+    // Said once, with the reason (an archived session, a host that won't start); `final`: the tab stops trying again.
     try {
-      ws.send(JSON.stringify({ type: 'error', message: (err as Error).message }));
+      ws.send(JSON.stringify({ type: 'error', message: (err as Error).message, ...(isFinalStart(err) ? { final: true } : {}) }));
       ws.close(1011);
     } catch {
       /* */

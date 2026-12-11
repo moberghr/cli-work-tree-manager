@@ -19,6 +19,7 @@ import './styles/pages/sessions.css';
 import './styles/pages/session.css';
 import './styles/pages/rail.css';
 import './styles/pages/reviews.css';
+import './styles/pages/tour.css';
 import './styles/diff.css';
 import './styles/review.css';
 import './styles/hljs.css';

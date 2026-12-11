@@ -39,6 +39,154 @@ Notable changes per release. Releases up to 1.16.0 are described in the
   Reset; a key two commands share says which one runs), or by hand in
   config.json's `keys`.
 
+## 2.27.0 — 2026-12-08
+
+- **A guided tour, on demo data.** "Take a 2-minute tour?" — offered at the end of the Welcome page and once on the dashboard after setup (Not now is remembered for you, on every browser and in the app), and always in the version menu and the keyboard shortcuts (`?`). It opens a made-up day of work in the same window (a banner says "Demo — nothing here is real · Leave tour") and points at the real app one stop at a time: the rail, the Inbox, an agent asking for permission in its terminal, dictation, the Diff tab, the PR and Ship, Ask, Settings. Enter or → for the next stop, ← back, Esc leaves; the end brings you back to your own dashboard. Nothing of yours is read or written: the demo world lives in memory and goes when the tour ends. `work web --demo --tour` opens the demo with the tour running.
+- **Dictation tells the agent it was dictated.** A message from the dictation box that you spoke (any of it) now reaches the session's agent with "(dictated: may contain speech-to-text errors)" before it, on the same line, so it reads a misheard word as what it sounds like. Typed-only text gets nothing, and it is never added in a plain shell. Send and Insert both; turn it off in Settings → Agents & terminals ("Tell the agent a message was dictated") or with `work settings --set dictation.marker=off`.
+- **The Accounts page reads at a glance.** Each account is a card with its facts first: its name, a **Default** badge on the one new sessions use, a logged in / not logged in pill, its sessions as numbers ("12 live · 1 archived", the live count large; click it to list them), its last usage reading and its folder in small grey text. The default account comes first, then the rest by name. Beside the facts is at most one main action for the account's state (Log in when nobody is logged in to it, Make default otherwise), Move all sessions here where it's offered, and a ⋯ menu with the rest (Log in again, Copy setup from…, and Remove last, in red; Remove on an account sessions still run on says why).
+
+## 2.26.1 — 2026-12-07
+
+- **Dictation: fixing the text stops the mic.** Typing in the dictation box, or clicking in it to put the caret somewhere, now stops listening, so a phrase no longer lands at the end while you fix a word; what was still being heard is kept as text. The mic button now says what it does (■ Stop listening / ● Listen), with the state beside it. Listen or `⌘'` (`Ctrl+'`) listens again, adding at the end.
+
+## 2.26.0 — 2026-12-06
+
+- **Dictate into a terminal.** 🎤 Dictate on the Terminal tab, or `⌘'` (`Ctrl+'` on Windows and Linux), opens a box over the bottom of the terminal that starts listening at once: words appear as they are recognized (the phrase still being heard greyed), and the box stays a text box you can fix by hand. Enter types it into the terminal as a paste and presses Enter; ⇧Enter is a new line, Insert (Alt+Enter) types it without Enter, Esc discards. Say "send it", "new line" or "cancel" at the end of a phrase. It never sends on its own (Send with an empty box does nothing), and stops listening after a minute of silence or when you leave the tab; switch to another session and back, and the box is there again with its text, the mic off. It uses the browser's speech recognition and says where your audio goes: Apple in the macOS app and Safari, Google in Chrome (on this computer when Chrome has its on-device model), Microsoft in Edge; work records and stores nothing. Where none works (the Windows and Linux apps), the box is a plain text box for your system's dictation (Win+H on Windows, Fn twice on a Mac). English for now. The macOS app now asks for the microphone and speech recognition when you first dictate.
+
+## 2.25.1 — 2026-12-04
+
+- **Archiving deletes a branch squash-merged through its PR.** A session's
+  local branch went only when git saw it merged into the main branch, so a
+  squash- or rebase-merged one was kept forever. Now it goes too when the
+  session's PR for it is merged and the branch is exactly at that PR's head
+  (a commit beyond it, or no known head, keeps it); its tip is kept under the
+  archive's own ref, so Restore brings the branch back however long ago it
+  was archived. The archive's message and Activity note say which branches
+  went and why ("merged via PR #12").
+
+## 2.25.0 — 2026-12-04
+
+- **Pins, colors and sections set from the CLI show at once.** `work pin`,
+  `work color` and `work section --to|--none` now go through work web when
+  it runs, so an open dashboard updates right away instead of on its next
+  reload.
+
+- **Accounts' login and first-run setup from the CLI.** `work account login
+  <name>` opens an account's login terminal (the Accounts page's Log in
+  shows it; `--stop` closes it, `--here` logs in in your own terminal);
+  `copy-setup` and `switch` take `--json`. `work setup [--json]` shows where
+  first-run setup stands (folders, repos, the tools check) and `work setup
+  --worktrees <dir> --repos <dir>` saves the folders without a question.
+
+- **Read and answer a PR's conversation from the CLI.** `work pr comments
+  [repo] [number]` lists a pull request's general comments (not its review
+  threads), on GitHub and Azure DevOps; the text of people without write
+  access to the repo is held back unless you ask (`--untrusted`).
+  `work pr comment … -m "…"` posts one in your name: it first shows exactly
+  what would go out, and posts only with that preview's token, so an agent
+  posts only after you said yes to it.
+
+- **Connect Tempo and Outlook & Teams from the CLI.** `work time tempo`
+  says whether posting to Tempo is set up and as which Jira account;
+  `work time tempo connect` asks for the token with echo off (or reads it
+  from stdin) — never as an argument — and `disconnect` forgets it.
+  `work time graph` shows the Outlook & Teams sign-in; `connect` prints
+  the code to enter at Microsoft (`--wait` until you have), `disconnect`
+  signs out.
+
+- **`work time --log` asks before writing to Jira.** It now prints what
+  it would log and a token; `--yes <token>` logs it, and only if that is
+  still what would go.
+
+- **The Settings page, the rail and app updates from the CLI.** `work settings`
+  lists every setting with its value, default and what it does, and
+  `--set path=value` / `--unset path` change one, checked as the page checks
+  it. `work rail` shows the rail (its view, sections, the sessions in order
+  with pins and colours), `--view` picks the view a window opens in;
+  `work order` moves a session as dragging it does; `work section` now also
+  adds, renames, moves and removes sections. `work updates` says what runs
+  and what's out, with the release notes; `--check` checks again and
+  `--restart` installs an update the desktop app downloaded. With work web
+  running, open windows show each change at once.
+
+## 2.24.1 — 2026-12-04
+
+- **A session whose folder is gone says so.** When its folder was removed
+  outside work (by hand, `git worktree remove`, an unmounted drive), the
+  session shows **Folder gone** in the header and the list, and its
+  Terminal tab says why Claude can't start, with Forget, instead of
+  retrying to start Claude forever.
+
+- **PR numbers are back in the session list when there's room.** A row
+  shows its PRs as numbered pills again whenever all of them fit without
+  cutting its project (or its name); otherwise it keeps a dot each.
+  Widening the list brings the pills back.
+
+## 2.24.0 — 2026-12-03
+
+- **Paste images into a new session's prompt.** In the New worktree
+  dialog, pasting a screenshot into "What should Claude do?" puts
+  `[Image #N]` at the cursor and a thumbnail under the box, as in Claude
+  Code; the session's agent gets the images with the prompt. The dialog
+  also no longer gets wider as you type.
+
+- **Fixed: a table copied from a session fell apart when pasted into
+  Teams.** A plain drag over Claude Code selects in Claude Code, which
+  copies plain text only. Now Cmd+C right after the drag copies it again
+  with the table as a real table beside the text, so Teams, Outlook and
+  Word paste it as one.
+
+- **Reviews from the command line.** `work review session` takes a
+  session (`[alias] [branch]`, so a coordinator can read a child's) and
+  gains `prepare` (`--wait` until it is ready, then prints it), `send`,
+  `dismiss` and `recommendation` — the Review tab's buttons. A PR review's
+  actions have commands too: `work review draft add|edit|delete` (a draft's
+  text can now be edited), `clear-dropped`, `in-doubt`, `fix` (Fix it
+  myself) and `submit`. `submit` posts in your name: without `--yes` it
+  prints exactly what would be posted and a token of it, and posts nothing.
+  `--yes <token>` posts only if what would go out is still exactly that,
+  and an agent adds it only once you said yes to it.
+
+- **A session's lifecycle from the CLI.** `work ship` shows the Ship
+  panel's preflight per repo and pushes (`--push`), opens PRs (`--open-pr
+  [--draft]`) and merges (`--merge --head <repo>=<sha>`: only at the PR heads
+  `work ship` showed you). `work archive` archives a
+  session (`--off` restores it), saying what still waits in it and how to
+  go ahead. `work ci` shows its PRs' checks and `work ci fix` sends the
+  failing ones to its agent. `work title --set "…"` renames it. So an agent
+  can do what the dashboard's buttons do; anything that writes to the git
+  host still waits for your yes.
+
+- **More of the dashboard from the command line.** `work dev [start|stop]`
+  (a session's dev server and its URL), `work processes` (what a session
+  runs, `--stop <pid>`, `--stop-all`, `--background`), `work revert <repo>
+  <file> [--lines a-b]` (the Diff tab's Revert: discards that uncommitted
+  change), `work update --pull` (fetch and fast-forward only), and `work config repo <alias>
+  [--set key=value]`, `work config ignore` and `work config root` (a repo's
+  settings, the Repos page's Ignore and folders to scan). An agent can now do
+  these for you, each behind Claude Code's permission prompt.
+
+## 2.23.9 — 2026-12-03
+
+- **A Kanagawa theme.** Kanagawa (Wave) joins Midnight, Dracula and Tokyo
+  Night as an app theme and terminal palette. The named dark themes' diffs
+  now take their colours from their own palette, so a changed line no
+  longer looks as dark as the page.
+
+- **The Needs-you bar opens the Review tab when the review is all that
+  waits.** It always opened the PR tab, so a session with a ready review
+  and no pull request yet landed on "No pull request yet".
+
+- **Sessions a coordinator started take less room in the sessions list.**
+  The "2 started by it" line under each coordinator is gone: click the line
+  down the left of its sessions to fold them. Folded, one slim line says how
+  many there are and whether any needs you, and a click on it shows them
+  again.
+
+- **Fixed: "Restarting the terminal host: sessions resume in a moment."
+  stayed up after the restart.** It now goes away once the new terminal
+  host answers, up to date.
+
 ## 2.23.8 — 2026-12-02
 
 - **Fixed: a session started by another one stuck at "Adding a new

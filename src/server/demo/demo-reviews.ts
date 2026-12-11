@@ -11,7 +11,7 @@ import type {
   ReviewsWire,
 } from '../../core/api-types.js';
 import type { SubmitReviewResult } from '../../core/hosts/types.js';
-import { addDraft, clearDropped, removeDraft } from '../../core/review/review-submit.js';
+import { addDraft, clearDropped, editDraft, removeDraft } from '../../core/review/review-submit.js';
 import { settlePrReview, shownReview, submitPrReview } from '../../core/review/review-submit-flow.js';
 import { fixItMyself } from '../../core/review/review-fix.js';
 
@@ -539,6 +539,17 @@ export function mountDemoReviews(
     reviews.set(k, next);
     broadcast('reviews-changed', { repo: r.repo, number: r.number });
     return c.json(next);
+  });
+  app.put('/api/reviews/:repo/:number/drafts/:id', async (c) => {
+    const k = key(c.req.param('repo'), c.req.param('number'));
+    const r = reviews.get(k);
+    if (!r) return c.json({ error: 'no review of that PR' }, 404);
+    const input = (await c.req.json().catch(() => null)) as { body?: unknown } | null;
+    const out = editDraft(r, c.req.param('id'), input?.body);
+    if ('error' in out) return c.json({ error: out.error }, out.status);
+    reviews.set(k, out.review);
+    broadcast('reviews-changed', { repo: r.repo, number: r.number });
+    return c.json(out.review);
   });
   app.delete('/api/reviews/:repo/:number/drafts/:id', (c) => {
     const k = key(c.req.param('repo'), c.req.param('number'));

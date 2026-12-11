@@ -1,6 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ProjectPicker } from './ProjectPicker.js';
-import { createWorktree, fetchBranchCheck, fetchProjects, lookupPr, type ProjectSummary } from '../../api/panes.js';
+import {
+  createWorktree,
+  discardPastedImage,
+  fetchBranchCheck,
+  fetchProjects,
+  lookupPr,
+  uploadPastedImage,
+  type ProjectSummary,
+} from '../../api/panes.js';
+import { clipboardImages, imageMarker, imagesToSend, insertAt, withoutMarker, type PastedImage } from '../../state/pasted-images.js';
 import type { BranchCheck } from '../../../../core/api-types.js';
 import { suggestBranch } from '../../state/branch-suggest.js';
 import { onBranchChange } from '../../utils/branch-input.js';
@@ -119,6 +128,49 @@ export function NewWorktreeModal({
   const [branchTyped, setBranchTyped] = useState<string | null>(initial?.branch ?? null);
   const [base, setBase] = useState(initial?.base ?? '');
   const [prompt, setPrompt] = useState(initial?.prompt ?? '');
+  // Images pasted into the prompt, `[Image #N]` where each went (as Claude Code shows them); kept by work web at once,
+  // so the clipboard is yours again, until the session's agent starts and takes them in.
+  const [images, setImages] = useState<PastedImage[]>([]);
+  const imageCount = useRef(0);
+  const imagesRef = useRef(images);
+  imagesRef.current = images;
+  const created = useRef(false);
+  // Closed without creating: the kept ones go (and their previews).
+  useEffect(
+    () => () => {
+      for (const i of imagesRef.current) {
+        URL.revokeObjectURL(i.url);
+        if (i.id && !created.current) discardPastedImage(i.id);
+      }
+    },
+    [],
+  );
+  const pasteImages = (files: File[], el: HTMLTextAreaElement) => {
+    const added = files.map((f) => ({ file: f, n: ++imageCount.current }));
+    const { text, caret } = insertAt(el.value, el.selectionStart, el.selectionEnd, added.map((a) => imageMarker(a.n) + ' ').join(''));
+    setPrompt(text);
+    requestAnimationFrame(() => el.setSelectionRange(caret, caret));
+    setImages((cur) => [...cur, ...added.map((a) => ({ n: a.n, url: URL.createObjectURL(a.file) }))]);
+    for (const a of added) {
+      uploadPastedImage(a.file).then(
+        (id) => {
+          // Removed while it was on its way: it goes again.
+          if (!imagesRef.current.some((i) => i.n === a.n)) return discardPastedImage(id);
+          setImages((cur) => cur.map((i) => (i.n === a.n ? { ...i, id } : i)));
+        },
+        (e: Error) => setImages((cur) => cur.map((i) => (i.n === a.n ? { ...i, error: e.message } : i))),
+      );
+    }
+  };
+  const removeImage = (n: number) => {
+    const gone = images.find((i) => i.n === n);
+    if (!gone) return;
+    URL.revokeObjectURL(gone.url);
+    if (gone.id) discardPastedImage(gone.id);
+    setImages((cur) => cur.filter((i) => i.n !== n));
+    setPrompt((p) => withoutMarker(p, n));
+  };
+  const imagesPending = images.some((i) => !i.id && !i.error && prompt.includes(imageMarker(i.n)));
   const [name, setName] = useState('');
   // It may start and drive sessions of its own: ticking it is the grant (`work coordinate --on`).
   const [coordinate, setCoordinate] = useState(false);
@@ -270,6 +322,11 @@ export function NewWorktreeModal({
       setError(note.text);
       return;
     }
+    // Ctrl+Enter doesn't wait for the button: an image still on its way would be left out.
+    if (imagesPending) {
+      setError('An image is still being kept: a moment.');
+      return;
+    }
     setSubmitting(true);
     setError(null);
     // A suggestion not checked yet (created within the pause): ask now, so it can't land on a taken branch.
@@ -278,18 +335,21 @@ export function NewWorktreeModal({
       const r = await checkBranch(target.trim(), finalBranch).catch(() => null);
       if (r?.free) finalBranch = r.free;
     }
+    const toSend = imagesToSend(prompt, images);
     try {
       const res = await createWorktree({
         target: target.trim(),
         branch: finalBranch,
         base: base.trim() || undefined,
         issueKey: initial?.issueKey,
-        prompt: prompt.trim() || undefined,
+        prompt: toSend.prompt.trim() || undefined,
+        ...(toSend.ids.length && toSend.prompt.trim() ? { images: toSend.ids } : {}),
         name: name.trim() || undefined,
         // Only a pick other than the configured default is sent: without one the server uses the default.
         account: otherAccount || undefined,
         ...(coordinate ? { coordinate: true } : {}),
       });
+      created.current = true;
       if (res.startError) {
         setCreatedNoStart({ id: res.sessionId, reason: res.startError });
         setSubmitting(false);
@@ -315,7 +375,7 @@ export function NewWorktreeModal({
         if (e.key === 'Escape') onClose();
       }}
     >
-      <form className="wd-modal" onSubmit={submit} ref={formRef}>
+      <form className="wd-modal wd-new-worktree" onSubmit={submit} ref={formRef}>
         <header className="wd-modal-header">
           <h2>{title}</h2>
           <Button variant="quiet" icon className="wd-modal-close" onClick={onClose} aria-label="Close">
@@ -390,6 +450,12 @@ export function NewWorktreeModal({
               }}
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
+              onPaste={(e) => {
+                const files = clipboardImages(e.clipboardData);
+                if (!files.length) return;
+                e.preventDefault();
+                pasteImages(files, e.currentTarget);
+              }}
               onKeyDown={(e) => {
                 // Enter is a new line here; Ctrl+Enter (⌘+Enter) creates.
                 if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
@@ -401,7 +467,24 @@ export function NewWorktreeModal({
               rows={prompt.split('\n').length > 3 ? 8 : 4}
               disabled={submitting || prLooking}
             />
-            <span className="wd-modal-hint">Leave it empty to just make the worktree. Ctrl+Enter creates.</span>
+            {images.length > 0 && (
+              <span className="wd-modal-images">
+                {images.map((i) => (
+                  <span key={i.n} className="wd-modal-image" title={i.error ?? (i.id ? undefined : 'Keeping it…')}>
+                    <img
+                      src={i.url}
+                      alt={imageMarker(i.n)}
+                      className={i.error ? 'wd-modal-image-bad' : i.id ? '' : 'wd-modal-image-wait'}
+                    />
+                    <span>{i.error ? `#${i.n} failed` : `#${i.n}`}</span>
+                    <Button variant="quiet" icon onClick={() => removeImage(i.n)} disabled={submitting} aria-label={`Remove image #${i.n}`}>
+                      ×
+                    </Button>
+                  </span>
+                ))}
+              </span>
+            )}
+            <span className="wd-modal-hint">Leave it empty to just make the worktree. Ctrl+Enter creates. Paste images with Ctrl+V.</span>
           </label>
           <label className="wd-modal-row">
             <span>Branch</span>
@@ -504,7 +587,7 @@ export function NewWorktreeModal({
 
               // Only a project is needed: an empty branch opens a repo as it is,
               // and submit explains the cases that do need one (a group, a base).
-              disabled={submitting || !target.trim() || !!note?.blocks}
+              disabled={submitting || imagesPending || !target.trim() || !!note?.blocks}
             >
               {submitting ? 'Creating…' : prompt.trim() ? 'Create and start' : 'Create'}
             </Button>

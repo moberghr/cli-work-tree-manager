@@ -7,7 +7,7 @@ import { Button } from '../../ui/index.js';
  * included). A popover, not a dialog: the shortcuts keep working while it's open, and its own key, Esc or a click
  * elsewhere closes it.
  */
-export function ShortcutsHelp({ onClose }: { onClose: () => void }) {
+export function ShortcutsHelp({ onClose, onTour }: { onClose: () => void; /** The guided tour (guided-tour.md). */ onTour?: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   useKeymap(); // re-read when the keys (or their labels) change
   useEffect(() => {
@@ -59,6 +59,15 @@ export function ShortcutsHelp({ onClose }: { onClose: () => void }) {
           </section>
         ))}
       </div>
+      {onTour && (
+        <p className="wd-shortcuts-note">
+          New here?{' '}
+          <Button variant="link" onClick={onTour}>
+            Take the tour
+          </Button>{' '}
+          — two minutes, on demo data.
+        </p>
+      )}
     </div>
   );
 }

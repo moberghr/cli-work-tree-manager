@@ -49,8 +49,9 @@ export interface PrWatchDeps {
    * ask it (the repo reads as no PR; the watch keeps what it knew of it).
    */
   preflight: (session: WorktreeSession, opts?: { resting?: (host: string | undefined) => boolean }) => Promise<ShipPreflight>;
-  /** Archive merged work (archiveSession `merged`); resolves to what it kept that was waiting in it ("2 reply drafts"), if anything. */
-  archive: (id: string) => Promise<string | void>;
+  /** Archive merged work (archiveSession `merged`); resolves to what it kept that was waiting in it ("2 reply drafts")
+   *  and the local branches it deleted and why ("feat/x in api (merged via PR #12)"), if any. */
+  archive: (id: string) => Promise<{ kept?: string; branches?: string } | void>;
   /** Leave the session's Claude a (published) review note. */
   tell: (id: string, body: string) => Promise<void>;
   broadcast: (event: string, data: unknown) => void;
@@ -825,13 +826,14 @@ export function createPrWatch(deps: PrWatchDeps): PrWatch {
       else if (verdict?.archive && deps.busy?.(id)) note('every PR merged; archiving once its Claude finishes this turn');
       else if (verdict?.archive) {
         try {
-          const keptWhat = await deps.archive(id);
+          const done = await deps.archive(id);
           const dirty = pre.repos.reduce((n, r) => n + (r.dirtyFiles || 0), 0);
-          const kept = keptWhat ? `; ${keptWhat} kept for Restore` : '';
+          const kept = done?.kept ? `; ${done.kept} kept for Restore` : '';
+          const branches = done?.branches ? `; deleted the local branch ${done.branches}, Restore recreates it` : '';
           note(
-            dirty
+            (dirty
               ? `archived: every PR merged; ${dirty} uncommitted file${dirty === 1 ? '' : 's'} saved, put back on Restore${kept} (the conversation is kept)`
-              : `archived: every PR merged${kept || ', nothing uncommitted'} (the conversation is kept)`,
+              : `archived: every PR merged${kept || ', nothing uncommitted'} (the conversation is kept)`) + branches,
             'action',
           );
         } catch (err) {

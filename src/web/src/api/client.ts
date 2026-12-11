@@ -97,6 +97,9 @@ export interface SessionSummary {
   restoring?: boolean;
   /** Its Claude was stopped while idle and hasn't run since (SessionWire.asleep): opening the session starts it again. */
   asleep?: boolean;
+  /** Its folder isn't on disk, so its Claude can't start (SessionWire.folderGone): "Folder gone", and its Terminal tab
+   *  offers to forget it (FolderGone.tsx). */
+  folderGone?: boolean;
   target: string;
   branch: string;
   isGroup: boolean;
@@ -594,6 +597,10 @@ export interface DashboardContext {
   mode: 'dashboard';
   /** The dev server (`work web --dev`): this checkout's build beside the real work web. */
   dev?: boolean;
+  /** The demo world (`work web --demo`, or one work web started for the tour): nothing in it is real. */
+  demo?: boolean;
+  /** A demo world started for the guided tour: the dashboard to go back to when it ends (guided-tour.md). */
+  tour?: { returnTo: string };
 }
 export type AppContext = ReviewContext | DashboardContext;
 

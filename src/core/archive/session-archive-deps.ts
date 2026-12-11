@@ -11,8 +11,10 @@ import { readStatus, turnInProgress } from '../status/session-status.js';
 import { shownState } from '../status/turn-activity.js';
 import { defaultRunner, type CommandRunner } from '../pr/ship.js';
 import { teardownWorktree } from '../worktree/worktree.js';
-import { archiveSession, type ArchiveDeps, type ArchivedPr } from './session-archive.js';
-import { archiveRefFor, dropSaved, saveUncommitted, type SavedUncommitted } from './archive-uncommitted.js';
+import { archiveSession, type ArchiveDeps, type ArchivedPr, type TidyResult } from './session-archive.js';
+import { archiveBranchRefFor, archiveRefFor, dropSaved, saveUncommitted, type SavedUncommitted } from './archive-uncommitted.js';
+import { mergedPrAt, mergedPrHeads, type MergedPrHead } from '../pr/merged-pr-heads.js';
+import { logSwallowed } from '../platform/best-effort.js';
 import { readPendingForSession } from '../comments/pending-delivery.js';
 import { listReplies } from '../pr/pr-replies.js';
 import { stopDev } from '../worktree/dev-server.js';
@@ -49,17 +51,22 @@ export function archiveWaiting(id: string): string[] {
 /**
  * The PR watch's archive of merged work (its `archive` dep): `merged`, so
  * nothing waiting in it holds it up. Resolves to what it kept that was
- * waiting ("2 reply drafts"), for the Activity note; throws when it didn't
- * archive (a turn in progress), so the watch notes it and tries again.
+ * waiting ("2 reply drafts") and the local branches it deleted, for the
+ * Activity note; throws when it didn't archive (a turn in progress), so the
+ * watch notes it and tries again.
  */
-export async function archiveMergedSession(id: string, deps: ArchiveDeps, onChanged: () => void = () => {}): Promise<string | undefined> {
+export async function archiveMergedSession(
+  id: string,
+  deps: ArchiveDeps,
+  onChanged: () => void = () => {},
+): Promise<{ kept?: string; branches?: string } | undefined> {
   const s = loadHistory().find((x) => sessionIdFor(x) === id);
   if (!s || s.archivedAt) return undefined;
   // The PR watch, unasked: what you run from it is yours, so it keeps the worktree rather than stop it.
   const out = await archiveSession(s, deps, { merged: true, unattended: true, by: 'pr-merged' });
   onChanged();
   if (!out.ok) throw new Error(out.message);
-  return out.kept;
+  return { ...(out.kept ? { kept: out.kept } : {}), ...(out.branches ? { branches: out.branches } : {}) };
 }
 
 export interface ArchiveDepsOptions {
@@ -200,32 +207,67 @@ export function defaultArchiveDeps(opts: ArchiveDepsOptions = {}): ArchiveDeps {
       }
       return { folders, bytes };
     },
-    tidy: async (s, heads) => {
+    tidy: async (s, heads, stamp) => {
       const cfg = loadConfig();
       const repos = repoPaths(s, cfg);
+      const id = sessionIdFor(s);
       // Its per-turn checkpoints stay (refs in the repos, and their manifest): Restore puts the
       // worktree back at the same path, so the Diff tab's turns come back with it. They go when
       // the session is deleted (clearSessionCheckpoints).
-      // A local branch already in the main branch goes (its tip is recorded,
-      // and reachable from the main branch, so Restore can recreate it). A
-      // squash-merged one stays: its commits are reachable from nothing else.
-      // Both the session's branch and the one checked out, when Claude switched.
-      const deleted: string[] = [];
+      // A local branch goes when nothing on it would be lost — both the session's branch and the one checked out,
+      // when Claude switched: one already in the main branch (reachable from it, so Restore can recreate it at its
+      // recorded tip), or one merged through a PR (squash, rebase: git can't see it merged) whose tip is exactly
+      // that PR's head — a commit beyond it, or no known head, keeps it. Its commits are reachable from nothing
+      // else then, so its tip is kept under the archive's own ref first (deleted with the session).
+      // Never the main branch, never a branch checked out anywhere (a repo's own checkout, another session's worktree).
+      let prHeads: MergedPrHead[] = [];
+      try {
+        prHeads = mergedPrHeads(id);
+      } catch (err) {
+        logSwallowed("reading the session's merged PRs", err); // none known: a squash-merged branch stays, as before
+      }
+      const out: TidyResult = { deleted: [], branches: [] };
+      const git = (repo: string, ...args: string[]) => run('git', ['-C', repo, ...args], repo);
       for (const [alias, repo] of repos) {
-        const base = (await run('git', ['-C', repo, 'rev-parse', '--abbrev-ref', 'origin/HEAD'], repo)).stdout.trim();
+        const base = (await git(repo, 'rev-parse', '--abbrev-ref', 'origin/HEAD')).stdout.trim();
         if (!base || base === 'origin/HEAD') continue;
-        const merged = (await run('git', ['-C', repo, 'branch', '--merged', base, '--format=%(refname:short)'], repo)).stdout
-          .split('\n')
-          .map((l) => l.trim());
-        const inUse = (await run('git', ['-C', repo, 'worktree', 'list', '--porcelain'], repo)).stdout;
+        const mainBranch = base.replace(/^origin\//, '');
+        const merged = (await git(repo, 'branch', '--merged', base, '--format=%(refname:short)')).stdout.split('\n').map((l) => l.trim());
+        const inUse = (await git(repo, 'worktree', 'list', '--porcelain')).stdout;
         const head = heads[alias] ?? s.branch;
         for (const branch of new Set([s.branch, head])) {
-          if (!merged.includes(branch) || inUse.includes(`branch refs/heads/${branch}\n`)) continue;
+          if (branch === mainBranch || inUse.includes(`branch refs/heads/${branch}\n`)) continue;
+          const tip = (await git(repo, 'rev-parse', '--verify', '--quiet', `refs/heads/${branch}^{commit}`)).stdout.trim();
+          if (!tip) continue;
+          let gone: boolean;
+          let viaPr: MergedPrHead | undefined;
+          let ref: string | undefined;
+          if (merged.includes(branch)) {
+            gone = (await git(repo, 'branch', '-D', branch)).code === 0;
+          } else {
+            viaPr = mergedPrAt(prHeads, branch, tip);
+            if (!viaPr) continue;
+            ref = archiveBranchRefFor(id, alias, branch, stamp);
+            if ((await git(repo, 'update-ref', ref, tip)).code !== 0) continue;
+            // Only while it is still at that tip (update-ref's old value): a commit made meanwhile keeps it.
+            gone = (await git(repo, 'update-ref', '-d', `refs/heads/${branch}`, tip)).code === 0;
+            if (gone)
+              await git(repo, 'config', '--remove-section', `branch.${branch}`); // its tracking, as `branch -D` drops it
+            else await git(repo, 'update-ref', '-d', ref);
+          }
+          if (!gone) continue;
+          out.branches.push({
+            repo: alias,
+            branch,
+            tip,
+            ...(viaPr ? { pr: { number: viaPr.number, url: viaPr.url } } : {}),
+            ...(ref ? { ref } : {}),
+          });
           // Reported only for the checked-out one: that is what Restore recreates.
-          if ((await run('git', ['-C', repo, 'branch', '-D', branch], repo)).code === 0 && branch === head) deleted.push(alias);
+          if (branch === head) out.deleted.push(alias);
         }
       }
-      return deleted;
+      return out;
     },
     summarize: (rec) => summarizeArchive(rec, (prompt) => runInternal(prompt, 60_000)),
   };

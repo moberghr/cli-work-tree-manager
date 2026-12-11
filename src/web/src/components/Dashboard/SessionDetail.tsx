@@ -11,11 +11,13 @@ import { SessionProcesses } from './SessionProcesses.js';
 import { useEffect, useRef, useState } from 'react';
 import { SESSION_ACTION_EVENT, type SessionAction, type SessionActionDetail } from '../../state/shortcuts.js';
 import { requestTerminalReconnect } from '../../state/terminal-reconnect.js';
+import { requestDictation } from '../../state/dictation-request.js';
+import { dictationShortcutText } from '../../state/dictation.js';
 import { TimelineView } from './TimelineView.js';
 import { CodeView } from '../Code/CodeView.js';
 import { CodeSearch } from '../Code/CodeSearch.js';
 import { searchKeyRuns, type CodePlace } from '../../state/code-search-view.js';
-import { CODE_SEARCH_EVENT, type CodeSearchDetail } from '../../state/terminal-links.js';
+import { CODE_SEARCH_EVENT, platformOf, type CodeSearchDetail } from '../../state/terminal-links.js';
 import { modalOpen } from '../../state/modal-open.js';
 import { BlockedByChip } from './BlockedBy.js';
 import { NotesChip, SessionNotes } from './SessionNotes.js';
@@ -48,6 +50,7 @@ import { PrTab } from './PrTab.js';
 import { needsYouTab, prNeedsLine, prTabButton } from '../../state/pr-tab.js';
 import { DiffView } from '../Diff/DiffView.js';
 import { PtyView } from '../Terminal/LazyPtyView.js';
+import { FolderGone, showsFolderGone } from '../Terminal/FolderGone.js';
 import type { SessionSubTab } from '../../state/dashboard-route.js';
 import { contextFooter, sessionHeaderItems } from '../../state/session-header-menu.js';
 import { openInTerminal, restartAgents } from '../../api/panes.js';
@@ -254,6 +257,19 @@ export function SessionDetail({
             Beside the terminal ⇥
           </Button>
         )}
+        {!isArchived(session) && subTab === 'term' && (
+          // Its terminal's dictation box (DictationBox, opened by PtyView): speak, fix, Enter.
+          <Button
+            variant="link"
+            tone="muted"
+            className="wd-session-dictate"
+            data-tour="dictate"
+            title={`Dictate into its terminal (${dictationShortcutText(platformOf(navigator.userAgent) === 'mac')})`}
+            onClick={() => requestDictation(session.id)}
+          >
+            🎤 Dictate
+          </Button>
+        )}
         {!isArchived(session) && subTab === 'term' && !pane && (
           <Button
             variant="link"
@@ -266,7 +282,11 @@ export function SessionDetail({
           </Button>
         )}
       </nav>
-      <div className={'wd-session-subtab-body' + (subTab === 'diff' && diffFull ? ' wd-diff-full' : '')}>
+      <div
+        className={'wd-session-subtab-body' + (subTab === 'diff' && diffFull ? ' wd-diff-full' : '')}
+        // The tour's Diff and PR stops point at the tab's body (guided-tour.md).
+        data-tour={subTab === 'diff' ? 'diff' : subTab === 'pr' ? 'pr' : undefined}
+      >
         {subTab === 'diff' && (
           <DiffView
             session={session}
@@ -281,10 +301,14 @@ export function SessionDetail({
           // the deck follows the slot's size.
           <div
             ref={splitRef}
+            data-tour="terminal"
             className={'wd-term-split' + (pane ? ' wd-term-split-shown' : '')}
             style={{ [SIDE_PANE_SPEC.cssVar as string]: `${paneWidth}px` }}
           >
-            {onTermSlot ? (
+            {showsFolderGone(session) ? (
+              // Its folder is gone: why, and Forget — no terminal, nothing started (the deck leaves it out).
+              <FolderGone session={session} onForget={onDelete} />
+            ) : onTermSlot ? (
               // The dashboard's terminal deck draws the terminal over this slot,
               // so it stays connected when you switch away and back.
               <div className="wd-term-slot" ref={onTermSlot} />

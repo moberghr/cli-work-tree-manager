@@ -1,5 +1,6 @@
 import type { Hono } from 'hono';
 import type { TerminalElsewhere, TerminalTicketWire } from '../../core/api-types.js';
+import { isFinalStart } from '../../core/pty/start-refused.js';
 import { cleanPerfReport, perfLine } from '../../core/pty/terminal-perf.js';
 import { validGrid, type Grid } from '../../core/pty/terminal-size.js';
 
@@ -49,7 +50,10 @@ export function mountTerminalRoutes(app: Hono, opts: TerminalRoutesOptions): voi
       const grid = validGrid(body.cols, body.rows) ?? undefined;
       running = await (attachOnly ? opts.ensure(id, grid, true) : opts.ensure(id, grid));
     } catch (err) {
-      return c.json({ error: (err as Error).message } satisfies TerminalTicketWire, 409);
+      return c.json(
+        { error: (err as Error).message, ...(isFinalStart(err) ? { final: true as const } : {}) } satisfies TerminalTicketWire,
+        409,
+      );
     }
     if (!running) return c.json({ error: 'unknown session' } satisfies TerminalTicketWire, 404);
     const url = await opts.ticket(id, origin).catch(() => null);

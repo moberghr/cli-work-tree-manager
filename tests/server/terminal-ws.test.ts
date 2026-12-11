@@ -13,11 +13,16 @@ let ensureDelay = 0;
 let spawns = 0;
 /** What each ensurePty was asked with (the grid a start takes). */
 const ensured: unknown[][] = [];
+/** What the next start throws (a refused one), once. */
+let ensureError: Error | null = null;
 vi.mock('../../src/core/pty/pty-pool.js', () => ({
   ensurePty: async (...args: unknown[]) => {
     ensured.push(args);
     spawns++;
     await new Promise((r) => setTimeout(r, ensureDelay));
+    const err = ensureError;
+    ensureError = null;
+    if (err) throw err;
     return hostUrl;
   },
   peekPty: () => false,
@@ -33,6 +38,7 @@ import {
 } from '../../src/server/terminal-ws.js';
 import type { TerminalElsewhere } from '../../src/core/api-types.js';
 import { ackFrame } from '../../src/core/pty/flow-control.js';
+import { StartRefusedError } from '../../src/core/pty/start-refused.js';
 let elsewhere: TerminalElsewhere | null = null;
 
 const cleanups: Array<() => Promise<void> | void> = [];
@@ -356,6 +362,27 @@ describe('terminal relay', () => {
     await vi.waitFor(() => expect(host.urls).toEqual(['/ptys/s/attach']));
     expect(ensured.at(-1)).toEqual(['s', {}]);
     browser.close();
+  });
+
+  it('a refused start says why, and whether it is final (its folder is gone: the tab stops trying again)', async () => {
+    ensureDelay = 0;
+    const url = await relay();
+    const said = async (err: Error) => {
+      ensureError = err;
+      const browser = new WebSocket(url);
+      const frames: string[] = [];
+      browser.on('message', (d, bin) => {
+        if (!bin) frames.push(d.toString());
+      });
+      expect(await new Promise<number>((r) => browser.on('close', (code) => r(code)))).toBe(1011);
+      return frames.map((f) => JSON.parse(f) as unknown);
+    };
+    expect(await said(new StartRefusedError('its folder is gone (/wt/x)'))).toEqual([
+      { type: 'error', message: 'its folder is gone (/wt/x)', final: true },
+    ]);
+    expect(await said(new Error('the PTY host could not be started'))).toEqual([
+      { type: 'error', message: 'the PTY host could not be started' },
+    ]);
   });
 
   it('a browser that leaves while the host is still starting never gets an upstream', async () => {

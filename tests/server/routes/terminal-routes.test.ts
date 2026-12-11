@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { Hono } from 'hono';
 import { mountTerminalRoutes, type TerminalRoutesOptions } from '../../../src/server/routes/terminal-routes.js';
 import type { TerminalElsewhere } from '../../../src/core/api-types.js';
+import { StartRefusedError } from '../../../src/core/pty/start-refused.js';
 
 /** `POST /api/terminals/:id/ticket`: where the Terminal tab connects — straight to the PTY host, or the relay. */
 
@@ -82,6 +83,14 @@ describe('the terminal ticket route', () => {
     });
     const unknown = await setup({ ensure: vi.fn(async () => null) }).ask();
     expect(unknown.status).toBe(404);
+  });
+
+  it('a start that cannot succeed as things are (its folder is gone) is said final, so the tab stops trying again', async () => {
+    const gone = new StartRefusedError('its folder is gone (/wt/x)');
+    expect(await (await setup({ ensure: vi.fn(async () => Promise.reject(gone)) }).ask()).json()).toEqual({
+      error: 'its folder is gone (/wt/x)',
+      final: true,
+    });
   });
 
   it('the relay when the host gives no ticket (from before tickets), or the request comes from no page', async () => {

@@ -684,8 +684,9 @@ function putBackLeftover(worktree: string, tip: string | undefined): void {
 
 /**
  * For each repo whose local branch archiving deleted (archive.json
- * `branchesDeleted`): recreate it at the recorded tip when neither a local
- * nor a remote branch of that name exists and the commit is still there.
+ * `branchesDeleted`): recreate it at the recorded tip (or, for one only a PR
+ * merged, at the commit its archive ref keeps) when neither a local nor a
+ * remote branch of that name exists and the commit is still there.
  * Returns the aliases it recreated the branch in.
  */
 export function recreateArchivedBranches(sessionTarget: string, branch: string, aliases: string[], config: WorkConfig): string[] {
@@ -701,8 +702,13 @@ export function recreateArchivedBranches(sessionTarget: string, branch: string, 
     const name = rec.heads?.[alias] ?? branch;
     if (!repo || !tip || !rec.branchesDeleted.includes(alias)) continue;
     if (localBranchExists(name, repo) || remoteBranchExists(name, repo)) continue;
-    if (git(['cat-file', '-e', `${tip}^{commit}`], repo).exitCode !== 0) continue;
-    if (git(['branch', name, tip], repo).exitCode === 0) done.push(alias);
+    // A branch only a PR merged (squash, rebase): its tip is kept under the archive's ref, so it is there however
+    // long ago it was archived (git's gc would have taken it otherwise).
+    const ref = rec.deletedBranches?.find((b) => b.repo === alias && b.branch === name && b.ref)?.ref;
+    const kept = ref ? git(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], repo) : null;
+    const from = kept?.exitCode === 0 && kept.stdout.trim() ? kept.stdout.trim() : tip;
+    if (git(['cat-file', '-e', `${from}^{commit}`], repo).exitCode !== 0) continue;
+    if (git(['branch', name, from], repo).exitCode === 0) done.push(alias);
   }
   return done;
 }

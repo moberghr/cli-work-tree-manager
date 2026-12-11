@@ -269,6 +269,23 @@ export interface UpdateWire {
   whatsNew: string | null;
 }
 
+// ---- The guided tour (core/setup/tour.ts, guided-tour.md) ------------------
+
+/** What was said to the tour: Not now, started it, went through or left it. */
+export type TourAnswer = 'later' | 'taken' | 'done';
+
+/** GET /api/tour, POST /api/tour {answer}: offer it (nothing said yet), else what was said and when. */
+export interface TourWire {
+  offer: boolean;
+  answer?: TourAnswer;
+  at?: string;
+}
+
+/** POST /api/tour/start: the demo world's page to show, the tour starting on it. */
+export interface TourStartWire {
+  url: string;
+}
+
 // ---- First run (first-run.ts, the Welcome page) -----------------------------
 
 /** A tool work leans on, and whether it answers here. */
@@ -506,7 +523,8 @@ export interface TerminalPerfWire {
   stalls: { at: number; ms: number; blocking: number | null; what: string }[];
 }
 
-export type TerminalTicketWire = { url: string } | { fallback: true } | { elsewhere: TerminalElsewhere } | { error: string };
+/** `final` on an error: a start that can't succeed until something outside work changes (core/pty/start-refused.ts). */
+export type TerminalTicketWire = { url: string } | { fallback: true } | { elsewhere: TerminalElsewhere } | { error: string; final?: true };
 
 export interface TerminalElsewhere {
   type: 'elsewhere';
@@ -600,6 +618,9 @@ export interface SessionWire {
   /** Its Claude was stopped by work while idle (idle sleep, `work stop`) and hasn't run since: Asleep —
    *  opening the session starts it again, conversation and all (session-wire.ts `isAsleep`). */
   asleep?: true;
+  /** Its folder isn't on disk (removed outside work, a drive not mounted), so its agent can't start: shown as
+   *  "Folder gone", and its Terminal tab offers to forget it (session-folder.ts). Never on an archived one. */
+  folderGone?: true;
   /** Being restored right now (archiving.ts): listed with the live sessions meanwhile, still `archivedAt` until it's done. */
   restoring?: true;
   /** Snoozed out of the Inbox right now (snooze.ts): until when, or null for "until it changes". */
@@ -827,6 +848,17 @@ export interface TimeGraphWire {
   login: { userCode: string; verificationUri: string; expiresAt: string } | null;
   /** How the last sign-in went wrong. */
   error: string | null;
+}
+
+/** GET /api/time/tempo: can work web post to Tempo, as whom; never the token. */
+export interface TimeTempoWire {
+  ready: boolean;
+  /** Why not, when not. */
+  why: string | null;
+  /** The Jira account it posts as. */
+  accountId: string | null;
+  /** The token is the one set up from the app (else an environment variable's). */
+  fromApp: boolean;
 }
 
 /** POST /api/time/:day/post */

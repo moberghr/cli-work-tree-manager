@@ -1,9 +1,10 @@
 import chalk from 'chalk';
 import type { CommandModule } from 'yargs';
 import { RAIL_COLORS, RAIL_COLOR_LABEL, type RailColor } from '../core/rail/rail-layout.js';
-import { placeSession, readRailLayout } from '../core/rail/rail-store.js';
+import { readRailLayout } from '../core/rail/rail-store.js';
 import { sessionIdFor } from '../core/sessions/session-id.js';
 import { sessionFromArgs, sessionPositionals } from './shared/session-arg.js';
+import { placeViaWorkWeb } from './shared/web-or-core.js';
 
 /**
  * `work color` — mark a session with one of the rail's colors (rail-layout.ts:
@@ -18,7 +19,7 @@ export const colorCommand: CommandModule = {
       .option('set', { type: 'string', choices: RAIL_COLORS, describe: 'The color' })
       .option('off', { type: 'boolean', describe: 'Take its color off' })
       .conflicts('set', 'off'),
-  handler: (argv) => {
+  handler: async (argv) => {
     const s = sessionFromArgs(argv);
     if (!s) return;
     const id = sessionIdFor(s);
@@ -29,7 +30,7 @@ export const colorCommand: CommandModule = {
       return;
     }
     const color = argv.off ? null : (argv.set as RailColor);
-    const r = placeSession(id, { color });
+    const r = await placeViaWorkWeb(id, { color });
     if (!r.ok) {
       console.error(chalk.red(r.error));
       process.exitCode = 1;

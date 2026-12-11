@@ -1,5 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PROMPT_SETTLE_MS, PROMPT_WAIT_MS, typeWhenSettled, type SettleTarget } from '../../../src/core/pty/pty-session.js';
+import {
+  IMAGE_WAIT_MS,
+  PROMPT_SETTLE_MS,
+  PROMPT_WAIT_MS,
+  bracketedPaste,
+  pasteImagesThenType,
+  typeWhenSettled,
+  type SettleTarget,
+} from '../../../src/core/pty/pty-session.js';
 import { agentById } from '../../../src/core/agents/index.js';
 import { SUBMIT_DELAY_MS } from '../../../src/core/agents/typing.js';
 
@@ -117,5 +125,57 @@ describe('typeWhenSettled: a prompt typed in once the agent is up', () => {
     vi.advanceTimersByTime(PROMPT_SETTLE_MS);
     await vi.advanceTimersByTimeAsync(SUBMIT_DELAY_MS);
     expect(written).toEqual([prompt, '\r']);
+  });
+});
+
+describe("pasteImagesThenType: New worktree's pasted images, then its prompt", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  const setup = (files: string[], exited = () => false) => {
+    const term = fakeTerminal();
+    const written: string[] = [];
+    const submit = vi.fn(async (_text: string) => true);
+    const done = vi.fn();
+    pasteImagesThenType(term.target, files, 'fix what these show', { exited, write: (d) => written.push(d), submit, done });
+    return { term, written, submit, done };
+  };
+
+  it("pastes each image's path as a paste, one after the agent showed the last, then types the prompt", async () => {
+    const { term, written, submit, done } = setup(['/a/1.png', '/a/2.png']);
+    expect(written).toEqual([bracketedPaste('/a/1.png')]);
+    expect(bracketedPaste('/a/1.png')).toBe('\x1b[200~/a/1.png\x1b[201~');
+    term.print('[Image #1]');
+    vi.advanceTimersByTime(PROMPT_SETTLE_MS);
+    expect(written).toEqual([bracketedPaste('/a/1.png'), bracketedPaste('/a/2.png')]);
+    expect(submit).not.toHaveBeenCalled();
+    term.print('[Image #2]');
+    vi.advanceTimersByTime(PROMPT_SETTLE_MS);
+    expect(submit).toHaveBeenCalledExactlyOnceWith('fix what these show');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(done).toHaveBeenCalled();
+  });
+
+  it('an agent that shows nothing for a paste still gets the rest, at the image wait', () => {
+    const { written, submit } = setup(['/a/1.png']);
+    vi.advanceTimersByTime(IMAGE_WAIT_MS - 1);
+    expect(submit).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(written).toHaveLength(1);
+    expect(submit).toHaveBeenCalledExactlyOnceWith('fix what these show');
+  });
+
+  it('a terminal that ended gets nothing, and it is done (the files can go)', () => {
+    const { written, submit, done } = setup(['/a/1.png'], () => true);
+    vi.advanceTimersByTime(IMAGE_WAIT_MS * 2);
+    expect(written).toEqual([]);
+    expect(submit).not.toHaveBeenCalled();
+    expect(done).toHaveBeenCalled();
+  });
+
+  it('a terminal that ends between pastes: done', () => {
+    const { term, done } = setup(['/a/1.png', '/a/2.png']);
+    term.exit();
+    expect(done).toHaveBeenCalled();
   });
 });

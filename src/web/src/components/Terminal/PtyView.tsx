@@ -5,6 +5,12 @@ import { observeLongFrames, TerminalPerfLog } from '../../state/terminal-perf.js
 import { openTerminalSocket, type TerminalSocket } from '../../api/terminal-socket.js';
 import { sendTerminalPerf, showSessionPath } from '../../api/client.js';
 import { onTerminalReconnect } from '../../state/terminal-reconnect.js';
+import { onDictationRequest } from '../../state/dictation-request.js';
+import { dropDraft, keepDraft, takeDraft } from '../../state/dictation-drafts.js';
+import { dictationInput, isDictationShortcut } from '../../state/dictation.js';
+import { webSpeechEngine, type DictationEngine } from '../../state/dictation-engine.js';
+import { modalOpen } from '../../state/modal-open.js';
+import { DictationBox } from './DictationBox.js';
 import { startFailure, startRetryDelay } from '../../state/terminal-start.js';
 import { ask } from '../../state/ask.js';
 import { WEBGL_RELEASE_MS, WebglRenderer } from '../../state/webgl-renderer.js';
@@ -13,6 +19,7 @@ import { pageWebglRefusal } from '../../state/webgl-gate.js';
 import { onFontsSettled } from '../../state/font-settle.js';
 import { selectionText, terminalCopy } from '../../state/terminal-copy.js';
 import { clipboardHtml, writeRich } from '../../state/rich-copy.js';
+import { AgentCopy, osc52Text } from '../../state/agent-copy.js';
 import { openTerminalPath, resolveTerminalPaths, type TerminalPathHow } from '../../api/panes.js';
 import {
   bareName,
@@ -33,7 +40,7 @@ import {
 } from '../../state/terminal-links.js';
 import { Menu, type MenuItem } from '../../ui/index.js';
 import { Toast, useToast, type ToastMessage } from '../Dashboard/Toast.js';
-import { useTerminalStyle } from '../../state/appearance.js';
+import { dictationMarkerOn, useTerminalStyle } from '../../state/appearance.js';
 import type { TerminalStyle } from '../../../../core/settings/terminal-style.js';
 import { Terminal, type ILink, type ILinkProvider } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
@@ -60,7 +67,15 @@ interface Props {
    *  every client, your real terminal included. Refits and takes focus when
    *  shown again. Default true. */
   active?: boolean;
+  /** A session's terminal: the dictation box (the Terminal tab's Dictate, ⌘' / Ctrl+'). Not a login's or the assistant's. */
+  dictation?: boolean;
+  /** It runs the session's agent, not a plain shell: dictated text is marked for it (dictation.ts `DICTATED_MARKER`,
+   *  setting `dictation.marker`). A shell would take the marker as a command. */
+  agent?: boolean;
 }
+
+/** After a Send's text, its Enter waits this long: a write of its own, after the paste has landed. */
+const SUBMIT_DELAY_MS = 60;
 
 /** Cmd+ these keys, as macOS terminals send them: delete the line you are typing (^U), go to its start (^A) or end (^E).
  *  On a Mac only: elsewhere `metaKey` is the Windows / Super key, which means nothing of the kind there. */
@@ -198,7 +213,7 @@ const ago = (ms: number | null) => {
  * Lifecycle: mounts xterm + FitAddon, opens WS, attaches keyboard input.
  * On unmount: closes WS and disposes xterm. The server-side PTY survives.
  */
-export function PtyView({ sessionId, target, branch, active = true }: Props) {
+export function PtyView({ sessionId, target, branch, active = true, dictation = false, agent = false }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const activeRef = useRef(active);
   activeRef.current = active;
@@ -212,6 +227,70 @@ export function PtyView({ sessionId, target, branch, active = true }: Props) {
   const hidden = useRef<(() => void) | null>(null);
   // Set by the connect effect: the open terminal takes a new style, then refits.
   const restyle = useRef<((s: TerminalStyle) => void) | null>(null);
+  // Set by the connect effect: the dictation box's text typed in as a paste is (`submit`: then Enter), and focus back.
+  // Returns why it couldn't (the session has exited), or null once typed.
+  const typeText = useRef<((text: string, submit: boolean, spoken: boolean) => string | null) | null>(null);
+  // Read when the box types (the connect effect doesn't run again for it).
+  const agentRef = useRef(agent);
+  agentRef.current = agent;
+  const focusTerm = useRef<(() => void) | null>(null);
+  // The dictation box: open while set (a new number is a new box), and the shortcut pressed while it is open.
+  const [dictating, setDictating] = useState<number | null>(null);
+  const dictatingRef = useRef(dictating);
+  dictatingRef.current = dictating;
+  const [dictToggle, setDictToggle] = useState(0);
+  // The box it opens: with this text, listening at once (a new one) or not (one kept while another session showed).
+  const [dictOpen, setDictOpen] = useState({ text: '', spoken: false, listen: true });
+  // The open box's text, as it changes (kept when another session is shown: dictation-drafts.ts).
+  const boxText = useRef('');
+  const boxSpoken = useRef(false);
+  const engine = useRef<DictationEngine | null>(null);
+  const openDictation = useRef(() => {});
+  openDictation.current = () => {
+    if (dictating !== null) setDictToggle((t) => t + 1);
+    else {
+      engine.current ??= webSpeechEngine();
+      boxText.current = '';
+      boxSpoken.current = false;
+      setDictOpen({ text: '', spoken: false, listen: true });
+      setDictating(Date.now());
+    }
+  };
+  useEffect(() => (dictation ? onDictationRequest(sessionId, () => openDictation.current()) : undefined), [dictation, sessionId]);
+  // ⌘' (a Mac) / Ctrl+' (elsewhere), from anywhere while this terminal is the one shown — in it too: caught before
+  // xterm sees the key. Not while a dialog or menu is up.
+  useEffect(() => {
+    if (!dictation || !active) return;
+    const mac = platformOf(navigator.userAgent) === 'mac';
+    const onKey = (e: KeyboardEvent) => {
+      if (!isDictationShortcut(e, mac) || modalOpen()) return;
+      e.preventDefault();
+      e.stopPropagation();
+      openDictation.current();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [dictation, active]);
+  // Another session's terminal shown instead: this one's box is closed (its microphone with it), its text kept; shown
+  // again, the box is back with that text and the mic off.
+  useEffect(() => {
+    if (!dictation) return;
+    if (!active) {
+      if (dictatingRef.current !== null) {
+        if (boxText.current.trim()) keepDraft(sessionId, { text: boxText.current, spoken: boxSpoken.current });
+        setDictating(null);
+      }
+      return;
+    }
+    const kept = takeDraft(sessionId);
+    if (kept !== null && dictatingRef.current === null) {
+      engine.current ??= webSpeechEngine();
+      boxText.current = kept.text;
+      boxSpoken.current = kept.spoken;
+      setDictOpen({ text: kept.text, spoken: kept.spoken, listen: false });
+      setDictating(Date.now());
+    }
+  }, [active, dictation, sessionId]);
   useEffect(() => {
     if (active) shown.current?.();
     else hidden.current?.();
@@ -465,12 +544,34 @@ export function PtyView({ sessionId, target, branch, active = true }: Props) {
       sendInput('\x16');
     };
     term.textarea?.addEventListener('paste', onPaste, true);
-    // The browser's own copy (Ctrl+Shift+C, the menu's Copy, the desktop app's): the same text.
+    // A plain drag over Claude Code selects in Claude Code (it takes the mouse), which copies plain text and tells us
+    // with OSC 52: kept right after your mouse-up, for your Cmd+C to copy again with its HTML (agent-copy.ts).
+    const agentCopy = new AgentCopy();
+    const osc52 = term.parser.registerOscHandler(52, (data) => {
+      const text = osc52Text(data);
+      if (text) agentCopy.received(text, Date.now());
+      return true;
+    });
+    const onMouseDown = (e: MouseEvent) => {
+      if (e.button === 0) agentCopy.mouseDown();
+    };
+    const onMouseUp = (e: MouseEvent) => {
+      if (e.button === 0) agentCopy.mouseUp(Date.now());
+    };
+    const onTyped = (e: KeyboardEvent) => {
+      if (!e.metaKey) agentCopy.forget();
+    };
+    term.element?.addEventListener('mousedown', onMouseDown, true);
+    term.element?.addEventListener('mouseup', onMouseUp, true);
+    term.textarea?.addEventListener('keydown', onTyped, true);
+    // The browser's own copy (Cmd+C, Ctrl+Shift+C, the menu's Copy, the desktop app's): the same text.
     const onCopy = (ev: ClipboardEvent) => {
-      if (!term.hasSelection() || !ev.clipboardData) return;
+      if (!ev.clipboardData) return;
+      const agents = term.hasSelection() ? null : agentCopy.current(Date.now());
+      if (!term.hasSelection() && agents === null) return;
       ev.preventDefault();
       ev.stopImmediatePropagation();
-      const { text, html } = selected();
+      const { text, html } = agents === null ? selected() : terminalCopy(agents, term.cols);
       ev.clipboardData.setData('text/plain', text);
       if (html) ev.clipboardData.setData('text/html', clipboardHtml(html));
     };
@@ -488,6 +589,8 @@ export function PtyView({ sessionId, target, branch, active = true }: Props) {
     let live: TerminalSocket | null = null;
     // The server's reason when a start fails (said before it closes), and the timer of the try again.
     let failReason: string | null = null;
+    /** The server said the start can't succeed as things are (`final`): no try again on its own. */
+    let failFinal = false;
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
     // A reconnect in place under way (the point it asked from), how many tries so far, the next try's timer, and the
     // "Connecting…" cover's — shown only if it takes a while.
@@ -631,6 +734,7 @@ export function PtyView({ sessionId, target, branch, active = true }: Props) {
         type?: string;
         code?: number;
         message?: string;
+        final?: unknown;
         data?: string;
         cols?: number;
         rows?: number;
@@ -676,6 +780,7 @@ export function PtyView({ sessionId, target, branch, active = true }: Props) {
         term.write(`\r\n\x1b[33m[session exited${msg.code ? ` with code ${msg.code}` : ''} — press Enter to start it again]\x1b[0m\r\n`);
       } else if (msg.type === 'error') {
         failReason = msg.message ?? null;
+        failFinal = msg.final === true;
         // A reconnect in place writes nothing on the screen it kept: if it doesn't get through, that is said once.
         if (!resuming) term.write(`\r\n\x1b[31m[${msg.message ?? 'error'}]\x1b[0m\r\n`);
       } else if (msg.type === 'elsewhere') {
@@ -718,7 +823,8 @@ export function PtyView({ sessionId, target, branch, active = true }: Props) {
         // It never started: say why over the pane (the "Starting…" cover would hide it for good) and try again
         // by itself — a PTY host that was busy or replaced is usually back within seconds.
         clearTimeout(slowStart);
-        const delay = startRetryDelay(retries.current);
+        // A final one (its folder is gone: core/pty/start-refused.ts) would fail every time: only the button tries again.
+        const delay = failFinal ? null : startRetryDelay(retries.current);
         setFailed({ reason: startFailure(failReason), retryAt: delay === null ? null : Date.now() + delay });
         if (delay !== null)
           retryTimer = setTimeout(() => {
@@ -750,6 +856,7 @@ export function PtyView({ sessionId, target, branch, active = true }: Props) {
       ws = sock;
       live = sock;
       failReason = null;
+      failFinal = false;
       const acks = new AckCounter((chars) => {
         if (!exited && ws === sock) sock.send(ackFrame(chars));
       });
@@ -786,6 +893,24 @@ export function PtyView({ sessionId, target, branch, active = true }: Props) {
       }
       sendInput(data);
     });
+    // The dictation box's text: what pasting it sends (dictationInput: bracketed when the program asked for it), through
+    // xterm's input like a paste, so it takes the same way as your keys (onData, above); Send's Enter a moment later.
+    // § Not into an exited session: onData drops the text there, and Send's Enter would start the session again.
+    // Speech went into it, the terminal is its agent's and the setting is on: the agent is told it was dictated.
+    typeText.current = (text, submit, spoken) => {
+      if (exited) return 'The session has exited: press Enter in the terminal to start it again, then send this.';
+      const dictated = spoken && agentRef.current && dictationMarkerOn();
+      const [first, ...rest] = dictationInput(text, { bracketed: term.modes.bracketedPasteMode, submit, dictated });
+      if (first !== undefined) term.input(first);
+      if (rest.length)
+        setTimeout(() => {
+          // Exited meanwhile: no Enter (it would start the session again).
+          if (!disposed && !exited) for (const d of rest) term.input(d);
+        }, SUBMIT_DELAY_MS);
+      term.focus();
+      return null;
+    };
+    focusTerm.current = () => term.focus();
     // Hoisted: the custom key handler above calls it before this line runs
     // in source order, but only ever after the WebSocket exists.
     function sendInput(data: string): void {
@@ -877,6 +1002,10 @@ export function PtyView({ sessionId, target, branch, active = true }: Props) {
       clearTimeout(coverTimer);
       term.textarea?.removeEventListener('paste', onPaste, true);
       term.element?.removeEventListener('copy', onCopy, true);
+      term.element?.removeEventListener('mousedown', onMouseDown, true);
+      term.element?.removeEventListener('mouseup', onMouseUp, true);
+      term.textarea?.removeEventListener('keydown', onTyped, true);
+      osc52.dispose();
       term.textarea?.removeEventListener('focus', onFocus);
       term.textarea?.removeEventListener('keydown', onKeyDown, true);
       term.textarea?.removeEventListener('blur', onBlur);
@@ -892,6 +1021,8 @@ export function PtyView({ sessionId, target, branch, active = true }: Props) {
       stopFonts();
       fits.dispose();
       restyle.current = null;
+      typeText.current = null;
+      focusTerm.current = null;
       observer?.disconnect();
       window.removeEventListener('resize', onWindowResize);
       inputSub.dispose();
@@ -979,6 +1110,31 @@ export function PtyView({ sessionId, target, branch, active = true }: Props) {
           <span className={'wd-pty-latency' + (badge.slow ? ' wd-pty-latency-slow' : '')} title={badge.title}>
             {badge.text}
           </span>
+        )}
+        {dictating !== null && engine.current && (
+          <DictationBox
+            key={dictating}
+            engine={engine.current}
+            platform={platformOf(navigator.userAgent)}
+            toggle={dictToggle}
+            initialText={dictOpen.text}
+            initialSpoken={dictOpen.spoken}
+            listenAtOnce={dictOpen.listen}
+            onDraft={(t, spoken) => {
+              boxText.current = t;
+              boxSpoken.current = spoken;
+            }}
+            onType={(text, submit, spoken) =>
+              typeText.current ? typeText.current(text, submit, spoken) : 'The terminal is not connected yet.'
+            }
+            onClose={() => {
+              boxText.current = '';
+              boxSpoken.current = false;
+              dropDraft(sessionId);
+              setDictating(null);
+              focusTerm.current?.();
+            }}
+          />
         )}
         {phase !== 'ready' && !elsewhere && !failed && (
           <div className="wd-pty-connecting" role="status">

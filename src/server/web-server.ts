@@ -47,6 +47,7 @@ import { mountTerminalPathRoutes } from './routes/terminal-path-routes.js';
 import { mountDiffSeenRoutes } from './routes/diff-seen-routes.js';
 import { mountDiffPageRoutes } from './routes/diff-page-routes.js';
 import { mountSetupRoutes } from './routes/setup-routes.js';
+import { mountTourRoutes } from './routes/tour-routes.js';
 import { mountAppUpdateRoutes } from './routes/app-update-routes.js';
 import { wireUsage } from './routes/usage-routes.js';
 import { anyOwnStatusLine, buildUsage, realUsageDeps, refreshUsage } from '../core/usage/usage-source.js';
@@ -122,6 +123,7 @@ import { mountRevertRoutes } from './routes/revert-routes.js';
 import { mountDevRoutes } from './routes/dev-routes.js';
 import { mountCiRoutes } from './routes/ci-routes.js';
 import { sweepOldDiffArtifacts } from '../core/diff/diffs-sweep.js';
+import { sweepPastedImages } from '../core/sessions/pasted-images.js';
 import { revision } from '../core/platform/db.js';
 import { disposeAllScopes, findScope, listScopes, scopesToSweep, suppressScopeWatch } from '../core/diff/scope-manager.js';
 import { computeSessionRange } from '../core/diff/session-history.js';
@@ -354,6 +356,8 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
   // (16 MB on one machine). Sweep them off the startup path.
   const sweepTimer = setTimeout(() => {
     bestEffort('sweep old diff artifacts', () => sweepOldDiffArtifacts(), null);
+    // Images pasted into New worktree that no session took (a dialog closed, a start that failed).
+    bestEffort('sweep pasted images', () => sweepPastedImages(), null);
   }, 5_000);
   sweepTimer.unref?.();
 
@@ -1234,6 +1238,14 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
   // Work's settings and each repo's, over config.json.
   mountSettingsRoutes(app, { broadcast, source: withOwnStatusLine(configSettings, () => anyOwnStatusLine(knownAgents())) });
   mountSetupRoutes(app, { broadcast });
+  // The guided tour: its offer, and the demo world it runs on (tour-routes.ts). The demo server is loaded only when a
+  // tour starts — nothing of it runs (nor is it parsed) otherwise.
+  const tour = mountTourRoutes(app, {
+    startWorld: async (returnTo) => {
+      const { startDemoServer } = await import('./demo/demo-server.js');
+      return startDemoServer({ webRoot, tour: { returnTo } });
+    },
+  });
 
   // Updates and release notes (core/updates/): the release list a little
   // after start and every six hours, and the desktop app's updater as it
@@ -1437,6 +1449,7 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
         }
       }
       disposeAllScopes();
+      await tour.stop();
       // PTYs live in the PTY host and outlive the dashboard — detach only.
       detachPtyPool();
       wsBridge.close();

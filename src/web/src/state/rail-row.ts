@@ -2,7 +2,7 @@ import type { SessionSummary } from '../api/client.js';
 import type { PrInfo } from '../api/panes.js';
 import { relativeTime } from '../utils/time.js';
 import { DISPLAY_LABEL, lastActiveAt, owedBadge, waitingOnOthers, type DisplayKind, type OwedBadge } from './session-display.js';
-import { prsBeyondStage, stagePhrase, stageTone } from '../../../core/pr/pr-stage.js';
+import { prsBeyondStage, stagePhrase, stageTone, type PrStageKind } from '../../../core/pr/pr-stage.js';
 import { snoozeLabel } from '../../../core/rail/snooze.js';
 
 /**
@@ -75,10 +75,23 @@ export interface RailPrMark {
   stage: string;
   /** `api #12 · draft`: the two together, for a hover. */
   label: string;
+  /** `#12`: its pill's text, when the row has room for every PR's pill. */
+  number: string;
+  /** Its stage, when the PR watch has looked (the pill's colour); null for one only the dashboard's list has. */
+  kind: PrStageKind | null;
+  /** A draft the watch hasn't looked at: a dashed pill. */
+  draft: boolean;
 }
 
-function mark(key: string, url: string, tone: RailPrMark['tone'], ref: string, stage: string): RailPrMark {
-  return { key, url, tone, ref, stage, label: `${ref} · ${stage}` };
+function mark(
+  key: string,
+  url: string,
+  tone: RailPrMark['tone'],
+  ref: string,
+  stage: string,
+  pill: { number: number; kind: PrStageKind | null; draft: boolean },
+): RailPrMark {
+  return { key, url, tone, ref, stage, label: `${ref} · ${stage}`, number: `#${pill.number}`, kind: pill.kind, draft: pill.draft };
 }
 
 /** How many PR dots a row shows before `+N`. */
@@ -96,13 +109,39 @@ export function railPrMarks(
 ): { shown: RailPrMark[]; more: RailPrMark[] } {
   const all: RailPrMark[] = [
     ...(s.prStage?.prs ?? []).map((p) =>
-      mark(`${p.repo}#${p.number}`, p.url, stageTone(p.kind), `${p.repo} #${p.number}`, stagePhrase(p.kind)),
+      mark(`${p.repo}#${p.number}`, p.url, stageTone(p.kind), `${p.repo} #${p.number}`, stagePhrase(p.kind), {
+        number: p.number,
+        kind: p.kind,
+        draft: false,
+      }),
     ),
     ...prsBeyondStage(s.prStage, [...prs]).map((p) =>
-      mark(`${p.repoAlias}#${p.number}`, p.url, p.isDraft ? 'draft' : 'plain', `${p.repoAlias} #${p.number}`, p.isDraft ? 'draft' : 'open'),
+      mark(
+        `${p.repoAlias}#${p.number}`,
+        p.url,
+        p.isDraft ? 'draft' : 'plain',
+        `${p.repoAlias} #${p.number}`,
+        p.isDraft ? 'draft' : 'open',
+        {
+          number: p.number,
+          kind: null,
+          draft: p.isDraft,
+        },
+      ),
     ),
   ];
   return { shown: all.slice(0, cap), more: all.slice(cap) };
+}
+
+/**
+ * Whether a row shows every PR as a numbered pill instead of dots: only when all of them fit and the row's text (its
+ * project, or its name on a one-line row) stays whole. `slack` is the room the text has beyond its own width, `current`
+ * what the marks take now (dots or pills), `pills` what every pill together would take. Nothing measured (no layout):
+ * dots.
+ */
+export function railPillsFit(m: { slack: number; current: number; pills: number }): boolean {
+  if (m.pills <= 0) return false;
+  return m.slack + m.current >= m.pills;
 }
 
 /** Every PR of a row for its tooltip, since the row shows dots: "PR api #12 · draft", "PRs api #12 · …, web #3 · …". */

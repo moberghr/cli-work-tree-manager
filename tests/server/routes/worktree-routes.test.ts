@@ -112,6 +112,37 @@ describe('POST /api/worktrees with a first prompt', () => {
     expect(ensurePty).toHaveBeenCalledWith(newId(), { initialPrompt: 'Work on ABC-1: export' });
   });
 
+  it('images pasted with the prompt: kept, then handed to the host as files, in order, to paste before the prompt', async () => {
+    const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
+    const keep = async () => {
+      const r = await app.request('/api/pasted-images', { method: 'POST', headers: { 'Content-Type': 'image/png' }, body: png });
+      expect(r.status).toBe(200);
+      return ((await r.json()) as { id: string }).id;
+    };
+    const [a, b] = [await keep(), await keep()];
+    const res = await create(app, { target: 'repo', branch: 'feat/new', prompt: '[Image #1] [Image #2] fix these', images: [a, b] });
+    expect(res.status).toBe(200);
+    const files = (ensurePty.mock.calls[0] as unknown as [string, { pasteImages: string[] }])[1].pasteImages;
+    expect(files.map((f) => path.basename(f))).toEqual([`${a}.png`, `${b}.png`]);
+    expect(ensurePty).toHaveBeenCalledWith(newId(), { initialPrompt: '[Image #1] [Image #2] fix these', pasteImages: files });
+    expect(files.every((f) => fs.existsSync(f))).toBe(true); // the host removes them once pasted
+  });
+
+  it('a pasted image that is gone refuses before anything is made; what is not an image is refused when kept', async () => {
+    const gone = await create(app, { target: 'repo', branch: 'feat/new', prompt: 'x', images: ['00000000-0000-4000-8000-000000000001'] });
+    expect(gone.status).toBe(400);
+    expect(ensurePty).not.toHaveBeenCalled();
+    const notImage = await app.request('/api/pasted-images', { method: 'POST', body: 'hello' });
+    expect(notImage.status).toBe(400);
+  });
+
+  it('a kept image can be taken back (DELETE)', async () => {
+    const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const { id } = (await (await app.request('/api/pasted-images', { method: 'POST', body: png })).json()) as { id: string };
+    expect((await app.request(`/api/pasted-images/${id}`, { method: 'DELETE' })).status).toBe(200);
+    expect((await create(app, { target: 'repo', branch: 'feat/new', prompt: 'x', images: [id] })).status).toBe(400);
+  });
+
   it('no branch: the repo’s own checkout, on the branch it has (as `work tree <repo>`), started with the prompt', async () => {
     const res = await create(app, { target: 'repo', branch: '', prompt: 'look around', name: 'Main checkout' });
     expect(res.status).toBe(200);
