@@ -57,4 +57,17 @@ describe('TasksPanel opened by a key (g t): the keyboard is in it', () => {
     key('ArrowUp');
     expect(document.activeElement).toBe(container.querySelector('.wd-task-add input'));
   });
+
+  it('Esc in the Add field (where it opens) closes it', async () => {
+    const onOpenChange = vi.fn();
+    vi.useFakeTimers();
+    await act(async () => root.render(createElement(TasksPanel, { open: true, onOpenChange, onPick: () => {} })));
+    await act(async () => {
+      await vi.runAllTimersAsync();
+    });
+    vi.useRealTimers();
+    expect(document.activeElement).toBe(container.querySelector('.wd-task-add input'));
+    key('Escape');
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
 });

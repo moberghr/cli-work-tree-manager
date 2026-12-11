@@ -31,8 +31,9 @@ export function TasksPanel({
     if (!open) return;
     const close = () => changeRef.current(false);
     const onKey = (e: KeyboardEvent) => {
-      // A row's own menu or an edit field takes Escape first.
-      if (e.key === 'Escape' && !document.querySelector('.wd-row-menu') && !(e.target as HTMLElement).closest?.('input')) close();
+      // A row's own menu or a task being edited takes Escape first; the Add field (where it opens) doesn't.
+      const field = (e.target as HTMLElement).closest?.('input');
+      if (e.key === 'Escape' && !document.querySelector('.wd-row-menu') && (!field || field.matches(ADD_FIELD))) close();
       const panel = ref.current?.querySelector<HTMLElement>('.wd-tasks-panel');
       if (!panel?.contains(document.activeElement) || document.querySelector('.wd-row-menu')) return;
       // In the Add field only the arrows move (j and k are typing there); never from a task being edited.
