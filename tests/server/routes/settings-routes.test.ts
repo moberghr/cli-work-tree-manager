@@ -59,6 +59,60 @@ describe('the settings routes: work web’s over config.json, the demo’s in me
   });
 });
 
+describe('PUT /api/settings/keys, in both servers', () => {
+  const put = (app: Hono, body: unknown) =>
+    app.request('/api/settings/keys', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const apps = (events: string[]) => {
+    const web = new Hono();
+    mountSettingsRoutes(web, { broadcast: (e) => events.push(e), source: configSettings });
+    const demo = new Hono();
+    mountDemoSettings(
+      demo,
+      (e) => events.push(e),
+      createDemoSettings(() => null),
+    );
+    return [web, demo];
+  };
+
+  it('writes the keys whole, answers them checked, broadcasts; null goes back to the defaults', async () => {
+    const events: string[] = [];
+    for (const app of apps(events)) {
+      const ok = await put(app, { keys: { leader: 'Ctrl+Space', bind: { 'session.archive': ['Alt+KeyA'] } } });
+      expect(ok.status).toBe(200);
+      const got = (await ok.json()) as { keys?: { leader: string; labels: string; bind: Record<string, string[]> } };
+      expect(got.keys).toEqual({ leader: 'Ctrl+Space', labels: 'auto', bind: { 'session.archive': ['Alt+KeyA'] } });
+      const back = await put(app, { keys: null });
+      expect(((await back.json()) as { keys?: unknown }).keys).toBeUndefined();
+    }
+    expect(events.filter((e) => e === 'settings-changed')).toHaveLength(4);
+    const written = JSON.parse(fs.readFileSync(getConfigPath(), 'utf-8')) as Record<string, unknown>;
+    expect(written.keys).toBeUndefined();
+    expect(written.repos).toBeDefined(); // the rest of config.json kept
+  });
+
+  it("refuses keys that don't fit, with why, and writes nothing", async () => {
+    for (const app of apps([])) {
+      const bad = await put(app, { keys: { leader: 'KeyE', bind: { 'session.archive': ['Hyper+Q'] } } });
+      expect(bad.status).toBe(400);
+      const err = ((await bad.json()) as { error: string }).error;
+      expect(err).toMatch(/leader: "KeyE" needs Ctrl, Mod or Alt/);
+      expect(err).toMatch(/session.archive: "Hyper\+Q" is not a key/);
+      expect((await put(app, {})).status).toBe(400);
+    }
+    expect((JSON.parse(fs.readFileSync(getConfigPath(), 'utf-8')) as Record<string, unknown>).keys).toBeUndefined();
+  });
+
+  it('GET shows hand-written keys checked, and what was dropped', async () => {
+    const cfg = JSON.parse(fs.readFileSync(getConfigPath(), 'utf-8')) as Record<string, unknown>;
+    fs.writeFileSync(getConfigPath(), JSON.stringify({ ...cfg, keys: { labels: 'hr', bind: { 'nav.next': ['Alt+KeyJ', 'nonsense'] } } }));
+    const web = new Hono();
+    mountSettingsRoutes(web, { broadcast: () => {}, source: configSettings });
+    const got = (await (await web.request('/api/settings')).json()) as { keys: unknown; keysDropped: string[] };
+    expect(got.keys).toEqual({ leader: null, labels: 'hr', bind: { 'nav.next': ['Alt+KeyJ'] } });
+    expect(got.keysDropped).toEqual(['nav.next: "nonsense" is not a key']);
+  });
+});
+
 describe('a setting work needs, in both servers', () => {
   it('the worktrees folder is refused when emptied — by the real one and the demo alike', async () => {
     const web = new Hono();

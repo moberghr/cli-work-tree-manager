@@ -4,6 +4,7 @@ import { resolveTerminalStyle, type TerminalStyle } from '../../../core/settings
 import type { SettingsWire } from '../../../core/api-types.js';
 import { fetchSettings, saveSetting } from '../api/panes.js';
 import { useSse } from '../api/events.js';
+import { takeKeysConfig } from './keyboard.js';
 
 /**
  * How the page looks: the app's theme (Settings → Theme, or the theme menu) and the one style every terminal on
@@ -154,6 +155,8 @@ function take(wire: SettingsWire): void {
   fromSettings = true;
   values = saving > 0 ? { ...wire.values, theme: savingTheme } : wire.values;
   colors = wire.terminalColors ?? null;
+  // The keys ride on the same read (one per change for the page): state/keyboard.ts resolves them.
+  takeKeysConfig(wire.keys);
   recompute();
   if (saving === 0) writeCache(appState.choice);
 }

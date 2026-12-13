@@ -4,6 +4,8 @@ import type { RepoSettingsWire, SettingsWire } from '../api-types.js';
 export interface SettingsSource {
   read(): SettingsWire;
   write(path: string, value: unknown): Promise<SettingsWire>;
+  /** Replace config.json's `keys` (null: the defaults, the key taken out). Refused when any of it doesn't fit. */
+  writeKeys(value: unknown): Promise<SettingsWire>;
   readRepo(alias: string): RepoSettingsWire;
   writeRepo(alias: string, key: string, value: unknown): Promise<RepoSettingsWire>;
 }

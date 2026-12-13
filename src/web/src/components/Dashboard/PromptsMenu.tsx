@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { sendPromptToSession } from '../../api/client.js';
 import type { PromptsResponse, SavedPrompt, SessionSummary } from '../../api/client.js';
 import { promptsForSession } from '../../../../core/sessions/saved-prompts.js';
+import { focusStep, menuStep } from '../../ui/Menu.js';
 
 interface Props {
   session: SessionSummary;
@@ -42,14 +43,20 @@ export function PromptsMenu({ session, loadPrompts = fetchPrompts, send = sendPr
     );
   }, [open, prompts, loadPrompts]);
 
-  // Close on a click elsewhere or Escape.
+  // Close on a click elsewhere or Escape; ↑/↓ (and j/k) move through the prompts.
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => {
       if (root.current && !root.current.contains(e.target as Node)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key === 'Escape') return setOpen(false);
+      const step = menuStep(e);
+      const items = [...(root.current?.querySelectorAll<HTMLButtonElement>('.wd-prompts-item') ?? [])];
+      // Only while the menu has the focus: j and k are typing anywhere else.
+      if (!step || items.length === 0 || !root.current?.contains(document.activeElement)) return;
+      e.preventDefault();
+      focusStep(items, step);
     };
     document.addEventListener('mousedown', onDown);
     document.addEventListener('keydown', onKey);

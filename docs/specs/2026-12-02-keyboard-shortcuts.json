@@ -1,0 +1,303 @@
+{
+  "slug": "keyboard-shortcuts",
+  "date": "2026-12-02",
+  "scope": "behavior-change",
+  "security_impact": "none",
+  "change_manifest": [
+    {
+      "path": "src/core/settings/keymap.ts",
+      "action": "create",
+      "purpose": "Pure, import-free: command list, default keys, chord parse/format by code, checkKeys, resolveKeymap, conflicts, leader sequences"
+    },
+    {
+      "path": "src/core/api-types.ts",
+      "action": "modify",
+      "purpose": "KeysConfigWire; SettingsWire.keys"
+    },
+    {
+      "path": "src/core/settings/settings-admin.ts",
+      "action": "modify",
+      "purpose": "readSettings returns keys; writeKeys via editConfig"
+    },
+    {
+      "path": "src/core/settings/settings-source.ts",
+      "action": "modify",
+      "purpose": "writeKeys on the SettingsSource interface"
+    },
+    {
+      "path": "src/core/settings/settings-schema.ts",
+      "action": "modify",
+      "purpose": "SETTINGS_ELSEWHERE lists keys"
+    },
+    {
+      "path": "src/server/routes/settings-routes.ts",
+      "action": "modify",
+      "purpose": "PUT /api/settings/keys (400 with reasons), broadcasts settings-changed"
+    },
+    {
+      "path": "src/server/demo/demo-settings.ts",
+      "action": "modify",
+      "purpose": "keys in the demo's in-memory config"
+    },
+    {
+      "path": "src/web/src/api/panes.ts",
+      "action": "modify",
+      "purpose": "saveKeys client"
+    },
+    {
+      "path": "src/web/src/state/keyboard.ts",
+      "action": "create",
+      "purpose": "The one capture-phase key dispatcher: chordOf(event), leader state, field/modal guards, layout labels (getLayoutMap + labels setting), resolved-keymap store"
+    },
+    {
+      "path": "src/web/src/state/shortcuts.ts",
+      "action": "modify",
+      "purpose": "SESSION_KEYS/REVIEW_KEYS/shortcutGroups/sessionKey derived from the keymap; runSessionKey kept"
+    },
+    {
+      "path": "src/web/src/state/palette-commands.ts",
+      "action": "create",
+      "purpose": "Pure: which commands apply now, matching words, rows with key labels"
+    },
+    {
+      "path": "src/web/src/state/code-search-view.ts",
+      "action": "modify",
+      "purpose": "isSearchKey reads the keymap's binding"
+    },
+    {
+      "path": "src/web/src/apps/DashboardApp.tsx",
+      "action": "modify",
+      "purpose": "Drop the bare-key handler and Ctrl+K handler; register global and session command handlers with the dispatcher; leader strip"
+    },
+    {
+      "path": "src/web/src/components/Dashboard/QuickSwitcher.tsx",
+      "action": "modify",
+      "purpose": "> command mode, Ctrl+Shift+P opens it there; keys via dispatcher"
+    },
+    {
+      "path": "src/web/src/components/Dashboard/SessionRail.tsx",
+      "action": "modify",
+      "purpose": "Alt+1..9, F2, Alt+arrows through the keymap"
+    },
+    {
+      "path": "src/web/src/components/Dashboard/SessionDetail.tsx",
+      "action": "modify",
+      "purpose": "Ctrl+T through the keymap"
+    },
+    {
+      "path": "src/web/src/hooks/use-comment-jump.ts",
+      "action": "modify",
+      "purpose": "Next/previous comment through the keymap"
+    },
+    {
+      "path": "src/web/src/components/Dashboard/tabs/ReviewsTab.tsx",
+      "action": "modify",
+      "purpose": "Review keys through the keymap"
+    },
+    {
+      "path": "src/web/src/components/Dashboard/ShortcutsHelp.tsx",
+      "action": "modify",
+      "purpose": "Groups from the resolved keymap, layout labels; Ctrl+/ toggles"
+    },
+    {
+      "path": "src/web/src/components/Dashboard/LeaderStrip.tsx",
+      "action": "create",
+      "purpose": "The strip of keys that can follow the leader"
+    },
+    {
+      "path": "src/web/src/state/keyboard-settings.ts",
+      "action": "create",
+      "purpose": "Pure edits of config.json keys for Settings → Keyboard (add/remove/reset a binding, leader, labels), groups by filter"
+    },
+    {
+      "path": "src/web/src/components/Dashboard/KeyboardSettings.tsx",
+      "action": "create",
+      "purpose": "Settings → Keyboard: commands, keys, Record/Reset/Remove, conflicts, leader, key labels"
+    },
+    {
+      "path": "src/web/src/components/Dashboard/tabs/SettingsTab.tsx",
+      "action": "modify",
+      "purpose": "Mount the Keyboard section"
+    },
+    {
+      "path": "tests/architecture/boundaries.test.ts",
+      "action": "modify",
+      "purpose": "SPA_SHARED: core/settings/keymap.js"
+    },
+    {
+      "path": ".claude/references/work/session-navigation.md",
+      "action": "modify",
+      "purpose": "Keyboard shortcuts paragraph rewritten; § rules for the dispatcher"
+    },
+    {
+      "path": ".claude/references/work/settings.md",
+      "action": "modify",
+      "purpose": "The keys setting and its route"
+    },
+    {
+      "path": "CHANGELOG.md",
+      "action": "modify",
+      "purpose": "Unreleased: the new keys, the leader as the way back"
+    },
+    {
+      "path": "tests/core/settings/keymap.test.ts",
+      "action": "create",
+      "purpose": "keymap unit tests"
+    },
+    {
+      "path": "tests/web/keyboard.test.ts",
+      "action": "create",
+      "purpose": "dispatcher: terminal, fields, modals, leader"
+    },
+    {
+      "path": "tests/web/palette-commands.test.ts",
+      "action": "create",
+      "purpose": "palette rows"
+    },
+    {
+      "path": "tests/web/keyboard-settings.test.ts",
+      "action": "create",
+      "purpose": "Keyboard section"
+    },
+    {
+      "path": "tests/web/shortcuts.test.ts",
+      "action": "modify",
+      "purpose": "derived tables, runSessionKey"
+    },
+    {
+      "path": "tests/web/quick-switcher.test.ts",
+      "action": "modify",
+      "purpose": "> mode"
+    },
+    {
+      "path": "tests/web/comment-jump.test.ts",
+      "action": "modify",
+      "purpose": "new keys"
+    },
+    {
+      "path": "tests/web/session-review-tab.test.ts",
+      "action": "modify",
+      "purpose": "new keys if it presses them"
+    },
+    {
+      "path": "tests/web/settings-page.test.ts",
+      "action": "modify",
+      "purpose": "Keyboard section present"
+    },
+    {
+      "path": "tests/server/routes/settings-routes.test.ts",
+      "action": "modify",
+      "purpose": "PUT /api/settings/keys"
+    },
+    {
+      "path": "tests/core/settings/settings-source.test.ts",
+      "action": "modify",
+      "purpose": "keys read/write"
+    },
+    {
+      "path": "src/web/src/components/Sidebar/NewWorktreeModal.tsx",
+      "action": "modify",
+      "purpose": "UX fix (user, 2026-12-03): no project preselected unless only one; a pick moves on to the prompt"
+    },
+    {
+      "path": "tests/web/new-worktree-modal.test.ts",
+      "action": "modify",
+      "purpose": "the project-first flow"
+    },
+    {
+      "path": "tests/web/session-header.test.ts",
+      "action": "modify",
+      "purpose": "tab keys follow the bar; hidden tabs have none"
+    },
+    {
+      "path": ".claude/references/work/start-from-a-ticket-or-pr.md",
+      "action": "modify",
+      "purpose": "New worktree: the project first"
+    }
+  ],
+  "public_contracts": [
+    "PUT /api/settings/keys",
+    "SettingsWire.keys",
+    "config.json keys"
+  ],
+  "out_of_scope": [
+    "wd's own keys",
+    "keys inside dialogs/menus/palette",
+    "PtyView terminal keys",
+    "walkTo/hopTo tab behavior"
+  ],
+  "success_criteria": [
+    "Every default binding fires from the terminal",
+    "No bare-letter default",
+    "Every command in the palette with its key",
+    "Keys rebindable in Settings and config.json",
+    "Leader off by default, works when set",
+    "Bindings by e.code, labels by layout",
+    "npm run typecheck, lint, test green"
+  ],
+  "plan": {
+    "batches": [
+      {
+        "id": 1,
+        "title": "Core keymap + settings plumbing",
+        "files": [
+          "src/core/settings/keymap.ts",
+          "src/core/api-types.ts",
+          "src/core/settings/settings-admin.ts",
+          "src/core/settings/settings-source.ts",
+          "src/core/settings/settings-schema.ts",
+          "src/server/routes/settings-routes.ts",
+          "src/server/demo/demo-settings.ts",
+          "src/web/src/api/panes.ts",
+          "tests/architecture/boundaries.test.ts",
+          "tests/core/settings/keymap.test.ts",
+          "tests/server/routes/settings-routes.test.ts",
+          "tests/core/settings/settings-source.test.ts"
+        ]
+      },
+      {
+        "id": 2,
+        "title": "Dispatcher + move every handler onto it",
+        "files": [
+          "src/web/src/state/keyboard.ts",
+          "src/web/src/state/shortcuts.ts",
+          "src/web/src/state/code-search-view.ts",
+          "src/web/src/apps/DashboardApp.tsx",
+          "src/web/src/components/Dashboard/SessionRail.tsx",
+          "src/web/src/components/Dashboard/SessionDetail.tsx",
+          "src/web/src/hooks/use-comment-jump.ts",
+          "src/web/src/components/Dashboard/tabs/ReviewsTab.tsx",
+          "src/web/src/components/Dashboard/ShortcutsHelp.tsx",
+          "src/web/src/components/Dashboard/LeaderStrip.tsx",
+          "tests/web/keyboard.test.ts",
+          "tests/web/shortcuts.test.ts",
+          "tests/web/comment-jump.test.ts",
+          "tests/web/session-review-tab.test.ts"
+        ]
+      },
+      {
+        "id": 3,
+        "title": "Command palette",
+        "files": [
+          "src/web/src/state/palette-commands.ts",
+          "src/web/src/components/Dashboard/QuickSwitcher.tsx",
+          "tests/web/palette-commands.test.ts",
+          "tests/web/quick-switcher.test.ts"
+        ]
+      },
+      {
+        "id": 4,
+        "title": "Settings → Keyboard + docs",
+        "files": [
+          "src/web/src/components/Dashboard/KeyboardSettings.tsx",
+          "src/web/src/components/Dashboard/tabs/SettingsTab.tsx",
+          "tests/web/keyboard-settings.test.ts",
+          "tests/web/settings-page.test.ts",
+          ".claude/references/work/session-navigation.md",
+          ".claude/references/work/settings.md",
+          "CHANGELOG.md"
+        ]
+      }
+    ]
+  }
+}

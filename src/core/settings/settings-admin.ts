@@ -6,6 +6,7 @@ import { hostForRepo } from '../hosts/index.js';
 import { chooseWorktreesRoot, expandHome } from '../worktree/worktrees-root.js';
 import { hostName } from '../hosts/commands.js';
 import { checkTerminalColors } from './terminal-style.js';
+import { checkKeys, keysToWrite } from './keymap.js';
 import type { RepoSettingsWire, SettingsWire } from '../api-types.js';
 import type { SettingsSource } from './settings-source.js';
 import {
@@ -50,7 +51,25 @@ export function readSettings(): SettingsWire {
     if (v !== undefined) values[f.path] = v;
   }
   const colors = checkTerminalColors(valueAt(raw, 'terminal.colors'));
-  return { values, ...(Object.keys(colors).length ? { terminalColors: colors } : {}), configPath: getConfigPath() };
+  const rawKeys = valueAt(raw, 'keys');
+  const keys = rawKeys === undefined ? null : checkKeys(rawKeys);
+  return {
+    values,
+    ...(Object.keys(colors).length ? { terminalColors: colors } : {}),
+    ...(keys ? { keys: keys.config } : {}),
+    ...(keys?.dropped.length ? { keysDropped: keys.dropped } : {}),
+    configPath: getConfigPath(),
+  };
+}
+
+/** Replace `keys` in config.json: all of it checked first, nothing written when any of it doesn't fit; the defaults take the key out. */
+export async function writeKeys(value: unknown): Promise<SettingsWire> {
+  const toWrite = keysToWrite(value);
+  if (!toWrite.ok) throw new SettingsError(`Keys: ${toWrite.error}`);
+  await editConfig((raw) => setValueAt(raw, 'keys', toWrite.value)).catch((err: unknown) => {
+    throw err instanceof RepoAdminError ? new SettingsError(err.message) : err;
+  });
+  return readSettings();
 }
 
 /** Change one setting (`null`: back to its default). Refused: a path not on the page, a value that doesn't fit. */
@@ -139,6 +158,7 @@ export async function writeRepoSetting(alias: string, key: string, value: unknow
 export const configSettings: SettingsSource = {
   read: readSettings,
   write: writeSetting,
+  writeKeys,
   readRepo: readRepoSettings,
   writeRepo: writeRepoSetting,
 };

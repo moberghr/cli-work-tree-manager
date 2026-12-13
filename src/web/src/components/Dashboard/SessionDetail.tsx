@@ -1,3 +1,4 @@
+import { useKeyCommand } from '../../state/keyboard.js';
 import { BackgroundChip } from './BackgroundChip.js';
 import { SessionReviewTab } from './tabs/SessionReviewTab.js';
 import { SessionPlanTab } from './tabs/SessionPlanTab.js';
@@ -17,9 +18,8 @@ import { dictationShortcutText } from '../../state/dictation.js';
 import { TimelineView } from './TimelineView.js';
 import { CodeView } from '../Code/CodeView.js';
 import { CodeSearch } from '../Code/CodeSearch.js';
-import { isSearchKey, type CodePlace } from '../../state/code-search-view.js';
+import { searchKeyRuns, type CodePlace } from '../../state/code-search-view.js';
 import { CODE_SEARCH_EVENT, platformOf, type CodeSearchDetail } from '../../state/terminal-links.js';
-import { inDesktopApp } from '../../hooks/use-desktop.js';
 import { modalOpen } from '../../state/modal-open.js';
 import { BlockedByChip } from './BlockedBy.js';
 import { NotesChip, SessionNotes } from './SessionNotes.js';
@@ -143,17 +143,14 @@ export function SessionDetail({
   // Whose pick it is: another session's Code tab (j/k keep the tab) mounts before a reset here would run.
   const [goto, setGoto] = useState<(CodePlace & { seq: number; sessionId: string }) | null>(null);
   useEffect(() => setGoto(null), [session.id]);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (!isSearchKey(e, { inApp: inDesktopApp(), archived: isArchived(session), modal: modalOpen(), searching: searching !== null }))
-        return;
-      e.preventDefault();
-      e.stopPropagation();
+  useKeyCommand(
+    'session.code-search',
+    () => {
+      if (!searchKeyRuns({ archived: isArchived(session), modal: modalOpen(), searching: searching !== null })) return false;
       setSearching((o) => (o === null ? '' : null));
-    };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
-  }, [session, searching]);
+    },
+    { overModal: true },
+  );
   // A bare file name several of its files have, clicked in its terminal (PtyView): the search, with the name typed in.
   useEffect(() => {
     const onSearch = (e: Event) => {
@@ -191,6 +188,15 @@ export function SessionDetail({
   };
   // The Branches tab: only when it worked on more than one (as the PR tab only with a PR), or while it's open.
   const branchCount = branchesChip(session)?.count ?? 0;
+  // Its tabs' keys (Ctrl+1…7 in the app, Alt+Shift+1…7 in a browser, numbered as the bar shows them): a tab not shown has none — the key
+  // passes on, the palette leaves it out — rather than opening an empty PR tab or a Branches tab out of its place.
+  useKeyCommand('session.tab-term', () => onSelectSubTab('term'));
+  useKeyCommand('session.tab-diff', () => onSelectSubTab('diff'));
+  useKeyCommand('session.tab-pr', () => onSelectSubTab('pr'), { enabled: !!prButton });
+  useKeyCommand('session.tab-code', () => onSelectSubTab('code'));
+  useKeyCommand('session.tab-review', () => onSelectSubTab('review'));
+  useKeyCommand('session.tab-plan', () => onSelectSubTab('plan'));
+  useKeyCommand('session.tab-branches', () => onSelectSubTab('branches'), { enabled: branchCount > 0 });
   const planMeta = planTabMeta(session.plan);
   // The PR tab's Ship… opens the header's Ship panel (the same as Shift+S).
   const openShip = () =>

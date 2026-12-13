@@ -121,11 +121,11 @@ test('switching sessions marks the previous diff stale until the new one loads',
     await route.continue();
   });
 
-  // j/k walk to the next session keeping the tab (a rail click opens its terminal): whichever way feat/b is.
+  // Alt+J/K walk to the next session keeping the tab (a rail click opens its terminal): whichever way feat/b is.
   const names = await page.locator('.wd-dash-rail-item .wd-dash-rail-name').allTextContents();
   const down = names.findIndex((n) => n.includes('feat/b')) > names.findIndex((n) => n.includes('feat/a'));
   await page.locator('body').click({ position: { x: 5, y: 5 } });
-  await page.keyboard.press(down ? 'j' : 'k');
+  await page.keyboard.press(down ? 'Alt+j' : 'Alt+k');
   // The old diff stays on screen, dimmed and not clickable, with the bar under the toolbar running.
   await expect(main).toHaveClass(/wd-diff-stale/);
   await expect(main).toHaveAttribute('aria-busy', 'true');
@@ -163,11 +163,11 @@ test('attention inbox: blocked and finished sessions surface in order and clear 
   await expect(page.locator('.wd-dash-tab-badge')).toHaveText('2');
   await expect(page).toHaveTitle('(2) work');
   // The rail keeps a STABLE order (urgency ordering is the Inbox's and
-  // `n`'s job) but marks the blocked session.
+  // Alt+I's job) but marks the blocked session.
   await expect(page.locator('.wd-dash-rail-item', { hasText: 'feat/b' }).locator('.wd-rail-dot-needs_input')).toHaveCount(1);
 
-  // `n` jumps to the most urgent one, on its terminal.
-  await page.keyboard.press('n');
+  // Alt+I (next that wants you) jumps to the most urgent one, on its terminal.
+  await page.keyboard.press('Alt+i');
   await expect(page).toHaveURL(new RegExp(`#/s/${work.sessionId('app', 'feat/b')}/term$`));
 
   // Opening the finished one (from the inbox) marks it seen.

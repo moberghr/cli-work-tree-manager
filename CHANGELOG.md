@@ -5,7 +5,40 @@ Notable changes per release. Releases up to 1.16.0 are described in the
 
 ## Unreleased
 
-- **Plan before building.** Ask a session's agent to hand in a plan before it edits anything: turn it on for one session (its Plan tab or `work plan mode`), for a repo (Repos → Settings) or for everything (Settings → Plans), as off, when the data model is touched, or always. The agent writes the plan and submits it with `work plan submit`; the new **Plan** tab (`7`) shows it as an entity diagram with what is new, changed or an existing neighbour, each field before and after, the migration steps with what is destructive, what needs a backfill, how long it locks and how to roll it back, then the code by behaviour, then the decisions you have to make. Comment on any element; **Request changes** sends your comments in one message, the agent answers in threads and submits again, and each revision shows what changed since the last. **Approve** needs every decision answered. Until you approve, the agent's file edits are refused (Claude Code's Edit, Write and NotebookEdit — not a command it runs in a shell, and not another agent), and a session that is waiting on your plan is in the Inbox's Needs you. A second agent reads each plan first and leaves its doubts as comments (Settings → Plans turns it off), and once it is built the plan is compared with what changed. `work plan export --format md` gives the plan, with the diagram, for the PR description.
+- **Keyboard shortcuts, rethought: they work from the terminal now.** The
+  single-letter keys (`e`, `z`, `j`/`k`, `g i`, `1`–`7`…) never fired while
+  you were in a terminal, which is most of the time. The defaults are now all
+  modifier keys and fire from anywhere: `Alt+J`/`Alt+K` next / previous
+  session, `Alt+I` next that wants you, `Alt+N` New worktree (also `Ctrl+N`
+  in the desktop app), `Ctrl+1…7` the session's tabs (`Alt+Shift+1…7` in a
+  browser), `Alt+S` Ship, `Alt+]`/`Alt+[` diff comments, `Ctrl+/` the shortcuts list; `Ctrl+P`, `Ctrl+K`, `Ctrl+T`,
+  `Alt+1…9` and `F2` are as before. Letters are the letter they type (`z` snoozes on a
+  Croatian keyboard too); other keys are physical keys, so `Alt+]` is `Alt+Đ`
+  on a Croatian keyboard, no AltGr needed.
+- **Want the letters back? Turn on the leader** (Settings → Keyboard →
+  Leader, e.g. Ctrl+Space): the leader then `e` archives, `z` snoozes, `s`
+  ships, `g` then `i` goes to the Inbox — one plain letter each, no Shift. A
+  strip shows what can follow; it waits until you press a key (Esc cancels).
+- **Reviews: the same keys everywhere.** A session's Review tab now takes
+  the Reviews page's keys: `Alt+]` / `Alt+[` (`Alt+Đ` / `Alt+Š` on Croatian)
+  the next / previous story or note of the view shown, `Alt+Shift+O/S/M/F`
+  Overview, Stories, Notes, Files.
+- **Tasks opened by a key start in its Add field**; ↓/↑ (and `j`/`k`) move
+  through the tasks, and the menus (⋯, Send a prompt…) take `j`/`k` too.
+- **Command palette.** In `Ctrl+P`, type `>` (or press `Ctrl+Shift+P`) for
+  every command that applies now — Archive, Snooze, Ship, Go to Settings… —
+  each with its key.
+- **Session tab keys match the tab bar.** `Ctrl+5` is Review, `Ctrl+6` Plan and
+  `Ctrl+7` Branches, in the bar's order; the key of a tab that isn't shown (PR without
+  a PR, Branches with one branch) does nothing instead of opening an empty
+  tab.
+- **New worktree asks for the project first.** It no longer picks the first
+  project in the list for you; you start in the project field (unless you
+  have only one), and picking one moves you on to what Claude should do.
+- **Every key is configurable** in Settings → Keyboard (Record, remove,
+  Reset; a key two commands share says which one runs), or by hand in
+  config.json's `keys`.
+- **Plan before building.** Ask a session's agent to hand in a plan before it edits anything: turn it on for one session (its Plan tab or `work plan mode`), for a repo (Repos → Settings) or for everything (Settings → Plans), as off, when the data model is touched, or always. The agent writes the plan and submits it with `work plan submit`; the new **Plan** tab (`Ctrl+6` in the app, `Alt+Shift+6` in a browser) shows it as an entity diagram with what is new, changed or an existing neighbour, each field before and after, the migration steps with what is destructive, what needs a backfill, how long it locks and how to roll it back, then the code by behaviour, then the decisions you have to make. Comment on any element; **Request changes** sends your comments in one message, the agent answers in threads and submits again, and each revision shows what changed since the last. **Approve** needs every decision answered. Until you approve, the agent's file edits are refused (Claude Code's Edit, Write and NotebookEdit — not a command it runs in a shell, and not another agent), and a session that is waiting on your plan is in the Inbox's Needs you. A second agent reads each plan first and leaves its doubts as comments (Settings → Plans turns it off), and once it is built the plan is compared with what changed. `work plan export --format md` gives the plan, with the diagram, for the PR description.
 - **See which Claude account a session is on, and who that account is.** With more than one account, a session on the default one now shows its account too: in its header (`account: default · Acme`) and in its row's tooltip in the rail. Claude account… lists each account with the email and organisation it is logged in as, and says `same login as …` when two accounts are one login, since switching between them changes nothing about limits. On macOS an account whose login couldn't be checked reads "logged in" once it is known who it is (read from Claude Code's own file, not a credential check; it never decides whether you can switch to it). From a terminal: `work account list` shows the same, and `--json` gains `identity`. Without a second account nothing changes in the dashboard.
 - **Setup and archive scripts per repo.** Set a setup script and an archive script for a repo on the Repos page, or with `work config repo <alias> --set setupScript=…` (`archiveScript=…`). work runs the setup script in every worktree it newly makes, after the copied files, and starts the session's agent when it ends (a failed one starts it with a note naming the repo, the exit code and the log; the limit is 15 minutes per repo's script). The session page shows the run with a log, Stop and Run again, and `work script [--log|--run|--stop]` does the same. The archive script runs before work removes a worktree (Archive, `work remove`, Cleanup, Delete worktree), once per removal and only when the worktree is removed (`work remove --worktree-only`, deleting only the session, a refused removal and an untracked folder run none), with a 2-minute limit per repo's script; if it fails, times out or cannot run, the archive goes on with a warning, and if git then refuses the removal the worktree is kept and a warning says the script already ran. A script comes only from your own config, never from a file in the repo, and gets the session's values in its environment (`WORK_ROOT`, `WORK_WORKTREE`, `WORK_SESSION_ID`, `WORK_BRANCH`, `WORK_REPO`, `PORT`, `WORK_PORT`).
 

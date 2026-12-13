@@ -1,3 +1,4 @@
+import { withKey } from '../../../state/keyboard.js';
 import { TempoSetup } from './TempoSetup.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { TimeMonthWire } from '../../../../../core/api-types.js';
@@ -142,7 +143,7 @@ export function TimeMonth({
             type="button"
             className="wd-btn-secondary"
             onClick={onAsk}
-            title="Talk the month over with the assistant (Ctrl+K): it sees every day's rows and why, and can change them (asking you first)"
+            title={`${withKey('Talk the month over with the assistant', 'ask')}: it sees every day's rows and why, and can change them (asking you first)`}
           >
             Ask about this month
           </button>

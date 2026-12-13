@@ -5,10 +5,12 @@ import { createRoot, type Root } from 'react-dom/client';
 import type { SessionSummary } from '../../src/web/src/api/client.js';
 import type { RailLayout, SectionOp } from '../../src/core/rail/rail-layout.js';
 import { SessionRail } from '../../src/web/src/components/Dashboard/SessionRail.js';
+import { withKeyDispatcher } from './keyboard-dispatcher.js';
 import { colorSwatches, railMenuItems, sharedColor } from '../../src/web/src/state/rail-menu.js';
 import { OLDER_GROUP, railGroups } from '../../src/web/src/state/session-display.js';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+withKeyDispatcher();
 
 const now = new Date().toISOString();
 const old = new Date(Date.now() - 60 * 24 * 3600_000).toISOString();

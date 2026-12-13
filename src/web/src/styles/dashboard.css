@@ -705,7 +705,7 @@
 }
 .wd-branches-tab-dot-on {
   background: var(--accent, var(--fg));
-  border-color: var(--accent, var(--fg));
+  border-color: var(--accent);
 }
 .wd-branches-tab-name {
   font-family: var(--font-mono);
@@ -1471,12 +1471,20 @@
 }
 .wd-shortcuts-group dl {
   margin: 0;
+  /* One keys column per group, as wide as its widest keys (capped): every title in a group lines up. */
+  display: grid;
+  grid-template-columns: minmax(84px, max-content) minmax(0, 1fr);
+  gap: 4px 10px;
 }
 .wd-shortcuts-row {
-  display: grid;
-  grid-template-columns: 84px minmax(0, 1fr);
-  gap: 8px;
-  padding: 2px 0;
+  display: contents;
+}
+.wd-shortcuts-row dt {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  max-width: 190px;
+  align-content: flex-start;
 }
 .wd-shortcuts-row dt,
 .wd-shortcuts-row dd {
@@ -2420,6 +2428,14 @@ td.wd-st-col-when {
   text-overflow: ellipsis;
   margin-left: auto;
 }
+.wd-switcher-key {
+  margin-left: 6px;
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  font-family: inherit;
+  font-size: 10px;
+}
 .wd-switcher-empty {
   padding: 10px;
   color: var(--muted);
@@ -3281,6 +3297,11 @@ td.wd-st-col-when {
 .wd-dash-rail-folded > .wd-resize-divider {
   display: none;
 }
+/* Focused on opening (so the keys scroll it): no ring around the whole review. */
+.wd-review:focus,
+.wd-review-overview section:focus {
+  outline: none;
+}
 .wd-review {
   display: flex;
   flex-direction: column;
@@ -3775,4 +3796,70 @@ td.wd-st-col-when {
   .wd-shown-outline {
     display: none;
   }
+}
+
+/* The leader's wait (LeaderStrip): the keys that can follow, along the bottom. */
+.wd-leader-strip {
+  position: fixed;
+  z-index: 70;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  max-width: calc(100vw - 32px);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  padding: 8px 12px;
+  background: var(--bg);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.25);
+  font-size: 12px;
+  pointer-events: none;
+}
+.wd-leader-strip-typed {
+  color: var(--muted);
+}
+
+/* Settings → Keyboard (KeyboardSettings). */
+.wd-keyboard-group h3 {
+  margin: 12px 0 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.wd-keyboard-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.wd-keyboard-table td {
+  padding: 3px 6px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+.wd-keyboard-title {
+  width: 40%;
+}
+.wd-keyboard-key {
+  margin-right: 8px;
+  white-space: nowrap;
+}
+.wd-keyboard-key kbd {
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  font-family: inherit;
+  font-size: 11px;
+}
+.wd-keyboard-key-off kbd {
+  text-decoration: line-through;
+}
+.wd-keyboard-recording {
+  color: var(--accent);
+  font-style: italic;
+}
+.wd-keyboard-actions {
+  text-align: right;
+  white-space: nowrap;
 }

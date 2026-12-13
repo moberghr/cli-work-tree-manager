@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import type { SessionSummary } from '../../src/web/src/api/client.js';
+import { resetKeyboard, takeKeysConfig } from '../../src/web/src/state/keyboard.js';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -105,7 +106,9 @@ describe('Add a repo… in the menus', () => {
   it('offered for a session folder, with its key, and runs its action', () => {
     const a = headerActions();
     const item = sessionHeaderItems(session(), null, a).find((i) => i.label === 'Add a repo…')!;
-    expect(item.hint).toBe('⇧A');
+    takeKeysConfig({ leader: 'Ctrl+Space', labels: 'auto', bind: {} });
+    expect(sessionHeaderItems(session(), null, a).find((i) => i.label === 'Add a repo…')!.hint).toBe('Ctrl+Space then A');
+    resetKeyboard();
     item.run();
     expect(a.addRepo).toHaveBeenCalledTimes(1);
     const r = railActions();

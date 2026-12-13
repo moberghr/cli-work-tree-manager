@@ -40,6 +40,7 @@ vi.mock('../../src/web/src/components/Terminal/PtyView.js', () => ({ PtyView: ()
 vi.mock('../../src/web/src/components/Dashboard/TimelineView.js', () => ({ TimelineView: () => null }));
 
 import { SessionDetail } from '../../src/web/src/components/Dashboard/SessionDetail.js';
+import { dispatchKey, hasCommand } from '../../src/web/src/state/keyboard.js';
 import { SESSION_ACTION_EVENT, type SessionAction } from '../../src/web/src/state/shortcuts.js';
 
 let container: HTMLDivElement;
@@ -134,8 +135,8 @@ describe('session header', () => {
     await render({ ...base, archivedAt: '2026-09-02T00:00:00Z' });
     expect(buttonsIn(header())).toEqual(['Restore', '⋯']);
     act(() => more().click());
-    // Each with its key (state/shortcuts.ts).
-    expect(menuItems()).toEqual(['Catch me upr', 'Copy Claude’s last reply⇧Y', 'Timelinel', 'Notes⇧N', 'RenameF2', 'Delete…⇧Del']);
+    // Each with its key where it has one by default (core/settings/keymap.ts): only Rename's F2.
+    expect(menuItems()).toEqual(['Catch me up', 'Copy Claude’s last reply', 'Timeline', 'Notes', 'RenameF2', 'Delete…']);
   });
 
   it('⋯ lists the rest, with how full the context is at the bottom; a second click closes it', async () => {
@@ -143,19 +144,19 @@ describe('session header', () => {
     await render({ ...base, context: { used: 24_000, window: 200_000 } });
     act(() => more().click());
     expect(menuItems()).toEqual([
-      'Reconnect terminal⇧R',
+      'Reconnect terminal',
       'Restart Claude (reads settings, MCP servers, plugins again)',
-      'Open in terminal⇧T',
-      'Ship (push, PR, merge)…⇧S',
-      'Catch me upr',
-      'Copy Claude’s last reply⇧Y',
-      'Timelinel',
-      'Send a prompt…p',
-      'Notes⇧N',
-      'Start dev server:3017 · ⇧D',
+      'Open in terminal',
+      'Ship (push, PR, merge)…Alt+S',
+      'Catch me up',
+      'Copy Claude’s last reply',
+      'Timeline',
+      'Send a prompt…',
+      'Notes',
+      'Start dev server:3017',
       'Processes…',
       'RenameF2',
-      'Delete…⇧Del',
+      'Delete…',
     ]);
     expect(document.querySelector('.wd-row-menu-footer')!.textContent).toBe('Context 12% · 24k of 200k tokens');
     act(() => {
@@ -291,6 +292,38 @@ describe('sub-tabs', () => {
     await render({ ...base, plan: { status: 'review', seen: false, rev: 1, line: '' } } as SessionSummary);
     expect(tabs()).toContain('Plan· to review');
     expect(container.querySelector('.plan-tab-meta-review')?.textContent).toBe('· to review');
+  });
+
+  it('its tab keys follow the bar: Review is 5, Plan is 6; hidden PR and Branches have no key', async () => {
+    window.addEventListener('keydown', dispatchKey, true);
+    const press = (digit: number) => {
+      const ev = new KeyboardEvent('keydown', { code: `Digit${digit}`, altKey: true, shiftKey: true, bubbles: true, cancelable: true });
+      act(() => void window.dispatchEvent(ev));
+      return ev;
+    };
+    try {
+      await render();
+      onSelectSubTab.mockClear();
+      press(5);
+      expect(onSelectSubTab).toHaveBeenLastCalledWith('review');
+      press(6);
+      expect(onSelectSubTab).toHaveBeenLastCalledWith('plan');
+      expect(hasCommand('session.tab-plan')).toBe(true);
+      onSelectSubTab.mockClear();
+      expect(press(3).defaultPrevented).toBe(false); // no PR: the key passes on
+      expect(press(7).defaultPrevented).toBe(false); // one branch: no Branches tab
+      expect(onSelectSubTab).not.toHaveBeenCalled();
+      expect(hasCommand('session.tab-pr')).toBe(false);
+      expect(hasCommand('session.tab-branches')).toBe(false);
+      await render({
+        ...base,
+        prStage: { kind: 'in_review', text: '', key: 'k', prs: [{ repo: 'repo', number: 212, url: 'u', kind: 'in_review' }] },
+      } as unknown as SessionSummary);
+      press(3);
+      expect(onSelectSubTab).toHaveBeenLastCalledWith('pr');
+    } finally {
+      window.removeEventListener('keydown', dispatchKey, true);
+    }
   });
 
   it('the keys the dashboard hands it: . opens ⋯, ⇧T a terminal, ⇧D the dev server — only for its own session, not when archived', async () => {

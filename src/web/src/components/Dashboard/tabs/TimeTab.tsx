@@ -1,3 +1,4 @@
+import { withKey } from '../../../state/keyboard.js';
 import { TempoSetup } from './TempoSetup.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { TimeDaysWire, TimeDayWire, TimeEntryWire, TimeGraphWire, TimePostWire } from '../../../../../core/api-types.js';
@@ -270,7 +271,7 @@ export function TimeTab({
                   type="button"
                   className="wd-btn-secondary"
                   onClick={onAsk}
-                  title="Talk the day over with the assistant (Ctrl+K): it sees the rows and why"
+                  title={`${withKey('Talk the day over with the assistant', 'ask')}: it sees the rows and why`}
                 >
                   Ask about this day
                 </button>

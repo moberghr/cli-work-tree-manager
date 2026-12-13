@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { withKeyDispatcher } from './keyboard-dispatcher.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, createElement, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -8,6 +9,7 @@ import type { PrReviewWire } from '../../src/core/api-types.js';
 import type { ReviewRoute } from '../../src/web/src/state/dashboard-route.js';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+withKeyDispatcher();
 
 const api = vi.hoisted(() => ({
   fetchReviews: vi.fn(),
@@ -45,7 +47,29 @@ const text = (sel: string) => container.querySelector(sel)?.textContent ?? '';
 /** A button of the submit bar by its whole label ("Comment" isn't the "Comments (2)" tab). */
 const verdict = (label: string) =>
   [...container.querySelectorAll<HTMLButtonElement>('.wd-review-submit button')].find((b) => b.textContent === label)!;
-const key = (k: string) => act(() => void window.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true })));
+/** The review's keys by what they were before the keymap: ] [ o s m f are now Alt+] Alt+[ Alt+Shift+O Alt+Shift+S Alt+Shift+M Alt+Shift+F. */
+const KEYS: Record<string, { code: string; shift?: boolean }> = {
+  ']': { code: 'BracketRight' },
+  '[': { code: 'BracketLeft' },
+  o: { code: 'KeyO', shift: true },
+  s: { code: 'KeyS', shift: true },
+  m: { code: 'KeyM', shift: true },
+  f: { code: 'KeyF', shift: true },
+};
+const key = (k: string) =>
+  act(
+    () =>
+      void window.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: k,
+          code: KEYS[k].code,
+          altKey: true,
+          shiftKey: !!KEYS[k].shift,
+          bubbles: true,
+          cancelable: true,
+        }),
+      ),
+  );
 const OVERVIEW: ReviewRoute = { repo: 'api', number: 231, mode: 'overview', at: 0 };
 
 /** The tab as the dashboard has it: the route in the URL (here, state), every move reported. */
@@ -102,6 +126,32 @@ describe('the list of reviews', () => {
     act(() => button('None').click());
     expect(container.querySelectorAll('.wd-reviews-group-head')).toHaveLength(0);
     expect(text('.wd-reviews-list')).toContain('payments #57');
+  });
+
+  it('arriving, the keyboard is on the first PR; ↓/↑ and j/k move through them, Enter opens one', async () => {
+    await render({ start: null });
+    const rows = () => [...container.querySelectorAll<HTMLElement>('.wd-reviews-row')];
+    expect(document.activeElement).toBe(rows()[0]);
+    const press = (k: string) =>
+      act(() => void document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })));
+    press('ArrowDown');
+    expect(document.activeElement).toBe(rows()[1]);
+    press('k');
+    expect(document.activeElement).toBe(rows()[0]);
+    press('j');
+    expect(document.activeElement).toBe(rows()[1]);
+    await act(async () => (document.activeElement as HTMLElement).click()); // Enter on a button is its click
+    await flush();
+    expect(routes.at(-1)).toMatchObject({ number: 57, mode: 'overview' });
+    // Esc in the review: the list again, on its row.
+    vi.useFakeTimers();
+    // Opened, the keyboard is in the review (so the keys scroll it); Esc works from there or with nothing focused.
+    expect(document.activeElement?.classList.contains('wd-review')).toBe(true);
+    (document.activeElement as HTMLElement).blur();
+    act(() => void window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })));
+    act(() => void vi.runAllTimers());
+    vi.useRealTimers();
+    expect(document.activeElement?.getAttribute('aria-current')).toBe('true');
   });
 
   it('a row opens its review on the overview; the list folds away, and Reviews ▾ brings it back beside it', async () => {
@@ -436,9 +486,16 @@ describe('the comments walk', () => {
 });
 
 describe('the keys and the URL', () => {
-  it('] [ walk the stories and the comments; o the overview, s the stories, m the comments; not while typing', async () => {
+  it('Alt+] Alt+[ walk the stories and the comments; Alt+Shift+O the overview, Alt+Shift+S the stories, Alt+Shift+M the comments; not while typing', async () => {
     await render();
+    // On the overview they step its sections, never into the stories.
+    const n0 = routes.length;
     await key(']');
+    expect(routes.length).toBe(n0);
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Recommendation');
+    await key('[');
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('In short');
+    await key('s');
     expect(routes.at(-1)).toEqual({ ...OVERVIEW, mode: 'story', at: 0 });
     await key(']');
     expect(routes.at(-1)).toEqual({ ...OVERVIEW, mode: 'story', at: 1 });
@@ -791,7 +848,7 @@ describe('the Files view (GitHub’s Files changed)', () => {
     expect(generated.textContent).toContain('Refunded');
   });
 
-  it('the same Viewed ticks as the stories; a folder folds; a file picked goes in the URL; f opens the view', async () => {
+  it('the same Viewed ticks as the stories; a folder folds; a file picked goes in the URL; Alt+Shift+F opens the view', async () => {
     await render({ start: { ...OVERVIEW, mode: 'files' } });
     const handler = container.querySelector('.wd-file[data-path="src/Shop.Orders/Refunds/RefundHandler.cs"]')!;
     // Its open thread on the host on its line, here too; the outdated one listed on top.

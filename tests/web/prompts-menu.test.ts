@@ -35,6 +35,7 @@ const loadPrompts = async () => ({
   prompts: [
     { label: 'Add tests', prompt: 'Write tests for it.' },
     { label: 'Web only', prompt: 'x', repos: ['web'] },
+    { label: 'Review your changes', prompt: 'Review.' },
   ],
 });
 const flush = () =>
@@ -60,7 +61,7 @@ describe('PromptsMenu', () => {
     await act(async () => button('Send a prompt…').click());
     await flush();
     const items = [...container.querySelectorAll('[role=menuitem]')].map((b) => b.textContent);
-    expect(items).toEqual(['Add tests']); // "Web only" is for another repo
+    expect(items).toEqual(['Add tests', 'Review your changes']); // "Web only" is for another repo
     await act(async () => button('Add tests').click());
     await flush();
     expect(send).toHaveBeenCalledWith('s1', 'Write tests for it.');
@@ -77,6 +78,24 @@ describe('PromptsMenu', () => {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     });
     expect(container.querySelector('[role=menu]')).toBeNull();
+  });
+
+  it('↓/↑ and j/k move through the prompts, wrapping', async () => {
+    act(() => root.render(createElement(Header, { session: session(), loadPrompts, send: vi.fn(async () => {}) })));
+    await act(async () => button('Send a prompt…').click());
+    await flush();
+    const key = (k: string) =>
+      act(() => {
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: k, cancelable: true }));
+      });
+    key('ArrowDown');
+    expect(document.activeElement?.textContent).toBe('Review your changes');
+    key('j');
+    expect(document.activeElement?.textContent).toBe('Add tests');
+    key('k');
+    expect(document.activeElement?.textContent).toBe('Review your changes');
+    key('ArrowUp');
+    expect(document.activeElement?.textContent).toBe('Add tests');
   });
 
   it('says when it will arrive: after this turn, or on the next turn of a Claude outside the dashboard', async () => {
