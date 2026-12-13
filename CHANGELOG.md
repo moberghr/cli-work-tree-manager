@@ -6,11 +6,11 @@ Notable changes per release. Releases up to 1.16.0 are described in the
 ## Unreleased
 
 - **Keyboard shortcuts, rethought: they work from the terminal now.** The
-  single-letter keys (`e`, `z`, `j`/`k`, `g i`, `1`–`6`…) never fired while
+  single-letter keys (`e`, `z`, `j`/`k`, `g i`, `1`–`7`…) never fired while
   you were in a terminal, which is most of the time. The defaults are now all
   modifier keys and fire from anywhere: `Alt+J`/`Alt+K` next / previous
   session, `Alt+I` next that wants you, `Alt+N` New worktree (also `Ctrl+N`
-  in the desktop app), `Ctrl+1…6` the session's tabs (`Alt+Shift+1…6` in a
+  in the desktop app), `Ctrl+1…7` the session's tabs (`Alt+Shift+1…7` in a
   browser), `Alt+S` Ship, `Alt+]`/`Alt+[` diff comments, `Ctrl+/` the shortcuts list; `Ctrl+P`, `Ctrl+K`, `Ctrl+T`,
   `Alt+1…9` and `F2` are as before. Letters are the letter they type (`z` snoozes on a
   Croatian keyboard too); other keys are physical keys, so `Alt+]` is `Alt+Đ`
@@ -28,8 +28,8 @@ Notable changes per release. Releases up to 1.16.0 are described in the
 - **Command palette.** In `Ctrl+P`, type `>` (or press `Ctrl+Shift+P`) for
   every command that applies now — Archive, Snooze, Ship, Go to Settings… —
   each with its key.
-- **Session tab keys match the tab bar.** `Ctrl+5` is Review and `Ctrl+6`
-  Branches, in the bar's order; the key of a tab that isn't shown (PR without
+- **Session tab keys match the tab bar.** `Ctrl+5` is Review, `Ctrl+6` Plan and
+  `Ctrl+7` Branches, in the bar's order; the key of a tab that isn't shown (PR without
   a PR, Branches with one branch) does nothing instead of opening an empty
   tab.
 - **New worktree asks for the project first.** It no longer picks the first
@@ -38,6 +38,8 @@ Notable changes per release. Releases up to 1.16.0 are described in the
 - **Every key is configurable** in Settings → Keyboard (Record, remove,
   Reset; a key two commands share says which one runs), or by hand in
   config.json's `keys`.
+- **Plan before building.** Ask a session's agent to hand in a plan before it edits anything: turn it on for one session (its Plan tab or `work plan mode`), for a repo (Repos → Settings) or for everything (Settings → Plans), as off, when the data model is touched, or always. The agent writes the plan and submits it with `work plan submit`; the new **Plan** tab (`Ctrl+6` in the app, `Alt+Shift+6` in a browser) shows it as an entity diagram with what is new, changed or an existing neighbour, each field before and after, the migration steps with what is destructive, what needs a backfill, how long it locks and how to roll it back, then the code by behaviour, then the decisions you have to make. Comment on any element; **Request changes** sends your comments in one message, the agent answers in threads and submits again, and each revision shows what changed since the last. **Approve** needs every decision answered. Until you approve, the agent's file edits are refused (Claude Code's Edit, Write and NotebookEdit — not a command it runs in a shell, and not another agent), and a session that is waiting on your plan is in the Inbox's Needs you. A second agent reads each plan first and leaves its doubts as comments (Settings → Plans turns it off), and once it is built the plan is compared with what changed. `work plan export --format md` gives the plan, with the diagram, for the PR description.
+- **See which Claude account a session is on, and who that account is.** With more than one account, a session on the default one now shows its account too: in its header (`account: default · Acme`) and in its row's tooltip in the rail. Claude account… lists each account with the email and organisation it is logged in as, and says `same login as …` when two accounts are one login, since switching between them changes nothing about limits. On macOS an account whose login couldn't be checked reads "logged in" once it is known who it is (read from Claude Code's own file, not a credential check; it never decides whether you can switch to it). From a terminal: `work account list` shows the same, and `--json` gains `identity`. Without a second account nothing changes in the dashboard.
 
 ## 2.27.0 — 2026-12-08
 

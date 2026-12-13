@@ -79,6 +79,33 @@ async function render(session: SessionSummary = base) {
 const header = () => container.querySelector('.wd-session-detail-header')!;
 const buttonsIn = (el: Element) => [...el.querySelectorAll('button')].map((b) => b.textContent?.trim());
 const more = () => container.querySelector<HTMLButtonElement>('button[aria-label="More actions"]')!;
+
+describe('the session page is handed the accounts', () => {
+  it('its header shows the default account once there are several, and nothing with one', async () => {
+    const account = (name: string, identity?: { email: string; organization: string }) => ({
+      name,
+      dir: `~/.claude-${name}`,
+      isDefault: name === 'default',
+      loggedIn: true,
+      ...(identity ? { identity } : {}),
+    });
+    const several = { accounts: [account('default', { email: 'ana@example.com', organization: 'Acme' }), account('work')] };
+    const show = async (accounts?: typeof several) => {
+      await act(async () => {
+        root.render(createElement(SessionDetail, { session: base, subTab: 'term', onSelectSubTab, onDelete, accounts }));
+      });
+      await act(async () => {});
+    };
+    await show();
+    expect(container.querySelector('.wd-account-chip')).toBeNull();
+    await show(several);
+    const chip = container.querySelector<HTMLElement>('.wd-account-chip')!;
+    expect(chip.textContent).toBe('account: default · Acme');
+    expect(chip.title).toContain('Logged in as ana@example.com (Acme).');
+    await show({ accounts: [several.accounts[0]!] });
+    expect(container.querySelector('.wd-account-chip')).toBeNull();
+  });
+});
 const menuItems = () => [...document.querySelectorAll('[role="menuitem"]')].map((b) => b.textContent);
 const item = (label: RegExp) =>
   [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((b) => label.test(b.textContent ?? ''))!;
@@ -250,13 +277,17 @@ describe('sub-tabs', () => {
   it('Terminal, Diff (with how many files and comments), Code; PR only with a PR (its stage, what wants you)', async () => {
     await render({ ...base, diffStat: { files: 2, added: 10, deleted: 1 }, commentCount: 3 } as SessionSummary);
     const tabs = () => [...container.querySelectorAll('[role="tab"]')].map((t) => t.textContent);
-    expect(tabs()).toEqual(['Terminal', 'Diff· 2 files3', 'Code', 'Review']);
+    expect(tabs()).toEqual(['Terminal', 'Diff· 2 files3', 'Code', 'Review', 'Plan']);
     await render({
       ...base,
       openReviewThreads: 2,
       prStage: { kind: 'in_review', text: '', key: 'k', prs: [{ repo: 'repo', number: 212, url: 'u', kind: 'in_review' }] },
     } as unknown as SessionSummary);
-    expect(tabs()).toEqual(['Terminal', 'Diff', 'PR· #212 waiting for review2', 'Code', 'Review']);
+    expect(tabs()).toEqual(['Terminal', 'Diff', 'PR· #212 waiting for review2', 'Code', 'Review', 'Plan']);
+    // A plan in review: the Plan tab says so, in its tone.
+    await render({ ...base, plan: { status: 'review', seen: false, rev: 1, line: '' } } as SessionSummary);
+    expect(tabs()).toContain('Plan· to review');
+    expect(container.querySelector('.plan-tab-meta-review')?.textContent).toBe('· to review');
   });
 
   it('its tab keys follow the bar: Review is 5; a tab not shown (PR, Branches) has no key and is not in the palette', async () => {
@@ -410,9 +441,9 @@ describe("the header: status on the name's row, branches behind a chip, a Branch
     const tabs = () => [...container.querySelectorAll('[role="tab"]')].map((t) => t.textContent);
     await render(base);
     expect(container.querySelector('.wd-branches-chip')).toBeNull();
-    expect(tabs()).toEqual(['Terminal', 'Diff', 'Code', 'Review']);
+    expect(tabs()).toEqual(['Terminal', 'Diff', 'Code', 'Review', 'Plan']);
     await render(many);
-    expect(tabs()).toEqual(['Terminal', 'Diff', 'Code', 'Review', 'Branches· 3']);
+    expect(tabs()).toEqual(['Terminal', 'Diff', 'Code', 'Review', 'Plan', 'Branches· 3']);
   });
 
   it('the Branches tab: each branch with what is known of it, its turns, its commits folded, and Show in Diff', async () => {

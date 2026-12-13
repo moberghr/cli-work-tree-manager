@@ -51,9 +51,11 @@ function violations(pred: (f: SourceFile, spec: string) => boolean): string[] {
 /** Core modules the browser SPA may import (bundled for the browser: shared wire types and pure logic). */
 const SPA_SHARED = new Set([
   'src/core/sessions/account-names.js', // pure: an account name's rules (the Add account form)
+  'src/core/sessions/account-identity.js', // pure: who an account is logged in as — the login word, the same-login rule
   'src/core/comments/comment-types.js',
   'src/core/status/attention.js',
   'src/core/api-types.js',
+  'src/core/plan/plan-types.js', // types only, import-free: a session's plan on the wire (the Plan tab)
   'src/core/diff/diff-parse.js',
   'src/core/sessions/saved-prompts.js',
   'src/core/settings/terminal-style.js', // pure, import-free: the terminal's themes and fonts

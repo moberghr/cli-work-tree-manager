@@ -1,0 +1,497 @@
+/* ── The data model (components/Plan/PlanDataModel.tsx) ─────────────────────────────────────────────── */
+.plan-dm {
+  min-width: 0;
+}
+.plan-dm-none {
+  margin: 0 0 var(--space-2);
+  color: var(--muted);
+}
+
+/* An element's threads (the tab's `elementThreads` slot) in a row: the row is a grid whose last column is the slot's;
+   the slot's wrapper adds no box, its first child (the count) sits at the end of the row's first line, and whatever
+   else it shows (a thread opened) runs under the row, the row's full width. */
+.plan-el-threads {
+  display: contents;
+}
+.plan-el-threads > :first-child {
+  grid-row: 1;
+  grid-column: -2 / -1;
+  justify-self: end;
+  align-self: baseline;
+}
+.plan-el-threads > :not(:first-child) {
+  grid-column: 1 / -1;
+}
+
+/* An entity's card: a coloured edge for what the plan does to it, its header, then what it holds. */
+.plan-entity {
+  min-width: 0;
+  margin: 0 0 var(--space-3);
+  padding: var(--space-2) var(--space-3) var(--space-2);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+.plan-entity-new {
+  border-left-color: var(--add-fg);
+}
+.plan-entity-changed {
+  border-left-color: var(--warn-fg);
+}
+.plan-entity-removed {
+  border-left-color: var(--del-fg);
+}
+.plan-entity-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--space-2);
+}
+.plan-entity-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+  margin: 0;
+}
+.plan-entity-title .plan-mark,
+.plan-entity-title .plan-change {
+  margin: 0;
+}
+.plan-entity-name {
+  font-size: var(--text-lg);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.plan-entity-removed .plan-entity-name {
+  color: var(--del-fg);
+  text-decoration: line-through;
+}
+.plan-entity-table,
+.plan-entity-source {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.plan-entity-source {
+  margin-left: auto;
+}
+.plan-entity-summary {
+  margin: var(--space-1) 0 var(--space-1);
+  max-width: 90ch;
+}
+.plan-entity-head-context .plan-entity-summary {
+  display: block;
+  margin: 0;
+  color: var(--muted);
+}
+.plan-entity-block {
+  min-width: 0;
+}
+.plan-entity-label {
+  margin: var(--space-2) 0 var(--space-1);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.plan-entity-comments {
+  font-size: var(--text-xs);
+  color: var(--claude-fg);
+}
+
+/* A neighbour shown for context: one quiet line until unfolded. */
+details.plan-entity {
+  padding: 0;
+}
+details.plan-entity > :not(summary) {
+  margin-left: var(--space-3);
+  margin-right: var(--space-3);
+}
+details.plan-entity[open] {
+  padding-bottom: var(--space-2);
+}
+.plan-entity-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  cursor: pointer;
+  list-style: none;
+  border-radius: var(--radius);
+}
+.plan-entity-line::-webkit-details-marker {
+  display: none;
+}
+.plan-entity-line::before {
+  content: '▸';
+  width: 1em;
+  color: var(--muted);
+}
+details[open] > .plan-entity-line::before {
+  content: '▾';
+}
+.plan-entity-line:hover {
+  background: var(--hover);
+}
+.plan-entity-line:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.plan-entity-line .plan-entity-name {
+  font-size: var(--text-md);
+}
+.plan-entity-line .plan-entity-source {
+  margin-left: 0;
+}
+
+/* Fields and indexes: a grid table whose rows share its columns (subgrid), so a row's last column is its threads and
+   a line under it (what a field was, its note) can run the row's width. Columns give way before the page does. */
+.plan-table {
+  display: grid;
+  column-gap: var(--space-3);
+  margin: var(--space-2) 0 var(--space-1);
+  font-size: var(--text-sm);
+  min-width: 0;
+}
+/* mark · name · type · null · key · default · (room left) · threads. Short of room, the text columns share it. */
+.plan-fields {
+  grid-template-columns:
+    1.25em minmax(10ch, max-content) minmax(12ch, max-content) min-content min-content minmax(8ch, max-content) minmax(0, 1fr)
+    auto;
+}
+/* mark · name · on · unique · (room left) · threads */
+.plan-indexes {
+  grid-template-columns: 1.25em minmax(10ch, max-content) minmax(12ch, max-content) min-content minmax(0, 1fr) auto;
+}
+.plan-row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: baseline;
+  padding: 3px var(--space-1);
+  margin: 0 calc(-1 * var(--space-1));
+  border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+  border-radius: var(--radius-sm);
+}
+.plan-row > [role='cell'] {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.plan-table-head {
+  border-top: none;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.plan-field-sym {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  text-align: center;
+}
+.plan-field-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-1);
+}
+.plan-field-name .plan-mark {
+  margin: 0;
+}
+.plan-field-text,
+.plan-field-type,
+.plan-field-default {
+  font-family: var(--font-mono);
+}
+.plan-field-text {
+  font-weight: 600;
+}
+.plan-field-null,
+.plan-field-default {
+  color: var(--muted);
+}
+.plan-key {
+  display: inline-block;
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  font-weight: 700;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.plan-key-pk {
+  color: var(--fg);
+}
+.plan-field-new {
+  background: color-mix(in srgb, var(--add-fg) 8%, transparent);
+}
+.plan-field-new .plan-field-sym,
+.plan-field-new .plan-field-text {
+  color: var(--add-fg);
+}
+.plan-field-changed {
+  background: color-mix(in srgb, var(--warn-fg) 8%, transparent);
+}
+.plan-field-changed .plan-field-sym,
+.plan-field-changed .plan-field-text {
+  color: var(--warn-fg);
+}
+.plan-field-removed {
+  background: color-mix(in srgb, var(--del-fg) 7%, transparent);
+}
+.plan-field-removed .plan-field-sym,
+.plan-field-removed .plan-field-text,
+.plan-field-removed .plan-field-type {
+  color: var(--del-fg);
+}
+.plan-field-removed .plan-field-text,
+.plan-field-removed .plan-field-type,
+.plan-field-removed .plan-field-default {
+  text-decoration: line-through;
+}
+/* In a changed entity, the fields it keeps as they are step back. */
+.plan-entity-changed .plan-field-same {
+  color: var(--muted);
+}
+.plan-entity-changed .plan-field-same .plan-field-text {
+  font-weight: 400;
+}
+.plan-field-under {
+  grid-column: 2 / -1;
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+.plan-field-was {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+}
+.plan-field-under-label {
+  font-weight: 600;
+}
+.plan-field-old,
+.plan-field-new-def {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+.plan-field-old {
+  color: var(--del-fg);
+}
+.plan-field-new-def {
+  color: var(--fg);
+}
+.plan-field-note {
+  font-style: italic;
+}
+
+/* Relations, as lines; in the other entity's card, a pointer to where its comments are. */
+.plan-rels {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: var(--text-sm);
+}
+.plan-rel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: var(--space-2);
+  padding: 2px var(--space-1);
+  margin: 0 calc(-1 * var(--space-1));
+  border-radius: var(--radius-sm);
+}
+.plan-rel-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.plan-rel .plan-field-sym {
+  display: inline-block;
+  width: 1.25em;
+}
+.plan-rel-new .plan-field-sym {
+  color: var(--add-fg);
+}
+.plan-rel-changed .plan-field-sym {
+  color: var(--warn-fg);
+}
+.plan-rel-removed .plan-field-sym {
+  color: var(--del-fg);
+}
+.plan-rel-kind {
+  font-family: var(--font-mono);
+  color: var(--muted);
+}
+.plan-rel-entity {
+  font-weight: 600;
+}
+.plan-rel-via {
+  font-family: var(--font-mono);
+  color: var(--muted);
+}
+.plan-rel-note {
+  display: block;
+  margin-left: 1.25em;
+  color: var(--muted);
+}
+.plan-rel-away .plan-rel-text {
+  color: var(--muted);
+}
+.plan-rel-home {
+  font-size: var(--text-xs);
+}
+
+/* Where an entity is read and written: side by side when there is room. */
+.plan-entity-refs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 0 var(--space-4);
+}
+.plan-refs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: var(--text-sm);
+}
+.plan-refs > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+  min-width: 0;
+}
+.plan-ref-where,
+.plan-ref-file {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+.plan-ref-file {
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+.plan-refs-none {
+  margin: 0;
+}
+
+/* Migration steps, numbered in the order they run; a destructive one edged in danger. */
+.plan-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.plan-step {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+.plan-step-destructive {
+  border-left-color: var(--del-fg);
+}
+.plan-step-num {
+  grid-row: 1;
+  grid-column: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75em;
+  height: 1.75em;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--header-bg);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.plan-step-destructive .plan-step-num {
+  color: var(--del-fg);
+  border-color: color-mix(in srgb, var(--del-fg) 50%, transparent);
+}
+.plan-step-body {
+  grid-column: 2 / -1;
+  min-width: 0;
+}
+.plan-step-head {
+  grid-row: 1;
+  grid-column: 2;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-height: 1.75em;
+}
+.plan-step-head .plan-mark {
+  margin: 0;
+}
+.plan-step-title {
+  font-weight: 600;
+}
+.plan-step-detail {
+  margin: var(--space-1) 0;
+  max-width: 90ch;
+}
+.plan-step-notes {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 2px var(--space-3);
+  margin: var(--space-1) 0;
+  font-size: var(--text-sm);
+}
+.plan-step-note {
+  display: contents;
+}
+.plan-step-note dt {
+  font-weight: 600;
+  color: var(--muted);
+}
+.plan-step-note dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.plan-step-note-warn dt,
+.plan-step-note-warn dd {
+  color: var(--warn-fg);
+}
+.plan-step-file {
+  display: inline-block;
+  margin-top: var(--space-1);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.plan-step-sql {
+  margin-top: var(--space-1);
+}
+.plan-step-sql-toggle {
+  font-size: var(--text-sm);
+}
+.plan-sql {
+  margin: var(--space-1) 0 0;
+  padding: var(--space-2) var(--space-3);
+  max-height: 320px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--code-bg);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  white-space: pre;
+}

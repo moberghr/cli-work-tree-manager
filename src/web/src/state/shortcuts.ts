@@ -13,6 +13,7 @@ export type SessionAction =
   | 'tab-code'
   | 'tab-branches'
   | 'tab-review'
+  | 'tab-plan'
   | 'timeline'
   | 'archive'
   | 'keep'
@@ -42,6 +43,7 @@ export const SESSION_ACTIONS: readonly SessionAction[] = [
   'tab-code',
   'tab-branches',
   'tab-review',
+  'tab-plan',
   'timeline',
   'archive',
   'keep',
@@ -76,7 +78,7 @@ export interface SessionActionDetail {
 
 /** What the dashboard does for each of the open session's keys (DashboardApp passes its functions). */
 export interface SessionKeyHandlers {
-  tab: (sub: 'term' | 'diff' | 'pr' | 'code' | 'branches' | 'review') => void;
+  tab: (sub: 'term' | 'diff' | 'pr' | 'code' | 'branches' | 'review' | 'plan') => void;
   setArchived: (archived: boolean) => void;
   /** Turn Keep after its PR merges on, or off when it is on. */
   toggleKeep: () => void;
@@ -102,6 +104,7 @@ const ARCHIVED_ACTIONS: ReadonlySet<SessionAction> = new Set<SessionAction>([
   'tab-code',
   'tab-branches',
   'tab-review',
+  'tab-plan',
   'timeline',
   'archive',
   'menu',
@@ -132,6 +135,8 @@ export function runSessionKey(action: SessionAction, s: { archived: boolean }, h
       return h.tab('branches');
     case 'tab-review':
       return h.tab('review');
+    case 'tab-plan':
+      return h.tab('plan');
     case 'archive':
       return h.setArchived(!s.archived);
     case 'keep':

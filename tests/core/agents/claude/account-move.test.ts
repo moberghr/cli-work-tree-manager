@@ -397,6 +397,23 @@ describe("Claude's accounts part of the adapter", () => {
     expect(accounts.current({ account: 'work' })).toBe('work');
   });
 
+  it("says who each account is logged in as, from its own .claude.json; one that doesn't say has no identity", () => {
+    expect(accounts.list().map((a) => a.identity)).toEqual([undefined, undefined]);
+    expect('identity' in accounts.list()[0]!).toBe(false);
+    // The default account's is in the home folder, a named one's in its own.
+    fs.writeFileSync(
+      path.join(root, '.claude.json'),
+      JSON.stringify({ oauthAccount: { emailAddress: 'ana@example.com', organizationName: 'Acme' } }),
+    );
+    fs.writeFileSync(path.join(to, '.claude.json'), JSON.stringify({ oauthAccount: { emailAddress: 'ana@work.example' } }));
+    expect(accounts.list().map((a) => [a.name, a.identity])).toEqual([
+      ['default', { email: 'ana@example.com', organization: 'Acme' }],
+      ['work', { email: 'ana@work.example' }],
+    ]);
+    // Knowing who it is changes nothing about the login check.
+    expect(accounts.list()[0]!.loggedIn).toBe(process.platform === 'darwin' ? null : false);
+  });
+
   it("moves a session's conversations from its own account's folder to the other's", async () => {
     const s = { ...single(), target: 'api', branch: 'feat/x', createdAt: '', lastAccessedAt: '' };
     const defaultDir = path.join(root, '.claude');

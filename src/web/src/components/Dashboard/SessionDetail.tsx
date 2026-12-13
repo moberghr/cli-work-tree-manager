@@ -1,11 +1,13 @@
 import { useKeyCommand } from '../../state/keyboard.js';
 import { BackgroundChip } from './BackgroundChip.js';
 import { SessionReviewTab } from './tabs/SessionReviewTab.js';
+import { SessionPlanTab } from './tabs/SessionPlanTab.js';
 import { SIDE_PANE_SPEC, SidePane } from './SidePane.js';
 import { useSessionShown } from '../../hooks/use-shown-file.js';
 import { ResizeDivider, useResizableSize } from '../Layout/ResizeDivider.js';
 import { Button } from '../../ui/index.js';
 import { reviewTabMeta } from '../../state/review-view.js';
+import { planTabMeta } from '../../state/plan/header.js';
 import { openSessionPane, showSessionFile } from '../../api/client.js';
 import { SessionProcesses } from './SessionProcesses.js';
 import { useEffect, useRef, useState } from 'react';
@@ -39,6 +41,7 @@ import {
   PrStageChip,
   StatusLine,
 } from './SessionBits.js';
+import type { KnownAccounts } from '../../state/accounts.js';
 import { ShipPanel } from './ShipPanel.js';
 import { PromptsMenu } from './PromptsMenu.js';
 import { DevChip, useDevState } from './DevChip.js';
@@ -70,6 +73,8 @@ interface Props {
   onAddRepo?: () => void;
   /** Opens Claude account… (given while more than one account exists). */
   onAccount?: () => void;
+  /** The agent's accounts, when known: the header's account chip shows the default one too once there are several, and who each is. */
+  accounts?: KnownAccounts;
   /** Keep it once its PR merges, or go back to archiving it then. */
   onKeep?: (keep: boolean) => void;
   /** Open PRs for this session (PRs pane data). */
@@ -111,6 +116,7 @@ export function SessionDetail({
   onDelete,
   onAddRepo,
   onAccount,
+  accounts,
   onKeep,
   prs = [],
   onShipped,
@@ -181,14 +187,16 @@ export function SessionDetail({
   };
   // The Branches tab: only when it worked on more than one (as the PR tab only with a PR), or while it's open.
   const branchCount = branchesChip(session)?.count ?? 0;
-  // Its tabs' keys (Ctrl+1…6 in the app, Alt+Shift+1…6 in a browser, numbered as the bar shows them): a tab not shown has none — the key
+  // Its tabs' keys (Ctrl+1…7 in the app, Alt+Shift+1…7 in a browser, numbered as the bar shows them): a tab not shown has none — the key
   // passes on, the palette leaves it out — rather than opening an empty PR tab or a Branches tab out of its place.
   useKeyCommand('session.tab-term', () => onSelectSubTab('term'));
   useKeyCommand('session.tab-diff', () => onSelectSubTab('diff'));
   useKeyCommand('session.tab-pr', () => onSelectSubTab('pr'), { enabled: !!prButton });
   useKeyCommand('session.tab-code', () => onSelectSubTab('code'));
   useKeyCommand('session.tab-review', () => onSelectSubTab('review'));
+  useKeyCommand('session.tab-plan', () => onSelectSubTab('plan'));
   useKeyCommand('session.tab-branches', () => onSelectSubTab('branches'), { enabled: branchCount > 0 });
+  const planMeta = planTabMeta(session.plan);
   // The PR tab's Ship… opens the header's Ship panel (the same as Shift+S).
   const openShip = () =>
     window.dispatchEvent(new CustomEvent<SessionActionDetail>(SESSION_ACTION_EVENT, { detail: { id: session.id, action: 'ship' } }));
@@ -203,6 +211,7 @@ export function SessionDetail({
         onDelete={onDelete}
         onAddRepo={onAddRepo}
         onAccount={onAccount}
+        accounts={accounts}
         onKeep={onKeep}
         onShipped={onShipped}
         onOpenSession={onOpenSession}
@@ -237,6 +246,13 @@ export function SessionDetail({
           meta={reviewTabMeta(session.localReview)}
           active={subTab === 'review'}
           onClick={() => onSelectSubTab('review')}
+        />
+        <SubTabButton
+          label="Plan"
+          meta={planMeta?.text}
+          metaClassName={planMeta ? `plan-tab-meta-${planMeta.tone}` : undefined}
+          active={subTab === 'plan'}
+          onClick={() => onSelectSubTab('plan')}
         />
         {(branchCount > 0 || subTab === 'branches') && (
           <SubTabButton
@@ -349,7 +365,15 @@ export function SessionDetail({
                 })}
           />
         )}
-        {subTab === 'review' && <SessionReviewTab key={session.id} session={session} onShowTerminal={() => onSelectSubTab('term')} />}
+        {subTab === 'review' && (
+          <SessionReviewTab
+            key={session.id}
+            session={session}
+            onShowTerminal={() => onSelectSubTab('term')}
+            onShowPlan={() => onSelectSubTab('plan')}
+          />
+        )}
+        {subTab === 'plan' && <SessionPlanTab key={session.id} session={session} />}
         {subTab === 'branches' && (
           <BranchesTab key={session.id} session={session} onShowBranch={showBranch} onShowDiff={() => onSelectSubTab('diff')} />
         )}
@@ -383,12 +407,13 @@ interface HeaderProps {
   onDelete: () => void;
   onAddRepo?: () => void;
   onAccount?: () => void;
+  accounts?: KnownAccounts;
   /** Keep it once its PR merges, or go back to archiving it then. */
   onKeep?: (keep: boolean) => void;
   onShipped?: () => void;
   onOpenSession?: (id: string) => void;
-  /** Open the PR or Review tab (undefined while it's the one shown). */
-  onOpenTab?: (tab: 'pr' | 'review') => (() => void) | undefined;
+  /** Open the PR, Review or Plan tab (undefined while it's the one shown). */
+  onOpenTab?: (tab: 'pr' | 'review' | 'plan') => (() => void) | undefined;
   /** Show the Terminal tab (Reconnect terminal). */
   onShowTerminal?: () => void;
   /** Show its timeline (⋯ → Timeline). */
@@ -406,6 +431,7 @@ function SessionHeader({
   onDelete,
   onAddRepo,
   onAccount,
+  accounts,
   onKeep,
   onShipped,
   onOpenSession,
@@ -598,7 +624,7 @@ function SessionHeader({
         <ClaudesChip session={session} quiet />
         <BackgroundChip session={session} />
         <ContextChip session={session} quiet />
-        <AccountChip session={session} onOpen={onAccount} />
+        <AccountChip session={session} onOpen={onAccount} accounts={accounts} />
         {session.prStage ? <PrStageChip session={session} prs={prs} /> : <PrChips prs={prs} link />}
         <DevChip dev={dev} />
         {(session.hasNote || notesOpen) && <NotesChip session={session} open={notesOpen} onToggle={() => setNotesOpen((o) => !o)} />}
@@ -606,7 +632,13 @@ function SessionHeader({
       <CatchUpPanel catchUp={catchUp} />
       {notesOpen && <SessionNotes session={session} onClose={() => setNotesOpen(false)} />}
       {processesOpen && <SessionProcesses session={session} onClose={() => setProcessesOpen(false)} />}
-      {needs && <NeedsYouBar text={needs} tab={needsTab === 'review' ? 'Review' : 'PR'} onOpen={onOpenTab?.(needsTab)} />}
+      {needs && (
+        <NeedsYouBar
+          text={needs}
+          tab={needsTab === 'review' ? 'Review' : needsTab === 'plan' ? 'Plan' : 'PR'}
+          onOpen={onOpenTab?.(needsTab)}
+        />
+      )}
       {shipOpen && (
         <ShipPanel
           session={session}
@@ -725,17 +757,19 @@ interface SubTabBtnProps {
   active: boolean;
   onClick: () => void;
   /** A quiet note after the label ("2 files"). */
-  meta?: string;
+  meta?: string | undefined;
+  /** A class for that note (its tone: the Plan tab's "to review"). */
+  metaClassName?: string | undefined;
   badge?: number;
   /** What the badge counts, in words (default: comments). */
   badgeTitle?: (n: number) => string;
 }
 
-function SubTabButton({ label, active, onClick, meta, badge, badgeTitle }: SubTabBtnProps) {
+function SubTabButton({ label, active, onClick, meta, metaClassName, badge, badgeTitle }: SubTabBtnProps) {
   return (
     <Tab active={active} className={'wd-session-subtab' + (active ? ' wd-session-subtab-active' : '')} onClick={onClick}>
       {label}
-      {meta && <span className="wd-session-subtab-meta">· {meta}</span>}
+      {meta && <span className={'wd-session-subtab-meta' + (metaClassName ? ` ${metaClassName}` : '')}>· {meta}</span>}
       {badge ? (
         <Badge
           kind="count"

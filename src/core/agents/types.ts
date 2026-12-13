@@ -5,6 +5,7 @@ import type { StatusEvent } from '../status/status-event.js';
 import type { PermissionRequest, QuestionAnswer, SessionQuestion } from '../api-types.js';
 import type { UsageAccount } from '../usage/usage.js';
 import type { EnvDelta } from '../platform/env-delta.js';
+import type { AccountIdentity } from '../sessions/account-identity.js';
 
 /**
  * What work needs from a coding agent (Claude Code today; Codex, Copilot CLI
@@ -288,6 +289,17 @@ export interface AgentEvents {
     /** The hook output that keeps the menu from opening, `reason` going to the agent instead. */
     refuse(reason: string): string;
   };
+  /**
+   * Its file-writing tool calls, told by its hook before each runs (Claude: PreToolUse on Edit, Write, NotebookEdit),
+   * so work's plan gate (`core/plan/plan-gate.ts`) can hold them until the session's plan is approved; absent: its
+   * edits aren't held.
+   */
+  editGate?: {
+    /** The file the call would write (the hook's payload), as the tool gave it; null: none work can read. */
+    read(payload: unknown): { filePath: string | null };
+    /** The hook output (stdout) that cancels the call, `reason` going to the agent instead. */
+    refuse(reason: string): string;
+  };
 }
 
 /** A command the agent may run without asking: exactly this, or (`prefix`) this and anything after it. */
@@ -339,6 +351,8 @@ export interface AccountInfo {
   isDefault: boolean;
   /** Logged in; null: can't tell (macOS keeps Claude's credentials in the keychain). */
   loggedIn: boolean | null;
+  /** Who it is logged in as, when the agent's own files say (shown, never a login check); absent: not known. */
+  identity?: AccountIdentity;
 }
 
 /** The sessions on an account, as "target · branch": the live ones, and the archived ones (whose Restore would need it). */

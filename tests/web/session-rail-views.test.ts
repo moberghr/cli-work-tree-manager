@@ -578,6 +578,25 @@ describe('the Project view', () => {
     }
   });
 
+  it('the card names the account as the tooltip does: the default one too once there are several', () => {
+    vi.useFakeTimers();
+    try {
+      const account = (name: string, organization?: string) => ({ name, ...(organization ? { identity: { organization } } : {}) });
+      const accounts = { accounts: [account('default', 'Acme'), account('work')] } as NonNullable<
+        Parameters<typeof SessionRail>[0]['accounts']
+      >;
+      render({ sessions: [session('x')], accounts });
+      choose('Project');
+      hoverNow('feat/x');
+      expect(card()!.textContent).toContain('account default (Acme)');
+      render({ sessions: [session('x')], accounts: { accounts: accounts.accounts.slice(0, 1) } });
+      hoverNow('feat/x');
+      expect(card()!.textContent).not.toContain('account default');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('a project heading folds by itself, remembered', () => {
     project();
     act(() => heading('api').click());

@@ -281,6 +281,14 @@ describe('the leader', () => {
 });
 
 describe('labels', () => {
+  it('the plan and branches keys follow the tab bar', () => {
+    expect(sessionKey('tab-plan')).toBe('Alt+Shift+6');
+    expect(sessionKey('tab-branches')).toBe('Alt+Shift+7');
+    setKeyPlatform(true);
+    expect(keyLabel('session.tab-plan')).toBe('⌘+6');
+    expect(keyLabel('session.tab-branches')).toBe('⌘+7');
+  });
+
   it('a session action’s hint is its key, or nothing when it has none', () => {
     expect(sessionKey('tab-diff')).toBe('Alt+Shift+2');
     expect(sessionKey('archive')).toBe('');
@@ -338,6 +346,7 @@ describe('runSessionKey', () => {
       'tab code',
       'tab branches',
       'tab review',
+      'tab plan',
       'header timeline',
       'archived true',
       'keep',
