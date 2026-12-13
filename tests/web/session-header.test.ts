@@ -78,6 +78,33 @@ async function render(session: SessionSummary = base) {
 const header = () => container.querySelector('.wd-session-detail-header')!;
 const buttonsIn = (el: Element) => [...el.querySelectorAll('button')].map((b) => b.textContent?.trim());
 const more = () => container.querySelector<HTMLButtonElement>('button[aria-label="More actions"]')!;
+
+describe('the session page is handed the accounts', () => {
+  it('its header shows the default account once there are several, and nothing with one', async () => {
+    const account = (name: string, identity?: { email: string; organization: string }) => ({
+      name,
+      dir: `~/.claude-${name}`,
+      isDefault: name === 'default',
+      loggedIn: true,
+      ...(identity ? { identity } : {}),
+    });
+    const several = { accounts: [account('default', { email: 'ana@example.com', organization: 'Acme' }), account('work')] };
+    const show = async (accounts?: typeof several) => {
+      await act(async () => {
+        root.render(createElement(SessionDetail, { session: base, subTab: 'term', onSelectSubTab, onDelete, accounts }));
+      });
+      await act(async () => {});
+    };
+    await show();
+    expect(container.querySelector('.wd-account-chip')).toBeNull();
+    await show(several);
+    const chip = container.querySelector<HTMLElement>('.wd-account-chip')!;
+    expect(chip.textContent).toBe('account: default · Acme');
+    expect(chip.title).toContain('Logged in as ana@example.com (Acme).');
+    await show({ accounts: [several.accounts[0]!] });
+    expect(container.querySelector('.wd-account-chip')).toBeNull();
+  });
+});
 const menuItems = () => [...document.querySelectorAll('[role="menuitem"]')].map((b) => b.textContent);
 const item = (label: RegExp) =>
   [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((b) => label.test(b.textContent ?? ''))!;

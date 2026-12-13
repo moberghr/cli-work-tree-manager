@@ -41,6 +41,7 @@ import {
   PrStageChip,
   StatusLine,
 } from './SessionBits.js';
+import type { KnownAccounts } from '../../state/accounts.js';
 import { ShipPanel } from './ShipPanel.js';
 import { PromptsMenu } from './PromptsMenu.js';
 import { DevChip, useDevState } from './DevChip.js';
@@ -72,6 +73,8 @@ interface Props {
   onAddRepo?: () => void;
   /** Opens Claude account… (given while more than one account exists). */
   onAccount?: () => void;
+  /** The agent's accounts, when known: the header's account chip shows the default one too once there are several, and who each is. */
+  accounts?: KnownAccounts;
   /** Keep it once its PR merges, or go back to archiving it then. */
   onKeep?: (keep: boolean) => void;
   /** Open PRs for this session (PRs pane data). */
@@ -113,6 +116,7 @@ export function SessionDetail({
   onDelete,
   onAddRepo,
   onAccount,
+  accounts,
   onKeep,
   prs = [],
   onShipped,
@@ -201,6 +205,7 @@ export function SessionDetail({
         onDelete={onDelete}
         onAddRepo={onAddRepo}
         onAccount={onAccount}
+        accounts={accounts}
         onKeep={onKeep}
         onShipped={onShipped}
         onOpenSession={onOpenSession}
@@ -396,6 +401,7 @@ interface HeaderProps {
   onDelete: () => void;
   onAddRepo?: () => void;
   onAccount?: () => void;
+  accounts?: KnownAccounts;
   /** Keep it once its PR merges, or go back to archiving it then. */
   onKeep?: (keep: boolean) => void;
   onShipped?: () => void;
@@ -419,6 +425,7 @@ function SessionHeader({
   onDelete,
   onAddRepo,
   onAccount,
+  accounts,
   onKeep,
   onShipped,
   onOpenSession,
@@ -611,7 +618,7 @@ function SessionHeader({
         <ClaudesChip session={session} quiet />
         <BackgroundChip session={session} />
         <ContextChip session={session} quiet />
-        <AccountChip session={session} onOpen={onAccount} />
+        <AccountChip session={session} onOpen={onAccount} accounts={accounts} />
         {session.prStage ? <PrStageChip session={session} prs={prs} /> : <PrChips prs={prs} link />}
         <DevChip dev={dev} />
         {(session.hasNote || notesOpen) && <NotesChip session={session} open={notesOpen} onToggle={() => setNotesOpen((o) => !o)} />}
