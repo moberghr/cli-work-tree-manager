@@ -51,6 +51,7 @@ const TABLES = [
   'session_reviews',
   'session_parents',
   'session_coordinators',
+  'session_plans',
   'script_runs',
 ];
 
@@ -66,6 +67,7 @@ const NEWER_BY_SESSION = [
   'session_reviews',
   'session_parents',
   'session_coordinators',
+  'session_plans',
   'script_runs',
 ];
 /** meta rows that are state, not counters. */

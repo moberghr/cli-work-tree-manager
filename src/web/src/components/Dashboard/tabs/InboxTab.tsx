@@ -19,7 +19,7 @@ import { InboxFollowUp } from '../InboxFollowUp.js';
 import { ColorMark } from '../ColorMark.js';
 import type { RailLayout } from '../../../../../core/rail/rail-layout.js';
 import type { SessionSubTab } from '../../../state/dashboard-route.js';
-import { compareInbox, inboxRank, prWantsYou, reviewWantsYou } from '../../../../../core/status/attention.js';
+import { compareInbox, inboxRank, planWantsYou, prWantsYou, reviewWantsYou } from '../../../../../core/status/attention.js';
 import { relativeTime } from '../../../utils/time.js';
 import { Menu, PageHeader } from '../../../ui/index.js';
 
@@ -59,12 +59,20 @@ const SECTIONS: Section[] = [
   {
     rank: 2,
     title: 'Needs you',
-    hint: 'Replies to post, review threads with no answer, a PR ready to merge, conflicting or failing its checks — whatever its Claude is doing',
+    hint: 'A plan to review, replies to post, review threads with no answer, a PR ready to merge, conflicting or failing its checks — whatever its Claude is doing',
     kind: null,
     open: 'pr',
     action: 'Open',
   },
 ];
+
+/** What a row's tooltip calls the tab it opens. */
+const TAB_WORDS: Partial<Record<SessionSubTab, string>> = {
+  term: 'terminal',
+  pr: 'PR tab',
+  review: 'Review tab',
+  plan: 'Plan tab',
+};
 
 type RestCounts = { working: number; background?: number; inReview: number; quiet: number; snoozed: number; waiting: number };
 
@@ -220,13 +228,17 @@ export function InboxTab({
               {bySection.get(sec.rank)!.map((s) => {
                 const request = sec.rank === 0 ? s.attention!.request : undefined;
                 const canAnswer = !!request && s.ptyStatus === 'running' && agentCan(s, 'answer');
+                // A plan waits for your review: it holds the agent, so the row is the plan's — it opens the Plan tab, and
+                // only Approve or Request changes there takes it out (no Mark seen).
+                const planRow = sec.rank === 2 && planWantsYou(s);
                 // Only its PR's state (no replies, no threads): Mark seen takes it out until that changes.
-                const prRow = sec.rank === 2 && !s.openReviewThreads && !s.replyDrafts && !!s.prStage;
+                const prRow = sec.rank === 2 && !planRow && !s.openReviewThreads && !s.replyDrafts && !!s.prStage;
                 // Its icon is what its Claude is doing; the section says what waits on you.
                 const kind = sec.kind ?? displayStatus(s);
                 // Only its own review waits (nothing on its PRs): the row is the review's — it opens there, and Mark seen clears it.
-                const reviewRow = sec.rank === 2 && reviewWantsYou(s) && !s.openReviewThreads && !s.replyDrafts && !prWantsYou(s);
-                const opensOn = reviewRow ? ('review' as const) : sec.open;
+                const reviewRow =
+                  sec.rank === 2 && !planRow && reviewWantsYou(s) && !s.openReviewThreads && !s.replyDrafts && !prWantsYou(s);
+                const opensOn = planRow ? ('plan' as const) : reviewRow ? ('review' as const) : sec.open;
                 const open = () => onOpenSession(s.id, opensOn, sec.rank === 1 ? { lastTurn: true } : undefined);
                 return (
                   <li key={s.id} className="wd-inbox-item">
@@ -234,7 +246,7 @@ export function InboxTab({
                       type="button"
                       className="wd-inbox-row"
                       onClick={open}
-                      title={`Open ${s.target} · ${s.branch} (${opensOn === 'term' ? 'terminal' : opensOn === 'pr' ? 'PR tab' : opensOn === 'review' ? 'Review tab' : 'diff'})`}
+                      title={`Open ${s.target} · ${s.branch} (${TAB_WORDS[opensOn] ?? 'diff'})`}
                     >
                       <StatusIcon kind={kind} />
                       <span className="wd-inbox-name">

@@ -72,7 +72,8 @@ export function StatusLegend() {
             <li>
               On the right, what waits on <i>you</i>, whatever its Claude is doing:{' '}
               <span className={owedBadgeClass({ kind: 'turn' })}>review</span> it finished a turn you haven't looked at ·{' '}
-              <span className={owedBadgeClass({ kind: 'reply' })}>1 reply</span> a reply to post ·{' '}
+              <span className={owedBadgeClass({ kind: 'plan' })}>plan to review</span> its agent waits for you to approve its plan or ask
+              for changes · <span className={owedBadgeClass({ kind: 'reply' })}>1 reply</span> a reply to post ·{' '}
               <span className={owedBadgeClass({ kind: 'reply' })}>2 threads</span> review threads with no answer ·{' '}
               <span className={owedBadgeClass({ kind: 'reply' })}>merge</span> its PR is ready to merge ·{' '}
               <span className={owedBadgeClass({ kind: 'reply' })}>CI</span> checks failing ·{' '}

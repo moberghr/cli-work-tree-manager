@@ -1,0 +1,29 @@
+/* An element brought into view from a check, the diff, the diagram or a decision count: lit for a moment. Last, so it
+   wins over a row's or a card's own background. */
+.plan-entity,
+.plan-step,
+.plan-row,
+.plan-rel,
+.plan-behaviour,
+.plan-call,
+.plan-decision {
+  transition:
+    background 0.4s,
+    box-shadow 0.4s;
+}
+.plan-focused {
+  background: color-mix(in srgb, var(--accent) 16%, var(--bg));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .plan-element,
+  .plan-entity,
+  .plan-step,
+  .plan-row,
+  .plan-rel,
+  .plan-diagram-node,
+  .plan-diagram-edge,
+  .plan-diagram-edge-label {
+    transition: none;
+  }
+}

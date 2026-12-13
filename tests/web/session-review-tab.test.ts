@@ -155,6 +155,18 @@ describe('the Review tab’s mark, and the row’s words (asked for: nothing sai
     expect(needsYouTab({ openReviewThreads: 2 })).toBe('pr');
   });
 
+  it('a plan to review: the Needs-you bar says its line and opens the Plan tab, whatever else waits (it holds the agent)', async () => {
+    const { needsYouTab, prNeedsLine } = await import('../../src/web/src/state/pr-tab.js');
+    const plan = { status: 'review' as const, seen: true, line: 'Plan to review · revision 2 · 3 decisions to answer' };
+    expect(needsYouTab({ plan })).toBe('plan');
+    expect(needsYouTab({ plan, replyDrafts: 1, localReview: { status: 'ready', seen: false } })).toBe('plan');
+    expect(prNeedsLine({ plan })).toBe('Plan to review · revision 2 · 3 decisions to answer');
+    expect(prNeedsLine({ plan, replyDrafts: 1 })).toBe('Plan to review · revision 2 · 3 decisions to answer · 1 reply to post');
+    // Changes asked or approved: nothing waits on you.
+    expect(prNeedsLine({ plan: { ...plan, status: 'changes', line: 'Changes asked · revision 2' } })).toBeNull();
+    expect(needsYouTab({ plan: { ...plan, status: 'approved' }, openReviewThreads: 1 })).toBe('pr');
+  });
+
   it('the Inbox row of a session whose review waits says the review’s line', async () => {
     const { prNeedsLine } = await import('../../src/web/src/state/pr-tab.js');
     expect(prNeedsLine({ localReview: { status: 'ready', seen: false, line: 'Review ready: Fix first · 3 stories · 7 notes' } })).toBe(

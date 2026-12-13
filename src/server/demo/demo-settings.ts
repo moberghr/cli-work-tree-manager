@@ -34,6 +34,8 @@ export function createDemoSettings(repoPathOf: (alias: string) => string | null)
         archiveScript: null,
         reviews: 'all',
         reviewFocus: ['A refund never exceeds what was paid'],
+        planMode: null,
+        planPaths: null,
         color: 'blue',
       },
     ],
@@ -54,6 +56,8 @@ export function createDemoSettings(repoPathOf: (alias: string) => string | null)
         archiveScript: null,
         reviews: null,
         reviewFocus: null,
+        planMode: null,
+        planPaths: null,
         color: null,
       }),
     };
@@ -72,7 +76,19 @@ export function createDemoSettings(repoPathOf: (alias: string) => string | null)
     readRepo,
     async writeRepo(alias, key, value) {
       readRepo(alias); // 404 for one that isn't a repo
-      if (!['requiredChecks', 'devCommand', 'setupScript', 'archiveScript', 'reviews', 'reviewFocus', 'color'].includes(key))
+      if (
+        ![
+          'requiredChecks',
+          'devCommand',
+          'setupScript',
+          'archiveScript',
+          'reviews',
+          'reviewFocus',
+          'planMode',
+          'planPaths',
+          'color',
+        ].includes(key)
+      )
         throw new SettingsError(`no repo setting ${key}`, 404);
       const r = checkRepoSetting(key as RepoSettingKey, value);
       if (!r.ok) throw new SettingsError(r.error);
@@ -83,6 +99,8 @@ export function createDemoSettings(repoPathOf: (alias: string) => string | null)
         archiveScript: null,
         reviews: null,
         reviewFocus: null,
+        planMode: null,
+        planPaths: null,
         color: null,
       };
       repos.set(alias, { ...now, [key]: r.value });

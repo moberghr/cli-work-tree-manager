@@ -5,9 +5,9 @@ src/
   bin.ts → cli.ts           the `work` binary: yargs router → commands/<verb>.ts
   wd-bin.ts                 the `wd` shim: forwards argv to commands/diff.ts
   install-skills-bin.ts     npm's postinstall (core/agents/skills.ts), never the whole CLI
-  commands/                 CLI front-end: one command per file; parse input, call core, print
+  commands/                 CLI front-end: one command per file; parse input, call core, print (plan.ts: `work plan`)
   server/                   HTTP front-end (work web): web-server.ts wires everything
-    routes/                 one *-routes.ts per area (Hono sub-apps): parse, call core, answer
+    routes/                 one *-routes.ts per area (Hono sub-apps): parse, call core, answer (session-plan-routes.ts: the Plan tab's)
     demo/                   `work web --demo`: the same routes over a simulated world
     diff-server.ts, comment-server.ts, local-server.ts, local-origin.ts,
     spa-handler.ts, terminal-ws.ts, presence.ts, loop-watch.ts, shared-fetch.ts
@@ -17,7 +17,8 @@ src/
     agents/                 the agent interface (types.ts), the registry (index.ts), the
                             Ctrl+K assistant, skills, group instructions;
       claude/               everything Claude Code's (only index.ts imports it)
-    sessions/               identity + store (history, session-id, session-types, session-store),
+    sessions/               identity + store (history, session-id, session-types, session-store), its repos and
+                            folders (session-repos: sessionAliases, sessionRoots),
                             the wire row (session-wire, session-view, session-meta), activity,
                             live agents, session control/start, fork, saved prompts, fleet
     status/                 the attention inbox: session-status, attention, status hooks, notifier
@@ -36,6 +37,11 @@ src/
       github/               everything GitHub's: gh, its URLs, its GraphQL (only the registry imports it)
     pr/                     PRs, review threads + reply drafts, the PR watch, ship — through the repo's host
     review/                 PR reviews prepared in the background: kinds of change, tests, stories, the queue
+    plan/                   a session's plan before it builds (plan-review.md): the format and its checks (plan-schema, plan-lint),
+                            the record and its transitions (plan-state, plan-record, plan-store), the notes to the agent
+                            (plan-notes), what the page, the row and the agent are given (plan-wire), the routes' request
+                            bodies and the export (plan-requests), modes and the edit gate's decision (plan-mode, plan-gate),
+                            the critic, plan against result (plan-result), Markdown; plan-types.ts is what the SPA imports
     jira/                   acli issues, the Jira watch, worklogs, the board
     pty/                    the PTY host (server, registry, client, protocol), the pool, idle sleep;
                             pty-session.ts: PtySession (node-pty + its screen-mirror.ts), the PTY host's only
@@ -43,9 +49,10 @@ src/
     platform/               infrastructure: db (state.db), config, fs-safe, fs-watcher, settings
                             editor, hook installer, logger, report, process, web discovery,
                             build stamp, autostart, internal-run marker, the Activity log,
-                            package root, work's own binary (work-bin), launching editors/URLs (launch)
+                            package root, work's own binary (work-bin), launching editors/URLs (launch), agent-shell (whether a process runs under an agent's shell)
   completions/              shell completions
   web/src/                  the React SPA (Vite → dist/web): apps/, components/, state/, hooks/
+                            (components/Plan/: the Plan tab's data model, diagram, code, decisions, threads; state/plan/, one file per section)
 tests/                      mirrors src/ (tests/core/<feature>/, tests/server/, tests/commands/, …)
 ```
 
