@@ -285,8 +285,8 @@ describe('labels', () => {
     expect(sessionKey('tab-plan')).toBe('Alt+Shift+6');
     expect(sessionKey('tab-branches')).toBe('Alt+Shift+7');
     setKeyPlatform(true);
-    expect(keyLabel('session.tab-plan')).toBe('⌘+6');
-    expect(keyLabel('session.tab-branches')).toBe('⌘+7');
+    expect(keyLabel('session.tab-plan')).toBe('⌥⇧6');
+    expect(keyLabel('session.tab-branches')).toBe('⌥⇧7');
   });
 
   it('a session action’s hint is its key, or nothing when it has none', () => {

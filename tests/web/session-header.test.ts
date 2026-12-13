@@ -290,7 +290,7 @@ describe('sub-tabs', () => {
     expect(container.querySelector('.plan-tab-meta-review')?.textContent).toBe('· to review');
   });
 
-  it('its tab keys follow the bar: Review is 5; a tab not shown (PR, Branches) has no key and is not in the palette', async () => {
+  it('its tab keys follow the bar: Review is 5, Plan is 6; hidden PR and Branches have no key', async () => {
     window.addEventListener('keydown', dispatchKey, true);
     const press = (digit: number) => {
       const ev = new KeyboardEvent('keydown', { code: `Digit${digit}`, altKey: true, shiftKey: true, bubbles: true, cancelable: true });
@@ -302,11 +302,15 @@ describe('sub-tabs', () => {
       onSelectSubTab.mockClear();
       press(5);
       expect(onSelectSubTab).toHaveBeenLastCalledWith('review');
+      press(6);
+      expect(onSelectSubTab).toHaveBeenLastCalledWith('plan');
+      expect(hasCommand('session.tab-plan')).toBe(true);
       onSelectSubTab.mockClear();
       expect(press(3).defaultPrevented).toBe(false); // no PR: the key passes on
-      expect(press(6).defaultPrevented).toBe(false); // one branch: no Branches tab
+      expect(press(7).defaultPrevented).toBe(false); // one branch: no Branches tab
       expect(onSelectSubTab).not.toHaveBeenCalled();
       expect(hasCommand('session.tab-pr')).toBe(false);
+      expect(hasCommand('session.tab-branches')).toBe(false);
       await render({
         ...base,
         prStage: { kind: 'in_review', text: '', key: 'k', prs: [{ repo: 'repo', number: 212, url: 'u', kind: 'in_review' }] },

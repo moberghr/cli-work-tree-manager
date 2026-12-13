@@ -40,7 +40,6 @@ import {
 } from '../../state/rail-views.js';
 import { moveSession } from '../../../../core/rail/session-order.js';
 import { keyLabel, useKeyCommand, useKeyCommands } from '../../state/keyboard.js';
-import { modalOpen } from '../../state/modal-open.js';
 import { accountLabel, DEFAULT_ACCOUNT, hasAccounts, hasMultipleAccounts, identityOf, type KnownAccounts } from '../../state/accounts.js';
 import { snoozeLabel } from '../../../../core/rail/snooze.js';
 import { Badge, Button, Input, Menu, Segmented, type MenuItem } from '../../ui/index.js';
