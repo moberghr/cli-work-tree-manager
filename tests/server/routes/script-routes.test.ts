@@ -133,4 +133,16 @@ describe('script routes', () => {
     await vi.waitFor(() => expect(setupState(id)?.state).toBe('failed'));
     expect(((await (await post(a, '/stop')).json()) as { stopped: boolean }).stopped).toBe(false);
   });
+
+  it('Run again right after Stop starts a new run (not 409), though the stopped script may still be exiting', async () => {
+    const sleeper = path.join(home, 'sleep.cjs');
+    fs.writeFileSync(sleeper, 'setTimeout(() => {}, 60000);');
+    configure(`"${process.execPath}" "${sleeper}"`);
+    const a = app();
+    expect((await post(a, '/run')).status).toBe(200);
+    expect(await (await post(a, '/stop')).json()).toEqual({ ok: true, stopped: true });
+    const again = await post(a, '/run');
+    expect(again.status).toBe(200);
+    expect(((await again.json()) as { run: { state: string } }).run.state).toBe('running');
+  });
 });

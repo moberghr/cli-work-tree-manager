@@ -163,7 +163,7 @@ describe('startSessionWithPrompt', () => {
     expect(prompt).toContain(setupLogFile(id));
   });
 
-  it("the user's Stop: the agent that waited starts at once, told the setup was stopped", async () => {
+  it("the user's Stop: the agent that waited starts once its script has exited, told the setup was stopped", async () => {
     const changed = vi.fn((_id: string) => {});
     off = startAgentsAfterSetup(changed);
     const s = session();
@@ -177,6 +177,44 @@ describe('startSessionWithPrompt', () => {
     await until(() => changed.mock.calls.length > 0);
     expect(ensurePty).toHaveBeenCalledTimes(1);
     expect((ensurePty.mock.calls[0][1] as { initialPrompt: string }).initialPrompt).toContain('stopped before it finished');
+  });
+
+  it('a run that failed before the start arrived (a fork awaiting its summary): the first start is told what failed, once; a new run clears it', async () => {
+    off = startAgentsAfterSetup(() => {});
+    const s = session();
+    const id = sessionIdFor(s);
+    const failed = await setup(s, exitScript(100, 3));
+    expect(failed.state).toBe('failed');
+    const note = setupFailureNote(failed)!;
+
+    expect(await startSessionWithPrompt(id, 'go')).toBe('started');
+    expect(ensurePty).toHaveBeenLastCalledWith(id, { initialPrompt: `go\n\n${note}` });
+    // Told once: a later start (its agent exited meanwhile) is not told again.
+    expect(await startSessionWithPrompt(id, 'again')).toBe('started');
+    expect(ensurePty).toHaveBeenLastCalledWith(id, { initialPrompt: 'again' });
+
+    // A new run clears it; a prompt that already says it (`work fork` adds it itself) is not told twice.
+    const second = await setup(s, exitScript(100, 3));
+    const prompt = `fork\n\n${setupFailureNote(second)!}`;
+    expect(await startSessionWithPrompt(id, prompt)).toBe('started');
+    expect(ensurePty).toHaveBeenLastCalledWith(id, { initialPrompt: prompt });
+    expect(await startSessionWithPrompt(id, 'later')).toBe('started');
+    expect(ensurePty).toHaveBeenLastCalledWith(id, { initialPrompt: 'later' });
+  });
+
+  it('a start the setup starter made after a failed run told the note: a later start is not told it again', async () => {
+    const changed = vi.fn((_id: string) => {});
+    off = startAgentsAfterSetup(changed);
+    const s = session();
+    const id = sessionIdFor(s);
+    const done = setup(s, exitScript(200, 3));
+    expect(await startSessionWithPrompt(id, 'go')).toBe('after-setup');
+    await done;
+    await until(() => changed.mock.calls.length > 0);
+    expect(ensurePty).toHaveBeenCalledTimes(1);
+    expect((ensurePty.mock.calls[0][1] as { initialPrompt: string }).initialPrompt).toContain('web: exited with code 3');
+    expect(await startSessionWithPrompt(id, 'again')).toBe('started');
+    expect(ensurePty).toHaveBeenLastCalledWith(id, { initialPrompt: 'again' });
   });
 
   it('a start that fails after setup is reported, its pasted images removed, and told as a change', async () => {

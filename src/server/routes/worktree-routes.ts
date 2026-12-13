@@ -301,7 +301,7 @@ export function mountWorktreeRoutes(app: Hono, opts: WorktreeMutOptions): void {
       }
 
       // A setup script still running in it stops (the agent start that waited on it is dropped).
-      cancelSetupBeforeRemoval(id);
+      await cancelSetupBeforeRemoval(id);
       // Release our own handles on the tree first — a live Claude PTY
       // (cwd inside the worktree) or an open directory watch blocks the
       // delete on Windows.
@@ -312,8 +312,9 @@ export function mountWorktreeRoutes(app: Hono, opts: WorktreeMutOptions): void {
       let worktreeRemoved = false;
       let warnings: string[] = [];
       if (!sessionOnly && onDisk) {
-        // Its repos' archive scripts, once, before the folder goes: one that fails is a warning, not a refusal.
-        const script = await archiveScriptsBeforeRemoval(session, config);
+        // Its repos' archive scripts, once, before the folder goes: one that fails is a warning, not a refusal. Every
+        // repo passed the check above; the session and its log go after, so the warning carries the end of its output.
+        const script = await archiveScriptsBeforeRemoval(session, config, { logGoes: true });
         warnings = script.warnings;
         // By its folders: the worktree is the one there, whatever branch is checked out in it now.
         const ok = teardownWorktree(session.target, session.isGroup, session.branch, config, force ?? false, session.paths);

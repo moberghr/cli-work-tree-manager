@@ -178,13 +178,14 @@ export function defaultCleanupDeps(opts: CleanupDepsOptions = {}): CleanupDeps {
         let scriptRan = false;
         if (!s.untracked) {
           // A setup script still running in it stops (the agent start that waited on it is dropped).
-          cancelSetupBeforeRemoval(s.id);
+          await cancelSetupBeforeRemoval(s.id);
           await disposePty(s.id);
           await opts.release?.(s.id);
-          // Its repos' archive scripts, once, before the folder goes (an untracked folder has no session: none).
+          // Its repos' archive scripts, once, before the folder goes (an untracked folder has no session: none). Forced,
+          // so every repo goes; the session and its log go after, so a failure's warning carries the end of its output.
           const session = loadHistory().find((h) => sessionIdFor(h) === s.id);
           if (session) {
-            const script = await archiveScriptsBeforeRemoval(session, cfg);
+            const script = await archiveScriptsBeforeRemoval(session, cfg, { logGoes: true });
             scriptRan = script.ran;
             for (const w of script.warnings) report('warn', w);
           }

@@ -16,6 +16,7 @@ import { SETUP_CREATED, SETUP_WARNINGS } from '../core/worktree/setup-child.js';
 import { runSetup, scriptsFor, setupFailureNote, stopSetup, type ScriptRun } from '../core/worktree/repo-scripts.js';
 import { leftoversOf, openInLeftovers } from '../core/archive/restore-leftovers.js';
 import { attachSession } from './shared/attach-session.js';
+import { noClaudeBecause } from '../core/archive/archiving.js';
 import { openVSCode, launchAi } from '../core/platform/launch.js';
 import { envArgs } from '../core/platform/env-delta.js';
 import { parseBaseSpec, isEmptyBaseSpec, BaseSpecError } from '../core/git/base-spec.js';
@@ -168,6 +169,13 @@ export const treeCommand: CommandModule = {
       }
       // The session's agent: what to run, and whether it can resume here.
       const own = findSession(loadHistory(), sessionKey.target, sessionKey.branch);
+      // The same refusal as the host start (attach-session.ts): its setup script runs (work web's, say), or it is archived.
+      const refused = own ? noClaudeBecause(own, sessionIdFor(own)) : null;
+      if (refused) {
+        console.error(chalk.red(refused));
+        process.exitCode = 1;
+        return;
+      }
       const agent = agentFor(config, own);
       const tool = agent.launch.tool(config);
       // The session's account: its conversations are in that account's folder, and the agent starts on it.
@@ -325,12 +333,12 @@ export const treeCommand: CommandModule = {
       return;
     }
     // The setup scripts of the worktrees this call made, here in the foreground; the agent starts when they stop.
-    // A failure is a warning, and the prompt (if one was given) says what failed.
+    // A failure is a warning, and the first prompt says what failed (the note itself when none was given).
     const session = result.created.length ? findSession(loadHistory(), targetName, branchName) : undefined;
     if (session && scriptsFor('setup', session, config, result.created).length) {
       const run = await foregroundSetup(session, config, result.created);
       const note = run ? setupFailureNote(run) : null;
-      if (note && initialPrompt) initialPrompt = `${initialPrompt}\n\n${note}`;
+      if (note) initialPrompt = initialPrompt?.trim() ? `${initialPrompt}\n\n${note}` : note;
     }
     await launchTool(result.launchDir, result.port, { target: targetName, branch: branchName });
   },

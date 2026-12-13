@@ -30,6 +30,10 @@ import { isOwnCheckout } from './own-checkout.js';
  * A repo's own checkout never runs a script (scriptsFor). Every read-then-write of
  * the row is one tx(); none is held across the await on a script. A remembered pid is checked (same boot, same
  * executable: sameRun) before anything is killed (§1.6). Core does not print: output goes to the log.
+ *
+ * A Stop or a cancel reads failed at once, but its script's tree still has to exit: until it has (or was given up on,
+ * STOP_WAIT_MS) the agent's start stays held (isSettingUp, `stoppingUntil` in the row) and a Stop's waiting start is
+ * not handed over; setupStopped(id) is that wait, for a removal to await before it touches the folder.
  */
 
 export type ScriptKind = 'setup' | 'archive';
@@ -42,6 +46,12 @@ const KILL_GRACE_MS = 3000;
 /** After that, how long a script still not gone is waited for before it is given up on as one that could not be
  *  stopped (it settles failed): a process SIGKILL cannot reach, or a taskkill that failed. */
 const STUCK_MS = 2000;
+/** A stop waits at most this long for a script's tree to be gone (SIGTERM, the grace, SIGKILL, then given up on), and
+ *  holds its agent's start back meanwhile; the row's hold lasts STOP_SLACK_MS longer, for the run's end to be written. */
+const STOP_WAIT_MS = KILL_GRACE_MS + STUCK_MS;
+const STOP_SLACK_MS = 1000;
+/** How often a stop looks whether a script it does not hold (a remembered pid) is gone. */
+const GONE_POLL_MS = 100;
 
 export interface ScriptEntry {
   alias: string;
@@ -103,6 +113,11 @@ export interface ScriptRun {
   /** Its end could not be written to state.db (never stored: the row may still say running, which then reads
    *  interrupted). The run counts as failed. */
   unrecorded?: boolean;
+  /** Stopped or cancelled while its script's tree still exits: until this time at most (and only while that tree is
+   *  still there) the agent's start stays held (isSettingUp). The row keeps the script's pid meanwhile. */
+  stoppingUntil?: string;
+  /** A failed run whose note (setupFailureNote) an agent start has been told: the next start is not told again. */
+  noteTold?: boolean;
 }
 
 type ScriptConfig = Pick<WorkConfig, 'repos' | 'groups' | 'setupScripts' | 'archiveScripts'>;
@@ -209,6 +224,8 @@ function toRun(x: unknown): ScriptRun | null {
   if (pending) run.pendingStart = pending;
   const handed = Array.isArray(r.handed) ? r.handed.map(toHanded).filter((v): v is HandedStart => v !== null) : [];
   if (handed.length) run.handed = handed;
+  if (isStr(r.stoppingUntil)) run.stoppingUntil = r.stoppingUntil;
+  if (r.noteTold === true) run.noteTold = true;
   return run;
 }
 
@@ -286,6 +303,15 @@ function runIsLive(id: string, run: ScriptRun): boolean {
   return ownerAlive(run) || scriptStillOurs(run);
 }
 
+/** A run stopped or cancelled whose script's tree is still exiting: within its bound (`stoppingUntil`), and this
+ *  process drives it until it records its end, or the work process that does is still there, or (its process gone)
+ *  the script it left is still ours. */
+function stillStopping(id: string, run: ScriptRun): boolean {
+  if (!run.stoppingUntil || !(Date.parse(run.stoppingUntil) > Date.now())) return false;
+  if (run.owner === process.pid && live.get(id)?.startedAt === run.startedAt) return true;
+  return ownerAlive(run) || scriptStillOurs(run);
+}
+
 // ── Stopping a process tree ────────────────────────────────────────────────────────────────────────────────
 
 /** Signal a script's whole tree: its process group on POSIX (it was started detached), taskkill /T on Windows. */
@@ -299,6 +325,60 @@ function signalTree(pid: number, signal: NodeJS.Signals): boolean {
     }
   }
   return killTree(pid);
+}
+
+/** SIGKILL to a script's process group (POSIX; the pid alone when it leads none), taskkill /T /F on Windows. */
+function killTreeHard(pid: number): void {
+  if (process.platform === 'win32') {
+    killTree(pid);
+    return;
+  }
+  try {
+    process.kill(-pid, 'SIGKILL');
+    return;
+  } catch {
+    /* not a group leader (any more): the pid alone */
+  }
+  try {
+    process.kill(pid, 'SIGKILL');
+  } catch (err) {
+    logSwallowed(`SIGKILL to setup script ${pid}`, err);
+  }
+}
+
+/** Resolves when `pid` is gone, or at `until` (a time), whichever is first. Never rejects. */
+function whenGone(pid: number, until: number): Promise<void> {
+  return new Promise((resolve) => {
+    const look = () => {
+      if (!isPidAlive(pid) || Date.now() >= until) resolve();
+      else setTimeout(look, GONE_POLL_MS);
+    };
+    look();
+  });
+}
+
+/**
+ * Stop a script this process does not hold, known by its remembered pid (checked ours by the caller, §1.6), with the
+ * same bounded shutdown as stopChildTree: SIGTERM to its tree; after KILL_GRACE_MS, if it is still there and still the
+ * script work started (same boot, same executable or start: checked again right before), SIGKILL to its process group
+ * (taskkill /T /F on Windows); given up on STOP_WAIT_MS after the first signal. Resolves when it is gone or given up on.
+ * Its timers keep the process alive: a CLI that awaits it stays until then (bounded).
+ */
+function stopRememberedTree(id: string, run: ScriptRun, look: PidLookups): Promise<void> {
+  const pid = run.pid;
+  if (pid === undefined) return Promise.resolve();
+  signalTree(pid, 'SIGTERM'); // not sent: gone already, which whenGone sees
+  const started = Date.now();
+  return whenGone(pid, started + KILL_GRACE_MS).then(() => {
+    if (!isPidAlive(pid)) return;
+    // §1.6 once more, right before the second signal: gone by now, or another program's pid — nothing is sent.
+    if (!scriptStillOurs(run, look)) return;
+    killTreeHard(pid);
+    return whenGone(pid, started + STOP_WAIT_MS).then(() => {
+      if (isPidAlive(pid))
+        report('warn', `The setup script of ${id} (pid ${pid}) could not be stopped: work goes on without waiting for it.`);
+    });
+  });
 }
 
 /** What runScript gives stopChildTree for the child it runs: where a kill's result goes (its log), and how the script
@@ -375,6 +455,9 @@ interface ScriptResult {
   seconds: number;
   /** It was still running after its stop (SIGTERM, SIGKILL or taskkill) and was given up on. */
   stuck?: boolean;
+  /** Where in the log its part starts after its header (its output, then its end line); unknown when the log
+   *  could not be measured. */
+  outputFrom?: number;
 }
 
 /** The environment a script gets: the session's values, never in its command (§1.1). */
@@ -404,6 +487,16 @@ function openLog(log: string): number {
   return fs.openSync(log, 'a');
 }
 
+/** How long the log open at `fd` is now (null: it could not be read). */
+function logSize(fd: number): number | null {
+  try {
+    return fs.fstatSync(fd).size;
+  } catch (err) {
+    logSwallowed('measure a script log', err);
+    return null;
+  }
+}
+
 function closeLog(fd: number | null, log: string): void {
   if (fd === null) return;
   try {
@@ -431,10 +524,13 @@ function runScript(
   say(
     `==> ${entry.alias}: ${entry.command}\n    in ${entry.cwd}${session.port !== undefined ? ` (PORT=${session.port})` : ''}, ${new Date(started).toISOString()}\n`,
   );
+  // Measured before anything is spawned: from here on the log is this repo's (its output, then its end line).
+  const outputFrom = logSize(fd);
+  const from = outputFrom === null ? {} : { outputFrom };
   const seconds = () => Math.round((Date.now() - started) / 1000);
   if (!fs.existsSync(entry.cwd)) {
     say(`==> ${entry.alias}: not run — the folder is gone\n`);
-    return Promise.resolve({ exitCode: null, timedOut: false, seconds: 0 });
+    return Promise.resolve({ exitCode: null, timedOut: false, seconds: 0, ...from });
   }
   const piped = opts.onOutput !== undefined;
   let child: ChildProcess;
@@ -452,7 +548,7 @@ function runScript(
     });
   } catch (err) {
     say(`==> ${entry.alias}: could not start: ${(err as Error).message}\n`);
-    return Promise.resolve({ exitCode: null, timedOut: false, seconds: seconds() });
+    return Promise.resolve({ exitCode: null, timedOut: false, seconds: seconds(), ...from });
   }
   return new Promise<ScriptResult>((resolve) => {
     let timedOut = false;
@@ -487,7 +583,13 @@ function runScript(
       } catch (err) {
         logSwallowed(`script log of ${entry.alias}`, err);
       }
-      resolve({ exitCode: timedOut || stuck || stopping ? null : exitCode, timedOut, seconds: s, ...(stuck ? { stuck: true } : {}) });
+      resolve({
+        exitCode: timedOut || stuck || stopping ? null : exitCode,
+        timedOut,
+        seconds: s,
+        ...(stuck ? { stuck: true } : {}),
+        ...from,
+      });
     };
     stopHooks.set(child, {
       log: (text) => {
@@ -532,7 +634,19 @@ function runScript(
         finish(code);
       });
     });
-    if (child.pid !== undefined) opts.onStart?.(child);
+    if (child.pid !== undefined) {
+      try {
+        opts.onStart?.(child);
+      } catch (err) {
+        // Not recorded (state.db busy or full): it must not run on unwatched while its run is settled without it. It
+        // is stopped, and settles failed by the exit (or the bounded shutdown) above.
+        report(
+          'error',
+          `work could not record the ${entry.alias} script it started (${err instanceof Error ? err.message : String(err)}): it is stopped.`,
+        );
+        stopChildTree(child);
+      }
+    }
   });
 }
 
@@ -599,7 +713,60 @@ function takeStarts(next: ScriptRun, stale: ReadonlySet<string>): HandedStart[] 
   const handed = [...kept, ...out];
   if (handed.length) next.handed = handed;
   else delete next.handed;
+  // The starter tells them the failure note (promptAfterSetup): no later start is told it again (takeFailureNote).
+  if (out.length && next.state === 'failed') next.noteTold = true;
   return out;
+}
+
+/** Starts a Stop took (in this process's hands) that wait for the stopped script's tree to be gone before they are
+ *  handed over: by run (`id \0 startedAt`). A cancel drops them. */
+const heldUntilGone = new Map<string, HandedStart[]>();
+
+function holdUntilGone(id: string, startedAt: string, starts: HandedStart[]): void {
+  if (!starts.length) return;
+  for (const h of starts) inHand.add(`${id}\0${h.at}`);
+  const key = `${id}\0${startedAt}`;
+  heldUntilGone.set(key, [...(heldUntilGone.get(key) ?? []), ...starts]);
+}
+
+function takeHeld(id: string, startedAt: string): HandedStart[] {
+  const key = `${id}\0${startedAt}`;
+  const starts = heldUntilGone.get(key) ?? [];
+  heldUntilGone.delete(key);
+  return starts;
+}
+
+function dropHeld(id: string): void {
+  for (const [key, starts] of [...heldUntilGone]) {
+    if (!key.startsWith(`${id}\0`)) continue;
+    heldUntilGone.delete(key);
+    for (const h of starts) inHand.delete(`${id}\0${h.at}`);
+  }
+}
+
+/** Stops of this process still waiting for a script's tree to be gone (or given up on): setupStopped. */
+const stopping = new Map<string, Promise<void>>();
+
+function trackStop(id: string, wait: Promise<void>): void {
+  const prev = stopping.get(id);
+  const all = prev ? Promise.all([prev, wait]).then(() => undefined) : wait;
+  stopping.set(id, all);
+  void all.then(() => {
+    if (stopping.get(id) === all) stopping.delete(id);
+  });
+}
+
+/** `p` settled, or `ms` passed: never rejects. */
+function bounded(p: Promise<unknown>, ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    const t = setTimeout(resolve, ms);
+    t.unref();
+    const done = () => {
+      clearTimeout(t);
+      resolve();
+    };
+    void p.then(done, done);
+  });
 }
 
 /** A handed start has settled: out of the row (and, for a run whose end could not be written, the pending start it
@@ -736,8 +903,9 @@ export function runSetup(session: WorktreeSession, config: ScriptConfig | null, 
     ...(run.pendingStart ? { pending: run.pendingStart } : {}),
   };
   live.set(id, me);
-  // The stopped run before it, still unwinding: this one's scripts wait for it (the same folder, the same log).
-  me.promise = drive(id, session, entries, me, log, opts, mine?.promise);
+  // The stopped run before it, still unwinding (or a script of another process this one is stopping): this one's
+  // scripts wait for it (the same folder, the same log).
+  me.promise = drive(id, session, entries, me, log, opts, mine?.promise ?? stopping.get(id));
   return me.promise;
 }
 
@@ -804,6 +972,7 @@ async function drive(
           starts: [],
         };
       const next: ScriptRun = { ...withoutPid(row), repos };
+      delete next.stoppingUntil; // its script has exited (or was given up on): nothing holds the agent back any more
       if (row.state === 'running') {
         next.state = failed ? 'failed' : 'done';
         next.endedAt = endedAt;
@@ -840,6 +1009,8 @@ async function drive(
   // replaced this one after a stop: it is live now.)
   if (live.get(id) === me) live.delete(id);
   handOver(id, ended.starts, ended.run, unrecorded);
+  // What a Stop took waited for its script to have exited: now (a run started meanwhile holds the agent still).
+  handOver(id, takeHeld(id, me.startedAt), ended.run);
   // After the agent's start is under way, so a view told of the end doesn't start it first.
   tellEnded(id, ended.run);
   return ended.run;
@@ -873,9 +1044,12 @@ export function setupState(id: string): ScriptRun | null {
   return { ...withoutPid(run), state: 'failed', interrupted: true };
 }
 
-/** A setup run of this session is running (here or in another work process): its agent must wait. */
+/** A setup run of this session is running (here or in another work process), or was stopped and its script's tree
+ *  has not exited yet (bounded: stillStopping): its agent must wait. */
 export function isSettingUp(id: string): boolean {
-  return setupState(id)?.state === 'running';
+  const run = readRun(id);
+  if (!run) return false;
+  return run.state === 'running' ? runIsLive(id, run) : stillStopping(id, run);
 }
 
 /** The tail of the setup log. */
@@ -924,12 +1098,34 @@ export function setPendingStart(id: string, start: PendingStart): boolean {
   return true;
 }
 
+/** A copy of a run with no script left in it: its pid, and the hold on its agent's start, gone. */
+function settled(run: ScriptRun): ScriptRun {
+  const out = withoutPid(run);
+  delete out.stoppingUntil;
+  return out;
+}
+
+/** A stop that waited for a script of another process is over: the row no longer holds the agent's start back (when it
+ *  is still that run, and its process has not written its end first). Best-effort: the hold's bound ends it anyway. */
+function clearStopping(id: string, seen: ScriptRun): void {
+  try {
+    tx((d) => {
+      const row = readRow(d, id);
+      if (sameRow(row, seen.owner, seen.startedAt) && row.stoppingUntil) writeRow(d, id, settled(row));
+    });
+  } catch (err) {
+    logSwallowed(`end the stop of setup ${id}`, err);
+  }
+}
+
 /**
- * End the session's setup run: the row reads failed — `stopped`, or `interrupted` when its work process is gone —
- * and its script is stopped: the child in hand when this process drives it, else the remembered pid only while it
- * is still the script work started (§1.6). `keepStart`: what waits on it starts now (with the failure note, by the
- * starter); else it is dropped. A run already over that still holds a start (its process went away, or a start handed
- * over never settled: inFlight) hands it on.
+ * End the session's setup run: the row reads failed at once — `stopped`, or `interrupted` when its work process is
+ * gone — and its script is stopped: the child in hand when this process drives it, else the remembered pid only while
+ * it is still the script work started (§1.6), with the same bounded shutdown (stopRememberedTree). Until that tree is
+ * gone or given up on (STOP_WAIT_MS) the row holds the agent's start back (`stoppingUntil`, isSettingUp) and the
+ * shutdown is setupStopped(id)'s wait. `keepStart`: what waits on it is taken now and started (with the failure note,
+ * by the starter) once the tree is gone; else it is dropped, with what an earlier Stop still held. A run already over
+ * that still holds a start (its process went away, or a start handed over never settled: inFlight) hands it on.
  */
 function endRun(id: string, keepStart: boolean, look: PidLookups): ScriptRun | null {
   const me = live.get(id);
@@ -938,15 +1134,22 @@ function endRun(id: string, keepStart: boolean, look: PidLookups): ScriptRun | n
   if (!seen) return null;
   const driven = !!me && seen.owner === process.pid && seen.startedAt === me.startedAt;
   const interrupted = seen.state === 'running' && !driven && !ownerAlive(seen);
+  // A script this process does not hold (another work process's, or one left behind), still the one work started.
+  const remembered = seen.state === 'running' && !driven && scriptStillOurs(seen, look);
   const stale = staleHanded(id, seen);
   ownImage();
   const res = tx((d) => {
     const row = readRow(d, id);
     if (!sameRow(row, seen.owner, seen.startedAt)) return null; // replaced meanwhile
     const starts = !!row.pendingStart || (row.handed ?? []).some((h) => !keepStart || stale.has(h.at));
-    if (row.state !== 'running' && !starts) return { run: row, starts: [], wasRunning: false };
+    if (row.state !== 'running' && !starts) return { run: row, starts: [] as HandedStart[], wasRunning: false };
     const wasRunning = row.state === 'running';
-    const next: ScriptRun = wasRunning ? { ...withoutPid(row), state: 'failed', endedAt: new Date().toISOString() } : { ...row };
+    // A tree still to exit: the row keeps its pid (other processes judge the hold by it) and the hold's bound.
+    const waits = wasRunning && (driven || remembered);
+    const next: ScriptRun = wasRunning
+      ? { ...(waits ? row : withoutPid(row)), state: 'failed', endedAt: new Date().toISOString() }
+      : { ...row };
+    if (waits) next.stoppingUntil = new Date(Date.now() + STOP_WAIT_MS + STOP_SLACK_MS).toISOString();
     if (wasRunning && interrupted) next.interrupted = true;
     else if (wasRunning) next.stopped = true;
     let handed: HandedStart[] = [];
@@ -961,25 +1164,92 @@ function endRun(id: string, keepStart: boolean, look: PidLookups): ScriptRun | n
   if (!res) return setupState(id);
   // Taken, dropped, or (no starter here) left in the row: not this run's to hand on at its end.
   if (me) delete me.pending;
-  if (res.wasRunning) {
-    if (driven && me?.child) stopChildTree(me.child);
-    else if (scriptStillOurs(seen, look) && seen.pid !== undefined) signalTree(seen.pid, 'SIGTERM');
+  // Cancelled: what an earlier Stop took and still holds for its tree goes too (the row's copy just went).
+  if (!keepStart) dropHeld(id);
+  if (!res.wasRunning) {
+    handOver(id, res.starts, res.run);
+    return res.run;
   }
+  if (driven && me) {
+    if (me.child) stopChildTree(me.child);
+    // Handed over by drive once its script has exited, just before its end is told.
+    holdUntilGone(id, seen.startedAt, res.starts);
+    trackStop(id, bounded(me.promise, STOP_WAIT_MS + STOP_SLACK_MS));
+    return res.run;
+  }
+  const ended = settled(res.run);
+  if (remembered) {
+    holdUntilGone(id, seen.startedAt, res.starts);
+    trackStop(
+      id,
+      stopRememberedTree(id, seen, look)
+        .then(() => {
+          clearStopping(id, seen);
+          handOver(id, takeHeld(id, seen.startedAt), ended);
+          // Told once its tree is gone, so a view told of the end finds nothing holding its agent back.
+          tellEnded(id, ended);
+        })
+        .catch((err: unknown) => logSwallowed(`stop setup ${id}`, err)),
+    );
+    return res.run;
+  }
+  // Nothing of it runs any more: its start goes now, and it is told now.
   handOver(id, res.starts, res.run);
-  // A run this process drives is told when its script has exited (drive); one it doesn't, now.
-  if (res.wasRunning && !driven) tellEnded(id, res.run);
+  tellEnded(id, res.run);
   return res.run;
 }
 
-/** The user's Stop (and work web's sweep of interrupted runs): the run ends failed, and what waits on it starts
- *  with the note. Returns the run as it is now, or null when there is none. */
+/** The user's Stop (and work web's sweep of interrupted runs): the run reads failed at once, and what waits on it
+ *  starts with the note once its script's tree is gone (bounded). Returns the run as it is now, or null when there is
+ *  none. */
 export function stopSetup(id: string, look: PidLookups = {}): ScriptRun | null {
   return endRun(id, true, look);
 }
 
-/** Archive, delete, purge: the run is stopped and the start that waited on it is dropped. */
+/** Archive, delete, purge: the run is stopped and the start that waited on it is dropped. Await setupStopped(id)
+ *  before touching its folder. */
 export function cancelSetup(id: string, look: PidLookups = {}): ScriptRun | null {
   return endRun(id, false, look);
+}
+
+/**
+ * Resolves once the session's stopped setup script's tree is gone, or given up on (STOP_WAIT_MS, plus a little for its
+ * end to be written): a stop of this process, or one whose row still holds the agent back for a script still ours (a
+ * stop made by another work process). At once when nothing is stopping. Never rejects: a removal awaits it after
+ * cancelSetup, before it runs archive scripts or removes the folder.
+ */
+export function setupStopped(id: string): Promise<void> {
+  const here = stopping.get(id);
+  if (here) return here;
+  try {
+    const run = readRun(id);
+    if (!run?.stoppingUntil || run.pid === undefined) return Promise.resolve();
+    const until = Date.parse(run.stoppingUntil);
+    if (!(until > Date.now()) || !scriptStillOurs(run)) return Promise.resolve();
+    return whenGone(run.pid, until);
+  } catch (err) {
+    logSwallowed(`wait for the setup script of ${id} to stop`, err);
+    return Promise.resolve();
+  }
+}
+
+/**
+ * The failure note (setupFailureNote) for the first agent start after a failed run, once: marked told in the same
+ * transaction, so no later start is told it again; null when the last run did not fail or a start was already told
+ * (by the setup starter: takeStarts, or an earlier start). A new run clears it.
+ */
+export function takeFailureNote(id: string): string | null {
+  try {
+    return tx((d) => {
+      const row = readRow(d, id);
+      if (row?.state !== 'failed' || row.noteTold) return null;
+      writeRow(d, id, { ...row, noteTold: true });
+      return setupFailureNote(row);
+    });
+  } catch (err) {
+    logSwallowed(`the setup failure note of ${id}`, err);
+    return null;
+  }
 }
 
 /**
@@ -1003,6 +1273,44 @@ export function interruptedSetups(): Array<{ id: string; run: ScriptRun }> {
 
 // ── Archive ────────────────────────────────────────────────────────────────────────────────────────────────
 
+/** A failed archive script's warning, when its log goes with the session, carries this much of the end of its part. */
+const ARCHIVE_TAIL_LINES = 15;
+const ARCHIVE_TAIL_CHARS = 2000;
+
+/** A terminal's control sequences (CSI, OSC, other escapes), then any control character left but a newline or tab. */
+const ESCAPES = /\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)?|\x1b[@-_]?/g;
+const CONTROLS = /[\x00-\x08\x0b-\x1f\x7f-\x9f]/g;
+
+/**
+ * The end of one repo's part of an archive log (from `from`, past its header, to `to`: its output and its end line),
+ * as text to show: at most ARCHIVE_TAIL_LINES lines and ARCHIVE_TAIL_CHARS characters, a line a carriage return
+ * rewrote read as it was left, control sequences dropped — the script's own output is shown, never interpreted.
+ */
+function archiveTail(log: string, from: number, to: number): string {
+  const len = to - from;
+  if (len <= 0) return '';
+  const want = Math.min(len, ARCHIVE_TAIL_CHARS * 4); // UTF-8: up to 4 bytes a character
+  let text = fileTail(log, want, to);
+  // Cut short: its first line is only the end of one (and may start inside a character).
+  if (want < len && text.includes('\n')) text = text.slice(text.indexOf('\n') + 1);
+  const lines = text
+    .replace(ESCAPES, '')
+    .split('\n')
+    .map((l) => (l.replace(/\r+$/, '').split('\r').pop() ?? '').replace(CONTROLS, '').trimEnd());
+  while (lines.length && !lines[lines.length - 1]) lines.pop();
+  const tail = lines.slice(-ARCHIVE_TAIL_LINES).join('\n');
+  return tail.length > ARCHIVE_TAIL_CHARS ? `…${tail.slice(-(ARCHIVE_TAIL_CHARS - 1))}` : tail;
+}
+
+export interface ArchiveScriptsOptions {
+  timeoutMs?: number;
+  /** Just these repos (aliases): the ones whose worktree the removal takes (scriptsFor's `only`). */
+  only?: readonly string[];
+  /** The log is deleted with the session right after (Delete worktree, `work remove`, Clean up's delete): a failure's
+   *  warning carries the end of that repo's output instead of the log's path. */
+  logGoes?: boolean;
+}
+
 /**
  * Run the session's archive scripts, one repo after another, before its worktree is removed. Nothing is
  * recorded but the log; a failure or a timeout is a warning, and the archive goes on.
@@ -1010,9 +1318,9 @@ export function interruptedSetups(): Array<{ id: string; run: ScriptRun }> {
 export async function runArchiveScripts(
   session: WorktreeSession,
   config: ScriptConfig | null,
-  opts: { timeoutMs?: number } = {},
+  opts: ArchiveScriptsOptions = {},
 ): Promise<string[]> {
-  const entries = scriptsFor('archive', session, config);
+  const entries = scriptsFor('archive', session, config, opts.only);
   if (!entries.length) return [];
   const timeoutMs = opts.timeoutMs ?? ARCHIVE_TIMEOUT_MS;
   const log = archiveLogFile(sessionIdFor(session));
@@ -1022,12 +1330,22 @@ export async function runArchiveScripts(
     fd = openLog(log);
     for (const entry of entries) {
       const r = await runScript(session, entry, fd, { timeoutMs });
-      if (r.timedOut)
-        warnings.push(
-          `The archive script of ${entry.alias} ran past ${limitText(timeoutMs)} and ${r.stuck ? 'could not be stopped' : 'was stopped'} — see ${log}`,
-        );
-      else if (r.exitCode === null) warnings.push(`The archive script of ${entry.alias} did not finish — see ${log}`);
-      else if (r.exitCode !== 0) warnings.push(`The archive script of ${entry.alias} exited with code ${r.exitCode} — see ${log}`);
+      const failed = r.timedOut
+        ? `ran past ${limitText(timeoutMs)} and ${r.stuck ? 'could not be stopped' : 'was stopped'}`
+        : r.exitCode === null
+          ? 'did not finish'
+          : r.exitCode !== 0
+            ? `exited with code ${r.exitCode}`
+            : null;
+      if (!failed) continue;
+      // Where to read more: the log, or (it goes with the session) the end of this repo's part, read now while it is there.
+      let more = ` — see ${log}`;
+      if (opts.logGoes) {
+        const to = logSize(fd);
+        const tail = r.outputFrom !== undefined && to !== null ? archiveTail(log, r.outputFrom, to) : '';
+        more = tail ? `. Its last output:\n${tail}` : '';
+      }
+      warnings.push(`The archive script of ${entry.alias} ${failed}${more}`);
     }
   } catch (err) {
     logSwallowed(`archive scripts ${sessionIdFor(session)}`, err);

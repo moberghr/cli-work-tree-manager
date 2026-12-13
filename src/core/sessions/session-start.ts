@@ -6,6 +6,7 @@ import {
   setPendingStart,
   setSetupStarter,
   setupFailureNote,
+  takeFailureNote,
   type PendingStart,
   type ScriptRun,
 } from '../worktree/repo-scripts.js';
@@ -30,6 +31,10 @@ export type StartOutcome =
  * kept for then) waits on the run, and this answers 'after-setup' at once. Claude starts with it when the run ends
  * (startAgentsAfterSetup). A run of another work process (a `work tree` in a terminal) refuses the start instead
  * (ensurePty: noClaudeBecause), which throws.
+ *
+ * The first start after a failed run — one that arrives after the run ended (a fork that awaited its conversation
+ * summary first), by any caller — is told what failed (takeFailureNote), once: not again by a later start, nor when
+ * the setup starter already told it, nor when the prompt already says it (`work fork` adds the note itself).
  */
 export async function startSessionWithPrompt(sessionId: string, prompt: string, opts: { images?: string[] } = {}): Promise<StartOutcome> {
   if (peekPty(sessionId)) {
@@ -40,16 +45,20 @@ export async function startSessionWithPrompt(sessionId: string, prompt: string, 
   // Only in a process that starts the agents waiting on its setup runs (startAgentsAfterSetup: it has the starter).
   if (hasSetupStarter() && setPendingStart(sessionId, { prompt, ...(opts.images?.length ? { images: opts.images } : {}) }))
     return 'after-setup';
-  if (!(await ensurePty(sessionId, { initialPrompt: prompt, ...(opts.images?.length ? { pasteImages: opts.images } : {}) })))
+  const note = takeFailureNote(sessionId);
+  const first = note && !prompt.includes(note) ? withNote(prompt, note) : prompt;
+  if (!(await ensurePty(sessionId, { initialPrompt: first, ...(opts.images?.length ? { pasteImages: opts.images } : {}) })))
     throw new Error('could not start the session');
   return 'started';
 }
+
+const withNote = (prompt: string, note: string): string => (prompt.trim() ? `${prompt}\n\n${note}` : note);
 
 /** The first prompt of an agent that waited on a setup run: its own, and after a failed run what failed (setupFailureNote). Pure. */
 export function promptAfterSetup(start: PendingStart, run: ScriptRun): string {
   const note = setupFailureNote(run);
   if (!note) return start.prompt;
-  return start.prompt.trim() ? `${start.prompt}\n\n${note}` : note;
+  return withNote(start.prompt, note);
 }
 
 /**

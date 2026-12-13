@@ -454,9 +454,12 @@ describe('DELETE /api/sessions/:id/worktree', () => {
   });
 
   describe('with an archive script (SC12)', () => {
-    /** A probe: `mark <file> <code>` appends its cwd and exits; `sleep <pidFile>` runs until stopped. */
+    /** A probe: `mark <file> <code>` appends its cwd and exits; `sleep <pidFile>` runs until stopped; `alive <file> <pid>`
+     *  appends whether that pid is still there; `linger <pidFile>` sleeps, and takes 1.2 s to exit on SIGTERM. */
     const PROBE = `const fs = require('fs'); const [mode, file, code] = process.argv.slice(2);
 if (mode === 'mark') { fs.appendFileSync(file, process.cwd() + '\\n'); process.exit(Number(code)); }
+if (mode === 'alive') { let a = 'gone'; try { process.kill(Number(code), 0); a = 'alive'; } catch {} fs.appendFileSync(file, a + '\\n'); process.exit(0); }
+if (mode === 'linger') process.on('SIGTERM', () => setTimeout(() => process.exit(0), 1200));
 fs.writeFileSync(file, String(process.pid)); setInterval(() => {}, 1000); setTimeout(() => process.exit(9), 30000);`;
     let marker: string;
     let probe: string;
@@ -478,7 +481,10 @@ fs.writeFileSync(file, String(process.pid)); setInterval(() => {}, 1000); setTim
       const r = await del({});
       expect(r.status).toBe(200);
       expect(r.json).toMatchObject({ ok: true, worktreeRemoved: true });
-      expect((r.json.warnings as string[])[0]).toMatch(/^The archive script of repo exited with code 5 — see /);
+      // The session's log goes with it: the warning carries the end of the script's part of it, not its path.
+      expect((r.json.warnings as string[])[0]).toMatch(
+        /^The archive script of repo exited with code 5\. Its last output:\n==> repo: exit 5 \(\d+s\)$/,
+      );
       expect(ranIn()).toEqual([where]);
       expect(fs.existsSync(wtPath)).toBe(false);
       expect(loadHistory()).toHaveLength(0);
@@ -515,6 +521,29 @@ fs.writeFileSync(file, String(process.pid)); setInterval(() => {}, 1000); setTim
         setSetupStarter(null);
       }
     });
+
+    it.skipIf(process.platform === 'win32')(
+      'waits for that setup script to have exited before the archive script runs and the worktree goes',
+      async () => {
+        const { runSetup, setupState } = await import('../../../src/core/worktree/repo-scripts.js');
+        const pidFile = path.join(tmpHome, 'linger.pid');
+        const seen = path.join(tmpHome, 'setup-seen.txt');
+        const config = { ...loadConfig()!, setupScripts: { repo: `"${process.execPath}" "${probe}" linger "${pidFile}"` } };
+        saveConfig(config);
+        const done = runSetup(loadHistory()[0], config);
+        await vi.waitFor(() => expect(fs.existsSync(pidFile) && fs.readFileSync(pidFile, 'utf8') !== '').toBe(true), { timeout: 10_000 });
+        pids.push(Number(fs.readFileSync(pidFile, 'utf8')));
+        const setupPid = setupState(sessionId())!.pid!; // the script work started: 1.2 s to exit on SIGTERM
+        pids.push(setupPid);
+        // Its archive script says whether that setup script is still there when it runs.
+        saveConfig({ ...config, archiveScripts: { repo: `"${process.execPath}" "${probe}" alive "${seen}" ${setupPid}` } });
+        expect((await del({})).status).toBe(200);
+        expect(fs.readFileSync(seen, 'utf8').trim()).toBe('gone');
+        expect((await done).state).toBe('failed');
+        expect(fs.existsSync(wtPath)).toBe(false);
+      },
+      20_000,
+    );
   });
 
   it('opens the worktree in the configured editor — a .cmd shim on Windows — with the path as one argument', async () => {

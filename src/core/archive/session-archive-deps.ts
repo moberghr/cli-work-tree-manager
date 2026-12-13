@@ -3,7 +3,7 @@ import path from 'node:path';
 import { checkedOutBranch } from '../git/git-head.js';
 import { loadConfig, type WorkConfig } from '../platform/config.js';
 import { report } from '../platform/report.js';
-import { cancelSetup, runArchiveScripts, scriptsFor } from '../worktree/repo-scripts.js';
+import { cancelSetup, runArchiveScripts, scriptsFor, setupStopped } from '../worktree/repo-scripts.js';
 import { agentOf } from '../agents/index.js';
 import { examineWorktree, normPath, type CleanupSession } from '../cleanup/cleanup.js';
 import { loadHistory, setSessionArchived, type WorktreeSession } from '../sessions/history.js';
@@ -74,33 +74,46 @@ export async function archiveMergedSession(
   return { ...(out.kept ? { kept: out.kept } : {}), ...(out.branches ? { branches: out.branches } : {}) };
 }
 
+/** The folders its repos' archive scripts would run in now (`only`: just those repos): each one's worktree still
+ *  there (a worktree already gone has nothing to run one in). */
+export function archiveScriptFolders(s: WorktreeSession, cfg: WorkConfig | null, only?: readonly string[]): string[] {
+  return scriptsFor('archive', s, cfg, only)
+    .map((e) => e.cwd)
+    .filter((p) => fs.existsSync(p));
+}
+
 /**
  * Before a worktree is removed (Archive, `work remove`, Clean up's delete, the dashboard's delete): its repos'
- * archive scripts, run in the folders still there (repo-scripts.ts, each bounded by its limit). `ran`: one ran (a
- * removal git refuses afterwards says so); `warnings`: what failed. Never rejects: a script never stops a removal.
+ * archive scripts, run in the folders still there (repo-scripts.ts, each bounded by its limit). `only`: just the
+ * repos whose worktree the removal takes (in a group, git removes each clean one though another is refused); `logGoes`:
+ * the session and its log go after (runArchiveScripts). `ran`: one ran, in `ranIn` (one of those git keeps afterwards
+ * is said); `warnings`: what failed. Never rejects: a script never stops a removal.
  */
 export async function archiveScriptsBeforeRemoval(
   s: WorktreeSession,
   cfg: WorkConfig | null,
-): Promise<{ ran: boolean; warnings: string[] }> {
+  opts: { only?: readonly string[]; logGoes?: boolean } = {},
+): Promise<{ ran: boolean; ranIn: string[]; warnings: string[] }> {
   try {
-    // A worktree already gone has nothing to run one in.
-    if (!scriptsFor('archive', s, cfg).some((e) => fs.existsSync(e.cwd))) return { ran: false, warnings: [] };
-    return { ran: true, warnings: await runArchiveScripts(s, cfg) };
+    const ranIn = archiveScriptFolders(s, cfg, opts.only);
+    if (!ranIn.length) return { ran: false, ranIn, warnings: [] };
+    return { ran: true, ranIn, warnings: await runArchiveScripts(s, cfg, opts) };
   } catch (err) {
     logSwallowed(`archive scripts of ${sessionIdFor(s)}`, err);
-    return { ran: false, warnings: [`The archive script could not run: ${(err as Error).message}`] };
+    return { ran: false, ranIn: [], warnings: [`The archive script could not run: ${(err as Error).message}`] };
   }
 }
 
 /** Before a worktree is removed: its setup script, if one still runs, is stopped and the agent start that waited
- *  on it dropped (repo-scripts.ts). Best-effort, logged: it never stops a removal. */
-export function cancelSetupBeforeRemoval(id: string): void {
+ *  on it dropped (repo-scripts.ts); resolves once its process tree is gone or given up on (bounded: setupStopped), so
+ *  archive scripts and the removal never run beside it. Best-effort, logged: it never stops a removal. */
+export async function cancelSetupBeforeRemoval(id: string): Promise<void> {
   try {
     cancelSetup(id);
   } catch (err) {
     logSwallowed(`cancelling the setup script of ${id}`, err);
   }
+  await setupStopped(id);
 }
 
 export interface ArchiveDepsOptions {

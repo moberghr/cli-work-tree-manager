@@ -551,6 +551,28 @@ describe('archiveSession: setup and archive scripts (SC11)', () => {
     expect(readArchive(id, root)).not.toHaveProperty('warnings');
   });
 
+  it("waits for the setup script's tree to be gone (the cancel's promise) before anything touches the folder", async () => {
+    const d = scripted({
+      cancelSetup: (id) => {
+        d.calls.push(`cancel ${id}`);
+        return new Promise<void>((r) =>
+          setTimeout(() => {
+            d.calls.push('setup gone');
+            r();
+          }, 150),
+        );
+      },
+    });
+    const out = await archiveSession(session, d);
+    const id = sessionIdFor(session);
+    expect(d.calls.slice(0, 4)).toEqual([`stop ${id}`, `cancel ${id}`, 'setup gone', 'verdict']);
+    expect(d.calls.indexOf('setup gone')).toBeLessThan(d.calls.indexOf('script'));
+    expect(out).toMatchObject({ ok: true, worktreeRemoved: true });
+    // One that rejects is not the archive's failure either.
+    const rejects = scripted({ cancelSetup: () => Promise.reject(new Error('database is locked')) });
+    expect(await archiveSession(session, rejects)).toMatchObject({ ok: true, worktreeRemoved: true });
+  });
+
   it('a worktree that stays runs no script; a running setup is still cancelled', async () => {
     const kept = scripted({ removable: async () => ({ ok: false, reason: '2 unpushed commits' }) });
     const out = await archiveSession(session, kept);

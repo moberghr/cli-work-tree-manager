@@ -5,7 +5,7 @@ import { sessionIdFor } from './session-id.js';
 import { purgeSessionRows, tx } from '../platform/db.js';
 import { logSwallowed } from '../platform/best-effort.js';
 import { devLogFile, stopDev } from '../worktree/dev-server.js';
-import { archiveLogFile, cancelSetup, setupLogFile } from '../worktree/repo-scripts.js';
+import { archiveLogFile, cancelSetup, setupLogFile, setupStopped } from '../worktree/repo-scripts.js';
 import { clearCheckpoints } from '../diff/checkpoint.js';
 import { dropSessionSaves } from '../archive/archive-uncommitted.js';
 import { scopeHashForPaths } from '../diff/scope-manager.js';
@@ -102,6 +102,8 @@ export function removeSessionFiles(id: string): void {
 export async function purgeSessionState(target: string, branch: string): Promise<void> {
   const id = sessionIdFor({ target, branch });
   stopSessionDevServer(id);
+  // Its setup script's tree gone (or given up on, bounded) before its row and its log go.
+  await setupStopped(id);
   try {
     tx((d) => purgeSessionRows(d, id));
   } catch (err) {

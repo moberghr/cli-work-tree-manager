@@ -4,10 +4,10 @@ import path from 'node:path';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { saveHistory, removeSession, prunePersistedStaleEntries, upsertSession, loadHistory } from '../../../src/core/sessions/history.js';
 import { sessionIdFor } from '../../../src/core/sessions/session-id.js';
-import { sessionStatePaths } from '../../../src/core/sessions/session-store.js';
+import { purgeSessionState, sessionStatePaths } from '../../../src/core/sessions/session-store.js';
 import { saveConfig, loadConfig } from '../../../src/core/platform/config.js';
 import { withDb } from '../../../src/core/platform/db.js';
-import { isSettingUp, runSetup, setPendingStart, setSetupStarter } from '../../../src/core/worktree/repo-scripts.js';
+import { isSettingUp, runSetup, setPendingStart, setSetupStarter, setupState } from '../../../src/core/worktree/repo-scripts.js';
 import { isAlive, killTree } from '../../functional/fixtures/processes.js';
 
 /**
@@ -133,6 +133,40 @@ describe('a setup run goes with its session', () => {
     for (let i = 0; i < 200 && isAlive(probePid); i++) await new Promise((r) => setTimeout(r, 25));
     expect(isAlive(probePid)).toBe(false);
   });
+
+  it.skipIf(process.platform === 'win32')(
+    "purgeSessionState waits for its setup script to have exited before the session's row and logs go",
+    async () => {
+      const wt = path.join(home, 'wt-purge');
+      fs.mkdirSync(wt, { recursive: true });
+      const session = { target: 'api', branch: 'feat/p', isGroup: false, paths: [wt], createdAt: '', lastAccessedAt: '' };
+      const id = sessionIdFor(session);
+      const pidFile = path.join(home, 'linger.pid');
+      const probe = path.join(home, 'linger.cjs');
+      // Takes 1.2 s to exit on SIGTERM; its pid written once it listens for it.
+      fs.writeFileSync(
+        probe,
+        "process.on('SIGTERM', () => setTimeout(() => process.exit(0), 1200)); require('fs').writeFileSync(process.argv[2], String(process.pid)); setInterval(() => {}, 1000);",
+      );
+      const config = {
+        repos: { api: path.join(home, 'src') },
+        groups: {},
+        setupScripts: { api: `"${process.execPath}" "${probe}" "${pidFile}"` },
+      };
+      const done = runSetup(session, config);
+      for (let i = 0; i < 400 && !(fs.existsSync(pidFile) && fs.readFileSync(pidFile, 'utf-8')); i++)
+        await new Promise((r) => setTimeout(r, 25));
+      pids.push(Number(fs.readFileSync(pidFile, 'utf-8')));
+      const setupPid = setupState(id)!.pid!; // the script work started
+      pids.push(setupPid);
+
+      await purgeSessionState('api', 'feat/p');
+      expect(isAlive(setupPid)).toBe(false);
+      expect((await done).state).toBe('failed');
+      expect(leftovers(id)).toEqual([]);
+    },
+    20_000,
+  );
 });
 
 describe('config.json writes are atomic (§5.3)', () => {

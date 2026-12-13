@@ -9,12 +9,19 @@ vi.mock('../../src/core/platform/launch.js', async (orig) => ({
   ...(await orig<typeof import('../../src/core/platform/launch.js')>()),
   launchAi: vi.fn(),
 }));
+// A setup script that runs "in another process": the flag makes the session read as setting up.
+const settingUp = vi.hoisted(() => ({ on: false }));
+vi.mock('../../src/core/worktree/repo-scripts.js', async (orig) => ({
+  ...(await orig<typeof import('../../src/core/worktree/repo-scripts.js')>()),
+  isSettingUp: () => settingUp.on,
+}));
 const { launchAi } = await import('../../src/core/platform/launch.js');
 const { git } = await import('../../src/core/git/git.js');
 const { saveConfig } = await import('../../src/core/platform/config.js');
 const { loadHistory, saveHistory } = await import('../../src/core/sessions/history.js');
 const { treeCommand } = await import('../../src/commands/tree.js');
 const { UNSAFE_GONE } = await import('../../src/commands/shared/retired-unsafe.js');
+const { SETTING_UP } = await import('../../src/core/pty/start-refused.js');
 const { setupState } = await import('../../src/core/worktree/repo-scripts.js');
 const { sessionIdFor } = await import('../../src/core/sessions/session-id.js');
 const { SETUP_CREATED } = await import('../../src/core/worktree/setup-child.js');
@@ -38,6 +45,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.restoreAllMocks();
+  settingUp.on = false;
   process.exitCode = 0;
   fs.rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
@@ -185,6 +193,29 @@ describe('work tree: the setup script of a worktree it makes', () => {
     await treeWith();
     expect(fs.readFileSync(path.join(wt(), 'ran.txt'), 'utf8')).toBe('x\n');
     expect(launchAi).toHaveBeenCalledTimes(2);
+  });
+
+  it("a failure with no prompt given: the note itself is the agent's first prompt", async () => {
+    withSetup('exit 3');
+    vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    await treeWith();
+    const prompt = vi.mocked(launchAi).mock.lastCall?.[2]?.initialPrompt ?? '';
+    expect(prompt).toMatch(/^Note from work: this worktree's setup script failed \(api: exited with code 3\)/);
+  });
+
+  it('coming back with --no-host while its setup script runs elsewhere starts no agent', async () => {
+    await tree();
+    vi.mocked(launchAi).mockClear();
+    settingUp.on = true;
+    await tree();
+    expect(launchAi).not.toHaveBeenCalled();
+    expect(process.exitCode).toBe(1);
+    expect(
+      vi
+        .mocked(console.error)
+        .mock.calls.map((c) => String(c[0]))
+        .join('\n'),
+    ).toContain(SETTING_UP);
   });
 
   it('a failure is a warning, not an exit: the agent launches, its prompt saying what failed and where the log is', async () => {

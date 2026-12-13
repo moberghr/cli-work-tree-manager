@@ -250,13 +250,14 @@ export function devLogTail(id: string, maxBytes = 64 * 1024): string {
   return fileTail(devLogFile(id), maxBytes);
 }
 
-/** The last `maxBytes` of a log file ('' when there is none). Also a setup script's log (repo-scripts.ts). */
-export function fileTail(file: string, maxBytes = 64 * 1024): string {
+/** The last `maxBytes` of a log file ('' when there is none), or of its first `end` bytes. Also a setup script's log
+ *  and one archive script's part of its log (repo-scripts.ts). */
+export function fileTail(file: string, maxBytes = 64 * 1024, end?: number): string {
   try {
-    const size = fs.statSync(file).size;
+    const size = Math.min(fs.statSync(file).size, end ?? Infinity);
     const fd = fs.openSync(file, 'r');
     try {
-      const len = Math.min(size, maxBytes);
+      const len = Math.max(0, Math.min(size, maxBytes));
       const buf = Buffer.alloc(len);
       fs.readSync(fd, buf, 0, len, size - len);
       return buf.toString('utf-8');

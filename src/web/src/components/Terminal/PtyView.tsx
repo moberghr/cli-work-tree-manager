@@ -309,15 +309,36 @@ export function PtyView({ sessionId, target, branch, active = true, dictation = 
   // While the failure is the setting-up refusal, the end of the setup run starts it (its events say so, and a poll every 5 s
   // backs them up: an event missed across an SSE reconnect must not leave the tab waiting).
   const settingUp = !!failed && isSettingUpFailure(failed.reason);
+  // One check at a time: events and the poll can pile up when the run ends, and each answer that bumps the generation
+  // would tear down the terminal the first one just reconnected. An answer is dropped when the session or the waiting
+  // attempt (the failure it was asked under) changed meanwhile, or the view is gone.
+  const settleChecking = useRef(false);
+  const settleLive = useRef({ sessionId, failed });
+  settleLive.current = { sessionId, failed };
+  const settleMounted = useRef(true);
+  useEffect(() => {
+    settleMounted.current = true;
+    return () => {
+      settleMounted.current = false;
+    };
+  }, []);
   const settleSetUp = (): void => {
-    fetchSetupState(sessionId).then(
+    if (settleChecking.current) return;
+    settleChecking.current = true;
+    const askedFor = settleLive.current;
+    fetchSetupState(askedFor.sessionId).then(
       (st) => {
+        settleChecking.current = false;
+        const now = settleLive.current;
+        if (!settleMounted.current || now.sessionId !== askedFor.sessionId || now.failed !== askedFor.failed) return;
         if (st.run?.state === 'running') return;
         retries.current = 0;
         setFailed(null);
         setGeneration((g) => g + 1);
       },
-      () => {},
+      () => {
+        settleChecking.current = false;
+      },
     );
   };
   const settleSetUpRef = useRef(settleSetUp);

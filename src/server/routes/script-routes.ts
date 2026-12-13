@@ -3,15 +3,10 @@ import type { SetupStateWire } from '../../core/api-types.js';
 import { logSwallowed } from '../../core/platform/best-effort.js';
 import { loadConfig } from '../../core/platform/config.js';
 import { findSession } from '../../core/sessions/web-state.js';
-import {
-  isSettingUp,
-  runSetup,
-  scriptsFor,
-  setupLogTail,
-  setupState,
-  stopSetup,
-  type ScriptRun,
-} from '../../core/worktree/repo-scripts.js';
+import { runSetup, scriptsFor, setupLogTail, setupState, stopSetup, type ScriptRun } from '../../core/worktree/repo-scripts.js';
+
+/** A setup run of the session is running (read as setupState does: one whose process is gone reads failed). */
+const running = (id: string): boolean => setupState(id)?.state === 'running';
 
 /**
  * A session's setup script (see repo-scripts.ts):
@@ -62,7 +57,9 @@ export function mountScriptRoutes(app: Hono, opts: { broadcast: (event: string, 
     if (!session) return c.json({ error: 'unknown session' }, 404);
     const config = loadConfig();
     if (!scriptsFor('setup', session, config).length) return c.json({ error: 'no repo of this session has a setup script' }, 400);
-    if (isSettingUp(id)) return c.json({ error: 'its setup script is already running' }, 409);
+    // A run still running — not a stopped one whose script is exiting (isSettingUp holds the agent then): Run again
+    // right after Stop claims a new run, whose script starts once the stopped one has exited.
+    if (running(id)) return c.json({ error: 'its setup script is already running' }, 409);
     const done = runSetup(session, config);
     opts.broadcast('setup-changed', { sessionId: id });
     void done.catch((err: unknown) => logSwallowed(`setup run ${id}`, err));
@@ -72,7 +69,7 @@ export function mountScriptRoutes(app: Hono, opts: { broadcast: (event: string, 
   app.post('/api/sessions/:id/setup/stop', (c) => {
     const id = c.req.param('id');
     if (!findSession(id)) return c.json({ error: 'unknown session' }, 404);
-    const stopped = isSettingUp(id);
+    const stopped = running(id);
     stopSetup(id);
     opts.broadcast('setup-changed', { sessionId: id });
     return c.json({ ok: true, stopped });

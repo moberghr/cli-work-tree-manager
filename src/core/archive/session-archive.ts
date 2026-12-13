@@ -189,8 +189,9 @@ export interface ArchiveDeps {
   /** What waits in it, to list in the record (drafts, notes, a question). */
   kept?: (id: string) => ArchiveKept;
   stopDev?: (id: string) => void;
-  /** Stop its setup script if one still runs (repo-scripts.ts), dropping the agent start that waited on it. */
-  cancelSetup?: (id: string) => void;
+  /** Stop its setup script if one still runs (repo-scripts.ts), dropping the agent start that waited on it; a promise
+   *  settles once its process tree is gone (bounded), and is awaited before anything touches the folder. */
+  cancelSetup?: (id: string) => void | Promise<void>;
   /** Run its repos' archive scripts in the folders that are about to go (repo-scripts.ts): whether any ran, and
    *  what went wrong (a failure or a timeout is a warning; the archive goes on). */
   runArchiveScript?: (s: WorktreeSession) => Promise<{ ran: boolean; warnings: string[] }>;
@@ -300,9 +301,10 @@ async function archiveSteps(s: WorktreeSession, deps: ArchiveDeps, opts: Archive
   }
 
   await deps.stopClaude(id);
-  // A setup script still running in it stops first, and the agent start that waited on it is dropped.
+  // A setup script still running in it stops first, and the agent start that waited on it is dropped: awaited until its
+  // tree is gone (bounded), so no archive script or removal runs beside it.
   try {
-    deps.cancelSetup?.(id);
+    await deps.cancelSetup?.(id);
   } catch (err) {
     logSwallowed('cancelling its setup script', err);
   }

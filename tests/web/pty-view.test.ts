@@ -758,6 +758,46 @@ describe('PtyView', () => {
     }
   });
 
+  it('two triggers while a check is outstanding make one request and one reconnect', async () => {
+    vi.useFakeTimers();
+    try {
+      setup.fetchSetupState.mockReset();
+      let answer: (v: unknown) => void = () => {};
+      setup.fetchSetupState.mockReturnValue(new Promise((r) => (answer = r)));
+      const { ws } = mount();
+      ws.serverOpen();
+      act(() => ws.control({ type: 'error', message: SETTING_UP, final: true }));
+      act(() => ws.serverClose());
+      await act(async () => setup.sse.events['setup-changed']({ sessionId: 's1' }));
+      await act(async () => setup.sse.events['sessions-changed']());
+      expect(setup.fetchSetupState).toHaveBeenCalledTimes(1);
+      await act(async () => answer({ run: { state: 'ok' } }));
+      expect(FakeWebSocket.instances).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('an answer that arrives after the session changed does nothing', async () => {
+    vi.useFakeTimers();
+    try {
+      setup.fetchSetupState.mockReset();
+      let answer: (v: unknown) => void = () => {};
+      setup.fetchSetupState.mockReturnValue(new Promise((r) => (answer = r)));
+      const { ws } = mount();
+      ws.serverOpen();
+      act(() => ws.control({ type: 'error', message: SETTING_UP, final: true }));
+      act(() => ws.serverClose());
+      await act(async () => setup.sse.events['setup-changed']({ sessionId: 's1' }));
+      act(() => root.render(createElement(PtyView, { sessionId: 's2' })));
+      const sockets = FakeWebSocket.instances.length;
+      await act(async () => answer({ run: { state: 'ok' } }));
+      expect(FakeWebSocket.instances).toHaveLength(sockets);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('a missed setup event does not leave the tab waiting: it looks every 5 s while refused, and stops once it is not', async () => {
     vi.useFakeTimers();
     try {

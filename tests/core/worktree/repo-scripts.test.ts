@@ -5,11 +5,16 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 // state.db's transactions can be made to fail (a busy or full disk) for a count of calls; all pass by default.
-const dbFaults = vi.hoisted(() => ({ failTx: 0 }));
+// `passTx`: how many pass first (a run's claim, say) before those fail.
+const dbFaults = vi.hoisted(() => ({ failTx: 0, passTx: 0 }));
 vi.mock('../../../src/core/platform/db.js', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../../src/core/platform/db.js')>();
   const tx: typeof real.tx = (fn) => {
     if (dbFaults.failTx > 0) {
+      if (dbFaults.passTx > 0) {
+        dbFaults.passTx--;
+        return real.tx(fn);
+      }
       dbFaults.failTx--;
       throw new Error('SQLITE_BUSY: database is locked');
     }
@@ -34,6 +39,7 @@ import {
   setupLogFile,
   setupLogTail,
   setupState,
+  setupStopped,
   stopSetup,
   archiveLogFile,
   type ScriptRun,
@@ -74,6 +80,11 @@ if (mode === 'env') {
   fs.writeFileSync(a, String(process.pid));
   console.log('sleeping');
   setTimeout(() => {}, 60000);
+} else if (mode === 'print') {
+  // a lines (its repo, its number, b x's), a coloured line and one a carriage return rewrote; then exit 3.
+  for (let i = 1; i <= Number(a); i++) console.log(process.env.WORK_REPO + ' line ' + i + ' ' + 'x'.repeat(Number(b)));
+  process.stdout.write('\\x1b[31m' + process.env.WORK_REPO + ' red\\x1b[0m\\n50%\\r100%\\n');
+  process.exit(3);
 } else if (mode === 'stubborn') {
   // A child of the script, in its process group, that ignores SIGTERM; its pid written once it does.
   require('child_process').spawn(
@@ -89,6 +100,7 @@ const node = `"${process.execPath}"`;
 const envScript = (order: string, code: number) => `${node} "${probe}" env "${order}" ${code}`;
 const sleepScript = (pidFile: string) => `${node} "${probe}" sleep "${pidFile}"`;
 const stubbornScript = (pidFile: string) => `${node} "${probe}" stubborn "${pidFile}"`;
+const printScript = (lines: number, width: number) => `${node} "${probe}" print ${lines} ${width}`;
 /** The pid a probe wrote, or 0 when it did not get that far (a loaded machine may take a short limit to start node). */
 const pidIn = (file: string): number => (fs.existsSync(file) ? Number(fs.readFileSync(file, 'utf-8')) || 0 : 0);
 
@@ -102,6 +114,7 @@ beforeEach(() => {
 afterEach(async () => {
   setSetupStarter(null);
   dbFaults.failTx = 0;
+  dbFaults.passTx = 0;
   await runAll([
     () => {
       for (const p of pids.splice(0)) killTree(p);
@@ -449,17 +462,21 @@ describe('time limits and stopping (SC4)', () => {
 
     const stopped = stopSetup(id);
     expect(stopped).toMatchObject({ state: 'failed', stopped: true });
+    expect(setupState(id)).toMatchObject({ state: 'failed', stopped: true }); // what the session page shows, at once
+    // Its script still exits: the agent's start stays held, and what waited on it is not handed over yet.
+    expect(isSettingUp(id)).toBe(true);
+    expect(starts).not.toHaveBeenCalled();
+
+    const final = await done;
+    expect(final).toMatchObject({ state: 'failed', stopped: true });
+    expect(final.repos).toEqual([expect.objectContaining({ alias: 'web', exitCode: null })]);
+    // Exited: nothing holds the agent back, and what waited on it starts, once, with the note.
     expect(isSettingUp(id)).toBe(false);
     expect(starts).toHaveBeenCalledTimes(1);
     const [sid, start, run] = starts.mock.calls[0];
     expect(sid).toBe(id);
     expect(start).toEqual({ prompt: 'fix the bug\n\nand add a test', images: ['/tmp/shot.png'] });
     expect(setupFailureNote(run as ScriptRun)).toContain('stopped before it finished');
-
-    const final = await done;
-    expect(final).toMatchObject({ state: 'failed', stopped: true });
-    expect(final.repos).toEqual([expect.objectContaining({ alias: 'web', exitCode: null })]);
-    expect(starts).toHaveBeenCalledTimes(1);
     expect(setupState(id)?.pendingStart).toBeUndefined();
     await until(() => !isAlive(probePid), 5000);
     // Nothing waits any more: a later start is not held.
@@ -568,6 +585,132 @@ describe('time limits and stopping (SC4)', () => {
       await new Promise((r) => setTimeout(r, 3500)); // past the grace before SIGKILL
       expect(kill.mock.calls.filter(([pid, signal]) => pid === -scriptPid && signal === 'SIGKILL')).toEqual([]);
     },
+  );
+});
+
+describe('a script whose start cannot be recorded', () => {
+  it('is stopped, reported, and settles failed once it has exited: its run does not end while it still runs', async () => {
+    const starts = vi.fn((..._a: unknown[]) => {});
+    setSetupStarter(starts);
+    const reports = collectingReporter();
+    const s = single();
+    const id = sessionIdFor(s);
+    const pidFile = path.join(home, 'unrecorded.pid');
+    const config = { repos: { web: path.join(home, 'src', 'web') }, groups: {}, setupScripts: { web: sleepScript(pidFile) } };
+    dbFaults.passTx = 1; // the run's claim
+    dbFaults.failTx = 1; // the script's pid (notePid)
+    const run = await withReporter(reports, () => track(runSetup(s, config)));
+    expect(dbFaults.failTx).toBe(0);
+    expect(reports.errors()).toEqual([expect.stringContaining('work could not record the web script it started (SQLITE_BUSY')]);
+    // Settled by its exit, as a stopped script (not ended at once, with no repo, while the script ran on).
+    expect(run.state).toBe('failed');
+    expect(run.repos).toEqual([expect.objectContaining({ alias: 'web', exitCode: null })]);
+    expect(setupLogTail(id)).toMatch(/==> web: stopping: /);
+    const probePid = pidIn(pidFile);
+    if (probePid) {
+      pids.push(probePid);
+      await until(() => !isAlive(probePid), 5000);
+    }
+  });
+});
+
+describe("a stop waits for the script's tree (bounded)", () => {
+  /** A node that ignores SIGTERM, leading its own process group (as a script work started does); a file once it does. */
+  const STUBBORN = "process.on('SIGTERM', () => {}); require('fs').writeFileSync(process.argv[1], 'ready'); setInterval(() => {}, 1000);";
+  async function stubborn(): Promise<ChildProcess> {
+    const ready = path.join(home, `stubborn-${others.length}.ready`);
+    const c = spawn(process.execPath, ['-e', STUBBORN, ready], { stdio: 'ignore', detached: true });
+    others.push(c);
+    await until(() => fs.existsSync(ready) && processName(c.pid!) !== null);
+    return c;
+  }
+  const leftBehind = (id: string, pid: number) => {
+    const now = new Date().toISOString();
+    putRow(id, { state: 'running', owner: DEAD, pid, image: processName(pid), pidAt: now, startedAt: now, repos: [] });
+  };
+
+  it('cancelSetup: setupStopped resolves once the script has exited, never before; nothing starts beside it meanwhile', async () => {
+    const { id, done, scriptPid, probePid } = await startSleeping(single());
+    let ended = false;
+    void done.then(() => (ended = true));
+    expect(cancelSetup(id)).toMatchObject({ state: 'failed', stopped: true });
+    expect(isSettingUp(id)).toBe(true); // reads failed, but its tree still exits
+    await setupStopped(id);
+    expect(ended).toBe(true);
+    expect(isAlive(scriptPid)).toBe(false);
+    expect(isSettingUp(id)).toBe(false);
+    expect(setupState(id)).not.toHaveProperty('stoppingUntil');
+    await until(() => !isAlive(probePid), 5000);
+    await setupStopped(id); // nothing stopping now: at once
+  });
+
+  it.skipIf(process.platform === 'win32')(
+    'Stop of a script that cannot be stopped: the agent waits until it is given up on, then starts, once, with the note',
+    async () => {
+      const real = process.kill.bind(process);
+      const starts = vi.fn((..._a: unknown[]) => {});
+      setSetupStarter(starts);
+      const { id, done } = await startSleeping(single());
+      expect(setPendingStart(id, { prompt: 'go' })).toBe(true);
+      // Every stop signal is lost (a process SIGKILL cannot reach); "is it there" still answers.
+      const kill = vi
+        .spyOn(process, 'kill')
+        .mockImplementation((pid: number, signal?: string | number) => (signal === 0 ? real(pid, 0) : true));
+      try {
+        const stoppedAt = Date.now();
+        stopSetup(id);
+        await new Promise((r) => setTimeout(r, 1500));
+        expect(isSettingUp(id)).toBe(true);
+        expect(starts).not.toHaveBeenCalled();
+        await done;
+        expect(Date.now() - stoppedAt).toBeGreaterThanOrEqual(4500); // the grace, then STUCK_MS: given up on
+        expect(isSettingUp(id)).toBe(false);
+        expect(starts).toHaveBeenCalledTimes(1);
+        expect(starts.mock.calls[0][1]).toEqual({ prompt: 'go' });
+        expect(setupFailureNote(starts.mock.calls[0][2] as ScriptRun)).toContain('stopped before it finished');
+      } finally {
+        kill.mockRestore();
+      }
+    },
+    30_000,
+  );
+
+  it.skipIf(process.platform === 'win32')(
+    'a remembered pid that ignores SIGTERM gets SIGKILL to its process group after the grace; setupStopped waits for it',
+    async () => {
+      const c = await stubborn();
+      const id = 'left-stubborn';
+      leftBehind(id, c.pid!);
+      const kill = vi.spyOn(process, 'kill');
+      expect(cancelSetup(id)).toMatchObject({ state: 'failed', interrupted: true });
+      expect(isSettingUp(id)).toBe(true); // its tree still exits: no agent starts beside it
+      await setupStopped(id);
+      expect(kill).toHaveBeenCalledWith(-c.pid!, 'SIGTERM');
+      expect(kill).toHaveBeenCalledWith(-c.pid!, 'SIGKILL');
+      await until(() => !isAlive(c.pid!), 2000);
+      expect(isSettingUp(id)).toBe(false);
+      expect(setupState(id)).not.toHaveProperty('pid');
+    },
+    20_000,
+  );
+
+  it.skipIf(process.platform === 'win32')(
+    'no SIGKILL when, by the end of the grace, the pid is no longer the script work started (§1.6, looked at again)',
+    async () => {
+      const c = await stubborn();
+      const id = 'left-reused';
+      leftBehind(id, c.pid!);
+      let looks = 0;
+      // Ours when the stop starts; another program's at that pid by the time of the second signal.
+      const look = { name: (pid: number) => (++looks === 1 ? processName(pid) : 'someone-else'), startedAgo: () => null };
+      const kill = vi.spyOn(process, 'kill');
+      stopSetup(id, look);
+      await setupStopped(id);
+      expect(looks).toBeGreaterThanOrEqual(2);
+      expect(kill.mock.calls.filter(([, signal]) => signal === 'SIGKILL')).toEqual([]);
+      expect(isAlive(c.pid!)).toBe(true); // it ignored SIGTERM, and nothing else was sent
+    },
+    20_000,
   );
 });
 
@@ -823,5 +966,61 @@ describe('runArchiveScripts', () => {
 
   it('none without an archive script', async () => {
     expect(await runArchiveScripts(single(), { repos: { web: '/src/web' }, groups: {} })).toEqual([]);
+  });
+
+  const group = () => single({ target: 'shop', isGroup: true, paths: [folder('api'), folder('web')], repos: ['api', 'web'] });
+  const groupCfg = (api: string, web: string) => ({
+    repos: { api: path.join(home, 'src', 'api'), web: path.join(home, 'src', 'web') },
+    groups: {},
+    archiveScripts: { api, web },
+  });
+
+  it('`only`: just those repos run theirs (the ones whose worktree the removal takes)', async () => {
+    const order = path.join(home, 'only.txt');
+    expect(await runArchiveScripts(group(), groupCfg(envScript(order, 0), envScript(order, 0)), { only: ['web'] })).toEqual([]);
+    expect(fs.readFileSync(order, 'utf-8').trim().split('\n')).toEqual(['web:start', 'web:end']);
+  });
+
+  it("`logGoes` (the log is deleted with the session): a failure carries the end of that repo's own part of the log, not its path", async () => {
+    const s = group();
+    const warnings = await runArchiveScripts(s, groupCfg(printScript(3, 2), printScript(2, 2)), { logGoes: true });
+    expect(warnings).toHaveLength(2);
+    const [api, web] = warnings;
+    expect(api.split('\n')).toEqual([
+      'The archive script of api exited with code 3. Its last output:',
+      'api line 1 xx',
+      'api line 2 xx',
+      'api line 3 xx',
+      'api red', // its colour dropped: shown, never interpreted
+      '100%', // the line as the carriage return left it
+      expect.stringMatching(/^==> api: exit 3 \(\d+s\)$/),
+    ]);
+    expect(web).toMatch(
+      /^The archive script of web exited with code 3\. Its last output:\nweb line 1 xx\nweb line 2 xx\nweb red\n100%\n==> web: exit 3/,
+    );
+    // Neither the log's path nor another repo's output, nor its header (the command, the folder).
+    for (const w of warnings) {
+      expect(w).not.toContain(archiveLogFile(sessionIdFor(s)));
+      expect(w).not.toContain(probe);
+      expect(w).not.toContain('\x1b');
+    }
+    expect(web).not.toContain('api');
+    // The log itself is as before (the archive keeps pointing at it).
+    expect(fs.readFileSync(archiveLogFile(sessionIdFor(s)), 'utf-8')).toContain('\x1b[31mapi red');
+  });
+
+  it('`logGoes`: the end it carries is bounded — the last 15 lines, at most 2,000 characters', async () => {
+    const s = single();
+    const cfgOf = (web: string) => ({ repos: { web: path.join(home, 'src', 'web') }, groups: {}, archiveScripts: { web } });
+    const [many] = await runArchiveScripts(s, cfgOf(printScript(40, 2)), { logGoes: true });
+    const tail = many.split('\n').slice(1);
+    expect(tail).toHaveLength(15);
+    expect(tail[0]).toBe('web line 29 xx');
+    expect(tail.at(-1)).toMatch(/^==> web: exit 3/);
+    const [wide] = await runArchiveScripts(s, cfgOf(printScript(3, 3000)), { logGoes: true });
+    const text = wide.slice(wide.indexOf('\n') + 1);
+    expect(text.length).toBe(2000);
+    expect(text.startsWith('…')).toBe(true);
+    expect(text).toMatch(/web red\n100%\n==> web: exit 3 \(\d+s\)$/);
   });
 });
