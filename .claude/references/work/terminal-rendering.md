@@ -212,6 +212,28 @@ We have several clients on one PTY, some of them unwatched, hence the holder, th
 
 Whole synchronized-output frames (`HOLD 2026`) are in the pacer now: see "Synchronized output".
 
+
+## Hidden terminals draw once a second
+
+The deck hides its terminals with `visibility`, which stops no renderer: xterm parsed and drew every frame of every connected terminal, so each busy agent in the background cost the page a draw per frame of its output (the DOM renderer's, once a hidden terminal has let its WebGL context go). A terminal that isn't the one shown (`active` false: another session's, or every one while the Inbox is up) now gathers what arrives and writes it in one go after `HIDDEN_PACE_MS` (1 s): `OutputPace`, `web/src/state/output-pace.ts` (pure, times passed in; the idea is novadeck's unseen pace, none of its code). The shown one writes as output comes, as before.
+
+§ Whatever must come after held output writes it first (`flushPace`, `PtyView`): being shown again (before the refit, so never a stale screen), every control frame (a screen, the output it missed, the exit and error lines), and the connection closing (so a reconnect in place continues from a screen that has it). Its position in the output (`StreamPosition`) still moves as each frame arrives.
+
+§ A hidden terminal still answers a query at once. It is usually its session's only client, so it is the one picked to answer ("Who answers a query"), and the agent waits for that answer. Output that holds a query is never held (`asksForAnswer`: loose on purpose — a wrong yes only draws early — and it reads a sequence split across two frames). WHEN adding a query xterm answers, add it there.
+
+§ An agent never waits for a terminal nobody sees. What is held is not acked until it is drawn, so at most `PACE_MAX_BYTES` (64 KiB) is held: under `HIGH_WATERMARK` (100 000 characters; a byte is at most one), so holding alone never pauses the PTY. Measured: 20 MB printed by an agent whose terminal is hidden takes 0.98–1.03 s with pacing, 0.96–1.21 s without (two runs each; another session flooding the shown terminal at the same time, 0.59–0.66 s against 0.88–1.10 s).
+
+Measured (2026-12, M3 Pro, the built dashboard, five sessions each redrawing 20 lines every 50 ms, one shown, three 12 s windows):
+
+| ms per second | Before | After |
+|---|---|---|
+| Page main thread | 216 | 131 |
+| Script on the main thread | 76 | 58 |
+| Renderer process CPU | 288 | 216 |
+| GPU process CPU | 75 | 110 |
+
+The GPU process's CPU time goes up with no more work in it. Traced on the code this was first written against (before flow control): the same 60 presents a second and fewer WebGL flushes (40 → 31 a second), each costing about half more, as did every fixed-rate task on every thread of every Chrome process — the less loaded machine runs them slower (read as efficiency cores or a lower clock; not proven). So CPU-time totals understate the gain; there the page's main frames went 53 → 27 a second. Nothing is gained while the other sessions are idle. Not measured: Windows, the desktop app, a real Claude.
+
 ## Resizing and attaching at a size
 
 `core/pty/terminal-size.ts` holds the rules: a grid is whole numbers, 2..1000 columns and 2..500 rows (`validGrid`), and it is stated on an attach address as `?cols=…&rows=…` (`withGrid`, `gridFromParams`). It is pure and import-free, and the SPA imports it (`SPA_SHARED`).
