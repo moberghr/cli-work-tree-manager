@@ -458,8 +458,8 @@ export function DashboardApp({
       notify: (data) =>
         showNotify(data as NotifyEvent, notifyTarget.current.sessionId, (id, kind) =>
           // Its terminal, as every way into a session (a finished turn too: where you pick it up); its Review tab
-          // when it is its review that finished.
-          notifyTarget.current.open(id, kind === 'review' ? 'review' : 'term'),
+          // when it is its review that finished, its Plan tab when it is a plan that came in for your review.
+          notifyTarget.current.open(id, kind === 'review' ? 'review' : kind === 'plan' ? 'plan' : 'term'),
         ),
     },
   });

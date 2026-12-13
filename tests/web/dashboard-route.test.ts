@@ -50,6 +50,8 @@ describe('parseHash', () => {
       sessionId: 'abc',
       sessionSubTab: 'timeline',
     });
+    expect(parseHash('#/s/abc/plan')).toMatchObject({ sessionId: 'abc', sessionSubTab: 'plan' });
+    expect(toHash({ tab: 'sessions', sessionId: 'abc', sessionSubTab: 'plan' })).toBe('#/s/abc/plan');
   });
 
   it('old links land where that tab went: comments on the Diff, chat on the Terminal', () => {

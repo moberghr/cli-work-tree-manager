@@ -158,12 +158,23 @@ describe('the Moberg toolkit shipped with work (asked for)', () => {
 });
 
 describe('installSkills: every agent that takes them, each its own way', () => {
-  it('the shipped skills folder is found, with both skills', () => {
+  it('the shipped skills folder is found, with the three skills', () => {
     const dir = skillsDir();
     expect(dir).not.toBeNull();
     expect(fs.existsSync(path.join(dir!, 'work-sessions', 'SKILL.md'))).toBe(true);
     expect(fs.existsSync(path.join(dir!, 'wd-review', 'SKILL.md'))).toBe(true);
+    expect(fs.existsSync(path.join(dir!, 'work-plan', 'SKILL.md'))).toBe(true);
     expect(claudeAgent.skills).toBeDefined();
+  });
+
+  it('the work-plan skill is named, teaches the agent commands, and names only real `work plan` subcommands', () => {
+    const text = fs.readFileSync(path.join(skillsDir()!, 'work-plan', 'SKILL.md'), 'utf8');
+    expect(text).toMatch(/^---\nname: work-plan\n/);
+    for (const c of ['submit', 'schema', 'status', 'reply', 'export']) expect(text).toContain(`work plan ${c}`);
+    const real = new Set(['submit', 'status', 'reply', 'schema', 'export', 'mode', 'approve', 'request-changes']);
+    const planCommand = fs.readFileSync(path.resolve(__dirname, '../../../src/commands/plan.ts'), 'utf8');
+    for (const sub of real) expect(planCommand).toMatch(new RegExp(`command: ['\`"]${sub}[ '\`"<\\[]|act: '${sub}'|actCommand\\('${sub}'`));
+    for (const m of text.matchAll(/work plan ([a-z][a-z-]*)/g)) expect(real.has(m[1]!)).toBe(true);
   });
 
   it('hands each the folder; an agent without skills is skipped; one that throws is reported, the rest still run', async () => {

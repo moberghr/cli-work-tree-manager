@@ -13,7 +13,7 @@
 import spawn from '../platform/spawn.js';
 import { detachHere } from '../platform/process.js';
 
-export type NotifyKind = 'idle' | 'needs_input' | 'unblocked' | 'pr' | 'review';
+export type NotifyKind = 'idle' | 'needs_input' | 'unblocked' | 'pr' | 'review' | 'plan';
 
 const MESSAGES: Record<NotifyKind, string> = {
   idle: 'Idle — finished its turn',
@@ -21,6 +21,7 @@ const MESSAGES: Record<NotifyKind, string> = {
   unblocked: 'No longer waiting — what it waited on is done',
   pr: 'Its pull request needs you',
   review: 'Its review is ready',
+  plan: 'Its plan waits for your review',
 };
 
 /** Drop control characters that could break notifier argument parsing. */

@@ -1,10 +1,12 @@
 import { BackgroundChip } from './BackgroundChip.js';
 import { SessionReviewTab } from './tabs/SessionReviewTab.js';
+import { SessionPlanTab } from './tabs/SessionPlanTab.js';
 import { SIDE_PANE_SPEC, SidePane } from './SidePane.js';
 import { useSessionShown } from '../../hooks/use-shown-file.js';
 import { ResizeDivider, useResizableSize } from '../Layout/ResizeDivider.js';
 import { Button } from '../../ui/index.js';
 import { reviewTabMeta } from '../../state/review-view.js';
+import { planTabMeta } from '../../state/plan/header.js';
 import { openSessionPane, showSessionFile } from '../../api/client.js';
 import { SessionProcesses } from './SessionProcesses.js';
 import { useEffect, useRef, useState } from 'react';
@@ -184,6 +186,7 @@ export function SessionDetail({
   };
   // The Branches tab: only when it worked on more than one (as the PR tab only with a PR), or while it's open.
   const branchCount = branchesChip(session)?.count ?? 0;
+  const planMeta = planTabMeta(session.plan);
   // The PR tab's Ship… opens the header's Ship panel (the same as Shift+S).
   const openShip = () =>
     window.dispatchEvent(new CustomEvent<SessionActionDetail>(SESSION_ACTION_EVENT, { detail: { id: session.id, action: 'ship' } }));
@@ -232,6 +235,13 @@ export function SessionDetail({
           meta={reviewTabMeta(session.localReview)}
           active={subTab === 'review'}
           onClick={() => onSelectSubTab('review')}
+        />
+        <SubTabButton
+          label="Plan"
+          meta={planMeta?.text}
+          metaClassName={planMeta ? `plan-tab-meta-${planMeta.tone}` : undefined}
+          active={subTab === 'plan'}
+          onClick={() => onSelectSubTab('plan')}
         />
         {(branchCount > 0 || subTab === 'branches') && (
           <SubTabButton
@@ -344,7 +354,15 @@ export function SessionDetail({
                 })}
           />
         )}
-        {subTab === 'review' && <SessionReviewTab key={session.id} session={session} onShowTerminal={() => onSelectSubTab('term')} />}
+        {subTab === 'review' && (
+          <SessionReviewTab
+            key={session.id}
+            session={session}
+            onShowTerminal={() => onSelectSubTab('term')}
+            onShowPlan={() => onSelectSubTab('plan')}
+          />
+        )}
+        {subTab === 'plan' && <SessionPlanTab key={session.id} session={session} />}
         {subTab === 'branches' && (
           <BranchesTab key={session.id} session={session} onShowBranch={showBranch} onShowDiff={() => onSelectSubTab('diff')} />
         )}
@@ -382,8 +400,8 @@ interface HeaderProps {
   onKeep?: (keep: boolean) => void;
   onShipped?: () => void;
   onOpenSession?: (id: string) => void;
-  /** Open the PR or Review tab (undefined while it's the one shown). */
-  onOpenTab?: (tab: 'pr' | 'review') => (() => void) | undefined;
+  /** Open the PR, Review or Plan tab (undefined while it's the one shown). */
+  onOpenTab?: (tab: 'pr' | 'review' | 'plan') => (() => void) | undefined;
   /** Show the Terminal tab (Reconnect terminal). */
   onShowTerminal?: () => void;
   /** Show its timeline (⋯ → Timeline). */
@@ -601,7 +619,13 @@ function SessionHeader({
       <CatchUpPanel catchUp={catchUp} />
       {notesOpen && <SessionNotes session={session} onClose={() => setNotesOpen(false)} />}
       {processesOpen && <SessionProcesses session={session} onClose={() => setProcessesOpen(false)} />}
-      {needs && <NeedsYouBar text={needs} tab={needsTab === 'review' ? 'Review' : 'PR'} onOpen={onOpenTab?.(needsTab)} />}
+      {needs && (
+        <NeedsYouBar
+          text={needs}
+          tab={needsTab === 'review' ? 'Review' : needsTab === 'plan' ? 'Plan' : 'PR'}
+          onOpen={onOpenTab?.(needsTab)}
+        />
+      )}
       {shipOpen && (
         <ShipPanel
           session={session}
@@ -720,17 +744,19 @@ interface SubTabBtnProps {
   active: boolean;
   onClick: () => void;
   /** A quiet note after the label ("2 files"). */
-  meta?: string;
+  meta?: string | undefined;
+  /** A class for that note (its tone: the Plan tab's "to review"). */
+  metaClassName?: string | undefined;
   badge?: number;
   /** What the badge counts, in words (default: comments). */
   badgeTitle?: (n: number) => string;
 }
 
-function SubTabButton({ label, active, onClick, meta, badge, badgeTitle }: SubTabBtnProps) {
+function SubTabButton({ label, active, onClick, meta, metaClassName, badge, badgeTitle }: SubTabBtnProps) {
   return (
     <Tab active={active} className={'wd-session-subtab' + (active ? ' wd-session-subtab-active' : '')} onClick={onClick}>
       {label}
-      {meta && <span className="wd-session-subtab-meta">· {meta}</span>}
+      {meta && <span className={'wd-session-subtab-meta' + (metaClassName ? ` ${metaClassName}` : '')}>· {meta}</span>}
       {badge ? (
         <Badge
           kind="count"

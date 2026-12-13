@@ -1,5 +1,5 @@
 import { sessionIssue } from '../issues/issue-source.js';
-import type { SessionLocalReviewWire } from '../api-types.js';
+import type { SessionLocalReviewWire, SessionPlanWire } from '../api-types.js';
 import fs from 'node:fs';
 import { agentOf, agentWire } from '../agents/index.js';
 import { readStatus } from '../status/session-status.js';
@@ -55,6 +55,8 @@ export interface SessionWireOptions {
   replyDraftsFor?: (id: string) => number;
   /** Where its own review stands (local-review.ts `row`); null: it has none. */
   localReviewFor?: (id: string) => SessionLocalReviewWire | null;
+  /** Where its plan stands (plan-wire.ts `sessionPlanWire` over its stored record); null: it has none. */
+  planFor?: (id: string) => SessionPlanWire | null;
   /** Where its PR stands (pr-stage.ts over the PR watch's last check), and whether you've seen it there. */
   prStageFor?: (id: string) => PrStageWire | null;
   /** You have notes on it (session-notes.ts). */
@@ -100,6 +102,7 @@ export function sessionWire(s: WorktreeSession, opts: SessionWireOptions = {}): 
   const replyDrafts = s.archivedAt ? 0 : (opts.replyDraftsFor?.(id) ?? 0);
   const prStage = s.archivedAt ? null : (opts.prStageFor?.(id) ?? null);
   const localReview = s.archivedAt ? null : (opts.localReviewFor?.(id) ?? null);
+  const plan = s.archivedAt ? null : (opts.planFor?.(id) ?? null);
   const startup = s.archivedAt || shadowed ? null : (opts.startupQuestionFor?.(id) ?? null);
   const wire: SessionWire = {
     id,
@@ -168,6 +171,7 @@ export function sessionWire(s: WorktreeSession, opts: SessionWireOptions = {}): 
     ...(replyDrafts > 0 ? { replyDrafts } : {}),
     ...(prStage ? { prStage } : {}),
     ...(localReview ? { localReview } : {}),
+    ...(plan ? { plan } : {}),
     ...otherBranches(s),
   };
   // Snoozed: only while it holds (a time not yet reached, or the status it
