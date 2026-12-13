@@ -832,7 +832,7 @@ export function SessionRail({
             [other, s.stackedOn ? `stacked on ${s.stackedOn.branch}` : '', behind].filter(Boolean).join(' · '),
             s.title && !s.titleIsYours ? s.title : '',
             owedBadge(s)?.title ?? '',
-            railDetails(s, new Date(), null).trim(),
+            railDetails(s, new Date(), null, accounts).trim(),
             color ? `Color: ${RAIL_COLOR_LABEL[color]}` : '',
             at >= 0 && at < 9 ? `Alt+${at + 1}` : '',
           ].filter(Boolean);
