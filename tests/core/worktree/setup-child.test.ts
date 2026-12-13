@@ -6,15 +6,29 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { git } from '../../../src/core/git/git.js';
 import { saveConfig, type WorkConfig } from '../../../src/core/platform/config.js';
 import { findSession, loadHistory, removeSession } from '../../../src/core/sessions/history.js';
+import { sessionIdFor } from '../../../src/core/sessions/session-id.js';
+import { isSettingUp, setupState } from '../../../src/core/worktree/repo-scripts.js';
 import {
+  SETUP_CREATED,
+  SETUP_UNKNOWN_WARNING,
+  SETUP_WARNINGS,
   baseArgs,
   childArgs,
   createInChild,
   createInProcess,
   invalidRequest,
   oneAtATime,
+  setupCreatedKnown,
   type CreateResult,
 } from '../../../src/core/worktree/setup-child.js';
+
+async function waitFor(ok: () => boolean, ms = 15_000): Promise<void> {
+  const until = Date.now() + ms;
+  while (!ok()) {
+    if (Date.now() > until) throw new Error('timed out waiting');
+    await new Promise((r) => setTimeout(r, 50));
+  }
+}
 
 const BIN = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'src', 'bin.ts');
 
@@ -120,6 +134,12 @@ describe('createInChild (a real `work tree --setup-only`, under tsx)', () => {
   });
   afterAll(() => fs.rmSync(project, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
   const create = createInChild(BIN, { execArgv: ['--import', 'tsx'], timeoutMs: 120_000 });
+  /** A setup script any shell runs (cmd.exe too): appends its repo's alias to setup-ran.txt in its folder. */
+  const appendScript = () => {
+    const probe = path.join(project, 'setup-probe.cjs');
+    fs.writeFileSync(probe, "require('fs').appendFileSync('setup-ran.txt', process.env.WORK_REPO + '\\n');\n");
+    return `"${process.execPath}" "${probe}"`;
+  };
 
   it("makes the worktree and its session, answering as in-process creation does — and the server's loop keeps turning meanwhile", async () => {
     let ticks = 0;
@@ -191,6 +211,80 @@ describe('createInChild (a real `work tree --setup-only`, under tsx)', () => {
     }
   }, 150_000);
 
+  it('runs the setup scripts of the worktrees the call made in THIS process (never the child), as its setup mode says; coming back runs none', async () => {
+    // Appends: a second run anywhere (the child too) would add a line.
+    const append = appendScript();
+    const withScripts: WorkConfig = { ...config, setupScripts: { api: append, web: append } };
+    saveConfig(withScripts);
+    try {
+      // Through the child (work web), waited on: the child made api's worktree and said so; the script ran here.
+      const r = await create({ target: 'api', branch: 'feat/setup', setup: 'await' }, withScripts);
+      const wt = path.join(config.worktreesRoot, 'api', 'feat-setup');
+      expect(r).toMatchObject({ ok: true, created: ['api'], setupRun: { state: 'done', owner: process.pid } });
+      expect(fs.readFileSync(path.join(wt, 'setup-ran.txt'), 'utf8')).toBe('api\n');
+      const id = sessionIdFor({ target: 'api', branch: 'feat/setup' });
+      const first = setupState(id);
+      expect(first).toMatchObject({ state: 'done', owner: process.pid, repos: [{ alias: 'api', exitCode: 0 }] });
+      // Opened again: nothing made, nothing run.
+      const back = await create({ target: 'api', branch: 'feat/setup', setup: 'await' }, withScripts);
+      expect(back).toMatchObject({ ok: true, created: [] });
+      expect(back.ok && back.setupRun).toBeUndefined();
+      expect(setupState(id)?.startedAt).toBe(first?.startedAt);
+      expect(fs.readFileSync(path.join(wt, 'setup-ran.txt'), 'utf8')).toBe('api\n');
+
+      // In process, the default (background): not waited on, but claimed before it returns — a start asked for now waits.
+      const bg = await createInProcess({ target: 'web', branch: 'feat/setup-bg' }, withScripts);
+      expect(bg).toMatchObject({ ok: true, created: ['web'] });
+      expect(bg.ok && bg.setupRun).toBeUndefined();
+      const bgId = sessionIdFor({ target: 'web', branch: 'feat/setup-bg' });
+      expect(isSettingUp(bgId)).toBe(true);
+      await waitFor(() => !isSettingUp(bgId));
+      expect(setupState(bgId)).toMatchObject({ state: 'done', owner: process.pid });
+      expect(fs.readFileSync(path.join(bg.ok ? bg.paths[0] : '', 'setup-ran.txt'), 'utf8')).toBe('web\n');
+
+      // `none` (work move import): made, nothing run or recorded.
+      const none = await createInProcess({ target: 'web', branch: 'feat/setup-none', setup: 'none' }, withScripts);
+      expect(none).toMatchObject({ ok: true, created: ['web'] });
+      expect(setupState(sessionIdFor({ target: 'web', branch: 'feat/setup-none' }))).toBeNull();
+      expect(fs.existsSync(path.join(none.ok ? none.paths[0] : '', 'setup-ran.txt'))).toBe(false);
+    } finally {
+      saveConfig(config);
+    }
+  }, 150_000);
+
+  it('a child that said nothing of what it made runs no setup script and the create result says so; one that said `[]` is the normal nothing-new', async () => {
+    const withScripts: WorkConfig = { ...config, setupScripts: { api: appendScript() } };
+    saveConfig(withScripts);
+    try {
+      // The worktree and its session, made here with nothing run.
+      expect(await createInProcess({ target: 'api', branch: 'feat/unknown', setup: 'none' }, withScripts)).toMatchObject({
+        ok: true,
+        created: ['api'],
+      });
+      const wt = path.join(config.worktreesRoot, 'api', 'feat-unknown');
+      const id = sessionIdFor({ target: 'api', branch: 'feat/unknown' });
+      // A "work" that succeeds but prints no `work-setup-created` line: whether it made the worktree can't be told.
+      const silent = path.join(project, 'silent.mjs');
+      fs.writeFileSync(silent, `console.log('Worktree path: x');\nconsole.log('${SETUP_WARNINGS}[]');\n`);
+      const r = await createInChild(silent, { execArgv: [] })({ target: 'api', branch: 'feat/unknown', setup: 'await' }, withScripts);
+      expect(r).toMatchObject({ ok: true, warnings: [SETUP_UNKNOWN_WARNING] });
+      expect(r.ok && r.created).toBeUndefined();
+      expect(r.ok && r.setupRun).toBeUndefined();
+      expect(setupState(id)).toBeNull();
+      expect(fs.existsSync(path.join(wt, 'setup-ran.txt'))).toBe(false);
+      // `[]`: it made nothing new — nothing runs, nothing is said.
+      const none = path.join(project, 'none.mjs');
+      fs.writeFileSync(none, `console.log('${SETUP_CREATED}[]');\n`);
+      const n = await createInChild(none, { execArgv: [] })({ target: 'api', branch: 'feat/unknown', setup: 'await' }, withScripts);
+      expect(n).toMatchObject({ ok: true, created: [] });
+      expect(n.ok && n.warnings).toBeUndefined();
+      expect(setupState(id)).toBeNull();
+      expect(fs.existsSync(path.join(wt, 'setup-ran.txt'))).toBe(false);
+    } finally {
+      saveConfig(config);
+    }
+  }, 150_000);
+
   it("the repo's own checkout with no branch; a failure says why (the child's own error)", async () => {
     expect(await create({ target: 'api' }, config)).toMatchObject({ ok: true, branch: 'main', paths: [config.repos.api] });
     const bad = await create({ target: 'nope', branch: 'feat/b' }, config);
@@ -212,6 +306,22 @@ describe('setupWarningsOf (what a --setup-only child warned about)', () => {
     expect(setupWarningsOf('Worktree path: x\n')).toEqual([]);
     expect(setupWarningsOf(`${SETUP_WARNINGS}{not json`)).toEqual([]);
     expect(setupWarningsOf(`${SETUP_WARNINGS}[1,"x"]`)).toEqual(['x']);
+  });
+
+  it('its sibling line names the worktrees it made; a child that printed none made none', async () => {
+    const { setupCreatedOf, SETUP_CREATED, SETUP_WARNINGS } = await import('../../../src/core/worktree/setup-child.js');
+    expect(setupCreatedOf(`Worktree path: x\n${SETUP_WARNINGS}["w"]\n${SETUP_CREATED}["api","web"]\n`)).toEqual(['api', 'web']);
+    expect(setupCreatedOf(`${SETUP_WARNINGS}["w"]\n`)).toEqual([]);
+    expect(setupCreatedOf(`${SETUP_CREATED}[]`)).toEqual([]);
+    expect(setupCreatedOf(`${SETUP_CREATED}not json`)).toEqual([]);
+  });
+
+  it('setupCreatedKnown tells a child that said nothing of it (null: unknown) from one that made none ([])', () => {
+    expect(setupCreatedKnown(`Worktree path: x\n${SETUP_WARNINGS}["w"]\n`)).toBeNull();
+    expect(setupCreatedKnown(`${SETUP_CREATED}not json`)).toBeNull();
+    expect(setupCreatedKnown(`${SETUP_CREATED}{"api":1}`)).toBeNull();
+    expect(setupCreatedKnown(`${SETUP_CREATED}[]`)).toEqual([]);
+    expect(setupCreatedKnown(`${SETUP_WARNINGS}[]\n${SETUP_CREATED}["api","web"]\n`)).toEqual(['api', 'web']);
   });
 });
 

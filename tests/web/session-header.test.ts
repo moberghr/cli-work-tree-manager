@@ -16,7 +16,11 @@ const h = vi.hoisted(() => ({
   history: { scopeHash: 'x', entries: [] as unknown[], commits: [] as unknown[], spans: [] as unknown[] },
 }));
 
-vi.mock('../../src/web/src/api/panes.js', () => ({ openInTerminal: h.openInTerminal }));
+vi.mock('../../src/web/src/api/panes.js', () => ({
+  openInTerminal: h.openInTerminal,
+  fetchSetupState: async () => ({ run: null }),
+  setupAction: async () => {},
+}));
 vi.mock('../../src/web/src/api/events.js', () => ({ useSse: () => {} }));
 vi.mock('../../src/web/src/api/client.js', async (orig) => ({
   ...(await orig<typeof import('../../src/web/src/api/client.js')>()),

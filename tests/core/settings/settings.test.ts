@@ -157,12 +157,16 @@ describe('the settings schema (pure)', () => {
     const raw = {
       prWatch: { requiredChecks: { api: ['Test'] } },
       devCommands: { api: 'npm run dev' },
+      setupScripts: { api: 'npm ci', web: 7 },
+      archiveScripts: { api: 'docker compose down' },
       reviews: { projects: { api: 'off' }, focusFor: { api: ['A migration has a way back', 7], web: [] } },
       plan: { modes: { api: 'data-model' }, paths: { api: ['**/Models/**'] } },
     };
     expect(repoSettingsOf(raw, 'api')).toEqual({
       requiredChecks: ['Test'],
       devCommand: 'npm run dev',
+      setupScript: 'npm ci',
+      archiveScript: 'docker compose down',
       reviews: 'off',
       reviewFocus: ['A migration has a way back'],
       planMode: 'data-model',
@@ -172,12 +176,19 @@ describe('the settings schema (pure)', () => {
     expect(repoSettingsOf(raw, 'web')).toEqual({
       requiredChecks: null,
       devCommand: null,
+      setupScript: null,
+      archiveScript: null,
       reviews: null,
       reviewFocus: null,
       planMode: null,
       planPaths: null,
       color: null,
     });
+    // The scripts are text: a non-string is refused, null takes it out.
+    expect(checkRepoSetting('setupScript', 'npm ci')).toEqual({ ok: true, value: 'npm ci' });
+    expect(checkRepoSetting('archiveScript', null)).toEqual({ ok: true, value: null });
+    expect(checkRepoSetting('setupScript', 7).ok).toBe(false);
+    expect(checkRepoSetting('archiveScript', ['x']).ok).toBe(false);
     // What a repo's reviews pay attention to: a list, an empty one is none.
     expect(checkRepoSetting('reviewFocus', ['Card data is never logged'])).toEqual({ ok: true, value: ['Card data is never logged'] });
     expect(checkRepoSetting('reviewFocus', [' '])).toEqual({ ok: true, value: null });
@@ -358,6 +369,13 @@ describe('settings over config.json', () => {
     });
     await writeRepoSetting('api', 'requiredChecks', ['Test', 'Warning Check']);
     await writeRepoSetting('api', 'devCommand', 'npm run dev');
+    await writeRepoSetting('api', 'setupScript', 'npm ci');
+    await writeRepoSetting('api', 'archiveScript', 'docker compose down');
+    expect(raw()).toMatchObject({ setupScripts: { api: 'npm ci' }, archiveScripts: { api: 'docker compose down' } });
+    expect(loadConfig()?.setupScripts).toEqual({ api: 'npm ci' });
+    await expect(writeRepoSetting('api', 'setupScript', 5)).rejects.toMatchObject({ status: 400 });
+    await writeRepoSetting('api', 'archiveScript', null);
+    expect(raw().archiveScripts).toBeUndefined();
     expect(raw()).toMatchObject({ prWatch: { requiredChecks: { api: ['Test', 'Warning Check'] } }, devCommands: { api: 'npm run dev' } });
     expect(loadConfig()?.prWatch?.requiredChecks).toEqual({ api: ['Test', 'Warning Check'] });
     await writeRepoSetting('api', 'requiredChecks', null);

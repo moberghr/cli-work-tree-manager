@@ -223,7 +223,7 @@ export function fetchJira(): Promise<{
 // ---- the Jira watch ------------------------------------------------------------
 
 export type { JiraDecision, JiraWatchState } from '../../../core/api-types.js';
-import type { AgentsWire, JiraWatchState, RestartWire } from '../../../core/api-types.js';
+import type { AgentsWire, JiraWatchState, RestartWire, SetupStateWire } from '../../../core/api-types.js';
 import { announceWarnings } from './client.js';
 
 /** The server's error text, from a JSON `{error}` body when there is one. */
@@ -296,8 +296,10 @@ export interface CreateWorktreeResponse {
   launchDir: string;
   paths: string[];
   /** With a prompt: Claude started with it, or (already running) it was
-   *  queued for its next turn. */
-  started?: 'started' | 'queued';
+   *  queued for its next turn, or (a setup script is running) it starts when that ends. */
+  started?: 'started' | 'queued' | 'after-setup';
+  /** A setup script of the new worktree is running: the agent starts when it ends. */
+  setup?: 'running';
   /** With a prompt: why Claude could not be started. */
   startError?: string;
   /** What setting it up warned about (a repo not in your config any more, a pull that failed…). */
@@ -325,6 +327,20 @@ export function createWorktree(req: CreateWorktreeRequest): Promise<CreateWorktr
   return postJson('/api/worktrees', req);
 }
 
+/** The session's setup run: whether a repo has a script, and the run as recorded (GET /api/sessions/:id/setup). */
+export function fetchSetupState(sessionId: string): Promise<SetupStateWire> {
+  return getJson<SetupStateWire>(`/api/sessions/${encodeURIComponent(sessionId)}/setup`);
+}
+
+/** Run the session's setup scripts again, or stop the run (the agent that waits on it starts). Throws with the server's reason. */
+export async function setupAction(sessionId: string, action: 'run' | 'stop'): Promise<void> {
+  const res = await fetch(`/api/sessions/${encodeURIComponent(sessionId)}/setup/${action}`, { method: 'POST' });
+  if (!res.ok) {
+    const body = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(body.error ?? `${res.status} ${res.statusText}`);
+  }
+}
+
 export interface RemoveWorktreeOptions {
   /** Discard uncommitted changes / unpushed commits. */
   force?: boolean;
@@ -340,10 +356,30 @@ export interface RemoveWorktreeOptions {
 export async function removeWorktree(
   sessionId: string,
   opts: RemoveWorktreeOptions = {},
-): Promise<{ ok: true; worktreeRemoved: boolean; alreadyGone?: true }> {
+): Promise<{ ok: true; worktreeRemoved: boolean; alreadyGone?: true; warnings?: string[] }> {
   try {
-    return await postJson(`/api/sessions/${encodeURIComponent(sessionId)}/worktree`, opts, 'DELETE');
+    const done = await postJson<{ ok: true; worktreeRemoved: boolean; warnings?: string[] }>(
+      `/api/sessions/${encodeURIComponent(sessionId)}/worktree`,
+      opts,
+      'DELETE',
+    );
+    // The archive scripts' warnings (a script that failed, timed out or threw) outlive the dialog: the dashboard's toast shows them.
+    if (done.warnings?.length) announceWarnings('Delete session', done.warnings);
+    return done;
   } catch (err) {
+    // A refusal carries them too (a script that ran before git refused): the error text is the response body.
+    if (err instanceof Error) {
+      try {
+        const body = JSON.parse(err.message) as { warnings?: unknown };
+        if (Array.isArray(body.warnings))
+          announceWarnings(
+            'Delete session',
+            body.warnings.filter((w): w is string => typeof w === 'string'),
+          );
+      } catch {
+        /* not JSON */
+      }
+    }
     if (err instanceof Error && /"error"\s*:\s*"unknown session"/.test(err.message))
       return { ok: true, worktreeRemoved: false, alreadyGone: true };
     throw err;

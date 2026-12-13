@@ -6,6 +6,28 @@ import { Hono } from 'hono';
 
 const disposePty = vi.fn(async (_id: string) => {});
 vi.mock('../../../src/core/pty/pty-pool.js', () => ({ disposePty: (id: string) => disposePty(id) }));
+// The real archive inputs, except — when a test asks — cleanup's verdict and git's removal (no real repo here):
+// the worktree "would lose nothing", and its folder is deleted.
+const goes = vi.hoisted(() => ({ on: false }));
+vi.mock('../../../src/core/archive/session-archive-deps.js', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../../src/core/archive/session-archive-deps.js')>();
+  const nodeFs = await import('node:fs');
+  return {
+    ...real,
+    defaultArchiveDeps: (o: Parameters<typeof real.defaultArchiveDeps>[0]) => {
+      const d = real.defaultArchiveDeps(o);
+      if (!goes.on) return d;
+      return {
+        ...d,
+        removable: async () => ({ ok: true, reason: 'merged' }),
+        removeWorktree: async (s: WorktreeSession) => {
+          for (const p of s.paths) nodeFs.rmSync(p, { recursive: true, force: true });
+          return true;
+        },
+      };
+    },
+  };
+});
 
 import { mountShipRoutes } from '../../../src/server/routes/ship-routes.js';
 import { findSession, loadHistory, saveHistory, upsertSession, type WorktreeSession } from '../../../src/core/sessions/history.js';
@@ -89,9 +111,11 @@ beforeEach(() => {
   changed = [];
   merged = [];
   mergeFails = false;
+  goes.on = false;
   disposePty.mockClear();
 });
 afterEach(() => {
+  goes.on = false;
   vi.restoreAllMocks();
   fs.rmSync(home, { recursive: true, force: true });
 });
@@ -207,6 +231,33 @@ describe('ship routes', () => {
     expect(archivedAt()).toBeUndefined();
     expect((await post(app(), `/api/sessions/${id}/archive`, {})).status).toBe(400);
     expect((await post(app(), '/api/sessions/nope/archive', { archived: true })).status).toBe(404);
+  });
+
+  it('an archive script that fails: archived anyway, its folder gone, and the warning comes back with the answer (SC11)', async () => {
+    const id = sessionIdFor(session);
+    const marker = path.join(home, 'archive-ran.txt');
+    const probe = path.join(home, 'mark.cjs');
+    fs.writeFileSync(probe, `require('fs').appendFileSync(process.argv[2], process.cwd() + '\\n'); process.exit(3);`);
+    saveConfig({
+      worktreesRoot: path.join(home, 'wts'),
+      repos: { api: path.join(home, 'api') },
+      groups: {},
+      copyFiles: [],
+      archiveScripts: { api: `"${process.execPath}" "${probe}" "${marker}"` },
+    });
+    goes.on = true;
+    const where = fs.realpathSync(session.paths[0]);
+    const res = await post(app(), `/api/sessions/${id}/archive`, { archived: true });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { ok: boolean; warnings?: string[] };
+    expect(body.ok).toBe(true);
+    expect(body.warnings).toHaveLength(1);
+    expect(body.warnings?.[0]).toMatch(/^The archive script of api exited with code 3 — see /);
+    // Once, in the worktree, before it went.
+    expect(fs.readFileSync(marker, 'utf8').trim().split('\n')).toEqual([where]);
+    expect(fs.existsSync(session.paths[0])).toBe(false);
+    expect(archivedAt()).toBeTruthy();
+    expect(readArchive(id)?.worktreeRemoved).toBe(true);
   });
 
   it('restore of a worktree git removed only in part (a folder with no git left in it) makes it again, not just un-archives', async () => {

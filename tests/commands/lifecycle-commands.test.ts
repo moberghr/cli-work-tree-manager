@@ -179,6 +179,20 @@ describe('work ship', () => {
     expect(out.join('\n')).toContain('archived, as a merged session is');
   });
 
+  it('--merge prints the archive warnings on stderr after the archived line', async () => {
+    answer = () => ({
+      ok: true,
+      body: {
+        results: [{ repo: 'api', ok: true, merged: true, message: 'PR #12 merged' }],
+        archived: true,
+        warnings: ['archive script failed: api'],
+      },
+    });
+    await run(shipCommand, { merge: true, head: ['api=abc1234def'] });
+    expect(out.join('\n')).toContain('archived, as a merged session is');
+    expect(errors.join('\n')).toContain('archive script failed: api');
+  });
+
   it('--merge without --head is refused, pointing at `work ship`: nothing is asked or merged', async () => {
     answer = () => ({ ok: true, body: pre });
     await run(shipCommand, { merge: true, method: 'squash' });

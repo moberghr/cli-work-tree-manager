@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  announceWarnings,
   fetchShipPreflight,
   ship,
   type MergeMethod,
@@ -136,6 +137,8 @@ export function ShipPanel({ session, onClose, onMerged }: Props) {
         setBusy(null);
         setConfirming(false);
         setResults(res.results);
+        // The archive that followed a merge may have warned (an archive script): toast it before the panel goes.
+        if (res.warnings?.length) announceWarnings('Merged', res.warnings);
         if (res.archived) {
           onMerged();
           return;

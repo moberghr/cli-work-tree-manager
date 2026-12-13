@@ -9,13 +9,16 @@ import { findSessionById } from '../core/sessions/history.js';
 import { sessionIdFor } from '../core/sessions/session-id.js';
 import type { WorktreeSession } from '../core/sessions/session-types.js';
 import { addedRepoNote, addRepoToSession, AddRepoRefused, type AddRepoResult } from '../core/worktree/add-repo.js';
+import { runSetup, scriptsFor, setupFailureNote, stopSetup, type ScriptRun } from '../core/worktree/repo-scripts.js';
 import { sessionFromArgs } from './shared/session-arg.js';
 
 /**
  * `work add-repo <alias>` — check a repo out into a session folder on the
  * session's branch (add-repo.ts). Through a running work web (which runs it
  * off its event loop and tells the session's Claude); with none, here, the
- * note to Claude left in its comments for its next turn.
+ * note to Claude left in its comments for its next turn. The repo's setup
+ * script (config `setupScripts`) runs where the add did: in work web, or here,
+ * waited on before the note.
  */
 
 const SETTLE_MS = 10 * 60_000;
@@ -24,6 +27,44 @@ function printDone(s: WorktreeSession, r: Pick<AddRepoWire, 'path' | 'branch' | 
   const how = r.created ? `a new branch ${r.branch}${r.from ? ` from ${r.from}` : ''}` : `its branch ${r.branch}`;
   console.log(chalk.green(`Added ${alias} to ${s.target} · ${s.branch}: ${r.path} (${how})`));
   for (const w of r.warnings ?? []) console.log(chalk.yellow(`  ${w}`));
+}
+
+/** The repo has a setup script in this session (config `setupScripts`); false when that can't be read. */
+function hasSetupScript(id: string, alias: string): boolean {
+  const config = loadConfig();
+  const session = findSessionById(id);
+  return !!config && !!session && scriptsFor('setup', session, config, [alias]).length > 0;
+}
+
+/**
+ * Run the added repo's setup script here and wait for it, its output shown (not with `--json`, whose stdout is the
+ * outcome). Ctrl+C stops it (its own process group, which the terminal's Ctrl+C doesn't reach). What went wrong goes
+ * into `warnings`: the add stands. Null when it has none or it couldn't run.
+ */
+async function setupHere(id: string, alias: string, warnings: string[], quiet: boolean): Promise<ScriptRun | null> {
+  const config = loadConfig();
+  const session = findSessionById(id);
+  if (!config || !session || !scriptsFor('setup', session, config, [alias]).length) return null;
+  if (!quiet) console.log(chalk.cyan(`Running the setup script of ${alias}…`));
+  const onInterrupt = () => {
+    console.error(chalk.yellow('Stopping the setup script…'));
+    stopSetup(id);
+  };
+  process.on('SIGINT', onInterrupt);
+  try {
+    const run = await runSetup(session, config, {
+      only: [alias],
+      ...(quiet ? {} : { onOutput: (text) => void process.stdout.write(text) }),
+    });
+    if (run.state === 'running') warnings.push(`its setup script did not run: a setup run of this session is still going`);
+    else if (run.state === 'failed') warnings.push(`its setup script failed: its log is ${run.log ?? 'missing'}`);
+    return run;
+  } catch (err) {
+    warnings.push(`couldn't run its setup script: ${(err as Error).message}`);
+    return null;
+  } finally {
+    process.off('SIGINT', onInterrupt);
+  }
 }
 
 /** The result as the wire carries it (the route's answer, and `--json`). */
@@ -71,7 +112,8 @@ export const addRepoCommand: CommandModule = {
     if (!s) return byId ? fail('unknown session', 404) : undefined;
     const id = sessionIdFor(s);
 
-    // work web's child: the add alone; the route tells Claude and the dashboard.
+    // work web's child: the add alone; the route tells Claude and the dashboard, and runs the setup script (this
+    // child is on a 5-minute clock).
     if (argv['in-process'] === true) {
       let r: AddRepoResult;
       try {
@@ -92,7 +134,11 @@ export const addRepoCommand: CommandModule = {
     );
     if (viaWeb.ok) {
       if (asJson) console.log(JSON.stringify(viaWeb.body));
-      else printDone(s, viaWeb.body, alias);
+      else {
+        printDone(s, viaWeb.body, alias);
+        // work web runs its setup script (never this process: the add's answer doesn't wait on it).
+        if (hasSetupScript(id, alias)) console.log(chalk.gray('Its setup script runs in work web: `work script` shows it.'));
+      }
       return;
     }
     if (viaWeb.status !== 0) return fail(viaWeb.error, viaWeb.status > 0 ? viaWeb.status : undefined);
@@ -104,12 +150,16 @@ export const addRepoCommand: CommandModule = {
     } catch (err) {
       return failWith(err);
     }
+    // Its setup script, here, to its end (this process ends after): the note then says what failed.
+    const run = await setupHere(id, alias, r.warnings, asJson);
+    const failed = run ? setupFailureNote(run) : null;
     // The repo is in: a note that can't be left is said, never reported as the add failing.
     let told = true;
     try {
       const after = findSessionById(id) ?? s;
       const file = agentFor(loadConfig() ?? {}, after).instructionsFile;
-      getCommentFileStore(id).post({ side: 'general', status: 'published', author: 'user', body: addedRepoNote(r, file) });
+      const note = addedRepoNote(r, file);
+      getCommentFileStore(id).post({ side: 'general', status: 'published', author: 'user', body: failed ? `${note}\n\n${failed}` : note });
     } catch (err) {
       told = false;
       r.warnings.push(`couldn't leave the note for its Claude: ${(err as Error).message}`);

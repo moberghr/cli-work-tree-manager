@@ -14,7 +14,7 @@ import { dbPath, withDb } from './db.js';
  * plus newer-state.json: what has no file of its own in that layout (it came
  * after the move to SQLite) — PR reply drafts, the Jira watch, snoozes, the
  * rail's order, pins and sections, notes, blocks, worklogs, prepared PR
- * reviews — so an export
+ * reviews, setup-script runs — so an export
  * still holds everything, for reading or by hand. A downgrade to the JSON
  * files has none of those features to read it with.
  */
@@ -52,6 +52,7 @@ const TABLES = [
   'session_parents',
   'session_coordinators',
   'session_plans',
+  'script_runs',
 ];
 
 /** Per-session tables of the newer features (session_id + data). */
@@ -67,6 +68,7 @@ const NEWER_BY_SESSION = [
   'session_parents',
   'session_coordinators',
   'session_plans',
+  'script_runs',
 ];
 /** meta rows that are state, not counters. */
 const NEWER_META = ['ui:session-order', 'ui:rail-sections', 'ui:rail-view', 'jira-watch', 'time:issue-ids'];

@@ -154,6 +154,24 @@ describe('first open imports the JSON state', () => {
     expect(loadHistory()).toEqual([]);
   });
 
+  it('a version-15 database gets script_runs (setup-script runs), and a purged session takes its row with it', () => {
+    expect(loadHistory()).toEqual([]);
+    withDb((d) => {
+      d.exec('DROP TABLE script_runs');
+      d.pragma('user_version = 15');
+    });
+    withDb((d) => {
+      d.prepare('INSERT INTO script_runs (session_id, data) VALUES (?, ?)').run('s1', '{}');
+      d.prepare('INSERT INTO script_runs (session_id, data) VALUES (?, ?)').run('s2', '{}');
+      purgeSessionRows(d, 's1');
+    });
+    const left = withDb((d) =>
+      (d.prepare('SELECT session_id FROM script_runs').all() as Array<{ session_id: string }>).map((r) => r.session_id),
+    );
+    expect(left).toEqual(['s2']);
+    expect(withDb((d) => d.pragma('user_version', { simple: true }))).toBe(SCHEMA_VERSION);
+  });
+
   it('a version-2 database gets the status triggers: a hook recording a status bumps the sessions counter', async () => {
     expect(loadHistory()).toEqual([]);
     withDb((d) => {
@@ -182,6 +200,17 @@ describe('first open imports the JSON state', () => {
     });
     expect(withDb((d) => d.pragma('user_version', { simple: true }))).toBe(SCHEMA_VERSION);
     expect(revision('sessions')).toBe(before + 1);
+  });
+
+  it('a version-16 database (one with plans) gets script_runs (v17)', () => {
+    expect(loadHistory()).toEqual([]);
+    withDb((d) => {
+      d.exec('DROP TABLE script_runs');
+      d.pragma('user_version = 16');
+    });
+    expect(SCHEMA_VERSION).toBeGreaterThanOrEqual(17);
+    expect(withDb((d) => d.prepare('SELECT count(*) AS n FROM script_runs').get())).toEqual({ n: 0 });
+    expect(withDb((d) => d.pragma('user_version', { simple: true }))).toBe(SCHEMA_VERSION);
   });
 
   it('pendingMigration: whether this build would move the database (the dev server must not), read without moving it', () => {
@@ -239,6 +268,17 @@ describe('work state --export', () => {
     exportLegacyState(out);
     const newer = JSON.parse(fs.readFileSync(path.join(out, 'newer-state.json'), 'utf-8'));
     expect(newer.pr_reviews['api#231'].drafts.map((d: { id: string }) => d.id)).toEqual(['d1', 'd2']);
+  });
+
+  it('setup-script runs are counted and exported with the other per-session tables', async () => {
+    const { exportLegacyState, stateSummary } = await import('../../../src/core/platform/db-export.js');
+    const run = { state: 'failed', startedAt: '2026-12-10T10:00:00Z', repos: [{ alias: 'web', command: 'npm ci', exitCode: 1 }] };
+    withDb((d) => d.prepare('INSERT INTO script_runs (session_id, data) VALUES (?, ?)').run('s1', JSON.stringify(run)));
+    expect(stateSummary().counts.script_runs).toBe(1);
+    const out = path.join(home, 'export-scripts');
+    exportLegacyState(out);
+    const newer = JSON.parse(fs.readFileSync(path.join(out, 'newer-state.json'), 'utf-8'));
+    expect(newer.script_runs.s1).toEqual(run);
   });
 
   it('a session plan is counted (work state), exported with the per-session tables, and purged with its session (SC14)', async () => {

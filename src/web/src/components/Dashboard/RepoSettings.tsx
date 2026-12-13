@@ -116,6 +116,41 @@ export function RepoSettings({
           </div>
 
           <div className="wd-setting">
+            <label className="wd-setting-label" htmlFor={`repo-${alias}-setup`}>
+              Setup script
+            </label>
+            <div className="wd-setting-control">
+              <SettingInput
+                id={`repo-${alias}-setup`}
+                kind={{ type: 'text', placeholder: 'npm install' }}
+                value={data.setupScript}
+                placeholder="npm install"
+                onSave={save('setupScript')}
+              />
+            </div>
+            <p className="wd-setting-help">
+              Runs in each new worktree of it, before the agent starts. Its folder is the worktree; $WORK_ROOT is the repo&apos;s own
+              checkout, $PORT the session&apos;s port.
+            </p>
+          </div>
+
+          <div className="wd-setting">
+            <label className="wd-setting-label" htmlFor={`repo-${alias}-archive`}>
+              Archive script
+            </label>
+            <div className="wd-setting-control">
+              <SettingInput
+                id={`repo-${alias}-archive`}
+                kind={{ type: 'text', placeholder: './cleanup.sh' }}
+                value={data.archiveScript}
+                placeholder="./cleanup.sh"
+                onSave={save('archiveScript')}
+              />
+            </div>
+            <p className="wd-setting-help">Runs before work removes a worktree of it (Archive, Remove, Cleanup).</p>
+          </div>
+
+          <div className="wd-setting">
             <label className="wd-setting-label" htmlFor={`repo-${alias}-reviews`}>
               Reviews
             </label>

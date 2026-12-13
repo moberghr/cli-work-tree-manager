@@ -47,6 +47,8 @@ function show(s: RepoSettingsWire): void {
   const list = (v: string[] | null) => (v?.length ? v.join(' · ') : chalk.gray('(none)'));
   console.log(`${chalk.bold(s.alias)}  ${s.path}${s.origin ? chalk.gray(`  ${s.origin}`) : ''}${s.host ? chalk.gray(` (${s.host})`) : ''}`);
   console.log(`  devCommand      ${s.devCommand ?? chalk.gray('(none)')}`);
+  console.log(`  setupScript     ${s.setupScript ?? chalk.gray('(none)')}`);
+  console.log(`  archiveScript   ${s.archiveScript ?? chalk.gray('(none)')}`);
   console.log(`  requiredChecks  ${s.requiredChecks ? list(s.requiredChecks) : chalk.gray('(every check counts)')}`);
   console.log(`  reviews         ${s.reviews ?? chalk.gray('(as its group says, else asked)')}`);
   console.log(`  reviewFocus     ${list(s.reviewFocus)}`);

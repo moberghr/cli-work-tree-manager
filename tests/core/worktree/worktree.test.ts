@@ -3,8 +3,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { git, getCurrentBranch, localBranchExists, repoState } from '../../../src/core/git/git.js';
-import { createSingleWorktree, removeSingleWorktree, teardownWorktree, wouldRefuseRemoval } from '../../../src/core/worktree/worktree.js';
-import type { WorkConfig } from '../../../src/core/platform/config.js';
+import {
+  createSingleWorktree,
+  removeSingleWorktree,
+  setupWorktree,
+  teardownWorktree,
+  wouldRefuseRemoval,
+} from '../../../src/core/worktree/worktree.js';
+import { saveConfig, type WorkConfig } from '../../../src/core/platform/config.js';
 
 let tmpDir: string;
 let repoDir: string;
@@ -295,4 +301,40 @@ describe('removeSingleWorktree', () => {
     expect(result).toBe(true);
     expect(fs.existsSync(wtPath)).toBe(false);
   });
+});
+
+describe('setupWorktree: what it made (`created`, whose setup scripts run)', () => {
+  it('names the repos whose worktree this call added — never one that was there already', async () => {
+    const made: { from?: string; made?: boolean } = {};
+    const wtPath = path.join(wtDir, 'feature-made');
+    expect(createSingleWorktree(repoDir, wtPath, 'feature/made', config, undefined, false, false, made)).toBe(true);
+    expect(made.made).toBe(true);
+    const again: { from?: string; made?: boolean } = {};
+    expect(createSingleWorktree(repoDir, wtPath, 'feature/made', config, undefined, false, false, again)).toBe(true);
+    expect(again.made).toBeUndefined(); // there already: opened, not made
+
+    const web = path.join(tmpDir, 'web');
+    fs.mkdirSync(web);
+    git(['init', '-b', 'main'], web);
+    git(['config', 'user.email', 'test@test.com'], web);
+    git(['config', 'user.name', 'Test'], web);
+    fs.writeFileSync(path.join(web, 'w.txt'), 'w');
+    git(['add', '.'], web);
+    git(['commit', '-m', 'init', '--no-gpg-sign'], web);
+    const cfg: WorkConfig = { ...config, repos: { api: repoDir, web }, groups: { shop: ['api', 'web'] } };
+    saveConfig(cfg);
+
+    // A single repo: made, then come back to.
+    expect((await setupWorktree('api', 'feat/s', cfg, undefined, undefined, { pull: false }))?.created).toEqual(['api']);
+    expect((await setupWorktree('api', 'feat/s', cfg, undefined, undefined, { pull: false }))?.created).toEqual([]);
+
+    // A group: both made; then only the one whose worktree had gone.
+    const group = await setupWorktree('shop', 'feat/g', cfg, undefined, undefined, { pull: false });
+    expect(group?.created).toEqual(['api', 'web']);
+    const webWt = group!.paths.find((p) => path.basename(p) === 'web')!;
+    expect(removeSingleWorktree(web, webWt, 'feat/g', true)).toBe(true);
+    const back = await setupWorktree('shop', 'feat/g', cfg, undefined, undefined, { pull: false });
+    expect(back?.created).toEqual(['web']);
+    expect(back?.paths).toEqual(group?.paths);
+  }, 60_000);
 });

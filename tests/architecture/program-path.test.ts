@@ -21,6 +21,10 @@ const SRC = path.resolve(__dirname, '../../src');
 /** file → the one first argument its shell-command start may have. */
 const SHELL_COMMAND_STARTS = new Map([
   ['core/worktree/dev-server.ts', { arg: 'cmd.command', why: "config devCommands: the user's shell command, shell: true" }],
+  [
+    'core/worktree/repo-scripts.ts',
+    { arg: 'entry.command', why: "config setupScripts / archiveScripts: the user's shell command, shell: true" },
+  ],
   ['core/status/status-hooks.ts', { arg: 'command', why: "config statusHooks: the user's shell command" }],
   ['core/platform/shell-path.ts', { arg: 'cmd', why: 'the login shell, $SHELL: POSIX only' }],
 ]);

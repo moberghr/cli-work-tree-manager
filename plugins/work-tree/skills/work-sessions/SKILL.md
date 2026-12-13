@@ -41,7 +41,7 @@ Each defaults to the session for this folder (or takes `<alias> <branch>`):
 - `work block --on <alias> --on-branch <branch> | --pr <url> | --off` — it waits on other work (out of the Inbox meanwhile).
 - `work update [--pull]` — bring the branch up to date (from main, the session it is stacked on, or onto main once that merged; `--pull`: fetch and fast-forward only). Refused while its agent works.
 - `work title --set "…"`, `work archive [--force] | --off` — rename; archive (branch and work kept) or restore. Show the user what still waits before `--force`.
-- `work ci fix`, `work dev start|stop`, `work processes --stop <pid>|--stop-all|--background` — hand its agent the failing checks; its dev server; stop what it left running.
+- `work ci fix`, `work dev start|stop`, `work script [--run|--stop]`, `work processes --stop <pid>|--stop-all|--background` — hand its agent the failing checks; its dev server; stop what it left running.
 - `work ship --push | --open-pr [--draft] | --merge --head <repo>=<sha>…` — writes to the git host: only after the user's yes; merge only the `--head`s `work ship` printed and they saw.
 - `work revert <repo> <file> [--lines a-b]` — discards that uncommitted change: only when asked for exactly that.
 - `work config repo <alias> --set k=v | --unset k`, `work config ignore|root <folder> [--off]` — a repo's settings; the Repos page's Ignore and folders to scan.

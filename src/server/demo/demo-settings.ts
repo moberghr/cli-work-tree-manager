@@ -30,6 +30,8 @@ export function createDemoSettings(repoPathOf: (alias: string) => string | null)
       {
         requiredChecks: ['build', 'test'],
         devCommand: 'npm run dev',
+        setupScript: 'npm install',
+        archiveScript: null,
         reviews: 'all',
         reviewFocus: ['A refund never exceeds what was paid'],
         planMode: null,
@@ -50,6 +52,8 @@ export function createDemoSettings(repoPathOf: (alias: string) => string | null)
       ...(repos.get(alias) ?? {
         requiredChecks: null,
         devCommand: null,
+        setupScript: null,
+        archiveScript: null,
         reviews: null,
         reviewFocus: null,
         planMode: null,
@@ -72,13 +76,27 @@ export function createDemoSettings(repoPathOf: (alias: string) => string | null)
     readRepo,
     async writeRepo(alias, key, value) {
       readRepo(alias); // 404 for one that isn't a repo
-      if (!['requiredChecks', 'devCommand', 'reviews', 'reviewFocus', 'planMode', 'planPaths', 'color'].includes(key))
+      if (
+        ![
+          'requiredChecks',
+          'devCommand',
+          'setupScript',
+          'archiveScript',
+          'reviews',
+          'reviewFocus',
+          'planMode',
+          'planPaths',
+          'color',
+        ].includes(key)
+      )
         throw new SettingsError(`no repo setting ${key}`, 404);
       const r = checkRepoSetting(key as RepoSettingKey, value);
       if (!r.ok) throw new SettingsError(r.error);
       const now = repos.get(alias) ?? {
         requiredChecks: null,
         devCommand: null,
+        setupScript: null,
+        archiveScript: null,
         reviews: null,
         reviewFocus: null,
         planMode: null,

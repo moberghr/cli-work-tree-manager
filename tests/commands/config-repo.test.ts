@@ -36,6 +36,8 @@ const run = (action: string, extra: string[], opts: Record<string, unknown> = {}
 /** What these tests read of config.json. */
 type Raw = {
   devCommands?: unknown;
+  setupScripts?: unknown;
+  archiveScripts?: unknown;
   reviews: { projects: unknown };
   prWatch: { requiredChecks: unknown };
   ignoredRepos?: unknown;
@@ -58,6 +60,20 @@ describe('work config repo', () => {
     await run('repo', ['api'], { unset: ['devCommand'] });
     expect(raw().devCommands).toBeUndefined();
     expect(loadConfig()!.repos.api).toBe(repoDir);
+  });
+
+  it('shows and sets setupScript and archiveScript, --unset takes them out', async () => {
+    await run('repo', ['api'], { set: ['setupScript=npm ci && npm run build', 'archiveScript=./bye.sh'] });
+    expect(process.exitCode).toBeUndefined();
+    expect(raw().setupScripts).toEqual({ api: 'npm ci && npm run build' });
+    expect(raw().archiveScripts).toEqual({ api: './bye.sh' });
+    expect(out.join('\n')).toContain('npm ci && npm run build');
+    out.length = 0;
+    await run('repo', ['api'], { json: true });
+    expect(JSON.parse(out.join(''))).toMatchObject({ setupScript: 'npm ci && npm run build', archiveScript: './bye.sh' });
+    await run('repo', ['api'], { unset: ['setupScript', 'archiveScript'] });
+    expect(raw().setupScripts).toBeUndefined();
+    expect(raw().archiveScripts).toBeUndefined();
   });
 
   it('a value that does not fit, an unknown key or repo: refused, exit 1', async () => {

@@ -18,14 +18,16 @@ let homeDir: string;
 let wt: string;
 let repo: string;
 const errors: string[] = [];
+const logs: string[] = [];
 
 beforeEach(async () => {
   homeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'work-fork-home-'));
   const project = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'work-fork-proj-')));
   vi.spyOn(os, 'homedir').mockReturnValue(homeDir);
-  vi.spyOn(console, 'log').mockImplementation(() => {});
+  vi.spyOn(console, 'log').mockImplementation((m: unknown) => void logs.push(String(m)));
   vi.spyOn(console, 'error').mockImplementation((m: unknown) => void errors.push(String(m)));
   errors.length = 0;
+  logs.length = 0;
   h.attach.mockClear();
   h.start.mockClear();
   repo = path.join(project, 'repo');
@@ -78,6 +80,44 @@ describe('work fork', () => {
     await run({ branch: 'feat/x-3', target: 'repo', from: 'feat/x', attach: false });
     expect(h.start).toHaveBeenCalledWith(expect.any(String), expect.stringContaining('wait for my instruction'));
     expect(h.attach).not.toHaveBeenCalled();
+  });
+
+  it("waits for the fork's setup script to end before its Claude starts (attached or not); after a failure its prompt says so", async () => {
+    const { loadConfig } = await import('../../src/core/platform/config.js');
+    const { isSettingUp, setupState } = await import('../../src/core/worktree/repo-scripts.js');
+    const { sessionIdFor } = await import('../../src/core/sessions/session-id.js');
+    const config = loadConfig()!;
+    // A node probe, not shell syntax: cmd.exe (Windows CI) expands no $VAR.
+    const probe = path.join(homeDir, 'probe.cjs');
+    fs.writeFileSync(probe, `require('node:fs').appendFileSync('ran.txt', process.env.WORK_BRANCH + '\\n');`);
+    saveConfig({ ...config, setupScripts: { repo: `"${process.execPath}" "${probe}"` } });
+    const id = sessionIdFor({ target: 'repo', branch: 'feat/x-s' });
+    let atAttach: { settingUp: boolean; ran: string } | null = null;
+    h.attach.mockImplementationOnce(async () => {
+      const fork = findSession(loadHistory(), 'repo', 'feat/x-s')!;
+      atAttach = { settingUp: isSettingUp(id), ran: fs.readFileSync(path.join(fork.paths[0], 'ran.txt'), 'utf8') };
+      return 0;
+    });
+    await run({ branch: 'feat/x-s', target: 'repo', from: 'feat/x' });
+    expect(atAttach).toEqual({ settingUp: false, ran: 'feat/x-s\n' });
+    expect(logs.join('\n')).toContain('Ran the setup script before its Claude starts');
+    expect(setupState(id)).toMatchObject({ state: 'done', owner: process.pid });
+    expect(h.attach).toHaveBeenLastCalledWith(
+      expect.objectContaining({ branch: 'feat/x-s' }),
+      expect.objectContaining({ initialPrompt: expect.not.stringContaining('setup script failed') }),
+    );
+
+    // Failed, not attached: started in the host with the note after the fork prompt.
+    saveConfig({ ...config, setupScripts: { repo: 'exit 4' } });
+    await run({ branch: 'feat/x-f', target: 'repo', from: 'feat/x', attach: false });
+    expect(process.exitCode ?? 0).toBe(0);
+    expect(h.start).toHaveBeenCalledWith(
+      sessionIdFor({ target: 'repo', branch: 'feat/x-f' }),
+      expect.stringMatching(
+        /wait for my instruction\.\n\nNote from work: this worktree's setup script failed \(repo: exited with code 4\)/,
+      ),
+    );
+    expect(errors.join('\n')).toMatch(/setup script failed/);
   });
 
   it('refuses with the reason: outside a session, a taken name, half of --target/--from', async () => {

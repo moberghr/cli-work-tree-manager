@@ -17,3 +17,6 @@ export function isFinalStart(err: unknown): boolean {
 export function folderGoneReason(cwd: string): string {
   return `its folder is gone (${cwd}); Clean up can forget the session`;
 }
+
+/** What a start is told while the session's setup script runs (repo-scripts.ts); the Terminal tab matches it to wait for the script's end. */
+export const SETTING_UP = 'Setting up: the agent starts when the setup script ends.';

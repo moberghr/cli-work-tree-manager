@@ -154,8 +154,11 @@ export function createSingleWorktree(
   pull = true,
   /** Its repo was fetched just now (a group fetches every repo at once first). */
   fetched = false,
-  /** Told which branch a new branch was made from when no base was given (the main checkout's), so the session can record it. */
-  created?: { from?: string },
+  /**
+   * Told which branch a new branch was made from when no base was given (the main checkout's), so the session can
+   * record it; and `made` when this call added the worktree — not when it was there already (its setup script runs).
+   */
+  created?: { from?: string; made?: boolean },
 ): boolean {
   debug('createSingleWorktree', { repoPath, worktreePath, branchName, baseBranch });
 
@@ -193,7 +196,7 @@ function makeSingleWorktree(
   baseBranch: string | undefined,
   pull: boolean,
   fetched: boolean,
-  created: { from?: string } | undefined,
+  created: { from?: string; made?: boolean } | undefined,
 ): boolean {
   // Check if the worktree already exists at the target path (idempotent re-run)
   if (fs.existsSync(worktreePath)) {
@@ -322,6 +325,7 @@ function makeSingleWorktree(
     }
     return false;
   }
+  if (created) created.made = true;
 
   // Copy configuration files from main repo
   if (config.copyFiles && config.copyFiles.length > 0) {
@@ -498,6 +502,11 @@ export interface WorktreeSetupResult {
   launchDir: string;
   /** All worktree paths created/found (for session tracking). */
   paths: string[];
+  /**
+   * The repos (aliases) whose worktree this call made — never one that was there already: their setup scripts
+   * run (repo-scripts.ts), started by whoever called (setup-child.ts, `work tree`).
+   */
+  created: string[];
   /** Whether the target is a group. */
   isGroup: boolean;
   /** Stable dev-server port allocated to this worktree, if allocation succeeded. */
@@ -793,6 +802,8 @@ async function setupGroupWorktree(
   }
 
   const createdWorktrees: Array<{ repoPath: string; worktreePath: string }> = [];
+  // The repos whose worktree this call added (not one that was there): their setup scripts run.
+  const made: string[] = [];
   // Per-repo fork point, keyed by worktree path (matches the session `paths`).
   const baseBranches: Record<string, string> = {};
 
@@ -820,7 +831,7 @@ async function setupGroupWorktree(
     const repoName = path.basename(repoPath);
     const subWorktreePath = path.join(groupWorktreePath, repoName);
     const repoBase = baseForAlias(spec, alias);
-    const created: { from?: string } = {};
+    const created: { from?: string; made?: boolean } = {};
 
     report('step', `[${alias}] (${repoName}):`);
     const success = createSingleWorktree(
@@ -836,6 +847,7 @@ async function setupGroupWorktree(
 
     if (success) {
       createdWorktrees.push({ repoPath, worktreePath: subWorktreePath });
+      if (created.made) made.push(alias);
       // No --base: where its new branch came from (the main checkout's branch), so "Since branch" needn't guess.
       const from = repoBase ?? created.from;
       if (from) baseBranches[subWorktreePath] = from;
@@ -945,7 +957,7 @@ async function setupGroupWorktree(
   report('info', `Branch: ${branchName}`);
   if (port !== undefined) report('detail', `Dev-server port: ${port}`);
 
-  return { launchDir: groupWorktreePath, paths: allPaths, isGroup: true, port };
+  return { launchDir: groupWorktreePath, paths: allPaths, created: made, isGroup: true, port };
 }
 
 async function setupSingleWorktree(
@@ -968,8 +980,9 @@ async function setupSingleWorktree(
     return null;
   }
   const baseBranch = baseForAlias(spec, targetName);
-  // No --base: where a new branch came from (the main checkout's branch), recorded so "Since branch" needn't guess.
-  const created: { from?: string } = {};
+  // No --base: where a new branch came from (the main checkout's branch), recorded so "Since branch" needn't guess;
+  // and whether this call added the worktree (`made`), not found it there.
+  const created: { from?: string; made?: boolean } = {};
 
   if (!fs.existsSync(repoPath)) {
     report('error', `Repository path does not exist: ${repoPath}`);
@@ -1024,7 +1037,7 @@ async function setupSingleWorktree(
   report('info', `Branch: ${branchName}`);
   if (port !== undefined) report('detail', `Dev-server port: ${port}`);
 
-  return { launchDir: workTreePath, paths: [workTreePath], isGroup: false, port };
+  return { launchDir: workTreePath, paths: [workTreePath], created: created.made ? [targetName] : [], isGroup: false, port };
 }
 
 /**

@@ -4,7 +4,7 @@ import { statusFromOutput, type PtyOutput } from './output-status.js';
 import type { SessionAttention } from '../api-types.js';
 import type { HostBeat } from './host-health.js';
 import { PtyHostBusyError } from './pty-host-client.js';
-import { noClaudeBecause } from '../archive/archiving.js';
+import { noClaudeBecause, SETTING_UP } from '../archive/archiving.js';
 import { folderGoneReason, StartRefusedError } from './start-refused.js';
 import { sessionFolder, sessionFolderGone } from '../sessions/session-folder.js';
 import { findSession, sessionIdFor } from '../sessions/web-state.js';
@@ -250,6 +250,12 @@ export async function ensurePty(
   // Not for a session being archived, or archived: its Claude was stopped on
   // purpose (a Terminal tab still open on it reconnects and would start it).
   const refused = notASession ? null : noClaudeBecause(session, sessionId);
+  // While its setup script runs, an agent that already runs (a repo added to it, a setup run again) is still
+  // attached to, as a terminal reconnecting is; none is ever started (refused when none runs).
+  if (refused === SETTING_UP) {
+    const url = await attachToRunning(sessionId).catch(() => null);
+    if (url) return url;
+  }
   if (refused) throw new Error(refused);
   const base =
     loginFor !== null

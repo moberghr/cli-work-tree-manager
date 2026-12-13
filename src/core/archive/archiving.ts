@@ -1,3 +1,6 @@
+import { isSettingUp } from '../worktree/repo-scripts.js';
+import { SETTING_UP } from '../pty/start-refused.js';
+
 /**
  * Sessions being archived right now (archiveSession, from its first step to
  * its last). Nothing may start their Claude meanwhile: archiving stops it
@@ -64,9 +67,16 @@ export async function whileArchiving<T>(sessionId: string, fn: () => Promise<T>)
   }
 }
 
-/** Why a session's Claude can't be started now, or null. */
+export { SETTING_UP };
+
+/**
+ * Why a session's Claude can't be started now, or null. While its setup script runs — in this work process or
+ * another (it reads the run's row) — nothing starts it: the start that waited on the run is made when it ends
+ * (startSessionWithPrompt's 'after-setup').
+ */
 export function noClaudeBecause(session: { archivedAt?: string | null } | null, sessionId: string): string | null {
   if (isArchiving(sessionId)) return 'This session is being archived.';
   if (session?.archivedAt) return 'This session is archived. Restore it to continue the conversation.';
+  if (isSettingUp(sessionId)) return SETTING_UP;
   return null;
 }

@@ -1,6 +1,13 @@
 import fs from 'node:fs';
 import chalk from 'chalk';
-import { archiveWaiting } from '../core/archive/session-archive-deps.js';
+import {
+  archiveScriptFolders,
+  archiveScriptsBeforeRemoval,
+  archiveWaiting,
+  cancelSetupBeforeRemoval,
+} from '../core/archive/session-archive-deps.js';
+import { sessionRepos } from '../core/sessions/session-repos.js';
+import { keptAfterArchiveScript } from '../core/archive/session-archive.js';
 import { sessionIdFor } from '../core/sessions/session-id.js';
 import { stopSessionPty } from '../core/pty/pty-pool.js';
 import type { CommandModule } from 'yargs';
@@ -79,9 +86,27 @@ export const removeCommand: CommandModule = {
     // A Claude still running in the worktree (PTY host session) holds it
     // open — Windows refuses the delete — so stop it first. Only when the
     // removal will go through: a refused one must leave the agent running.
-    const paths = findSession(loadHistory(), targetName, branchName)?.paths ?? [];
-    if (paths.every((p) => !wouldRefuseRemoval(p, force))) {
-      await stopSessionPty(targetName, branchName);
+    const session = findSession(loadHistory(), targetName, branchName);
+    const paths = session?.paths ?? [];
+    const refused = new Set(paths.filter((p) => wouldRefuseRemoval(p, force)));
+    const allGo = refused.size === 0;
+    // The repos whose worktree goes: in a group, git still removes each clean one when another is refused.
+    const goes = session
+      ? sessionRepos(session, config)
+          .filter((r) => !refused.has(r.path))
+          .map((r) => r.alias)
+      : [];
+    // A setup script still running in it stops (the agent start that waited on it is dropped): before the whole
+    // worktree goes, and when only part of a group goes, before an archive script would run beside it.
+    if (session && (allGo || archiveScriptFolders(session, config, goes).length)) await cancelSetupBeforeRemoval(sessionIdFor(session));
+    if (allGo) await stopSessionPty(targetName, branchName);
+    // Its archive scripts, once, in the folders about to go (none in a kept one): one that fails is a warning, not a
+    // refusal. The session and its log go after, so a failure's warning carries the end of its output.
+    let ranIn: string[] = [];
+    if (session && goes.length) {
+      const script = await archiveScriptsBeforeRemoval(session, config, { only: goes, logGoes: true });
+      ranIn = script.ranIn;
+      for (const w of script.warnings) console.error(chalk.yellow(w));
     }
     // The session's folder, not the branch name: the branch checked out in it
     // may have been switched since.
@@ -91,6 +116,8 @@ export const removeCommand: CommandModule = {
       await removeSession(targetName, branchName);
     } else {
       process.exitCode = 1;
+      // A folder its archive script ran in that git kept after all.
+      if (ranIn.some((p) => fs.existsSync(p))) console.error(chalk.yellow(keptAfterArchiveScript('git refused to remove it')));
       console.log('');
       console.log(chalk.yellow('Some worktrees could not be removed due to uncommitted/unpushed changes.'));
       console.log(chalk.yellow(`Use 'work remove ${targetName} ${branchName} --force' to force remove.`));
