@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HIDDEN_PACE_MS, OutputPace, PACE_MAX_BYTES, asksForAnswer } from '../../src/web/src/state/output-pace.js';
+import { ACK_EVERY, HIGH_WATERMARK } from '../../src/core/pty/flow-control.js';
+import { MAX_FRAME_CHARS } from '../../src/core/pty/output-pacer.js';
 
 const bytes = (s: string) => new TextEncoder().encode(s);
 const text = (u: Uint8Array | null) => (u === null ? null : new TextDecoder().decode(u));
@@ -34,11 +36,15 @@ describe('OutputPace', () => {
     expect(text(p.push(bytes('now'), true, 10))).toBe('held now');
   });
 
-  it('never holds more than the cap', () => {
+  it('holds less than the cap, and writes once the cap is reached', () => {
     const p = new OutputPace();
-    const big = new Uint8Array(PACE_MAX_BYTES - 1).fill(0x78);
-    expect(p.push(big, false, 0)).toBeNull();
-    expect(p.push(bytes('xy'), false, 1)?.length).toBe(PACE_MAX_BYTES + 1);
+    expect(p.push(new Uint8Array(PACE_MAX_BYTES - 1).fill(0x78), false, 0)).toBeNull();
+    expect(p.push(bytes('x'), false, 1)?.length).toBe(PACE_MAX_BYTES);
+  });
+
+  it('holds so little that the host never counts a hidden terminal as behind for holding', () => {
+    // What is held, the frame the host sends next and what the ack counter has not sent yet are all unacked.
+    expect(PACE_MAX_BYTES + MAX_FRAME_CHARS + ACK_EVERY).toBeLessThanOrEqual(HIGH_WATERMARK);
   });
 
   it('writes at once output that asks the terminal something, with what was held before it', () => {
@@ -95,6 +101,19 @@ describe('asksForAnswer', () => {
     expect(text(asksForAnswer(bytes('a\x1b[38;5')).carry)).toBe('\x1b[38;5');
     expect(text(asksForAnswer(bytes('a\x1b]0;tit')).carry)).toBe('\x1b]0;tit');
     expect(asksForAnswer(bytes('a\x1b[0m')).carry.length).toBe(0);
+  });
+
+  it('is yes for a query right after a sequence an ESC cut short, and for the C1 forms', () => {
+    expect(asks('\x1b[\x1b[6n')).toBe(true);
+    expect(asks('\x1b\x1b[6n')).toBe(true);
+    expect(asks('\u009b6n')).toBe(true);
+    expect(asks('\u009bc')).toBe(true);
+  });
+
+  it('carries an unfinished sequence only up to a length', () => {
+    const osc = (n: number) => bytes('\x1b]52;c;' + 'A'.repeat(n - 7));
+    expect(asksForAnswer(osc(4096)).carry.length).toBe(4096);
+    expect(asksForAnswer(osc(4097)).carry.length).toBe(0);
   });
 
   it('still says yes when a later sequence in the same chunk is unfinished', () => {

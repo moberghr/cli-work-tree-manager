@@ -695,12 +695,13 @@ export function PtyView({ sessionId, target, branch, active = true, dictation = 
     let exited = false;
     // Each piece of output acked once xterm has parsed it, every few thousand characters (an older host ignores them),
     // on the connection it came on (`acks`: a counter per connection).
-    const writeOutput = (bytes: Uint8Array, acks: AckCounter) =>
-      inPieces(bytes, (piece) => {
+    const writeOutput = (bytes: Uint8Array, acks: AckCounter, done?: () => void) =>
+      inPieces(bytes, (piece, last) => {
         const chars = utf16Length(piece);
         term.write(piece, () => {
           acks.drawn(chars);
           repaint.written();
+          if (last) done?.();
         });
       });
     // Hidden in the deck, it draws its output once a second, not as it comes (output-pace.ts): xterm renders a
@@ -709,11 +710,13 @@ export function PtyView({ sessionId, target, branch, active = true, dictation = 
     const pace = new OutputPace();
     let paceTimer: ReturnType<typeof setTimeout> | undefined;
     let paceAcks: AckCounter | null = null;
-    const flushPace = () => {
+    // `then`: once what was held is parsed (xterm parses a write later), or at once when nothing was.
+    const flushPace = (then?: () => void) => {
       clearTimeout(paceTimer);
       paceTimer = undefined;
       const held = pace.flush();
-      if (held && paceAcks) writeOutput(held, paceAcks);
+      if (held && paceAcks) writeOutput(held, paceAcks, then);
+      else then?.();
     };
     const paceOutput = (bytes: Uint8Array, acks: AckCounter) => {
       // A new connection's output never joins what an earlier one left held.
@@ -1039,15 +1042,16 @@ export function PtyView({ sessionId, target, branch, active = true, dictation = 
     if (observer) observer.observe(hostRef.current);
     else window.addEventListener('resize', onWindowResize);
     shown.current = () => {
-      // What it held while hidden, before the refit: never a stale screen.
-      flushPace();
       // WebGL back before the fit, so the grid is measured with the renderer that draws it.
       webgl.shown();
       // Hidden long enough to have let its context go: its new one reads the shared atlas — drawn again (atlas-heal.ts).
       // A quick flip between sessions clears nothing.
       if (deckHiddenAt !== null && Date.now() - deckHiddenAt >= WEBGL_RELEASE_MS) heal.redrawn();
       deckHiddenAt = null;
-      applyGrid(true);
+      // What it held while hidden is parsed at the grid it was made for, then the refit: never a stale screen.
+      flushPace(() => {
+        if (!disposed) applyGrid(true);
+      });
       term.focus();
     };
     hidden.current = () => {

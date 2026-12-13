@@ -13,11 +13,12 @@
 /** How long a terminal nobody sees holds its output. */
 export const HIDDEN_PACE_MS = 1_000;
 /**
- * Held past this, it draws now. Under the host's HIGH_WATERMARK (100 000 characters, core/pty/flow-control.ts; a byte
- * is at most one character) with room for what is being drawn: what is held is not acked, and an agent must never
- * wait for a terminal nobody sees.
+ * Held past this, it draws now. What is held is not acked, and the host counts it with the frame it sends next and
+ * what the ack counter has not sent yet: this + MAX_FRAME_CHARS + ACK_EVERY stays under HIGH_WATERMARK (a byte is at
+ * most one character; core/pty/flow-control.ts, output-pacer.ts; a test keeps the sum), so holding never pauses the
+ * PTY nor makes the host count this terminal as behind. An agent must never wait for a terminal nobody sees.
  */
-export const PACE_MAX_BYTES = 64 * 1024;
+export const PACE_MAX_BYTES = 24 * 1024;
 /** The most of an unfinished sequence kept to read with the next chunk (a pasted-clipboard OSC can be long). */
 const CARRY_MAX = 4096;
 
@@ -41,7 +42,8 @@ function join(parts: Uint8Array[], bytes: number): Uint8Array {
  *  - CSI … c (device attributes), … n (status, cursor position), … $ p (mode reports), > … q (terminal version),
  *    ? … u (keyboard flags), … t (window reports);
  *  - an OSC with a `?` value (colours, clipboard);
- *  - any DCS (terminal capabilities, settings).
+ *  - any DCS (terminal capabilities, settings);
+ *  - any of those begun with its one-character C1 form (U+009B, U+0090, U+009D), whatever follows.
  */
 export function asksForAnswer(data: Uint8Array): { asks: boolean; carry: Uint8Array } {
   const n = data.length;
@@ -50,6 +52,8 @@ export function asksForAnswer(data: Uint8Array): { asks: boolean; carry: Uint8Ar
   const unfinished = (from: number) => ({ asks, carry: n - from <= CARRY_MAX ? data.slice(from) : NONE });
   while (i < n) {
     if (data[i] !== ESC) {
+      // C1 CSI, DCS or OSC, as UTF-8.
+      if (data[i] === 0xc2 && (data[i + 1] === 0x9b || data[i + 1] === 0x90 || data[i + 1] === 0x9d)) asks = true;
       i++;
       continue;
     }
@@ -73,7 +77,8 @@ export function asksForAnswer(data: Uint8Array): { asks: boolean; carry: Uint8Ar
         (final === 0x75 /* u */ && prefix === 0x3f) /* ? */
       )
         asks = true;
-      i = j + 1;
+      // An ESC that cut it short begins the next sequence.
+      i = final === ESC ? j : j + 1;
     } else if (kind === 0x5d /* ] */) {
       let j = i + 2;
       let query = false;
@@ -97,7 +102,7 @@ export function asksForAnswer(data: Uint8Array): { asks: boolean; carry: Uint8Ar
       // At a BEL, past it; at an ESC, the loop reads it next (its `\` is no sequence of its own).
       i = data[j] === 0x07 ? j + 1 : j;
     } else {
-      i += 2;
+      i += kind === ESC ? 1 : 2;
     }
   }
   return { asks, carry: NONE };
