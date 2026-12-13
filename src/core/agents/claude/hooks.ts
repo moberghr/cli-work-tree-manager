@@ -88,6 +88,20 @@ const toClaude = (h: { owner: string; edge: TurnEdge }) => ({ owner: h.owner, ev
 /** Every account's settings file: the default's first (`~/.claude/settings.json`); a configured account's only once its folder exists. */
 const settingsFiles = (): string[] => setUpAccounts().map((a) => path.join(a.dir, 'settings.json'));
 
+/** A PreToolUse hook's payload's `tool_input`. */
+function toolInput(payload: unknown): unknown {
+  return payload && typeof payload === 'object' ? (payload as { tool_input?: unknown }).tool_input : undefined;
+}
+
+/** PreToolUse output that cancels the call: `deny`, its reason going to Claude. */
+function denyToolUse(reason: string): string {
+  return (
+    JSON.stringify({
+      hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason },
+    }) + '\n'
+  );
+}
+
 export const claudeEvents: AgentEvents = {
   removeInstalled: async (hooks) => {
     const inst = await loadInstaller();
@@ -115,10 +129,16 @@ export const claudeEvents: AgentEvents = {
   handOver: (edge, text) => (edge === 'turn-start' ? text + '\n' : JSON.stringify({ decision: 'block', reason: text }) + '\n'),
   // PreToolUse on AskUserQuestion: its input is the questions; `deny` stops the call, its reason going to Claude.
   question: {
-    read: (payload) => parseQuestions((payload as { tool_input?: unknown } | null)?.tool_input),
-    refuse: (reason) =>
-      JSON.stringify({
-        hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason },
-      }) + '\n',
+    read: (payload) => parseQuestions(toolInput(payload)),
+    refuse: denyToolUse,
+  },
+  // PreToolUse on Edit / Write (`tool_input.file_path`) and NotebookEdit (`tool_input.notebook_path`).
+  editGate: {
+    read: (payload) => {
+      const input = toolInput(payload);
+      const o = input && typeof input === 'object' ? (input as { file_path?: unknown; notebook_path?: unknown }) : {};
+      return { filePath: str(o.file_path) || str(o.notebook_path) || null };
+    },
+    refuse: denyToolUse,
   },
 };

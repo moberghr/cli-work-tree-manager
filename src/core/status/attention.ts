@@ -64,6 +64,8 @@ export interface InboxSubject {
   prStage?: { kind: string; seen?: boolean; prs?: ReadonlyArray<{ kind: string; checks?: string }> } | null;
   /** Its own review (the session's Review tab): being prepared, ready or failed, and whether you have looked since. */
   localReview?: { status: string; seen?: boolean } | null;
+  /** Its plan (the session's Plan tab): where it stands, and whether you have looked since it came in. */
+  plan?: { status: 'none' | 'review' | 'changes' | 'approved'; seen?: boolean } | null;
 }
 
 /**
@@ -76,10 +78,19 @@ export function reviewWantsYou(s: Pick<InboxSubject, 'localReview'>): boolean {
 }
 
 /**
+ * Its agent submitted a plan and waits for your review: until you act on it (Approve or Request changes), not only
+ * until you look — it holds the agent, which may not edit until the plan is approved.
+ */
+export function planWantsYou(s: Pick<InboxSubject, 'plan'>): boolean {
+  return s.plan?.status === 'review';
+}
+
+/**
  * What waits on YOU about a session, apart from what its Claude is doing —
  * the second of a session's two signals (its status icon is the first, and
  * says only what Claude is doing). Most pressing first:
  *   turn     — its Claude finished a turn you haven't looked at (to review)
+ *   plan     — its plan waits for your review (it holds the agent)
  *   reply    — replies drafted to its PR's review threads, waiting for your Post
  *   thread   — review threads on its open PRs whose last word isn't yours
  *   conflict — a PR of it conflicts with its base
@@ -89,7 +100,7 @@ export function reviewWantsYou(s: Pick<InboxSubject, 'localReview'>): boolean {
  * Every view reads this one list (the rail's badge, the header's Needs you
  * line, the Sessions table, the Inbox), so they can't disagree.
  */
-export type OwedKind = 'turn' | 'reply' | 'thread' | 'conflict' | 'checks' | 'merge' | 'review';
+export type OwedKind = 'turn' | 'plan' | 'reply' | 'thread' | 'conflict' | 'checks' | 'merge' | 'review';
 export interface Owed {
   kind: OwedKind;
   count: number;
@@ -97,10 +108,14 @@ export interface Owed {
 
 const OPEN_PR = (k: string) => k !== 'merged' && k !== 'closed';
 
-export function owedToYou(s: Pick<InboxSubject, 'attention' | 'openReviewThreads' | 'replyDrafts' | 'prStage' | 'localReview'>): Owed[] {
+export function owedToYou(
+  s: Pick<InboxSubject, 'attention' | 'openReviewThreads' | 'replyDrafts' | 'prStage' | 'localReview' | 'plan'>,
+): Owed[] {
   const out: Owed[] = [];
   // Finished, and you haven't looked: yours to review — not something its Claude is doing (reported: it took the icon).
   if (s.attention?.state === 'idle' && !s.attention.seen) out.push({ kind: 'turn', count: 1 });
+  // Its agent waits on it: before anything on its PRs.
+  if (planWantsYou(s)) out.push({ kind: 'plan', count: 1 });
   if ((s.replyDrafts ?? 0) > 0) out.push({ kind: 'reply', count: s.replyDrafts! });
   if ((s.openReviewThreads ?? 0) > 0) out.push({ kind: 'thread', count: s.openReviewThreads! });
   if (reviewWantsYou(s)) out.push({ kind: 'review', count: 1 });
@@ -119,12 +134,12 @@ export function owedToYou(s: Pick<InboxSubject, 'attention' | 'openReviewThreads
 }
 
 /**
- * It wants you in the Inbox for what it owes you: replies to post and
- * unanswered threads until they're done; its PR's state (ready, conflict,
- * failing) until you've looked at that stage (`prWantsYou`).
+ * It wants you in the Inbox for what it owes you: a plan to review, replies
+ * to post and unanswered threads until they're done; its PR's state (ready,
+ * conflict, failing) until you've looked at that stage (`prWantsYou`).
  */
 export function owedInInbox(s: InboxSubject): boolean {
-  return (s.replyDrafts ?? 0) > 0 || (s.openReviewThreads ?? 0) > 0 || prWantsYou(s) || reviewWantsYou(s);
+  return planWantsYou(s) || (s.replyDrafts ?? 0) > 0 || (s.openReviewThreads ?? 0) > 0 || prWantsYou(s) || reviewWantsYou(s);
 }
 
 /**
@@ -143,8 +158,8 @@ export function prWantsYou(s: Pick<InboxSubject, 'prStage'>): boolean {
  * vocabulary colours by (session-view.ts `displayStatus`):
  *   0 needs input      — blocked on you
  *   1 done, unseen     — finished a turn you haven't looked at
- *   2 needs you        — something on its PRs waits on you (`owedInInbox`:
- *                        replies to post, unanswered review threads, a PR
+ *   2 needs you        — something waits on you (`owedInInbox`: a plan to
+ *                        review; on its PRs: replies to post, unanswered review threads, a PR
  *                        ready to merge, conflicting or failing — unseen; its own
  *                        review finished and not looked at),
  *                        whatever its Claude is doing

@@ -76,6 +76,8 @@ import { cleanStageRef } from '../../core/pr/pr-stage.js';
 import { parsePrRef } from '../../core/pr/pr-ref.js';
 import { DemoRepoError } from './demo-repos.js';
 import { createDemoSettings, mountDemoSettings } from './demo-settings.js';
+import { mountDemoPlans } from './demo-plan.js';
+import type { PlanMode } from '../../core/plan/plan-types.js';
 
 /**
  * `work web --demo`: the real dashboard SPA against an in-memory API.
@@ -497,7 +499,9 @@ export async function startDemoServer(opts: DemoServerOptions): Promise<DiffServ
         .map((w) => {
           const drafted = draftsFor(w.id) ? { ...w, replyDrafts: draftsFor(w.id) } : { ...w };
           const reviewRow = demoLocalReviewRow(w);
-          const out = reviewRow ? { ...drafted, localReview: reviewRow } : drafted;
+          const reviewed = reviewRow ? { ...drafted, localReview: reviewRow } : drafted;
+          const planRow = w.archivedAt ? undefined : demoPlans.row(w.id);
+          const out = planRow ? { ...reviewed, plan: planRow } : reviewed;
           const z = snoozes.get(w.id);
           const waiting = (blocks.get(w.id) ?? []).filter(
             (b) => b.kind === 'pr' || scenario.list().some((x) => x.id === b.sessionId && !x.archivedAt),
@@ -803,6 +807,27 @@ export async function startDemoServer(opts: DemoServerOptions): Promise<DiffServ
   const demoSettings = createDemoSettings(
     (alias) => scenario.repos.inventory().repos.find((r) => r.alias === alias && r.status !== 'new')?.path ?? null,
   );
+  // Sessions' plans (demo-plan.ts): one in review, one approved; their mode from the settings above.
+  const isMode = (v: unknown): v is PlanMode => v === 'off' || v === 'always' || v === 'data-model';
+  const demoPlans = mountDemoPlans(app, {
+    session: (id) => scenario.list().find((x) => x.id === id) ?? null,
+    modeInputs: (id) => {
+      const global = demoSettings.read().values['plan.mode'];
+      const repoMode = (alias: string) => {
+        try {
+          return demoSettings.readRepo(alias).planMode ?? undefined;
+        } catch {
+          return undefined; // not one of the demo's repos: no mode of its own
+        }
+      };
+      return {
+        repoModes: (scenario.list().find((x) => x.id === id)?.repos ?? []).map(repoMode),
+        global: isMode(global) ? global : undefined,
+      };
+    },
+    broadcast: (event, data) => broadcast({ event, data }),
+    clockMs: () => scenario.clockMs(),
+  });
   /** The rail as it is answered: with each repo's colour, as work web's (rail-store.ts readRailLayout). */
   const railView = (): RailLayout => {
     const projectColors: NonNullable<RailLayout['projectColors']> = {};

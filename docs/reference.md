@@ -52,6 +52,7 @@ The lookup page. For what things do, see [features.md](features.md).
 | `⇧Y` | Copy the agent's last reply | `⇧Del` | Delete |
 | `F2` | Rename | `Alt+↑` / `↓` | Move it up / down the list |
 | `⌘'` / `Ctrl+'` | Dictate into its terminal | `Ctrl+T` | Search its code (in the app; in a browser, the Code tab's button) |
+| `7` | Plan (its plan, to review and approve) | | |
 
 ### In a diff, and in a review
 
@@ -113,6 +114,11 @@ work todo                             # the Tasks list
 work review session [prepare|send]    # the review of this session's changes; send its notes to the agent
 work review list | show <repo> <n>    # pull requests prepared as reviews
 work review submit <repo> <n>         # prints what would be posted; posts only with --yes <token>
+work plan submit <file>               # for the agent: hand in a plan (JSON) for you to review in the Plan tab
+work plan status | reply | schema     # the agent reads your comments, answers a thread, prints the format
+work plan export [--format md|json]   # the plan with a Mermaid diagram of its data model, for the PR description
+work plan mode <off|always|data-model|default>   # yours: this session's plan mode
+work plan approve | request-changes   # yours, through work web: refused from an agent's shell
 work pr comments | reply | post       # a PR's conversation; draft replies; post them
 work ci fix                           # hand the failing checks to the session's agent
 work ship                             # what Ship would do; --push, --open-pr, --merge do it
@@ -183,6 +189,7 @@ Most are on the **Settings** page (`g ,`), where every setting shows its default
 | `prompts` | *File only.* Your own saved prompts for **Send a prompt** (replacing the defaults; each can be limited to some repos). |
 | `prWatch` | Pull requests: `trustedBots` (whose review comments reach the agent), `wakeClaude` (start a stopped agent for a PR note), `fixConflicts: false` (don't ask the agent to resolve merge conflicts). |
 | `reviews` | Reviews: which pull requests are listed or prepared by themselves, how many a day, and `focus` (what reviews pay attention to). |
+| `plan` | Plan before building: `mode` (`off`, `data-model` or `always`; default `off`), `critic` (a second agent reads each plan first; default on), and per repo `modes` and `paths` (extra globs for what counts as the data model). Settings → Plans and a repo's Settings panel; `work config repo <alias> --set planMode=always`. |
 | `sleepIdleAfterMinutes` | When an idle agent with nobody at its terminal is stopped to free memory (default 10, at least 5; 0 = never). Never one that is working, waiting on you, or has a background command, sub-agent or dev server running. |
 | `time` | The Time tab: hours a day, tickets for gaps and days off, Tempo and Outlook settings. |
 | `aiCommand`, `aiCommandFlags` | The agent new sessions run (default Claude Code); its flags are *file only*. |

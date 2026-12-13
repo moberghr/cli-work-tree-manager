@@ -1,5 +1,6 @@
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { recordedRepos, sessionAliases, sessionRepos } from '../../../src/core/sessions/session-repos.js';
+import { recordedRepos, sessionAliases, sessionRepos, sessionRoots } from '../../../src/core/sessions/session-repos.js';
 
 const config = {
   repos: { api: '/src/api-service', web: '/src/web-app', docs: '/src/Docs' },
@@ -53,5 +54,20 @@ describe('sessionRepos: a session owns its repos', () => {
       { alias: 'web', path: paths[1] },
     ]);
     expect(sessionAliases(group(paths, ['docs']), config)).toEqual(['api', 'web']);
+  });
+});
+
+describe("sessionRoots: a session's own folders", () => {
+  it("a single repo's: its worktree", () => {
+    expect(sessionRoots({ isGroup: false, paths: ['/w/api/main'] })).toEqual(['/w/api/main']);
+  });
+
+  it("a group's: its repos' worktrees and their parent, where its agent runs", () => {
+    const paths = [path.join('/w', 'g', 'feat', 'api'), path.join('/w', 'g', 'feat', 'web')];
+    expect(sessionRoots({ isGroup: true, paths })).toEqual([...paths, path.join('/w', 'g', 'feat')]);
+  });
+
+  it('a group with no folder recorded: none', () => {
+    expect(sessionRoots({ isGroup: true, paths: [] })).toEqual([]);
   });
 });
