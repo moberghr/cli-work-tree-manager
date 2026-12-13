@@ -66,6 +66,16 @@ describe('accountOverview', () => {
       { name: 'spare', dir: '/s', isDefault: false, loggedIn: false, live: ['a · feat/x'], archived: ['b · feat/x'], usage: reading },
     ]);
   });
+
+  it('passes on who an account is logged in as, when its agent says', () => {
+    const identity = { email: 'ana@example.com', organization: 'Acme' };
+    const accounts = echoAccounts();
+    const list = accounts.list();
+    accounts.list = () => [{ ...list[0]!, loggedIn: null, identity }, list[1]!];
+    const o = accountOverview(accounts, [], []);
+    expect(o[0]).toMatchObject({ name: 'home', loggedIn: null, identity });
+    expect('identity' in o[1]!).toBe(false);
+  });
 });
 
 describe('add / default', () => {

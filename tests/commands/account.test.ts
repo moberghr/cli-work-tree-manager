@@ -48,6 +48,8 @@ beforeEach(() => {
   out = [];
   vi.spyOn(console, 'log').mockImplementation((...a: unknown[]) => void out.push(a.join(' ')));
   vi.spyOn(console, 'error').mockImplementation((...a: unknown[]) => void out.push(a.join(' ')));
+  // `list` writes straight to stdout (its lines carry an email: never through console.log, which the debug log mirrors).
+  vi.spyOn(process.stdout, 'write').mockImplementation((s: unknown) => (out.push(String(s).replace(/\n$/, '')), true));
   process.exitCode = undefined;
   spawnSync.mockReset();
   // `claude …` answers OK (the skills install after an add runs `claude --version`, `plugin …`).
@@ -133,6 +135,76 @@ describe('work account', () => {
     expect(rows.map((r) => r.name)).toEqual(['default', 'work']);
     expect(rows[0]).toMatchObject({ default: true, liveSessions: 1, folder: path.join(home, '.claude') });
     expect(rows[1]).toMatchObject({ default: false, loggedIn: true, liveSessions: 1, folder: path.join(home, '.claude-work') });
+    expect(rows.map((r) => r.identity)).toEqual([null, null]);
+  });
+
+  it('list says who each account is logged in as, in text and --json; unknown + known who reads "logged in"', async () => {
+    await run({ action: 'add', name: 'work', login: false });
+    await run({ action: 'add', name: 'spare', login: false });
+    fs.writeFileSync(
+      path.join(home, '.claude.json'),
+      JSON.stringify({ oauthAccount: { emailAddress: 'ana@example.com', organizationName: 'Acme' } }),
+    );
+    fs.writeFileSync(
+      path.join(home, '.claude-work', '.claude.json'),
+      JSON.stringify({ oauthAccount: { emailAddress: 'ana@work.example' } }),
+    );
+    const unchecked = process.platform === 'darwin' ? null : false;
+    out = [];
+    await run({ action: 'list', json: true });
+    const rows = JSON.parse(text()) as Array<Record<string, unknown>>;
+    expect(rows.map((r) => [r.name, r.identity, r.loggedIn])).toEqual([
+      ['default', { email: 'ana@example.com', organization: 'Acme' }, unchecked],
+      ['spare', null, unchecked],
+      ['work', { email: 'ana@work.example' }, unchecked],
+    ]);
+    out = [];
+    await run({ action: 'list' });
+    const lines = text().split('\n');
+    const line = (name: string) => lines.find((l) => l.startsWith(name)) ?? '';
+    expect(line('default')).toContain('ana@example.com · Acme');
+    expect(line('work')).toContain('ana@work.example');
+    expect(line('spare')).not.toContain('@');
+    // The login word: inferred only where the check couldn't tell (macOS); a checked "no" stays "no".
+    expect(line('default')).toContain(unchecked === null ? '  logged in  ' : 'not logged in');
+    expect(line('spare')).toContain(unchecked === null ? 'login unknown' : 'not logged in');
+  });
+
+  it('list, where a login can\'t be checked (macOS, on any machine running this): "logged in" once it is known who, "login unknown" otherwise', async () => {
+    const real = Object.getOwnPropertyDescriptor(process, 'platform')!;
+    Object.defineProperty(process, 'platform', { ...real, value: 'darwin' });
+    try {
+      await run({ action: 'add', name: 'work', login: false });
+      fs.writeFileSync(
+        path.join(home, '.claude.json'),
+        JSON.stringify({ oauthAccount: { emailAddress: 'ana@example.com', organizationName: 'Acme' } }),
+      );
+      out = [];
+      await run({ action: 'list' });
+      const lines = text().split('\n');
+      expect(lines.find((l) => l.startsWith('default'))).toContain('  logged in  ana@example.com · Acme  ');
+      expect(lines.find((l) => l.startsWith('work'))).toContain('  login unknown  ');
+      // The check itself still says "can't tell": only the word shown is inferred.
+      out = [];
+      await run({ action: 'list', json: true });
+      expect((JSON.parse(text()) as Array<{ loggedIn: unknown }>).map((r) => r.loggedIn)).toEqual([null, null]);
+    } finally {
+      Object.defineProperty(process, 'platform', real);
+    }
+  });
+
+  it('list never prints who an account is through console.log (mirrored into the debug log): text and --json go straight to stdout', async () => {
+    fs.writeFileSync(
+      path.join(home, '.claude.json'),
+      JSON.stringify({ oauthAccount: { emailAddress: 'ana@example.com', organizationName: 'Acme' } }),
+    );
+    const logged = vi.mocked(console.log);
+    logged.mockClear();
+    await run({ action: 'list' });
+    await run({ action: 'list', json: true });
+    expect(text()).toContain('ana@example.com');
+    expect(logged).not.toHaveBeenCalled();
+    expect(vi.mocked(console.error)).not.toHaveBeenCalled();
   });
 
   it('list shows each account’s last usage reading, in text and --json (T2)', async () => {
