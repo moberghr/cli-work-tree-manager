@@ -657,3 +657,151 @@ label.wd-chip {
   font-size: var(--text-sm);
   color: var(--muted);
 }
+
+/* ── Dialog: a title, what it says or asks, its buttons on the right (ui/Dialog.tsx) ─────────────────────
+   One look for every dialog. A set width (not its content's: it grew as you typed), narrower on a narrow
+   window; taller than the window, its body scrolls and the title and buttons stay. */
+.wd-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  background: rgba(15, 20, 25, 0.45);
+  animation: wd-modal-fade 120ms ease-out;
+}
+:root[data-theme='dark'] .wd-modal-backdrop {
+  background: rgba(1, 4, 9, 0.6);
+}
+/* Over other dialogs: a question one of them asks (ask, state/ask.ts). */
+.wd-modal-backdrop-over {
+  z-index: 1100;
+}
+.wd-modal {
+  --wd-modal-w: 480px;
+  width: min(var(--wd-modal-w), 100%);
+  max-height: calc(100vh - 64px);
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.08),
+    0 16px 48px rgba(0, 0, 0, 0.22);
+  font-size: var(--text-md);
+  line-height: 1.5;
+  outline: none;
+  animation: wd-modal-in 140ms ease-out;
+}
+/* A table or a panel (Ship, what a session runs). */
+.wd-modal-lg {
+  --wd-modal-w: 720px;
+}
+/* Reading at length (What's new), a terminal (an account's login). */
+.wd-modal-xl {
+  --wd-modal-w: 960px;
+}
+@keyframes wd-modal-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes wd-modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wd-modal-backdrop,
+  .wd-modal {
+    animation: none;
+  }
+}
+.wd-modal-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-3) 0 var(--space-6);
+  min-height: var(--control-h);
+}
+.wd-modal-header h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-1) 0;
+  font-size: var(--text-xl);
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+/* With no × the title keeps the body's right edge. */
+.wd-modal-header:not(:has(.wd-modal-close)) {
+  padding-right: var(--space-6);
+}
+.wd-modal-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-6) var(--space-4);
+}
+.wd-modal-body p {
+  margin: 0;
+}
+.wd-modal-body code {
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+}
+/* Its buttons: on the right, Cancel first and the main one last; no band of their own. */
+.wd-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-6) var(--space-6);
+}
+/* A field in a dialog: its label over it, the field full width. */
+.wd-modal-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+}
+.wd-modal-row > span {
+  color: var(--muted);
+}
+.wd-modal-row textarea {
+  min-height: calc(var(--control-h) + var(--space-4));
+}
+/* What went wrong (a dialog's, and a panel's that reads like one). */
+.wd-modal-error {
+  margin: 0;
+  color: var(--del-fg);
+  font-size: var(--text-sm);
+}
+/* A question's text (ask): its own line breaks; what it lists, one item a line. */
+.wd-ask-text {
+  white-space: pre-line;
+}
+.wd-ask-items {
+  margin: 0;
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-6);
+  background: var(--sidebar-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.wd-ask-items li + li {
+  margin-top: var(--space-1);
+}
+/* No body (the title says it all): the buttons keep their distance from it. */
+.wd-modal-header + .wd-modal-footer {
+  padding-top: var(--space-6);
+}

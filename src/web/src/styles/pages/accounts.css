@@ -187,19 +187,19 @@
     justify-content: flex-start;
   }
 }
-.wd-modal.wd-account-login-panel {
-  width: min(960px, 94vw);
-  max-width: 94vw;
+.wd-account-login-panel {
   height: min(640px, 88vh);
 }
 .wd-account-login-panel > .wd-account-note {
-  margin: 8px 16px;
+  margin: var(--space-3) var(--space-6);
 }
 .wd-account-login-term {
   flex: 1;
   min-height: 0;
   display: flex;
-  margin: 0 16px;
+  margin: 0 var(--space-6) var(--space-2);
+  border-radius: var(--radius);
+  overflow: hidden;
   background: var(--term-bg);
 }
 .wd-account-login-term .wd-pty-host {

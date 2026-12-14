@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { forkSession, type SessionSummary } from '../../api/client.js';
 import { onBranchChange } from '../../utils/branch-input.js';
-import { useBackdropClose } from '../../hooks/use-backdrop-close.js';
 import { Button, Input, TextArea } from '../../ui/index.js';
+import { Dialog } from '../../ui/Dialog.js';
 
 interface Props {
   session: SessionSummary;
@@ -60,76 +60,64 @@ export function ForkSessionModal({ session, sessions, onForked, onClose }: Props
     }
   }
 
-  const backdrop = useBackdropClose(close);
-
   return (
-    <div
-      className="wd-modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Fork ${session.branch}`}
-      onMouseDown={backdrop.onMouseDown}
-      onClick={backdrop.onClick}
-      onKeyDown={(e) => e.key === 'Escape' && close()}
-    >
-      <form className="wd-modal" onSubmit={submit}>
-        <header className="wd-modal-header">
-          <h2>Fork {session.title && session.titleIsYours ? session.title : session.branch}</h2>
-          <Button variant="quiet" icon className="wd-modal-close" onClick={close} aria-label="Close" disabled={busy}>
-            ×
-          </Button>
-        </header>
-        <div className="wd-modal-body">
-          <p className="wd-fork-note">
-            A new worktree from <code>{session.branch}</code>&apos;s last commit{session.isGroup ? ', in each repo' : ''}
-            {uncommitted ? ` — its ${uncommitted} uncommitted file${uncommitted === 1 ? '' : 's'} stay here` : ''}. Its Claude starts with a
-            summary of this conversation; this session carries on as it is. The fork is stacked on this one: this branch&apos;s new commits
-            are brought into it (when it&apos;s idle and clean).
-          </p>
-          <label className="wd-modal-row">
-            <span>New branch</span>
-            <Input ref={branchRef} value={branch} onChange={onBranchChange(setBranch)} disabled={busy} required />
-          </label>
-          <label className="wd-modal-row">
-            <span>Name (optional)</span>
-            <Input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="shown instead of the branch, e.g. Try the queue approach"
-              maxLength={120}
-              disabled={busy}
-            />
-          </label>
-          <label className="wd-modal-row">
-            <span>What to try (optional)</span>
-            <TextArea
-              value={prompt}
-              onChange={(e) => setPrompt(e.target.value)}
-              placeholder="Empty: it reads the summary and waits for you"
-              rows={prompt ? 5 : 2}
-              disabled={busy}
-            />
-          </label>
-          {busy && (
-            <p className="wd-fork-busy" role="status">
-              <span className="wd-spinner" aria-hidden="true" /> Creating the worktree and writing a summary of the conversation…
-            </p>
-          )}
-          {error && (
-            <p className="wd-modal-error" role="alert">
-              {error}
-            </p>
-          )}
-        </div>
-        <footer className="wd-modal-footer">
+    <Dialog
+      title={<>Fork {session.title && session.titleIsYours ? session.title : session.branch}</>}
+      label={`Fork ${session.branch}`}
+      onClose={close}
+      busy={busy}
+      onSubmit={submit}
+      footer={
+        <>
           <Button onClick={close} disabled={busy}>
             Cancel
           </Button>
           <Button variant="primary" type="submit" disabled={busy || !branch.trim()}>
             {busy ? 'Forking…' : 'Fork'}
           </Button>
-        </footer>
-      </form>
-    </div>
+        </>
+      }
+    >
+      <p className="wd-fork-note">
+        A new worktree from <code>{session.branch}</code>&apos;s last commit{session.isGroup ? ', in each repo' : ''}
+        {uncommitted ? ` — its ${uncommitted} uncommitted file${uncommitted === 1 ? '' : 's'} stay here` : ''}. Its Claude starts with a
+        summary of this conversation; this session carries on as it is. The fork is stacked on this one: this branch&apos;s new commits are
+        brought into it (when it&apos;s idle and clean).
+      </p>
+      <label className="wd-modal-row">
+        <span>New branch</span>
+        <Input ref={branchRef} value={branch} onChange={onBranchChange(setBranch)} disabled={busy} required />
+      </label>
+      <label className="wd-modal-row">
+        <span>Name (optional)</span>
+        <Input
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="shown instead of the branch, e.g. Try the queue approach"
+          maxLength={120}
+          disabled={busy}
+        />
+      </label>
+      <label className="wd-modal-row">
+        <span>What to try (optional)</span>
+        <TextArea
+          value={prompt}
+          onChange={(e) => setPrompt(e.target.value)}
+          placeholder="Empty: it reads the summary and waits for you"
+          rows={prompt ? 5 : 2}
+          disabled={busy}
+        />
+      </label>
+      {busy && (
+        <p className="wd-fork-busy" role="status">
+          <span className="wd-spinner" aria-hidden="true" /> Creating the worktree and writing a summary of the conversation…
+        </p>
+      )}
+      {error && (
+        <p className="wd-modal-error" role="alert">
+          {error}
+        </p>
+      )}
+    </Dialog>
   );
 }

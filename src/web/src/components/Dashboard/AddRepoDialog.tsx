@@ -3,8 +3,8 @@ import type { SessionSummary } from '../../api/client.js';
 import { addRepoToSession, fetchProjects } from '../../api/panes.js';
 import type { AddRepoWire } from '../../../../core/api-types.js';
 import { addableRepos, headerRepos } from '../../state/add-repo.js';
-import { useBackdropClose } from '../../hooks/use-backdrop-close.js';
 import { Button, Input, Select } from '../../ui/index.js';
+import { Dialog } from '../../ui/Dialog.js';
 
 interface Props {
   session: SessionSummary;
@@ -72,83 +72,72 @@ export function AddRepoDialog({ session, onAdded, onClose }: Props) {
   }
 
   const name = session.title && session.titleIsYours ? session.title : session.branch;
-  const backdrop = useBackdropClose(close);
 
   return (
-    <div
-      className="wd-modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Add a repo to ${session.branch}`}
-      onMouseDown={backdrop.onMouseDown}
-      onClick={backdrop.onClick}
-      onKeyDown={(e) => e.key === 'Escape' && close()}
-    >
-      <form className="wd-modal" onSubmit={submit}>
-        <header className="wd-modal-header">
-          <h2>Add a repo to {name}</h2>
-          <Button variant="quiet" icon className="wd-modal-close" onClick={close} aria-label="Close" disabled={busy}>
-            ×
-          </Button>
-        </header>
-        <div className="wd-modal-body">
-          <p className="wd-add-repo-note">
-            Checked out into the session&apos;s folder on <code>{session.branch}</code> — the branch the repo has, else a new one made from
-            the base below. Its Claude is told; nothing restarts.
-            {inSession.length ? ` In it now: ${inSession.join(' · ')}.` : ''}
-          </p>
-          {repos === null && !loadError && <p className="wd-add-repo-note">Loading your repos…</p>}
-          {loadError && (
-            <p className="wd-modal-error" role="alert">
-              Couldn&apos;t list your repos: {loadError}
-            </p>
-          )}
-          {repos !== null && repos.length === 0 && (
-            <p className="wd-add-repo-note">Every repo you have is in this session already. Add another on the Repos page first.</p>
-          )}
-          {repos !== null && repos.length > 0 && (
-            <>
-              <label className="wd-modal-row">
-                <span>Repo</span>
-                <Select ref={first} value={pick} onChange={(e) => setPick(e.target.value)} disabled={busy}>
-                  {repos.map((r) => (
-                    <option key={r} value={r}>
-                      {r}
-                    </option>
-                  ))}
-                </Select>
-              </label>
-              <label className="wd-modal-row">
-                <span>Base branch (optional)</span>
-                <Input
-                  value={base}
-                  onChange={(e) => setBase(e.target.value)}
-                  placeholder="When the branch is new: the repo's own checkout's branch"
-                  disabled={busy}
-                />
-              </label>
-            </>
-          )}
-          {busy && (
-            <p className="wd-add-repo-busy" role="status">
-              <span className="wd-spinner" aria-hidden="true" /> Checking {pick} out into the session folder…
-            </p>
-          )}
-          {error && (
-            <p className="wd-modal-error" role="alert">
-              {error}
-            </p>
-          )}
-        </div>
-        <footer className="wd-modal-footer">
+    <Dialog
+      title={<>Add a repo to {name}</>}
+      label={`Add a repo to ${session.branch}`}
+      onClose={close}
+      busy={busy}
+      onSubmit={submit}
+      footer={
+        <>
           <Button onClick={close} disabled={busy}>
             Cancel
           </Button>
           <Button variant="primary" type="submit" disabled={busy || !pick}>
             {busy ? 'Adding…' : 'Add'}
           </Button>
-        </footer>
-      </form>
-    </div>
+        </>
+      }
+    >
+      <p className="wd-add-repo-note">
+        Checked out into the session&apos;s folder on <code>{session.branch}</code> — the branch the repo has, else a new one made from the
+        base below. Its Claude is told; nothing restarts.
+        {inSession.length ? ` In it now: ${inSession.join(' · ')}.` : ''}
+      </p>
+      {repos === null && !loadError && <p className="wd-add-repo-note">Loading your repos…</p>}
+      {loadError && (
+        <p className="wd-modal-error" role="alert">
+          Couldn&apos;t list your repos: {loadError}
+        </p>
+      )}
+      {repos !== null && repos.length === 0 && (
+        <p className="wd-add-repo-note">Every repo you have is in this session already. Add another on the Repos page first.</p>
+      )}
+      {repos !== null && repos.length > 0 && (
+        <>
+          <label className="wd-modal-row">
+            <span>Repo</span>
+            <Select ref={first} value={pick} onChange={(e) => setPick(e.target.value)} disabled={busy}>
+              {repos.map((r) => (
+                <option key={r} value={r}>
+                  {r}
+                </option>
+              ))}
+            </Select>
+          </label>
+          <label className="wd-modal-row">
+            <span>Base branch (optional)</span>
+            <Input
+              value={base}
+              onChange={(e) => setBase(e.target.value)}
+              placeholder="When the branch is new: the repo's own checkout's branch"
+              disabled={busy}
+            />
+          </label>
+        </>
+      )}
+      {busy && (
+        <p className="wd-add-repo-busy" role="status">
+          <span className="wd-spinner" aria-hidden="true" /> Checking {pick} out into the session folder…
+        </p>
+      )}
+      {error && (
+        <p className="wd-modal-error" role="alert">
+          {error}
+        </p>
+      )}
+    </Dialog>
   );
 }

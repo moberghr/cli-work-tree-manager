@@ -373,6 +373,14 @@ const SHARED_CLASSES = [
   'wd-select',
   'wd-input-sm',
   'wd-input-bare',
+  'wd-modal-backdrop',
+  'wd-modal-backdrop-over',
+  'wd-modal',
+  'wd-modal-lg',
+  'wd-modal-xl',
+  'wd-modal-header',
+  'wd-modal-body',
+  'wd-modal-footer',
 ];
 /** What gives a control its look, as against where it sits (margin, width, flex, position). */
 const LOOK =
@@ -431,6 +439,12 @@ describe('one implementation of each control', () => {
       'wd-btn-sm',
       'wd-input',
       'wd-select',
+      // Dialog: one look for every dialog (review.css and global.css each had one, both applied at once).
+      'wd-modal-backdrop',
+      'wd-modal',
+      'wd-modal-header',
+      'wd-modal-body',
+      'wd-modal-footer',
     ]) {
       expect(defines(ui, cls), `${cls} is defined in ui.css`).toBe(true);
       for (const css of pages) expect(defines(css, cls), `${cls} is defined only in ui.css`).toBe(false);

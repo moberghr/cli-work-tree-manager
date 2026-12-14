@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { selectDrafts, selectPublishedCount, useReview } from '../../state/ReviewProvider.js';
-import { Modal } from './Modal.js';
 import { Button } from '../../ui/index.js';
+import { Dialog } from '../../ui/Dialog.js';
 
 export function EndReviewButton() {
   const review = useReview();
@@ -29,10 +29,10 @@ export function EndReviewButton() {
         <span className="wd-done-count">{publishedCount}</span>
       </button>
       {modalOpen && (
-        <Modal
+        <Dialog
           title="End review?"
           onClose={() => setModalOpen(false)}
-          actions={
+          footer={
             <>
               <Button onClick={() => setModalOpen(false)}>Cancel</Button>
               {draftCount > 0 && (
@@ -56,7 +56,6 @@ export function EndReviewButton() {
               )}
               <Button
                 variant="primary"
-
                 onClick={async () => {
                   setBusy('ending');
                   try {
@@ -82,7 +81,7 @@ export function EndReviewButton() {
                 They have not been sent yet and will be lost if you end the review now.
               </p>
               {publishedCount > 0 && (
-                <p style={{ color: 'var(--muted)', fontSize: 12 }}>
+                <p className="wd-modal-hint">
                   {publishedCount} comment{publishedCount === 1 ? ' was' : 's were'} already delivered.
                 </p>
               )}
@@ -95,7 +94,7 @@ export function EndReviewButton() {
               Closing the session will exit wd. You can then close the tab.
             </p>
           )}
-        </Modal>
+        </Dialog>
       )}
     </>
   );

@@ -826,10 +826,6 @@
 }
 
 /* ---- Ship panel --------------------------------------------------------- */
-.wd-ship-panel {
-  min-width: min(560px, calc(100vw - 32px));
-  max-width: min(680px, calc(100vw - 32px));
-}
 .wd-ship-dim {
   opacity: 0.6;
   transition: opacity 120ms ease;
@@ -974,10 +970,6 @@
   .wd-replies {
     margin-left: 12px;
     margin-right: 12px;
-  }
-  .wd-modal {
-    min-width: 0;
-    width: calc(100vw - 24px);
   }
   .wd-session-subtab-body > .wd-web-review-layout > .wd-resize-divider {
     display: none;
@@ -1928,15 +1920,7 @@
 }
 
 /* What's new: the release notes, newest first. */
-/* Wide enough to read release notes at a glance: past the dialogs' usual cap (.wd-modal: 560px, and review.css's
-   460px, which loads later — hence the two classes). */
-.wd-modal.wd-whats-new {
-  width: min(900px, calc(100vw - 48px));
-  max-width: none;
-  max-height: calc(100vh - 64px);
-  display: flex;
-  flex-direction: column;
-}
+/* Wide enough to read release notes at a glance: the Dialog's xl. */
 .wd-whats-new-list {
   overflow-y: auto;
 }
@@ -2239,12 +2223,6 @@ td.wd-st-col-when {
 /* ---- The Jira watch on the Issues page (JiraTab): styles/pages/issues.css ---- */
 
 /* The New worktree dialog: the hint under "What should Claude do?", the suggested branch, More options. */
-/* Its width is set, not its content's: shrink-to-fit (between .wd-modal's min-width and review.css's 460px cap)
-   made it grow as you typed — the branch note appearing, "Create" turning "Create and start". */
-.wd-modal.wd-new-worktree {
-  width: min(460px, calc(100vw - 24px));
-  min-width: 0;
-}
 /* Images pasted into the prompt: a thumbnail each, its number as in the text, × to take it out. */
 .wd-modal-images {
   display: flex;
@@ -3498,9 +3476,6 @@ td.wd-st-col-when {
 }
 
 /* ⋯ → Processes…: what a session holds in memory (SessionProcesses). */
-.wd-procs {
-  width: min(760px, 94vw);
-}
 .wd-procs-summary {
   margin: 0 0 8px;
   font-weight: 600;

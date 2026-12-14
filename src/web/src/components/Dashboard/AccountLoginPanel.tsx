@@ -45,7 +45,7 @@ export function AccountLoginPanel({ name, onClose, start = startAccountLogin, st
 
   return (
     <div className="wd-modal-backdrop" role="dialog" aria-modal="true" aria-label={`Log in to the ${name} account`}>
-      <div className="wd-modal wd-account-login-panel">
+      <div className="wd-modal wd-modal-xl wd-account-login-panel">
         <header className="wd-modal-header">
           <h2>Log in to {name}</h2>
           <Button variant="quiet" icon className="wd-modal-close" onClick={close} aria-label="Close">

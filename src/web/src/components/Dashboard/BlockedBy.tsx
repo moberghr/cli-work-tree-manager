@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { addBlocker, removeBlocker, type SessionSummary } from '../../api/client.js';
 import { prUrl } from '../../../../core/rail/blocks.js';
-import { useBackdropClose } from '../../hooks/use-backdrop-close.js';
 import { Button, Input, Select } from '../../ui/index.js';
+import { Dialog } from '../../ui/Dialog.js';
 
 /**
  * In the session strip: what this session waits on (core/session-blocks.ts) —
@@ -89,67 +89,53 @@ export function BlockedByDialog({
       setBusy(false);
     }
   };
-  const backdrop = useBackdropClose(() => !busy && onClose());
 
   return (
-    <div
-      className="wd-modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Blocked by"
-      onMouseDown={backdrop.onMouseDown}
-      onClick={backdrop.onClick}
-    >
-      <form
-        className="wd-modal"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void submit();
-        }}
-        onKeyDown={(e) => e.key === 'Escape' && !busy && onClose()}
-      >
-        <header className="wd-modal-header">
-          <h2>{session.title && session.titleIsYours ? session.title : session.branch} is waiting on…</h2>
-          <Button variant="quiet" icon className="wd-modal-close" onClick={onClose} aria-label="Close" disabled={busy}>
-            ×
-          </Button>
-        </header>
-        <div className="wd-modal-body">
-          <p className="wd-fork-note">
-            It leaves the Inbox until that is done — the session archived (merged), the PR merged or closed — and then you and its Claude
-            are told. A question from its Claude still shows.
-          </p>
-          <label className="wd-modal-row">
-            <span>Another session</span>
-            <Select ref={first} value={pick} onChange={(e) => setPick(e.target.value)} disabled={busy}>
-              <option value="">—</option>
-              {others.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.target} · {s.title && s.titleIsYours ? `${s.title} (${s.branch})` : s.branch}
-                </option>
-              ))}
-            </Select>
-          </label>
-          <label className="wd-modal-row">
-            <span>…or a pull request</span>
-            <Input type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="A pull request link" disabled={busy} />
-          </label>
-          {url.trim() && !pr && <p className="wd-modal-error">Not a pull request link of a git host work knows.</p>}
-          {error && (
-            <p className="wd-modal-error" role="alert">
-              {error}
-            </p>
-          )}
-        </div>
-        <footer className="wd-modal-footer">
+    <Dialog
+      title={<>{session.title && session.titleIsYours ? session.title : session.branch} is waiting on…</>}
+      label="Blocked by"
+      onClose={onClose}
+      busy={busy}
+      onSubmit={(e) => {
+        e.preventDefault();
+        void submit();
+      }}
+      footer={
+        <>
           <Button onClick={onClose} disabled={busy}>
             Cancel
           </Button>
           <Button variant="primary" type="submit" disabled={!ready || busy}>
             {busy ? 'Saving…' : 'Wait on it'}
           </Button>
-        </footer>
-      </form>
-    </div>
+        </>
+      }
+    >
+      <p className="wd-fork-note">
+        It leaves the Inbox until that is done — the session archived (merged), the PR merged or closed — and then you and its Claude are
+        told. A question from its Claude still shows.
+      </p>
+      <label className="wd-modal-row">
+        <span>Another session</span>
+        <Select ref={first} value={pick} onChange={(e) => setPick(e.target.value)} disabled={busy}>
+          <option value="">—</option>
+          {others.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.target} · {s.title && s.titleIsYours ? `${s.title} (${s.branch})` : s.branch}
+            </option>
+          ))}
+        </Select>
+      </label>
+      <label className="wd-modal-row">
+        <span>…or a pull request</span>
+        <Input type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="A pull request link" disabled={busy} />
+      </label>
+      {url.trim() && !pr && <p className="wd-modal-error">Not a pull request link of a git host work knows.</p>}
+      {error && (
+        <p className="wd-modal-error" role="alert">
+          {error}
+        </p>
+      )}
+    </Dialog>
   );
 }
