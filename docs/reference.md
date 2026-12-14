@@ -8,61 +8,65 @@ The lookup page. For what things do, see [features.md](features.md).
 
 ## Keyboard
 
-`?` shows these in the app. Keys don't fire while you type in a field, a terminal or a dialog; `Ctrl+K`, `Ctrl+P` and `Alt+1…9` work from inside a terminal too.
+`Ctrl+/` shows these in the app. They all work from inside a terminal too. On a Mac, read `Ctrl` as `⌘` and `Alt` as `⌥`. Letters are the letter they type on your keyboard; other keys are the physical key, so `Alt+]` is `Alt+Đ` on a Croatian keyboard.
+
+Every key can be changed in **Settings → Keyboard** (Record, remove, Reset), or by hand in `config.json`'s `keys`.
 
 ### Anywhere
 
 | Key | |
 |:---|:---|
-| `c` | New worktree |
-| `n` | Next session that wants you |
-| `j` / `k` | Next / previous session in the list |
+| `Alt+N` (`Ctrl+N` in the desktop app) | New worktree |
+| `Alt+I` | Next session that wants you |
+| `Alt+J` / `Alt+K` | Next / previous session in the list |
 | `Alt+1…9` | The first nine sessions in the list |
-| `Ctrl+P` or `/` | Switch to a session by name |
+| `Ctrl+P` | Switch to a session by name |
+| `Ctrl+Shift+P`, or `>` in `Ctrl+P` | Every command that applies now (Archive, Snooze, Ship, Go to Settings…), each with its key |
 | `Ctrl+K` | Ask (the assistant) |
-| `?` | The shortcuts |
-
-### Go to
-
-| Key | | Key | |
-|:---|:---|:---|:---|
-| `g i` | Inbox | `g v` | Reviews |
-| `g s` | Sessions | `g r` | Repos & groups |
-| `g d` | Today | `g a` | Claude accounts |
-| `g w` | Start | `g ,` | Settings |
-| `g j` | Issues | `g c` | Clean up |
-| `g h` | Time | `g t` | Tasks |
+| `Ctrl+/` | The shortcuts |
 
 ### On a session
 
 | Key | | Key | |
 |:---|:---|:---|:---|
-| `1` | Terminal | `e` | Archive (Restore when archived) |
-| `2` | Diff | `⇧K` | Keep after its PR merges |
-| `3` | PR | `z` | Snooze |
-| `4` | Code | `b` | Blocked by |
-| `5` | Branches (when it worked on more than one) | `p` | Send a prompt |
-| `6` | Review | `r` | Catch me up |
-| `l` | Timeline | `⇧N` | Notes |
-| `.` | Its ⋯ menu | `⇧S` | Ship (push, PR, merge) |
-| `o` | Open in editor | `f` | Fork |
-| `⇧T` | Open in a terminal | `⇧A` | Add a repo |
-| `⇧R` | Reconnect its terminal | `⇧C` | Claude account (move it to another login) |
-| `y` | Copy branch name | `⇧D` | Start / stop the dev server |
-| `⇧Y` | Copy the agent's last reply | `⇧Del` | Delete |
-| `F2` | Rename | `Alt+↑` / `↓` | Move it up / down the list |
-| `⌘'` / `Ctrl+'` | Dictate into its terminal | `Ctrl+T` | Search its code (in the app; in a browser, the Code tab's button) |
-| `7` | Plan (its plan, to review and approve) | | |
+| `Ctrl+1` | Terminal | `Ctrl+5` | Review |
+| `Ctrl+2` | Diff | `Ctrl+6` | Plan (its plan, to review and approve) |
+| `Ctrl+3` | PR | `Ctrl+7` | Branches (when it worked on more than one) |
+| `Ctrl+4` | Code | `Alt+S` | Ship (push, PR, merge) |
+| `Ctrl+T` | Search its code (in the app; in a browser, the Code tab's button) | `F2` | Rename |
+| `⌘'` / `Ctrl+'` | Dictate into its terminal | `Alt+↑` / `↓` | Move it up / down the list |
+
+In a browser, where `Ctrl+1…7` belongs to the browser's own tabs, the session's tabs are `Alt+Shift+1…7`. The key of a tab that isn't shown (PR without a PR) does nothing.
 
 ### In a diff, and in a review
 
 | Key | |
 |:---|:---|
-| `]` / `[` | Next / previous comment (diff); next / previous story or comment (review) |
-| `o` | The review's overview |
-| `s` | The stories, one at a time |
-| `m` | Walk through the comments |
-| `f` | Every file in one scroll |
+| `Alt+]` / `Alt+[` | Next / previous comment (diff); next / previous story or note (review) |
+| `Alt+Shift+O` | The review's overview |
+| `Alt+Shift+S` | The stories, one at a time |
+| `Alt+Shift+M` | Walk through the comments |
+| `Alt+Shift+F` | Every file in one scroll |
+
+### With a leader: one letter each
+
+Set a leader in Settings → Keyboard (`Ctrl+Space`, say). Press it, then a plain letter; a strip shows what can follow, and Esc cancels.
+
+| After the leader | | After the leader | |
+|:---|:---|:---|:---|
+| `c` | New worktree | `e` | Archive (Restore when archived) |
+| `/` | Switch to a session | `z` | Snooze |
+| `?` | The shortcuts | `b` | Blocked by |
+| `1`…`7` | The session's tabs | `k` | Keep after its PR merges |
+| `s` | Ship | `p` | Send a prompt |
+| `r` | Catch me up | `n` | Notes |
+| `l` | Timeline | `f` | Fork |
+| `.` | Its ⋯ menu | `a` | Add a repo |
+| `o` | Open in editor | `d` | Start / stop the dev server |
+| `t` | Open in a terminal | `y` | Copy branch name |
+| `]` / `[` | Next / previous comment or story | `Del` | Delete |
+
+Then `g` and a letter goes to a page: `g i` Inbox, `g s` Sessions, `g d` Today, `g w` Start, `g j` Issues, `g h` Time, `g v` Reviews, `g r` Repos & groups, `g a` Claude accounts, `g ,` Settings, `g c` Clean up, `g t` Tasks.
 
 ---
 
@@ -162,7 +166,7 @@ wd [-c] [--static]                    # the diff page for this folder (-c: revie
 
 ## Settings
 
-Most are on the **Settings** page (`g ,`), where every setting shows its default, and `work settings --set key=value` sets the same ones. Repos, groups and a repo's own settings (which checks count, its dev command, its reviews, its colour) are on **Repos & groups**. All of it is kept in `~/.work/config.json`, and a few keys are only there (marked *file only* below):
+Most are on the **Settings** page, where every setting shows its default, and `work settings --set key=value` sets the same ones. Repos, groups and a repo's own settings (which checks count, its dev command, its reviews, its colour) are on **Repos & groups**. All of it is kept in `~/.work/config.json`, and a few keys are only there (marked *file only* below):
 
 ```json
 {
