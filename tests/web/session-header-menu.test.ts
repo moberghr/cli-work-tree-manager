@@ -1,11 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { resetKeyboard, takeKeysConfig } from '../../src/web/src/state/keyboard.js';
+import { resetKeyboard, setKeyPlatform, takeKeysConfig } from '../../src/web/src/state/keyboard.js';
 import type { DevServerState, SessionSummary } from '../../src/web/src/api/client.js';
 import { contextFooter, sessionHeaderItems, type HeaderMenuActions } from '../../src/web/src/state/session-header-menu.js';
 import { prNeedsLine } from '../../src/web/src/state/pr-tab.js';
 
 // A leader set, so the session actions have keys to show (by default they have none: the palette runs them).
-beforeEach(() => takeKeysConfig({ leader: 'Ctrl+Space', labels: 'auto', bind: {} }));
+// Read as on Windows/Linux whatever runs the test: on a Mac the labels are ⌃ (the host's platform leaked in).
+beforeEach(() => {
+  setKeyPlatform(false);
+  takeKeysConfig({ leader: 'Ctrl+Space', labels: 'auto', bind: {} });
+});
 afterEach(() => resetKeyboard());
 
 const session = (over: Partial<SessionSummary> = {}) => ({ id: 's1', target: 'api', branch: 'feat/x', ...over }) as SessionSummary;
