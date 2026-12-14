@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { MAX_SNOOZE_MS, parseWhen } from '../../../../core/rail/snooze.js';
-import { useBackdropClose } from '../../hooks/use-backdrop-close.js';
 import { Button, Input } from '../../ui/index.js';
+import { Dialog } from '../../ui/Dialog.js';
 
 /** What the typed time means, in words ("Fri 3 Oct, 14:00"), or why it isn't one. */
 export function whenPreview(text: string, now = new Date()): { at: Date | null; text: string } {
@@ -38,47 +38,33 @@ export function SnoozeUntilDialog({
   const pick = () => {
     if (preview.at) onPick(preview.at.toISOString());
   };
-  const backdrop = useBackdropClose(onClose);
 
   return (
-    <div
-      className="wd-modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Snooze until"
-      onMouseDown={backdrop.onMouseDown}
-      onClick={backdrop.onClick}
-    >
-      <form
-        className="wd-modal wd-snooze-until"
-        onSubmit={(e) => {
-          e.preventDefault();
-          pick();
-        }}
-        onKeyDown={(e) => e.key === 'Escape' && onClose()}
-      >
-        <header className="wd-modal-header">
-          <h2>Snooze {count > 1 ? `${count} sessions ` : ''}until…</h2>
-          <Button variant="quiet" icon className="wd-modal-close" onClick={onClose} aria-label="Close">
-            ×
-          </Button>
-        </header>
-        <div className="wd-modal-body">
-          <label className="wd-modal-row">
-            <span>When</span>
-            <Input ref={inputRef} value={text} onChange={(e) => setText(e.target.value)} aria-describedby="wd-snooze-until-preview" />
-          </label>
-          <p id="wd-snooze-until-preview" className={'wd-snooze-until-preview' + (preview.at ? '' : ' wd-tab-error')} role="status">
-            {preview.at ? `Until ${preview.text}` : preview.text}
-          </p>
-        </div>
-        <footer className="wd-modal-footer">
+    <Dialog
+      title={<>Snooze {count > 1 ? `${count} sessions ` : ''}until…</>}
+      label="Snooze until"
+      onClose={onClose}
+      onSubmit={(e) => {
+        e.preventDefault();
+        pick();
+      }}
+      className="wd-snooze-until"
+      footer={
+        <>
           <Button onClick={onClose}>Cancel</Button>
           <Button variant="primary" type="submit" disabled={!preview.at}>
             Snooze
           </Button>
-        </footer>
-      </form>
-    </div>
+        </>
+      }
+    >
+      <label className="wd-modal-row">
+        <span>When</span>
+        <Input ref={inputRef} value={text} onChange={(e) => setText(e.target.value)} aria-describedby="wd-snooze-until-preview" />
+      </label>
+      <p id="wd-snooze-until-preview" className={'wd-snooze-until-preview' + (preview.at ? '' : ' wd-tab-error')} role="status">
+        {preview.at ? `Until ${preview.text}` : preview.text}
+      </p>
+    </Dialog>
   );
 }

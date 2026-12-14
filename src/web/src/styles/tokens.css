@@ -23,6 +23,8 @@
   --text-sm: 12px;
   --text-md: 13px;
   --text-lg: 14px;
+  /* A dialog's title: above a section's (14), below a page's (18) — a dialog is neither. */
+  --text-xl: 16px;
   --text-title: 18px;
   /* Corners: a chip, a control or row, a panel. */
   --radius-sm: 4px;

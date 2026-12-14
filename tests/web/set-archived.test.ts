@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { archiveCancelled, setArchived } from '../../src/web/src/api/client.js';
+import type { AskOptions } from '../../src/web/src/state/ask.js';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -49,12 +50,23 @@ describe('setArchived', () => {
 
   it('asks when something is still waiting, and archives anyway when you say so', async () => {
     const bodies = fakeServer();
-    const asked: string[] = [];
-    await expect(setArchived('s1', true, (q) => (asked.push(q), true))).resolves.toEqual({ ok: true });
-    expect(asked[0].startsWith('Archive this session?')).toBe(true); // no name given
-    expect(asked[1]).toContain('• 2 replies to post on review threads');
-    expect(asked[1]).toContain('• its Claude is working');
-    expect(bodies).toEqual([{ archived: true }, { archived: true, force: true }]);
+    const asked: { q: string; opts?: AskOptions }[] = [];
+    await expect(setArchived('s1', true, (q, opts) => (asked.push({ q, opts }), true), { name: 'feat/x' })).resolves.toEqual({ ok: true });
+    expect(asked[0].q.startsWith('Archive “feat/x”?')).toBe(true);
+    expect(asked[0].opts).toEqual({ ok: 'Archive' });
+    // What still waits: a list under the question, which says what it is about; archiving past it is the danger button.
+    expect(asked[1]).toEqual({
+      q: 'Still waiting in this session:',
+      opts: {
+        title: 'Archive “feat/x” anyway?',
+        items: ['2 replies to post on review threads', 'its Claude is working'],
+        ok: 'Archive anyway',
+        danger: true,
+      },
+    });
+    await setArchived('s1', true, (q, opts) => (asked.push({ q, opts }), true), { asked: true });
+    expect(asked[2].opts?.title).toBe('Archive it anyway?'); // no name given
+    expect(bodies.slice(0, 2)).toEqual([{ archived: true }, { archived: true, force: true }]);
   });
 
   it('declined: nothing more is sent, and it says what was waiting', async () => {
@@ -77,10 +89,10 @@ describe('setArchived', () => {
           : new Response(JSON.stringify({ error: 'still running', holders: ['node …vite.js --mode demo (PID 35464)'] }), { status: 409 });
       }),
     );
-    const asked: string[] = [];
-    await expect(setArchived('s1', false, (q) => (asked.push(q), true))).resolves.toEqual({ ok: true });
-    expect(asked[0]).toContain('• node …vite.js --mode demo (PID 35464)');
-    expect(asked[0]).toContain('Stop it and restore?');
+    const asked: { q: string; opts?: AskOptions }[] = [];
+    await expect(setArchived('s1', false, (q, opts) => (asked.push({ q, opts }), true))).resolves.toEqual({ ok: true });
+    expect(asked[0].q).toBe('Still running from its old folder:');
+    expect(asked[0].opts).toMatchObject({ title: 'Stop it and restore?', items: ['node …vite.js --mode demo (PID 35464)'] });
     expect(bodies).toEqual([{ archived: false }, { archived: false, stopHolders: true }]);
 
     bodies.length = 0;

@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { selectDrafts, useReview } from '../../state/ReviewProvider.js';
-import { Modal } from './Modal.js';
 import { ask } from '../../state/ask.js';
 import { Button, TextArea } from '../../ui/index.js';
+import { Dialog } from '../../ui/Dialog.js';
 
 export function PendingPill() {
   const review = useReview();
@@ -23,10 +23,10 @@ export function PendingPill() {
         Pending review <span className="wd-pending-count">({drafts.length})</span>
       </button>
       {modalOpen && (
-        <Modal
+        <Dialog
           title="Submit your review"
           onClose={() => setModalOpen(false)}
-          actions={
+          footer={
             <>
               <Button
                 onClick={async () => {
@@ -65,7 +65,7 @@ export function PendingPill() {
             value={summary}
             onChange={(e) => setSummary(e.target.value)}
           />
-        </Modal>
+        </Dialog>
       )}
     </>
   );

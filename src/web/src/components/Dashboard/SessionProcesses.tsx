@@ -64,7 +64,7 @@ export function SessionProcesses({ session, onClose }: { session: SessionSummary
       onClick={backdrop.onClick}
       onKeyDown={(e) => e.key === 'Escape' && onClose()}
     >
-      <div className="wd-modal wd-procs">
+      <div className="wd-modal wd-modal-lg wd-procs">
         <header className="wd-modal-header">
           <h2>Processes of {name}</h2>
           <Button variant="quiet" icon className="wd-modal-close" onClick={onClose} aria-label="Close">

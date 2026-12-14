@@ -27,8 +27,8 @@ const fire = (el: Element, type: 'mousedown' | 'click') =>
 function open() {
   const onClose = vi.fn();
   act(() => root.render(createElement(FixMyselfDialog, { review: demoReview(), onDone: vi.fn(), onClose })));
-  const backdrop = container.querySelector<HTMLElement>('[role="dialog"]')!;
-  const inside = backdrop.firstElementChild!;
+  const backdrop = container.querySelector<HTMLElement>('.wd-modal-backdrop')!;
+  const inside = container.querySelector<HTMLElement>('[role="dialog"]')!;
   return { onClose, backdrop, inside };
 }
 

@@ -6,7 +6,7 @@ export type { SessionBranchSpan, SessionBranchWire, SessionCommit } from '../../
 import type { SnoozeChoice } from '../../../core/rail/snooze.js';
 import { trackArchive } from './archive-pending.js';
 import { archiveQuestion } from '../state/archive-view.js';
-import { ask } from '../state/ask.js';
+import { ask, type AskOptions } from '../state/ask.js';
 import type {
   ActivityState,
   AnswerRequest,
@@ -217,20 +217,25 @@ export async function setArchived(
   confirm: Confirm = ask,
   opts: { name?: string; asked?: boolean } = {},
 ): Promise<{ ok: true; warnings?: string[] }> {
-  if (archived && !opts.asked && !(await confirm(archiveQuestion(opts.name)))) {
+  if (archived && !opts.asked && !(await confirm(archiveQuestion(opts.name), { ok: 'Archive' }))) {
     throw Object.assign(new Error('Not archived'), { cancelled: true });
   }
   // Every caller's button shows it running, wherever you come back to it.
-  return trackArchive(sessionId, archived, sendArchived(sessionId, archived, confirm));
+  return trackArchive(sessionId, archived, sendArchived(sessionId, archived, confirm, opts.name));
 }
 
 /** An archive the user called off ("Archive it anyway?" → Cancel): their choice, not a failure to show. */
 export const archiveCancelled = (err: unknown): boolean => (err as { cancelled?: unknown } | null)?.cancelled === true;
 
-/** A yes/no question, answered now or later. */
-type Confirm = (question: string) => boolean | Promise<boolean>;
+/** A yes/no question, answered now or later: its text, and how it reads besides (a title, what it lists, its OK). */
+type Confirm = (question: string, opts?: AskOptions) => boolean | Promise<boolean>;
 
-async function sendArchived(sessionId: string, archived: boolean, confirm: Confirm): Promise<{ ok: true; warnings?: string[] }> {
+async function sendArchived(
+  sessionId: string,
+  archived: boolean,
+  confirm: Confirm,
+  name?: string,
+): Promise<{ ok: true; warnings?: string[] }> {
   const url = `/api/sessions/${encodeURIComponent(sessionId)}/archive`;
   const send = (force: boolean, stopHolders = false) =>
     fetch(url, {
@@ -244,14 +249,15 @@ async function sendArchived(sessionId: string, archived: boolean, confirm: Confi
     const body = (await res.json().catch(() => ({}))) as { holders?: string[]; error?: string };
     const holders = body.holders ?? [];
     if (holders.length === 0) throw new Error(body.error ?? `409 for ${url}`);
-    if (!(await confirm(`Still running from its old folder:\n\n• ${holders.join('\n• ')}\n\nStop it and restore?`))) {
+    if (!(await confirm('Still running from its old folder:', { title: 'Stop it and restore?', items: holders, ok: 'Stop and restore' }))) {
       throw Object.assign(new Error(body.error ?? 'Not restored'), { cancelled: true });
     }
     res = await send(false, true);
   } else if (res.status === 409) {
     const body = (await res.json().catch(() => ({}))) as { blocked?: string[]; error?: string };
     const waiting = body.blocked ?? [];
-    if (!(await confirm(`Still waiting in this session:\n\n• ${waiting.join('\n• ')}\n\nArchive it anyway?`))) {
+    const title = `Archive ${name ? `“${name}”` : 'it'} anyway?`;
+    if (!(await confirm('Still waiting in this session:', { title, items: waiting, ok: 'Archive anyway', danger: true }))) {
       throw Object.assign(new Error(`Not archived: ${waiting.join('; ')}`), { cancelled: true });
     }
     res = await send(true);

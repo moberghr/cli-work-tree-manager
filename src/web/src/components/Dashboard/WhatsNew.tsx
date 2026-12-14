@@ -49,7 +49,7 @@ export function WhatsNew({
       aria-label="What's new"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
-      <div className="wd-modal wd-whats-new" onKeyDown={(e) => e.key === 'Escape' && onClose()}>
+      <div className="wd-modal wd-modal-xl wd-whats-new" onKeyDown={(e) => e.key === 'Escape' && onClose()}>
         <header className="wd-modal-header">
           <h2>{focus ? `What's new in work ${focus}` : "What's new"}</h2>
           <Button variant="quiet" icon className="wd-modal-close" onClick={onClose} aria-label="Close" autoFocus>

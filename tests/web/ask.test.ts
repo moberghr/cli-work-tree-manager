@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { AskHost } from '../../src/web/src/components/AskHost.js';
-import { ask } from '../../src/web/src/state/ask.js';
+import { ask, questionText, splitQuestion } from '../../src/web/src/state/ask.js';
 import { modalOpen } from '../../src/web/src/state/modal-open.js';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -53,7 +53,10 @@ describe('ask: the page asks, never window.confirm (the macOS desktop app has no
 
     act(() => void (no = ask('Archive?')));
     act(() => {
-      container.querySelector('.wd-ask-backdrop')!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      // Pressed and let go on the backdrop (a drag that ends outside it doesn't close it: useBackdropClose).
+      const backdrop = container.querySelector('.wd-modal-backdrop-over')!;
+      backdrop.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      backdrop.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
     await expect(no).resolves.toBe(false);
   });
@@ -95,11 +98,83 @@ describe('ask: the page asks, never window.confirm (the macOS desktop app has no
     act(() => button('Cancel').click());
   });
 
+  it('over every other dialog, as one: its question the title, the rest under it', () => {
+    act(() => void ask("Start this session's Claude here?\n\nIf it is still open in another terminal, both would write."));
+    expect(container.querySelector('.wd-modal-backdrop')!.className).toContain('wd-modal-backdrop-over');
+    expect(dialog()!.querySelector('h2')!.textContent).toBe("Start this session's Claude here?");
+    expect(dialog()!.querySelector('.wd-ask-text')!.textContent).toBe('If it is still open in another terminal, both would write.');
+    expect(dialog()!.getAttribute('aria-label')).toBe("Start this session's Claude here?");
+    expect(container.querySelector('.wd-modal-close')).toBeNull(); // its Cancel says no
+    act(() => button('Cancel').click());
+  });
+
+  it('a title of its own, and what it lists one a line (Archive anyway: what still waits)', () => {
+    act(
+      () =>
+        void ask('Still waiting in this session:', {
+          title: 'Archive “feat/x” anyway?',
+          items: ['2 replies to post', 'its Claude is working'],
+          ok: 'Archive anyway',
+          danger: true,
+        }),
+    );
+    expect(dialog()!.querySelector('h2')!.textContent).toBe('Archive “feat/x” anyway?');
+    expect(dialog()!.querySelector('.wd-ask-text')!.textContent).toBe('Still waiting in this session:');
+    expect([...dialog()!.querySelectorAll('.wd-ask-items li')].map((li) => li.textContent)).toEqual([
+      '2 replies to post',
+      'its Claude is working',
+    ]);
+    expect(button('Archive anyway').className).toContain('wd-btn-danger');
+    act(() => button('Cancel').click());
+  });
+
+  it('a question that is all title has no body', () => {
+    act(() => void ask('Discard all 2 pending comment(s)?'));
+    expect(dialog()!.querySelector('h2')!.textContent).toBe('Discard all 2 pending comment(s)?');
+    expect(dialog()!.querySelector('.wd-modal-body')).toBeNull();
+    act(() => button('Cancel').click());
+  });
+
+  it('with no host, window.confirm gets the whole question: title, text, list', async () => {
+    act(() => root.unmount());
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    await expect(ask('Still waiting:', { title: 'Archive it anyway?', items: ['a', 'b'] })).resolves.toBe(true);
+    expect(confirm).toHaveBeenCalledWith('Archive it anyway?\n\nStill waiting:\n\n• a\n• b');
+    root = createRoot(container); // for afterEach
+  });
+
   it('a question left when the host goes is answered no', async () => {
     let q!: Promise<boolean>;
     act(() => void (q = ask('Leave?')));
     act(() => root.unmount());
     await expect(q).resolves.toBe(false);
     root = createRoot(container); // for afterEach
+  });
+});
+
+describe('splitQuestion: the question that starts the text is the title', () => {
+  it('up to its first paragraph break or "?", whichever comes first; a title given keeps the text whole', () => {
+    expect(splitQuestion({ text: 'Revert a.ts back to HEAD?\n\nThis discards it.' })).toEqual({
+      title: 'Revert a.ts back to HEAD?',
+      text: 'This discards it.',
+    });
+    expect(splitQuestion({ text: 'Reopen the approved plan? Your answers go to the agent.' })).toEqual({
+      title: 'Reopen the approved plan?',
+      text: 'Your answers go to the agent.',
+    });
+    expect(splitQuestion({ text: 'Leave this day without saving your changes?' })).toEqual({
+      title: 'Leave this day without saving your changes?',
+      text: '',
+    });
+    expect(splitQuestion({ text: 'Conflicts in a.ts\n\nResolve them? Or not.' })).toEqual({
+      title: 'Conflicts in a.ts',
+      text: 'Resolve them? Or not.',
+    });
+    expect(splitQuestion({ text: 'What is index.ts?x' })).toEqual({ title: 'Are you sure?', text: 'What is index.ts?x' });
+    expect(splitQuestion({ title: 'Archive it anyway?', text: 'Still waiting? Yes.' })).toEqual({
+      title: 'Archive it anyway?',
+      text: 'Still waiting? Yes.',
+    });
+    expect(questionText('Sure?')).toBe('Sure?');
   });
 });

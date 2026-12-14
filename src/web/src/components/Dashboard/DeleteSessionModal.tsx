@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react';
 import type { SessionSummary } from '../../api/client.js';
 import { removeWorktree, type RemoveWorktreeOptions } from '../../api/panes.js';
-import { Modal } from '../Review/Modal.js';
 import { Button } from '../../ui/index.js';
+import { Dialog } from '../../ui/Dialog.js';
 
 interface Props {
   session: SessionSummary;
@@ -54,11 +54,12 @@ export function DeleteSessionModal({ session, onDeleted, onClose }: Props) {
   }
 
   return (
-    <Modal
+    <Dialog
       title={gone ? 'Forget session' : 'Delete session'}
-      onClose={busy ? () => {} : onClose}
-      primaryRef={cancelRef}
-      actions={
+      onClose={onClose}
+      busy={busy}
+      initialFocus={cancelRef}
+      footer={
         gone ? (
           <>
             <Button ref={cancelRef} onClick={onClose} disabled={busy}>
@@ -70,7 +71,6 @@ export function DeleteSessionModal({ session, onDeleted, onClose }: Props) {
           </>
         ) : (
           <>
-            {/* A raw button for its ref (Button takes none): the same class as Button's. */}
             <Button ref={cancelRef} onClick={onClose} disabled={busy}>
               Cancel
             </Button>
@@ -122,10 +122,10 @@ export function DeleteSessionModal({ session, onDeleted, onClose }: Props) {
           : 'Force — discard uncommitted changes and unpushed commits, and stop its Claude even mid-turn (replies to post and undelivered notes go too)'}
       </label>
       {error && (
-        <p className="wd-delete-error" role="alert">
+        <p className="wd-modal-error" role="alert">
           {error}
         </p>
       )}
-    </Modal>
+    </Dialog>
   );
 }

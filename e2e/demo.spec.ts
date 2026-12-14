@@ -448,7 +448,7 @@ test('keyboard: Ctrl+/ lists the shortcuts, Alt+N opens New worktree, and an ope
   await runCommand(page, 'Archive / Restore');
   const ask = page.getByRole('alertdialog');
   await expect(ask).toContainText(/^Archive “.+”\?/);
-  await ask.getByRole('button', { name: 'OK' }).click();
+  await ask.getByRole('button', { name: 'Archive' }).click();
   await expect(page.locator('.wd-archived-pill')).toBeVisible();
 });
 

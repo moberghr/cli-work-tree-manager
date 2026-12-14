@@ -11,8 +11,8 @@ import {
   sameLoginNote,
   whoText,
 } from '../../state/accounts.js';
-import { useBackdropClose } from '../../hooks/use-backdrop-close.js';
 import { Button } from '../../ui/index.js';
+import { Dialog } from '../../ui/Dialog.js';
 
 interface Props {
   session: SessionSummary;
@@ -77,82 +77,16 @@ export function AccountDialog({
   }
 
   const name = session.title && session.titleIsYours ? session.title : session.branch;
-  const backdrop = useBackdropClose(close);
 
   return (
-    <div
-      className="wd-modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Claude account of ${session.branch}`}
-      onMouseDown={backdrop.onMouseDown}
-      onClick={backdrop.onClick}
-      onKeyDown={(e) => e.key === 'Escape' && close()}
-    >
-      <form className="wd-modal" onSubmit={submit}>
-        <header className="wd-modal-header">
-          <h2>Claude account of {name}</h2>
-          <Button variant="quiet" icon className="wd-modal-close" onClick={close} aria-label="Close" disabled={busy}>
-            ×
-          </Button>
-        </header>
-        <div className="wd-modal-body">
-          <p className="wd-account-note">
-            Its conversation moves with it and the terminal stays: its Claude is stopped (right away, even mid-turn) and started again on
-            the new account, resuming where it was.
-          </p>
-          {data === null && !loadError && <p className="wd-account-note">Loading the accounts…</p>}
-          {loadError && (
-            <p className="wd-modal-error" role="alert">
-              Couldn&apos;t list the accounts: {loadError}
-            </p>
-          )}
-          {data && !hasMultipleAccounts(data) && (
-            <p className="wd-account-note" role="status">
-              {noSwitchText(null)}
-            </p>
-          )}
-          {data && hasMultipleAccounts(data) && (
-            <ul className="wd-account-list" role="radiogroup" aria-label="Accounts">
-              {data.accounts.map((a) => {
-                const row = accountRow(a, current);
-                const who = whoText(a);
-                const same = sameLoginNote(a, data.accounts);
-                return (
-                  <li key={a.name}>
-                    <label className={'wd-account-row' + (row.disabled ? ' wd-account-row-off' : '')}>
-                      <input
-                        type="radio"
-                        name="account"
-                        value={a.name}
-                        checked={pick === a.name}
-                        disabled={row.disabled || busy}
-                        onChange={() => setPick(a.name)}
-                      />
-                      <span className="wd-account-name">{accountName(a)}</span>
-                      <span className="wd-account-dir">{a.dir}</span>
-                      <span className={'wd-account-login' + (a.loggedIn === false ? ' wd-account-login-bad' : '')}>{loginText(a)}</span>
-                      {who && <span className="wd-account-who">{who}</span>}
-                      {same && <span className="wd-account-same">{same}</span>}
-                      {row.hint && <span className="wd-account-hint">{row.hint}</span>}
-                    </label>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-          {busy && pick && (
-            <p className="wd-account-busy" role="status">
-              <span className="wd-spinner" aria-hidden="true" /> Moving it to {pick}…
-            </p>
-          )}
-          {error && (
-            <p className="wd-modal-error" role="alert">
-              {error}
-            </p>
-          )}
-        </div>
-        <footer className="wd-modal-footer">
+    <Dialog
+      title={<>Claude account of {name}</>}
+      label={`Claude account of ${session.branch}`}
+      onClose={close}
+      busy={busy}
+      onSubmit={submit}
+      footer={
+        <>
           {onAddAccount && data && (
             <Button variant="link" className="wd-account-add-link" onClick={onAddAccount} disabled={busy}>
               {hasMultipleAccounts(data) ? 'Add or log in to an account…' : 'Add another account…'}
@@ -164,8 +98,63 @@ export function AccountDialog({
           <Button variant="primary" type="submit" disabled={busy || !pick}>
             {busy ? 'Switching…' : 'Switch'}
           </Button>
-        </footer>
-      </form>
-    </div>
+        </>
+      }
+    >
+      <p className="wd-account-note">
+        Its conversation moves with it and the terminal stays: its Claude is stopped (right away, even mid-turn) and started again on the
+        new account, resuming where it was.
+      </p>
+      {data === null && !loadError && <p className="wd-account-note">Loading the accounts…</p>}
+      {loadError && (
+        <p className="wd-modal-error" role="alert">
+          Couldn&apos;t list the accounts: {loadError}
+        </p>
+      )}
+      {data && !hasMultipleAccounts(data) && (
+        <p className="wd-account-note" role="status">
+          {noSwitchText(null)}
+        </p>
+      )}
+      {data && hasMultipleAccounts(data) && (
+        <ul className="wd-account-list" role="radiogroup" aria-label="Accounts">
+          {data.accounts.map((a) => {
+            const row = accountRow(a, current);
+            const who = whoText(a);
+            const same = sameLoginNote(a, data.accounts);
+            return (
+              <li key={a.name}>
+                <label className={'wd-account-row' + (row.disabled ? ' wd-account-row-off' : '')}>
+                  <input
+                    type="radio"
+                    name="account"
+                    value={a.name}
+                    checked={pick === a.name}
+                    disabled={row.disabled || busy}
+                    onChange={() => setPick(a.name)}
+                  />
+                  <span className="wd-account-name">{accountName(a)}</span>
+                  <span className="wd-account-dir">{a.dir}</span>
+                  <span className={'wd-account-login' + (a.loggedIn === false ? ' wd-account-login-bad' : '')}>{loginText(a)}</span>
+                  {who && <span className="wd-account-who">{who}</span>}
+                  {same && <span className="wd-account-same">{same}</span>}
+                  {row.hint && <span className="wd-account-hint">{row.hint}</span>}
+                </label>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {busy && pick && (
+        <p className="wd-account-busy" role="status">
+          <span className="wd-spinner" aria-hidden="true" /> Moving it to {pick}…
+        </p>
+      )}
+      {error && (
+        <p className="wd-modal-error" role="alert">
+          {error}
+        </p>
+      )}
+    </Dialog>
   );
 }
