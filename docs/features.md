@@ -20,7 +20,7 @@ Where this page says Claude, it means the session's agent. Claude Code gets ever
 | **Follow up** | A finished session's row shows the agent's last reply and takes your answer, without opening the session. |
 | **Notifications** | A notification when a session needs you or finishes, but not for the one you're looking at. Your own command can run too (a sound, a Slack ping). |
 | **Dock / taskbar badge** | The desktop app shows the Inbox count on its icon and flashes when a session starts waiting on you. |
-| **`n`: next that wants you** | One key takes you to the next session that needs attention. |
+| **`Alt+I`: next that wants you** | One key takes you to the next session that needs attention. |
 | **Review all** | Walks the finished sessions one by one, each opened on its last turn's diff. |
 | **Snooze** | "Not now": 2 hours, until tomorrow, until a time you pick, or until something changes. |
 | **Blocked by** | Mark a session as waiting on another session or a pull request. It stays out of the Inbox until that is done, then you're told. |
@@ -38,8 +38,9 @@ Where this page says Claude, it means the session's agent. Claude Code gets ever
 | **Sessions table** | Status, summary, changes and last activity for every session, with filters and grouping. **Live · Archived · All**, with **Restore** on archived rows. |
 | **Select several** | Archive, restore, snooze, prompt or delete many sessions at once. |
 | **Today** | What each session did today, yesterday or this week: your prompts, its finished turns, its pull requests. **Copy as Markdown** gives you a standup note. |
-| **Quick switcher (`Ctrl+P` or `/`)** | Type a few letters of any session, archived ones included. Works from inside a terminal too. |
-| **`Alt+1…9`, `j` / `k`** | Jump to the first nine sessions, or walk the list. |
+| **Quick switcher (`Ctrl+P`)** | Type a few letters of any session, archived ones included. Works from inside a terminal too. |
+| **Command palette (`Ctrl+Shift+P`)** | Every command that applies now (Archive, Snooze, Ship, Go to Settings…), each with its key. Or type `>` in the quick switcher. |
+| **`Alt+1…9`, `Alt+J` / `Alt+K`** | Jump to the first nine sessions, or walk the list. |
 | **Search past conversations** | "What did we do about X?": every word in any session's conversation, live or archived, kept beyond Claude Code's own 30 days. |
 | **Overlap warning** | "Same files as chore/deps-update": two live sessions changing the same files will conflict when the second one merges. |
 | **Context fill** | "84% full" when a conversation is getting long, so you start fresh before the agent loses the thread. |
@@ -61,7 +62,7 @@ Where this page says Claude, it means the session's agent. Claude Code gets ever
 | **Dictation** | 🎤 **Dictate** (`⌘'` / `Ctrl+'`) opens a box over the terminal that fills as you speak; fix a word, Enter sends it. It uses the browser's own speech recognition (so the audio goes to that browser's speech service, and the box says so); where there is none, the box takes what your system's dictation types. It never sends by itself. |
 | **Sessions survive restarts** | Agents run in a background host, not in the app: closing the window, restarting or updating the app doesn't end them. After a reboot Claude Code sessions come back with their conversation. |
 | **`work attach`** | The same session in your own terminal (Windows Terminal, iTerm, …), at the same time as the app. `Ctrl+]` detaches. |
-| **Open in editor / terminal** | One key opens the session's folder in your editor (`o`) or the session in your terminal app (`⇧T`). |
+| **Open in editor / terminal** | One key opens the session's folder in your editor or the session in your terminal app. |
 | **Idle sleep** | An agent nobody is using, with nothing running, is stopped after a while to free memory. Opening the session resumes it where it was. |
 | **Kept up to date** | work updates Claude Code for you, tells you which sessions still run the old version and restarts them in place, each when its turn ends. |
 | **Send a prompt** | Saved instructions ("Review your changes", "Add tests", "Open a pull request") sent to a session from its ⋯ menu, or to many at once. Your own prompts, per repo if you like. |
@@ -140,7 +141,7 @@ On GitHub, GitHub Enterprise and Azure DevOps.
 | **Replies only on your yes** | Drafts show under each comment, editable. **Post & resolve** sends them, or tell the agent "yes" in the conversation. Nothing is posted without you. |
 | **Conflicts** | When the PR gets a merge conflict, its agent merges the base branch in and resolves it, and asks you when a conflict takes a decision. |
 | **Ship…** | Push, open the PR (ready or draft), and merge, checking first that the PR still has the commits you reviewed. A session with several repos ships repo by repo. |
-| **Merged → archived** | When every PR of a session has merged, it archives itself. **Keep** (`⇧K`) holds on to one you're not done with. |
+| **Merged → archived** | When every PR of a session has merged, it archives itself. **Keep** holds on to one you're not done with. |
 | **PR pills** | Each session's PRs on its row, numbered and coloured by stage; a click opens it on the host. |
 | **Each of these is a switch** | Auto-archive, fixing checks, fixing conflicts, handing over review comments and waking a sleeping agent for them are settings you can turn off. |
 
@@ -150,14 +151,14 @@ On GitHub, GitHub Enterprise and Azure DevOps.
 
 | Feature | What it does for you |
 |:---|:---|
-| **New worktree (`c`)** | A project and what the agent should do. The branch is named from your words (`PAY-31 …` → `feat/PAY-31`, a stack trace → `fix/…`, a question → `tmp/…`), checked against the branches that exist. Paste images into the prompt. |
+| **New worktree (`Alt+N`)** | A project and what the agent should do. The branch is named from your words (`PAY-31 …` → `feat/PAY-31`, a stack trace → `fix/…`, a question → `tmp/…`), checked against the branches that exist. Paste images into the prompt. |
 | **Start from a PR** | Paste a PR link or number to work on that branch, someone else's included. |
 | **Start** | Your pull requests and the ones waiting for your review, each one click from a session. |
 | **Issues** | Your assigned Jira issues, each with **Start**. With a rule (`jira:PAY -> api (auto)`) newly assigned issues of a Jira project start by themselves in the right repo; without one, work only suggests the project. |
 | **Fork** | A new branch and worktree from where a session is, with a new agent that gets a summary of the conversation so far. |
 | **Stacked sessions** | A session made from another session's branch follows it: it takes in the parent's new commits when clean, and moves onto main when the parent merges. |
 | **Groups (several repos)** | One session folder spanning several repos (backend and frontend), one agent seeing all of them, with a combined `CLAUDE.md` written for the group. |
-| **Add a repo…** | Halfway through, the work needs the docs repo too: ⋯ → **Add a repo…** (`⇧A`) checks it out into the session's folder on the session's branch. The agent is told and sees it at once; nothing restarts. |
+| **Add a repo…** | Halfway through, the work needs the docs repo too: ⋯ → **Add a repo…** checks it out into the session's folder on the session's branch. The agent is told and sees it at once; nothing restarts. |
 | **Local settings copied** | Git-ignored files you need to run the app (`appsettings.Development.json`, `.env.local`) are copied into every new worktree. |
 | **Repos & groups page** | Every git repo in your folders, to add with one click, and groups to make from them. Each repo's own settings (its checks, dev command, reviews, colour) are here. |
 
@@ -198,6 +199,7 @@ On GitHub, GitHub Enterprise and Azure DevOps.
 |:---|:---|
 | **Usage meter** | The nearest plan limit in the top bar ("Claude 5h 42%"), amber from 70% and red from 90%. The panel has the 5-hour, weekly and model-specific windows of every account, tokens today and this week per model, and the sessions that spent the most. |
 | **Several Claude accounts** | Add logins, choose the default, and move one session, or all of them, to another login when one runs out. An interrupted turn carries on. |
+| **Which account, and who it is** | With more than one account, a session's header and its row's tooltip say which one it runs on. The Accounts page shows each as a card: logged in or not, its sessions, its last usage reading, and the email and organisation it is logged in as; two accounts that are one login say so, since switching between them changes nothing about limits. |
 | **Copy setup** | Take MCP servers, plugins, `CLAUDE.md`, agents, commands and permissions from one account to another. |
 
 ## Time
@@ -223,5 +225,7 @@ For teams that log hours per Jira ticket.
 | **Themes** | Follow the system, Light, Dark, Midnight, Dracula, Tokyo Night or Kanagawa. The terminal can match the app or have its own theme, font, size and line height. |
 | **Activity** | What work does in the background (checking PRs, preparing reviews, cleaning up, archiving) and why, in one panel. Its dot turns amber when something needs you. |
 | **Welcome** | First start: where your repos are, which to add, and whether your tools are there. |
+| **Keyboard** | Every shortcut works from inside a terminal. Change any of them in Settings → Keyboard, or set a leader key and get one plain letter each (`e` archives, `z` snoozes, `g i` goes to the Inbox). See [reference.md](reference.md#keyboard). |
 | **Demo** | `work web --demo`: the real app on a simulated world, for trying it out or showing it to someone. |
+| **Guided tour** | Two minutes on that demo world, one stop at a time: the list, the Inbox, an agent asking for permission, dictation, the Diff, the PR and Ship, Ask, Settings. Offered on Welcome, always in the version menu and in the shortcuts list (`Ctrl+/`); `work web --demo --tour` starts in it. Nothing of yours is read or written. |
 | **The command line** | Every action is also a `work` command: see [reference.md](reference.md#the-command-line). |

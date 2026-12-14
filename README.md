@@ -6,7 +6,7 @@
 
 work is a desktop app, and a command line, for working with AI coding agents on many branches at the same time.<br>
 Every task gets its own git worktree and its own agent. One window shows all of them: who is waiting for your answer,<br>
-what each one changed, what a review of it says, and where its pull request stands.
+what each one planned and changed, what a review of it says, and where its pull request stands.
 
 [**Download**](#install) · [Tour](#a-tour) · [All features](docs/features.md) · [Keyboard, CLI and settings](docs/reference.md) · [Website](https://moberghr.github.io/cli-work-tree-manager/) · [Changelog](CHANGELOG.md)
 
@@ -19,12 +19,15 @@ what each one changed, what a review of it says, and where its pull request stan
 
 </div>
 
+> **New this month:** [plan before building](#agree-on-the-plan-before-it-builds) · keys that work from inside a terminal, a command palette · [setup and archive scripts per repo](#and-the-rest) · which Claude account a session runs on · a [two-minute guided tour](#install) · dictation. The [changelog](CHANGELOG.md) has every release.
+
 ---
 
 ## What you get
 
 - **An inbox, not a wall of terminals.** The sessions that want you, most urgent first: a permission prompt (Allow or Deny right there), a question, finished work you haven't looked at, a pull request that is ready or failing.
 - **One step from a sentence to a working agent.** Say what should be done. work names the branch, makes the worktree, copies your local settings in and starts the agent on it. Or start from a Jira issue or a pull request.
+- **A plan you approve before anything is built.** Ask an agent to hand in a plan first. You get the data model as a diagram, the migration steps with what is destructive, and the decisions that are yours. Its file edits are held until you approve.
 - **Review by turn, not by wall of diff.** Every turn of the agent is recorded. See what the last instruction changed, or everything since you last looked, and leave comments it reads on its next turn.
 - **A second opinion before you open a PR.** One click reads the branch and tells you what it adds, where the risk is, what no test covers and whether it would merge it. The same for the pull requests waiting on your review.
 - **Pull requests that look after themselves.** Failing checks, review comments and merge conflicts go to the session's agent. It fixes and drafts replies; nothing is posted or merged without your yes.
@@ -71,13 +74,25 @@ On first start, **Welcome** asks where your repos are, lists the ones it finds, 
 
 <img src="docs/assets/screens/inbox.png" alt="The Inbox: one session waiting on a permission prompt with Allow and Deny, one finished, two pull requests that want you" width="920">
 
-The Inbox is the list of sessions that want something from you. Answer a permission prompt without opening the terminal, follow up on a finished one, or press `n` to go to the next. The count is on the app's Dock or taskbar icon, and you get a notification unless you're already looking at that session. Everything else, the ones working, sleeping or in review, stays out of your way in the list on the left, which you can order yourself, group by state, or group by project.
+The Inbox is the list of sessions that want something from you. Answer a permission prompt without opening the terminal, follow up on a finished one, or press `Alt+I` to go to the next. The count is on the app's Dock or taskbar icon, and you get a notification unless you're already looking at that session. Everything else, the ones working, sleeping or in review, stays out of your way in the list on the left, which you can order yourself, group by state, or group by project.
 
 ### Start with a sentence
 
 <img src="docs/assets/screens/new-worktree.png" alt="New worktree: a project, what Claude should do, and the branch" width="920">
 
-Press `c`, pick the project and say what should be done. `PAY-31 Export invoices as PDF` becomes the branch `feat/PAY-31`, a worktree with your git-ignored local settings copied in, and an agent already working on it. Paste a screenshot into the prompt if that explains it better. **Start** lists your pull requests and the ones waiting for your review; **Issues** lists your Jira issues, each with a Start button.
+Press `Alt+N`, pick the project and say what should be done. `PAY-31 Export invoices as PDF` becomes the branch `feat/PAY-31`, a worktree with your git-ignored local settings copied in, and an agent already working on it. Paste a screenshot into the prompt if that explains it better. **Start** lists your pull requests and the ones waiting for your review; **Issues** lists your Jira issues, each with a Start button.
+
+### Agree on the plan before it builds
+
+<img src="docs/assets/screens/plan.png" alt="The Plan tab: a plan in review at revision 2, with the data model as an entity diagram (one entity new, one changed), a comment thread the agent answered, and Approve waiting on two decisions" width="920">
+
+Turn on **Plan before building** for one session, a repo or everything, either always or only when the data model is touched. The agent then writes a plan and hands it in, and the session shows up in the Inbox. The **Plan** tab (`Ctrl+6`) shows it in the order you need it: the data model as a diagram with what is new and changed, every field before and after, each migration step with what is destructive, what needs a backfill, how long it locks and how to roll it back, then the code by behaviour, then the decisions only you can make.
+
+Comment on any entity, field, step or call. **Request changes** sends your comments in one message; the agent answers in threads and hands in a new revision, and the tab shows what changed since the last. A second agent reads every plan before you do and leaves its doubts as comments. **Approve** waits until every decision has your answer.
+
+Until you approve, the agent's file edits are refused (Claude Code's own edit tools; a shell command that writes a file is not stopped, and neither is another agent). Once it is built, the plan is compared with what actually changed, and `work plan export --format md` gives it to you for the PR description.
+
+<img src="docs/assets/screens/plan-migration.png" alt="The same plan further down: three migration steps, each with its backfill, lock and rollback and the SQL, the third marked destructive with a doubt from the second agent" width="920">
 
 ### Watch, and read along
 
@@ -109,10 +124,11 @@ Tell a session to split a job and it starts sessions of its own, each on its own
 
 ### And the rest
 
-- **Usage.** The nearest plan limit sits in the top bar, with the 5-hour and weekly windows of every Claude account, and which sessions spent the most. Several Claude logins can be used side by side, and a session moved from one to another.
+- **Usage and accounts.** The nearest plan limit sits in the top bar, with the 5-hour and weekly windows of every Claude account, and which sessions spent the most. Several Claude logins can be used side by side, and a session moved from one to another. Each session says which account it runs on, and the Accounts page says who each account is logged in as.
+- **Setup and archive scripts.** Give a repo a setup command (`npm ci`, say) and work runs it in every new worktree before the agent starts, with a log, **Stop** and **Run again** on the session. An archive command (`docker compose down`) runs just before a worktree is removed. Both come only from your own settings, never from a file in the repo.
 - **Time.** If you log hours per ticket, the Time tab suggests each day's from what was done: the agents' working time, your commits, the issues you moved, your meetings. Change what you like and post the day, or the month, to Tempo.
 - **Search and catch up.** Every word of every conversation, live or archived, is searchable. **Catch me up** gives a few sentences on a session you left days ago, and **Today** turns the day into a standup note.
-- **Your hands on the keys.** Nearly everything has a key; `?` shows them. `Ctrl+P` switches session, `Ctrl+K` asks an assistant that sees what's on your screen, `Ctrl+T` searches the code by type, member, file or text.
+- **Your hands on the keys.** Nearly everything has a key, and they work from inside a terminal; `Ctrl+/` shows them. `Alt+J` and `Alt+K` walk the sessions, `Ctrl+P` switches to one by name and `Ctrl+Shift+P` lists every command that applies now. Change any key in Settings → Keyboard, or set a leader to get one-letter keys back. `Ctrl+K` asks an assistant that sees what's on your screen, `Ctrl+T` searches the code by type, member, file or text.
 - **Or your voice.** `⌘'` (`Ctrl+'`) or 🎤 Dictate opens a box over the terminal that types what you say; Enter sends it to the agent, which is told it was dictated.
 - **Make it yours.** Light, dark and four named themes for the app and the terminal, your own font, saved prompts, colours and sections for sessions.
 
@@ -160,6 +176,8 @@ work digest --since yesterday             # what each session did, as a standup 
 work search "rate limit"                  # every conversation, live and archived
 work send api feat/login -m "…" --wait    # message another session and wait for its reply
 work review session                       # the review of this branch's changes
+work plan export --format md              # this session's plan, with its diagram, for the PR description
+work script --log                         # what this session's setup script printed
 work ship                                 # what pushing, opening the PR and merging would do
 work cleanup                              # what can go, and why
 wd                                        # the diff page for any folder
@@ -187,6 +205,12 @@ No. They run in a background host. Closing, restarting or updating the app doesn
 <summary><b>Can it post or merge without me?</b></summary>
 
 No. The agent drafts replies to review comments and they are posted when you click **Post** or tell it yes. A review is submitted when you submit it. A pull request is merged when you click Merge in **Ship…**.
+</details>
+
+<details>
+<summary><b>Can I stop an agent from building before I've seen its plan?</b></summary>
+
+Yes. With **Plan before building** on, Claude Code's file edits in the session's folders are refused until you approve its plan in the Plan tab, and again after every new revision. It is a guard, not a sandbox: a shell command that writes a file is not stopped, and it applies to Claude Code only.
 </details>
 
 <details>
