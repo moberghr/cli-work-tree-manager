@@ -34,12 +34,15 @@ import { keyLabel, useKeyCommand, useKeyCommands } from '../../state/keyboard.js
 import { accountLabel, DEFAULT_ACCOUNT, hasAccounts, hasMultipleAccounts, identityOf, type KnownAccounts } from '../../state/accounts.js';
 import { snoozeLabel } from '../../../../core/rail/snooze.js';
 import { Badge, Button, Input, Menu, Segmented, type MenuItem } from '../../ui/index.js';
+import { creationFraction, creationTitle, logMark, progressLabel, type Creation } from '../../state/creations.js';
 import { modalOpen } from '../../state/modal-open.js';
 import { CARD_DESCRIBED_BY, RailHoverCard, useRailCard } from './RailHoverCard.js';
 import { usePermissionAnswer, type AnswerPrompt } from './PermissionAnswer.js';
 
 interface Props {
   sessions: SessionSummary[];
+  /** Worktrees being made in the background: a row each, with a bar, until their session exists (state/creations.ts). */
+  creating?: Creation[];
   /** Currently-drilled-into session, if any. Highlights the matching
    *  rail item. */
   activeSessionId: string | null;
@@ -146,6 +149,7 @@ export function railDetails(
  */
 export function SessionRail({
   sessions,
+  creating = [],
   activeSessionId,
   accounts,
   onSelect,
@@ -611,7 +615,14 @@ export function SessionRail({
           ))}
         </ul>
       )}
-      {!anySessions ? (
+      {creating.length > 0 && (
+        <ul className="wd-rail-creating" aria-label="Being created">
+          {creating.map((c) => (
+            <CreatingRow key={c.opId} creation={c} />
+          ))}
+        </ul>
+      )}
+      {!anySessions && creating.length === 0 ? (
         <p className="wd-dash-rail-empty">No worktrees yet. Click + to create one.</p>
       ) : (
         <ul
@@ -1044,5 +1055,29 @@ function RenameRow({
         </span>
       </span>
     </div>
+  );
+}
+
+/** A worktree being made: its name, what it is doing, and a bar that fills as the repos are done. Its log is the tooltip. */
+function CreatingRow({ creation }: { creation: Creation }) {
+  const fraction = creationFraction(creation.progress);
+  const log = creation.progress?.log ?? [];
+  return (
+    <li
+      className="wd-rail-creating-row"
+      title={log
+        .slice(-12)
+        .map((l) => `${logMark(l.kind)} ${l.text}`)
+        .join('\n')}
+    >
+      <span className="wd-rail-creating-name">{creationTitle(creation)}</span>
+      <span className="wd-rail-creating-what">{progressLabel(creation.progress)}</span>
+      <span className="wd-rail-creating-last">{log.length ? `${logMark(log[log.length - 1].kind)} ${log[log.length - 1].text}` : ' '}</span>
+      <progress
+        className="wd-rail-creating-bar"
+        aria-label={`Creating ${creationTitle(creation)}`}
+        {...(fraction === null ? {} : { max: 1, value: fraction })}
+      />
+    </li>
   );
 }

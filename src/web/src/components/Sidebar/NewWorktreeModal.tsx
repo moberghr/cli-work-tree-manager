@@ -7,6 +7,7 @@ import {
   fetchProjects,
   lookupPr,
   uploadPastedImage,
+  type CreateWorktreeRequest,
   type ProjectSummary,
 } from '../../api/panes.js';
 import { clipboardImages, imageMarker, imagesToSend, insertAt, withoutMarker, type PastedImage } from '../../state/pasted-images.js';
@@ -54,6 +55,11 @@ interface Props {
   findPr?: (ref: string, target?: string) => Promise<PrToStart>;
   /** Test seam; defaults to GET /api/accounts. */
   loadAccounts?: () => Promise<AccountsWire>;
+  /**
+   * dirigent web passes this: Create hands the request over and the form closes at once; the creation goes on in the
+   * background and the rail shows it (state/creations.ts). Without it the form creates and waits, as it used to.
+   */
+  start?: (req: CreateWorktreeRequest) => void;
 }
 
 /** What a branch check means for what you're about to create; null when it's simply new. Pure. */
@@ -128,6 +134,7 @@ export function NewWorktreeModal({
   checkBranch = fetchBranchCheck,
   findPr = lookupPr,
   loadAccounts = fetchAccounts,
+  start,
 }: Props) {
   const [projects, setProjects] = useState<{
     singles: ProjectSummary[];
@@ -353,19 +360,27 @@ export function NewWorktreeModal({
       if (r?.free) finalBranch = r.free;
     }
     const toSend = imagesToSend(prompt, images);
+    const req: CreateWorktreeRequest = {
+      target: target.trim(),
+      branch: finalBranch,
+      base: base.trim() || undefined,
+      issueKey: initial?.issueKey,
+      prompt: toSend.prompt.trim() || undefined,
+      ...(toSend.ids.length && toSend.prompt.trim() ? { images: toSend.ids } : {}),
+      name: name.trim() || undefined,
+      // Only a pick other than the configured default is sent: without one the server uses the default.
+      account: otherAccount || undefined,
+      ...(coordinate ? { coordinate: true } : {}),
+    };
+    // In dirigent web: the creation goes on in the rail, so there is nothing to wait for here. The session takes the kept images.
+    if (start) {
+      start(req);
+      created.current = true;
+      onClose();
+      return;
+    }
     try {
-      const res = await createWorktree({
-        target: target.trim(),
-        branch: finalBranch,
-        base: base.trim() || undefined,
-        issueKey: initial?.issueKey,
-        prompt: toSend.prompt.trim() || undefined,
-        ...(toSend.ids.length && toSend.prompt.trim() ? { images: toSend.ids } : {}),
-        name: name.trim() || undefined,
-        // Only a pick other than the configured default is sent: without one the server uses the default.
-        account: otherAccount || undefined,
-        ...(coordinate ? { coordinate: true } : {}),
-      });
+      const res = await createWorktree(req);
       created.current = true;
       if (res.startError) {
         setCreatedNoStart({ id: res.sessionId, reason: res.startError });

@@ -289,6 +289,8 @@ export interface CreateWorktreeRequest {
   account?: string;
   /** It may start and drive sessions of its own without asking (`dirigent child`): your tick is the grant. */
   coordinate?: boolean;
+  /** An id of the form's own: what the creation is doing can be asked for under it (`fetchWorktreeProgress`). */
+  opId?: string;
 }
 
 export interface CreateWorktreeResponse {
@@ -339,6 +341,11 @@ export async function setupAction(sessionId: string, action: 'run' | 'stop'): Pr
     const body = (await res.json().catch(() => ({}))) as { error?: string };
     throw new Error(body.error ?? `${res.status} ${res.statusText}`);
   }
+}
+
+/** What a creation in flight is doing (GET /api/worktrees/progress); `{}` when nothing is known of it (yet). */
+export function fetchWorktreeProgress(opId: string): Promise<Partial<import('../../../core/api-types.js').SetupProgress>> {
+  return getJson(`/api/worktrees/progress?op=${encodeURIComponent(opId)}`);
 }
 
 export interface RemoveWorktreeOptions {

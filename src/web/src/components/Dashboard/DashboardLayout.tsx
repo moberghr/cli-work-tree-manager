@@ -3,6 +3,7 @@ import type { PlacePatch, RailLayout, RailViewId, SectionOp } from '../../../../
 import { renameSession, type SessionSummary } from '../../api/client.js';
 import type { DashboardRoute } from '../../state/dashboard-route.js';
 import type { PrLookup } from '../../state/session-display.js';
+import type { Creation } from '../../state/creations.js';
 import { TopNav } from './TopNav.js';
 import { SessionRail } from './SessionRail.js';
 import type { KnownAccounts } from '../../state/accounts.js';
@@ -18,6 +19,8 @@ interface Props {
   /** Focus mode on a session page (state/focus-mode.ts): no top bar, no rail; the main slot takes the window. */
   focus?: boolean;
   sessions: SessionSummary[];
+  /** Worktrees being made in the background (the rail shows each with a bar). */
+  creating?: Creation[];
   /** The agent's accounts, when known (the rail's tooltips name a session's account by them). */
   accounts?: KnownAccounts;
   onSelectTab: (tab: DashboardRoute['tab']) => void;
@@ -77,6 +80,7 @@ export function DashboardLayout({
   railFolded = false,
   focus = false,
   sessions,
+  creating,
   accounts,
   onSelectTab,
   onSelectSession,
@@ -149,6 +153,7 @@ export function DashboardLayout({
         {railOpen && <div className="wd-dash-rail-backdrop" onClick={() => setRailOpen(false)} aria-hidden />}
         <SessionRail
           sessions={sessions}
+          creating={creating}
           activeSessionId={route.sessionId}
           accounts={accounts}
           onSelect={(id) => {
