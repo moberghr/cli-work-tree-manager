@@ -26,7 +26,7 @@ describe("Claude's usage source", () => {
 
   /** What an older dirigent web left: the line wrapped, the original saved. */
   const oldWrap = () => {
-    writeSettings({ statusLine: { type: 'command', command: 'dirigent hook statusline || (echo mine)' } });
+    writeSettings({ statusLine: { type: 'command', command: 'work hook statusline || (echo mine)' } });
     fs.mkdirSync(path.dirname(savedFile()), { recursive: true });
     fs.writeFileSync(savedFile(), JSON.stringify({ original: { type: 'command', command: 'echo mine' } }));
   };

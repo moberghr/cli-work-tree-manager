@@ -138,7 +138,7 @@ fn write_if_changed(path: &Path, text: &str) -> std::io::Result<()> {
     fs::rename(&tmp, path)
 }
 
-/// `dirigent` and `dg` (and `dirigent` and `wd`, their names before the rename), each running the copy
+/// `dirigent` and `dg` (and `work` and `wd`, their names before the rename), each running the copy
 /// `runtime/current` names.
 pub fn launcher(script: &str) -> String {
     if cfg!(windows) {
@@ -369,9 +369,11 @@ mod tests {
         assert_eq!(fs::read_to_string(dest.join("dist").join("bin.js")).unwrap(), "console.log(\"work\");\n");
         assert_eq!(fs::read_to_string(dest.join("node_modules").join("pkg").join("index.js")).unwrap(), "module.exports = 1;\n");
         assert_eq!(fs::read_to_string(work.join("runtime").join("current")).unwrap(), "9.9.9");
-        for name in ["dirigent", "dg", "work", "wd"] {
+        // Each name runs its own script: the diff viewer's names never the CLI's, nor the other way.
+        for (name, script) in [("dirigent", "bin.js"), ("dg", "wd-bin.js"), ("work", "bin.js"), ("wd", "wd-bin.js")] {
             let file = if cfg!(windows) { format!("{name}.cmd") } else { name.to_string() };
-            assert!(work.join("bin").join(file).is_file(), "{name}");
+            let text = fs::read_to_string(work.join("bin").join(file)).unwrap();
+            assert_eq!(text, launcher(script), "{name}");
         }
         // Once there, a start leaves it as it is (nothing unpacked again).
         fs::write(dest.join("marker"), "kept").unwrap();

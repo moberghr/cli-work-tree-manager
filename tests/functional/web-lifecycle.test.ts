@@ -89,10 +89,10 @@ const seedOldHooks = () => {
       hooks: {
         Stop: [
           { hooks: [{ type: 'command', command: 'my-own-hook' }] },
-          { _workHookOwner: 'web-turn', _workHookPid: 1, hooks: [{ type: 'command', command: 'dirigent hook turn-end' }] },
+          { _workHookOwner: 'web-turn', _workHookPid: 1, hooks: [{ type: 'command', command: 'work hook turn-end' }] },
         ],
-        UserPromptSubmit: [{ _workHookOwner: 'web-turn', hooks: [{ type: 'command', command: 'dirigent hook turn-start' }] }],
-        Notification: [{ _workHookOwner: 'web-status', hooks: [{ type: 'command', command: 'dirigent hook status-notify' }] }],
+        UserPromptSubmit: [{ _workHookOwner: 'web-turn', hooks: [{ type: 'command', command: 'work hook turn-start' }] }],
+        Notification: [{ _workHookOwner: 'web-status', hooks: [{ type: 'command', command: 'work hook status-notify' }] }],
       },
     }),
   );

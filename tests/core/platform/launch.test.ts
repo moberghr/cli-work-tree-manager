@@ -169,7 +169,7 @@ describe('launchAi: the environment it starts the agent with (T1)', () => {
     expect(KEY in envOf()!).toBe(false);
   });
 
-  it("this work's own folder first on PATH (an older `dirigent` earlier on PATH never answers the agent's `work …`)", () => {
+  it("this work's own folder first on PATH (an older `work` earlier on PATH never answers the agent's `dirigent …`)", () => {
     ownDir.dir = '/own/bin';
     try {
       launchAi('/wt/api', tool);

@@ -5,7 +5,7 @@ import { resolveWorkBinPath } from './work-bin.js';
 
 /**
  * How another program (Claude Code, for a hook or its status line) runs THIS work: never a bare `dirigent`, which is
- * whatever the agent's PATH finds first. Reported: the desktop app's 2.11.3 wrote `dirigent hook turn-end`, and a Claude
+ * whatever the agent's PATH finds first. Reported: the desktop app's 2.11.3 wrote `work hook turn-end`, and a Claude
  * whose PATH had an old `npm link` first ran that build, which knew no `turn-end` and printed its usage as a hook error
  * on every turn.
  *

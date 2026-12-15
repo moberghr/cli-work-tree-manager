@@ -174,7 +174,9 @@ describe('installSkills: every agent that takes them, each its own way', () => {
     const real = new Set(['submit', 'status', 'reply', 'schema', 'export', 'mode', 'approve', 'request-changes']);
     const planCommand = fs.readFileSync(path.resolve(__dirname, '../../../src/commands/plan.ts'), 'utf8');
     for (const sub of real) expect(planCommand).toMatch(new RegExp(`command: ['\`"]${sub}[ '\`"<\\[]|act: '${sub}'|actCommand\\('${sub}'`));
-    for (const m of text.matchAll(/work plan ([a-z][a-z-]*)/g)) expect(real.has(m[1]!)).toBe(true);
+    const named = [...text.matchAll(/dirigent plan ([a-z][a-z-]*)/g)];
+    expect(named.length).toBeGreaterThan(4);
+    for (const m of named) expect(real.has(m[1]!)).toBe(true);
   });
 
   it('hands each the folder; an agent without skills is skipped; one that throws is reported, the rest still run', async () => {

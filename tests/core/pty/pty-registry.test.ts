@@ -308,7 +308,7 @@ describe('PtyRegistry launch options', () => {
 
   it('an older client asking for unsafe: nothing of it is kept, and the agent starts in its own permission mode', async () => {
     const reg = makeRegistry();
-    reg.spawn('a', { cwd: '/x', tool, ...{ unsafe: true } }); // an older `dirigent` still sends it
+    reg.spawn('a', { cwd: '/x', tool, ...{ unsafe: true } }); // an older `work` still sends it
     await reg.flush();
     expect(readSaved().a).not.toHaveProperty('unsafe');
     expect(buildAiLaunchArgs(getAiTool({}), spawned[0].spec).args).not.toContain('--dangerously-skip-permissions');
@@ -1978,7 +1978,7 @@ describe('what an agent started ends with it (reported: `dotnet run` a Claude st
 });
 
 /**
- * Reported: an agent typed `dirigent review session prepare` and ran Homebrew's older `dirigent`, first on its PATH, which
+ * Reported: an agent typed `work review session prepare` and ran Homebrew's older `work`, first on its PATH, which
  * knew no such command. Every agent the host starts gets THIS work's folder first (platform/own-work-path.ts).
  */
 describe("this work's own folder first on an agent's PATH", () => {

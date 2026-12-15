@@ -170,7 +170,7 @@ describe('dirigent usage --restore', () => {
   it("with the real registry, gives Claude's status line back (an isolated HOME)", async () => {
     const settings = path.join(home, '.claude', 'settings.json');
     fs.mkdirSync(path.dirname(settings), { recursive: true });
-    fs.writeFileSync(settings, JSON.stringify({ statusLine: { type: 'command', command: 'dirigent hook statusline || (echo mine)' } }));
+    fs.writeFileSync(settings, JSON.stringify({ statusLine: { type: 'command', command: 'work hook statusline || (echo mine)' } }));
     fs.mkdirSync(path.join(home, '.work'), { recursive: true });
     fs.writeFileSync(path.join(home, '.work', 'statusline.json'), JSON.stringify({ original: { type: 'command', command: 'echo mine' } }));
     await run({ restore: true });

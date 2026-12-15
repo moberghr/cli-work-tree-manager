@@ -7,7 +7,7 @@ import { ownWorkDir, pathKey, pathWithFirst, shimScripts, withOwnWorkFirst } fro
 
 /**
  * Reported: an agent work started typed `dirigent review session prepare` and got "Unknown argument" — its PATH had
- * Homebrew's older `dirigent` first. Every agent gets the folder of THIS work's `dirigent` / `wd` first on its PATH.
+ * Homebrew's older `work` first. Every agent gets the folder of THIS work's `dirigent` / `dg` / `work` / `wd` first on its PATH.
  */
 describe('pathWithFirst', () => {
   it('macOS / Linux: the folder first, the rest in order', () => {

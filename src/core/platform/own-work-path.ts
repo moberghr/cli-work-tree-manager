@@ -7,11 +7,11 @@ import { debugLog } from './logger.js';
 import { shQuote, workInvocation, type WorkInvocationDeps } from './work-command.js';
 
 /**
- * The folder whose `dirigent`, `dg`, `dirigent` and `wd` are THIS work, put first on the PATH of every agent work starts,
+ * The folder whose `dirigent`, `dg`, `work` and `wd` are THIS work, put first on the PATH of every agent work starts,
  * so a plain `dirigent …` or `work …` (the name before the rename, kept) the agent types (the work-sessions skill, the session intro) runs this work, not whatever PATH finds first.
  *
- * Reported (macOS): a session's agent ran `dirigent review session prepare` and got "Unknown argument". Its PATH had
- * /opt/homebrew/bin first, where Homebrew's `dirigent` was 2.20.2; the desktop app's launcher (~/.work/bin/work, 2.28)
+ * Reported (macOS): a session's agent ran `work review session prepare` and got "Unknown argument". Its PATH had
+ * /opt/homebrew/bin first, where Homebrew's `work` was 2.20.2; the desktop app's launcher (~/.work/bin/work, 2.28)
  * came later — the app APPENDS ~/.work/bin to the user's PATH (desktop-app.md). work's hooks were fine (they name
  * work by its full path, `workCommand`); what the agent typed itself was not.
  *
@@ -64,7 +64,7 @@ export function shimScripts(node: string, script: string, platform: NodeJS.Platf
 export const CLI_NAMES = ['dirigent', 'work'] as const;
 export const DIFF_NAMES = ['dg', 'wd'] as const;
 
-/** The folder whose `dirigent` / `dg` / `dirigent` / `wd` run this work (writing the scripts when they are ours), or null when there is none. */
+/** The folder whose `dirigent` / `dg` / `work` / `wd` run this work (writing the scripts when they are ours), or null when there is none. */
 export function ownWorkDir(d: OwnWorkDeps = {}): string | null {
   const platform = d.platform ?? process.platform;
   const pathMod = platform === 'win32' ? path.win32 : path.posix;
