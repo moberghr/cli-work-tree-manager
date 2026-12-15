@@ -82,7 +82,7 @@ export interface AvailableUpdate {
   progress?: number;
 }
 
-export const NPM_UPDATE = 'npm install -g @moberg_hr/work-tree@latest';
+export const NPM_UPDATE = 'npm install -g @moberg_hr/dirigent@latest';
 export const DEV_UPDATE = 'git pull && npm install && npm run build';
 
 /**

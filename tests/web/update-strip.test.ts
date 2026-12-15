@@ -181,7 +181,7 @@ describe('UpdateStrip', () => {
   it('npm or a git checkout: the command to run, which Copy copies; a failed restart says why', async () => {
     const writeText = vi.fn(async () => {});
     Object.assign(navigator, { clipboard: { writeText } });
-    const command = 'npm install -g @moberg_hr/work-tree@latest';
+    const command = 'npm install -g @moberg_hr/dirigent@latest';
     act(() =>
       root.render(
         createElement(UpdateStrip, {

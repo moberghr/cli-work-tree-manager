@@ -14,14 +14,17 @@ rebrand; the rename is done in layers.
   is the intro's bulk. Claude Code shows only a preview of hook output over 10,000 characters
   (`work-intro.test.ts` keeps the note under 9,500), so the skill was cut from 9,482 to 7,130 characters when it was
   renamed: per-flag detail went (`dirigent <command> --help` has it); every rule about asking the user first stayed.
+- **The npm package** is `@moberg_hr/dirigent` (it was `@moberg_hr/work-tree`; `packageRoot` still knows a copy under
+  the old name as ours). A release publishes under the new name, so before one the package's Trusted Publisher must
+  be set on npmjs.com (`release.yml`'s header). The old package gets no more versions: deprecate it there, pointing
+  to the new one. Someone moving over uninstalls the old one first — both install `work` and `wd`.
 - **What still says `work`, on purpose**:
   - What recognises an older build's hooks in a settings file (`MANAGED_HOOK_COMMANDS`: they were written as
     `work hook …`).
-  - The npm package (`@moberg_hr/work-tree`), the Homebrew tap, formula and cask, `~/.work`, the `WORK_*` environment
+  - The Homebrew tap, formula and cask, `~/.work`, the `WORK_*` environment
     variables, the plugin and skill names, and the desktop app's identity (`PACK_ID`, `PACK_TITLE`, the bundle
     identifier, `work-desktop` executables). The desktop identity is permanent: changing it orphans every installed
-    copy (`desktop/scripts/velopack.mjs`). The npm package can only be renamed together with its Trusted Publisher
-    on npmjs.com and the tap's formula (`release.yml`).
+    copy (`desktop/scripts/velopack.mjs`).
   - `.claude/rules/` and the dated documents under `docs/specs`, `docs/plans`, `docs/adr`.
 - **The mark**: a lowercase d drawn as a half note, its stem a tapered baton, the cue a coral point at its tip.
   One geometry, in a 120-unit box, in four places — keep them the same: `docs/assets/dirigent-mark.svg` (and

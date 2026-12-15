@@ -24,7 +24,7 @@ const wire = (over: Partial<UpdateWire> = {}): UpdateWire => ({
   checkedAt: '2026-12-04T08:00:00Z',
   checkError: null,
   desktop: null,
-  available: { version: '2.2.0', how: 'command', command: 'npm i -g @moberg_hr/work-tree' },
+  available: { version: '2.2.0', how: 'command', command: 'npm i -g @moberg_hr/dirigent' },
   whatsNew: null,
   ...over,
 });

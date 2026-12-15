@@ -7,7 +7,7 @@ describe('packageRoot', () => {
   it('finds work’s own package.json by walking up, wherever the module sits', () => {
     const root = packageRoot();
     expect(root).toBe(path.resolve(__dirname, '../../..'));
-    expect(JSON.parse(fs.readFileSync(path.join(root!, 'package.json'), 'utf8')).name).toBe('@moberg_hr/work-tree');
+    expect(JSON.parse(fs.readFileSync(path.join(root!, 'package.json'), 'utf8')).name).toBe('@moberg_hr/dirigent');
     expect(packageRoot()).toBe(root); // cached
   });
 });

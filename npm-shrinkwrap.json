@@ -1,11 +1,11 @@
 {
-  "name": "@moberg_hr/work-tree",
+  "name": "@moberg_hr/dirigent",
   "version": "0.0.0-dev",
   "lockfileVersion": 3,
   "requires": true,
   "packages": {
     "": {
-      "name": "@moberg_hr/work-tree",
+      "name": "@moberg_hr/dirigent",
       "version": "0.0.0-dev",
       "hasInstallScript": true,
       "license": "MIT",

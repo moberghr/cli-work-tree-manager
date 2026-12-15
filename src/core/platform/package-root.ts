@@ -16,7 +16,8 @@ export function packageRoot(): string | null {
   for (;;) {
     try {
       const pkg = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')) as { name?: unknown };
-      if (pkg.name === '@moberg_hr/work-tree') return (cached = dir);
+      // The second is the package's name before the rename: a checkout or copy made then is still ours.
+      if (pkg.name === '@moberg_hr/dirigent' || pkg.name === '@moberg_hr/work-tree') return (cached = dir);
     } catch {
       /* none here */
     }

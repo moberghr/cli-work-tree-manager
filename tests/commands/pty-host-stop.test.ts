@@ -170,7 +170,7 @@ describe('looksLikeHost: the recorded pid runs `dirigent pty-host`', () => {
     expect(
       looksLikeHost('"C:\\Users\\me\\.work\\runtime\\2.8.0\\node.exe" C:\\Users\\me\\.work\\runtime\\2.8.0\\dist\\bin.js pty-host'),
     ).toBe(true);
-    expect(looksLikeHost('node /usr/lib/node_modules/@moberg_hr/work-tree/dist/bin.js pty-host')).toBe(true);
+    expect(looksLikeHost('node /usr/lib/node_modules/@moberg_hr/dirigent/dist/bin.js pty-host')).toBe(true);
     expect(looksLikeHost('node dist/bin.js pty-host --restart --force')).toBe(false);
     expect(looksLikeHost('node dist/bin.js pty-host --status')).toBe(false);
     expect(looksLikeHost('node dist/bin.js web --no-open')).toBe(false);
