@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import type { RepoData } from '../../api/client.js';
 import { anchorFor, buildTree, flattenTreeFiles } from '../../utils/tree.js';
 import { DiffFile } from './DiffFile.js';
+import { overBudget } from '../../utils/diff-budget.js';
 
 interface Props {
   repo: RepoData;
@@ -28,6 +29,8 @@ export function DiffRepo({ repo, startIndex, review, viewedPaths, onToggleViewed
   // diff. Mirrors FileTree, which memoizes the same buildTree call. The hook
   // runs before the empty-list early return (rules of hooks).
   const ordered = useMemo(() => flattenTreeFiles(buildTree(repo.files, startIndex)), [repo.files, startIndex]);
+  // A huge diff draws its first DIFF_DRAW_BUDGET_LINES changed lines; the rest wait for "Load diff" (diff-budget.ts).
+  const waiting = useMemo(() => overBudget(ordered.map((l) => l.file)), [ordered]);
   if (repo.files.length === 0) {
     return (
       <div className="wd-web-empty">
@@ -46,6 +49,7 @@ export function DiffRepo({ repo, startIndex, review, viewedPaths, onToggleViewed
           repo={repo.name}
           viewed={viewedPaths?.has(leaf.file.path)}
           onToggleViewed={onToggleViewed ? (next: boolean) => onToggleViewed(leaf.file.path, next) : undefined}
+          deferred={waiting.has(leaf.file.path) ? 'Not drawn: this diff is too large to show at once.' : undefined}
         />
       ))}
     </div>

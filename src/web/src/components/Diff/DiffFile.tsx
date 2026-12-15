@@ -12,6 +12,9 @@ import { computeGaps } from '../../utils/expand.js';
 import { hunkHeading } from '../../utils/hunk-heading.js';
 import { useExpandOptional } from '../../state/ExpandProvider.js';
 import { useFileContext } from '../../hooks/use-file-context.js';
+// Lines (added + deleted) past which a file's table isn't drawn until "Load diff" (GitHub's "large diffs are not
+// rendered by default": generated migrations, lockfile dumps); shared with the whole diff's budget.
+import { AUTO_COLLAPSE_LINES } from '../../utils/diff-budget.js';
 import { useReviewOptional, useReview } from '../../state/ReviewProvider.js';
 import { useDiffMode } from '../../state/DiffModeProvider.js';
 import { CommentItem } from '../Review/CommentItem.js';
@@ -38,14 +41,6 @@ interface Props {
   deferred?: string;
 }
 
-/** Lines (added + deleted) past which we don't auto-render the diff
- *  table. The user can click "Load diff" to opt in. Same rationale as
- *  GitHub's "large diffs are not rendered by default" — auto-generated
- *  migrations, lockfile dumps, etc. blow up React reconciliation and
- *  freeze the browser. 500 covers normal files comfortably and traps
- *  the genuine pathology. */
-const AUTO_COLLAPSE_LINES = 500;
-
 export function DiffFile({ file, anchor, review, repo, viewed, onToggleViewed, foldImports, note, deferred }: Props) {
   // Split (side-by-side) vs unified (inline) layout — a global, persisted
   // preference. Drives the table's column layout here; DiffHunk and GapRegion
@@ -71,8 +66,6 @@ export function DiffFile({ file, anchor, review, repo, viewed, onToggleViewed, f
   // line-by-line highlighting would lose it. React owns the DOM via
   // dangerouslySetInnerHTML — no post-paint mutation.
   const lang = useMemo(() => (file.isBinary ? null : resolveHighlightLang(file.path)), [file.isBinary, file.path]);
-  // The file above each hunk, so one starting inside a string or comment is coloured right (use-file-context.ts).
-  const context = useFileContext(file, repo, lang, expand);
 
   // Large-file gate. Auto-generated migrations / lockfile churn / bundle
   // diffs can have tens of thousands of rows; rendering them all at once
@@ -138,6 +131,12 @@ export function DiffFile({ file, anchor, review, repo, viewed, onToggleViewed, f
   useEffect(() => {
     if (collapsed) setViewMode('diff');
   }, [collapsed]);
+
+  // The file above each hunk, so one starting inside a string or comment is coloured right (use-file-context.ts).
+  // Read only while the diff table is drawn: a folded, not-yet-loaded, previewed or new file (NewFileView
+  // highlights its own lines) never uses it, and a 2,000-file diff fetched and highlighted every file's.
+  const tableDrawn = !collapsed && expanded && viewMode === 'diff' && file.status !== 'added';
+  const context = useFileContext(file, repo, lang, expand, tableDrawn);
 
   // Expandable unchanged regions (head / between-hunks / tail). Computed
   // from the hunks alone — independent of `repo` so the header-hiding
