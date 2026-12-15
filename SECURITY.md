@@ -31,7 +31,7 @@ your browser, a hostile text the agent reads, or another local process, using
   dashboard's Allow types an answer only after checking the dialog on screen
   is the request you saw. Review text from people without write access never
   reaches an agent. See [ADR 0007](docs/adr/0007-github-writes-on-yes.md).
-- **Untrusted text has no tools.** work's own internal agent runs (checkpoint
+- **Untrusted text has no tools.** Dirigent's own internal agent runs (checkpoint
   names, summaries, the Jira watch) run without tools, in a neutral folder,
   without your MCP servers.
 - **Secrets stay out of state.** Environment variables kept for restored

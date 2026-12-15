@@ -5,6 +5,7 @@ Notable changes per release. Releases up to 1.16.0 are described in the
 
 ## Unreleased
 
+- **work is now called Dirigent.** A new name, logo and icon: the app's window, its top bar, the browser tab, the website and the README say Dirigent. Nothing else changed yet: the commands are still `work` and `wd`, the npm package and the Homebrew formula keep their names, and your settings and sessions stay in `~/.work`.
 - **An agent's `work` is the work that started it.** An agent that typed `work …` ran whichever `work` came first on its PATH — on a Mac with an older Homebrew `work` before the app's, `work review session prepare` failed with "Unknown argument". Every agent work starts (new, restored, the Ctrl+K assistant, child sessions, `work tree` in your terminal) now has this work's `work` and `wd` first on its PATH: the app's `~/.work/bin`, or for an npm, Homebrew or checkout install, two small scripts in `~/.work/agent-bin`. Agents already running get it once the terminal host restarts (`work pty-host --restart`).
 
 ## 2.28.1 — 2026-12-14

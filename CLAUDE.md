@@ -120,4 +120,4 @@ How each part of work is built, and its rules (the `§` lines), is in `.claude/r
 | Storage and moving | `state-storage.md`, `moving-to-another-computer.md` |
 | Shipping | `desktop-app.md`, `updates-and-release-notes.md`, `demo-mode.md` |
 | Web UI | `web-ui.md` (the scale, the shared pieces, the rule that a page never restyles one), `appearance.md` (app and terminal theme, terminal font, size, line height) |
-| Small | `tab-completions.md`, `color-forcing.md`, `work-dash.md` (removed in 2.0) |
+| Small | `branding.md` (the name Dirigent, the mark, what is not renamed), `tab-completions.md`, `color-forcing.md`, `work-dash.md` (removed in 2.0) |

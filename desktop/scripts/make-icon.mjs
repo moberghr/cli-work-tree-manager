@@ -1,4 +1,4 @@
-// Draws the source icon (512×512 PNG: a terminal prompt on a dark tile);
+// Draws the source icon (512×512 PNG: the Dirigent mark, white on a Moberg Blue tile, the cue in coral);
 // `tauri icon` turns it into icon.ico / icon.png. No image deps: raw RGBA
 // rows, zlib, and the PNG chunks by hand.
 import fs from 'node:fs';
@@ -26,15 +26,52 @@ const seg = (x, y, x1, y1, x2, y2) => {
   const t = Math.max(0, Math.min(1, ((x - x1) * dx + (y - y1) * dy) / (dx * dx + dy * dy)));
   return Math.hypot(x - (x1 + t * dx), y - (y1 + t * dy));
 };
+// The mark, in the 120-unit box docs/assets/dirigent-mark.svg is drawn in: a tilted hollow note head (the bowl of
+// a d), its stem a tapered baton, the cue at its tip. Which part a point is in: 0 none, 1 white, 2 the cue.
+const SCALE = (N * 0.66) / 120;
+const OFFSET = (N - 120 * SCALE) / 2;
+const TILT = (24 * Math.PI) / 180;
+const BATON = [
+  [64, 90],
+  [77, 82],
+  [100, 13],
+  [93, 11],
+];
+const inBaton = (u, v) =>
+  BATON.every(([x1, y1], i) => {
+    const [x2, y2] = BATON[(i + 1) % BATON.length];
+    return (x2 - x1) * (v - y1) - (y2 - y1) * (u - x1) <= 0;
+  });
+const part = (x, y) => {
+  const u = (x - OFFSET) / SCALE;
+  const v = (y - OFFSET) / SCALE;
+  if ((u - 96.5) ** 2 + (v - 11) ** 2 <= 9.5 ** 2) return 2;
+  const dx = u - 45;
+  const dy = v - 83;
+  const ex = dx * Math.cos(TILT) - dy * Math.sin(TILT);
+  const ey = dx * Math.sin(TILT) + dy * Math.cos(TILT);
+  const head = (ex / 34) ** 2 + (ey / 26) ** 2 <= 1 && (ex / 20) ** 2 + (ey / 12) ** 2 >= 1;
+  return head || inBaton(u, v) ? 1 : 0;
+};
+const TILE = [67, 12, 218];
+const INK = [TILE, [255, 255, 255], [255, 122, 92]];
+const SS = 4; // samples a side, so edges are smooth
 for (let y = 0; y < N; y++) {
   for (let x = 0; x < N; x++) {
     if (!inRounded(x, y, 96)) {
       set(x, y, [0, 0, 0, 0]);
       continue;
     }
-    const chevron = Math.min(seg(x, y, 130, 150, 250, 256), seg(x, y, 250, 256, 130, 362)) < 30;
-    const cursor = x >= 280 && x <= 390 && y >= 332 && y <= 376;
-    set(x, y, chevron || cursor ? [78, 201, 176, 255] : [30, 30, 30, 255]);
+    const sum = [0, 0, 0];
+    for (let sy = 0; sy < SS; sy++) {
+      for (let sx = 0; sx < SS; sx++) {
+        const c = INK[part(x + (sx + 0.5) / SS, y + (sy + 0.5) / SS)];
+        sum[0] += c[0];
+        sum[1] += c[1];
+        sum[2] += c[2];
+      }
+    }
+    set(x, y, [...sum.map((n) => Math.round(n / (SS * SS))), 255]);
   }
 }
 // --dev: the dev app's icon (tauri.dev.conf.json) — the same tile with an

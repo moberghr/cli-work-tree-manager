@@ -62,7 +62,7 @@ test.afterEach(async () => {
 test('the real dashboard runs on simulated data, and nothing real is touched', async ({ page }) => {
   await page.goto(`${url}#/inbox`);
   await expect(page.locator('.wd-inbox-rank-0 .wd-inbox-row')).toContainText('feat/invoice-export');
-  await expect(page).toHaveTitle(/\(\d+\) work/);
+  await expect(page).toHaveTitle(/\(\d+\) Dirigent/);
 
   // Answer the blocked agent in its (simulated) terminal.
   await page.locator('.wd-inbox-rank-0 .wd-inbox-row', { hasText: 'feat/invoice-export' }).click();

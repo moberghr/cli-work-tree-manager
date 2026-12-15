@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>work: run many Claude Code sessions, and know which one needs you</title>
-<meta name="description" content="work is a free desktop app and command line for working with AI coding agents on many branches at once. Every task gets its own git worktree and its own agent; one window shows who needs you, what each planned and changed, what a review says and where its pull request stands.">
-<meta property="og:title" content="work: run ten Claude Code sessions at once">
+<title>Dirigent: run many Claude Code sessions, and know which one needs you</title>
+<meta name="description" content="Dirigent is a free desktop app and command line for working with AI coding agents on many branches at once. Every task gets its own git worktree and its own agent; one window shows who needs you, what each planned and changed, what a review says and where its pull request stands.">
+<meta property="og:title" content="Dirigent: run ten Claude Code sessions at once">
 <meta property="og:description" content="Every task gets its own git worktree and its own agent. One window shows who needs you, what each one changed and where its pull request stands. Free, MIT, on your machine.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://moberghr.github.io/cli-work-tree-manager/">
@@ -18,7 +18,7 @@
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Jost:wght@600&display=swap" rel="stylesheet">
 <style>
   :root {
     --font-body: "Helvetica Neue", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
@@ -77,6 +77,9 @@
   .top-in { display: flex; align-items: center; justify-content: space-between; gap: 20px; height: 62px; }
   .lockup { display: inline-flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; font-weight: 700; font-size: 17px; }
   .lockup img { height: 20px; width: auto; }
+  .lockup .wm { font-family: Jost, Futura, "Century Gothic", var(--font-body); font-weight: 600; font-size: 23px; letter-spacing: -0.03em; line-height: 1; }
+  .lockup img.mark { height: 26px; width: 26px; margin-right: -3px; }
+  .foot-brand .lockup img.mark { height: 24px; width: 24px; }
   .lockup i { font-style: normal; font-weight: 300; color: var(--text-dim); }
   .logo-on-dark { display: none; }
   :root[data-theme="dark"] .logo-on-light { display: none; }
@@ -295,6 +298,7 @@
   .foot { display: grid; grid-template-columns: minmax(0, 5fr) repeat(3, minmax(0, 2fr)); gap: 48px 40px; }
   .foot-brand .lockup { color: #fff; font-size: 19px; }
   .foot-brand .lockup img { height: 22px; display: block; }
+  .foot-brand small code { background: rgba(255, 255, 255, 0.12); color: #fff; border: 0; }
   .foot-brand .lockup i { color: rgba(255, 255, 255, 0.45); }
   .tagline { margin-top: 20px; font-weight: 300; font-size: 24px; line-height: 1.2; letter-spacing: -0.01em; color: #fff; max-width: 16ch; }
   .foot-brand small { display: block; margin-top: 16px; font-size: 15px; }
@@ -322,10 +326,10 @@
 
 <header class="top">
   <div class="wrap top-in">
-    <a class="lockup" href="#top" aria-label="work, by Moberg">
-      <img class="logo-on-light" src="assets/logo-wordmark-dark.svg" alt="Moberg" width="66" height="20">
-      <img class="logo-on-dark" src="assets/logo-wordmark.svg" alt="Moberg" width="66" height="20">
-      <i>/</i> work
+    <a class="lockup" href="#top" aria-label="Dirigent, by Moberg">
+      <img class="mark logo-on-light" src="assets/dirigent-mark.svg" alt="" width="26" height="26">
+      <img class="mark logo-on-dark" src="assets/dirigent-mark-white.svg" alt="" width="26" height="26">
+      <span class="wm">dirigent</span>
     </a>
     <nav aria-label="On this page">
       <a href="#tour">How it goes</a>
@@ -355,10 +359,10 @@
   </svg>
   <div class="wrap">
   <h1>Run ten Claude Code sessions at once. <span>Always know which one needs you.</span></h1>
-  <p class="hero-sub">work gives every task its own git worktree and its own agent, and puts all of them in one window: who is waiting for your answer, what each one planned and changed, what a review of it says, and where its pull request stands.</p>
+  <p class="hero-sub">Dirigent gives every task its own git worktree and its own agent, and puts all of them in one window: who is waiting for your answer, what each one planned and changed, what a review of it says, and where its pull request stands.</p>
 
   <div class="get">
-    <a class="btn btn-primary" id="dl-main" href="#install">Download work</a>
+    <a class="btn btn-primary" id="dl-main" href="#install">Download Dirigent</a>
     <span class="get-or">or</span>
     <div class="cmd"><span id="npm-cmd">npm install -g @moberg_hr/work-tree</span><button type="button" data-copy="npm-cmd">Copy</button></div>
   </div>
@@ -378,7 +382,7 @@
         </div>
       </div>
       <div class="stage">
-        <div role="tabpanel" id="p-session" aria-labelledby="v-session"><img src="assets/screens/hero.png" width="2880" height="1800" fetchpriority="high" alt="The work app. On the left, eleven sessions grouped by project, each with its status. In the middle, one session's Claude Code terminal asking permission to run the tests. On the right, the diff of what it changed so far."></div>
+        <div role="tabpanel" id="p-session" aria-labelledby="v-session"><img src="assets/screens/hero.png" width="2880" height="1800" fetchpriority="high" alt="The Dirigent app. On the left, eleven sessions grouped by project, each with its status. In the middle, one session's Claude Code terminal asking permission to run the tests. On the right, the diff of what it changed so far."></div>
         <div role="tabpanel" id="p-inbox" aria-labelledby="v-inbox" hidden><img src="assets/screens/inbox.png" width="2880" height="1800" loading="lazy" fetchpriority="low" alt="The Inbox: one session waiting on a permission prompt with Allow and Deny buttons, one finished session to review, and two pull requests that want you."></div>
         <div role="tabpanel" id="p-plan" aria-labelledby="v-plan" hidden><img src="assets/screens/plan.png" width="2880" height="1800" loading="lazy" fetchpriority="low" alt="A session's Plan tab: a plan in review at revision 2, its data model drawn as a diagram with one new and one changed entity, a comment thread the agent answered, and an Approve button waiting on two decisions."></div>
         <div role="tabpanel" id="p-review" aria-labelledby="v-review" hidden><img src="assets/screens/review-session.png" width="2880" height="1800" loading="lazy" fetchpriority="low" alt="A session's Review tab: a short summary of the change, a recommendation to fix one thing first, a box for your decision, and the flows the change adds and changes."></div>
@@ -408,7 +412,7 @@
   <div class="why">
     <div>
       <h2>One agent makes one branch fast. Ten make a mess.</h2>
-      <p class="lead">A terminal per agent, no idea which one finished or is stuck on a prompt, diffs nobody read, worktrees nobody removes. work is what goes around the agents so that running many is calmer than running one.</p>
+      <p class="lead">A terminal per agent, no idea which one finished or is stuck on a prompt, diffs nobody read, worktrees nobody removes. Dirigent is what goes around the agents so that running many is calmer than running one.</p>
     </div>
     <dl>
       <div><dt>An inbox, not a wall of terminals</dt><dd>The sessions that want you, most urgent first: a permission prompt, a question, finished work, a pull request that is ready or failing.</dd></div>
@@ -430,7 +434,7 @@
       <div class="step-text">
         <p class="no">01 Start</p>
         <h3>Say what should be done</h3>
-        <p>Press <kbd>Alt</kbd>+<kbd>N</kbd>, pick the project, write the task. work names the branch from your words, makes the worktree, copies your git-ignored local settings in and starts the agent on it.</p>
+        <p>Press <kbd>Alt</kbd>+<kbd>N</kbd>, pick the project, write the task. Dirigent names the branch from your words, makes the worktree, copies your git-ignored local settings in and starts the agent on it.</p>
         <ul>
           <li><code>PAY-31 Export invoices…</code> becomes <code>feat/PAY-31</code>.</li>
           <li>Paste a screenshot if that explains it better.</li>
@@ -583,7 +587,7 @@
     <table>
       <thead><tr><th scope="col">For</th><th scope="col">Supported</th><th scope="col">Good to know</th></tr></thead>
       <tbody>
-        <tr><th scope="row">Agents</th><td>Claude Code</td><td>Everything on this page. work keeps it up to date and restarts sessions onto the new version when their turn ends.</td></tr>
+        <tr><th scope="row">Agents</th><td>Claude Code</td><td>Everything on this page. Dirigent keeps it up to date and restarts sessions onto the new version when their turn ends.</td></tr>
         <tr><th scope="row"></th><td>Any other CLI agent<br>(opencode has a preset)</td><td>Starts in the session's terminal, with a working or idle status. What reads or resumes the agent's conversation needs Claude Code.</td></tr>
         <tr><th scope="row">Pull requests</th><td>GitHub, GitHub Enterprise, Azure DevOps</td><td>Through your own <code>gh</code> and <code>az</code> logins. A session with several repos can mix them.</td></tr>
         <tr><th scope="row">Issues</th><td>Jira</td><td>Through the Atlassian CLI.</td></tr>
@@ -599,10 +603,10 @@
   <div class="yours">
     <h2>Your code stays where it is.</h2>
     <ul>
-      <li><b>Nothing goes to us</b>No account, no server of ours, no telemetry. work keeps its state in <code>~/.work</code> on your machine.</li>
+      <li><b>Nothing goes to us</b>No account, no server of ours, no telemetry. Dirigent keeps its state in <code>~/.work</code> on your machine.</li>
       <li><b>Your own logins</b>It reaches GitHub, Azure DevOps and Jira through the command-line tools you are already signed in to.</li>
       <li><b>Your agent, your plan</b>Sessions run the Claude Code you installed. Reviews and summaries run through it too, so your code goes where your agent already sends it and nowhere else.</li>
-      <li><b>Permission prompts stay on</b>work never starts an agent with its permission checks off.</li>
+      <li><b>Permission prompts stay on</b>Dirigent never starts an agent with its permission checks off.</li>
       <li><b>Open source</b>MIT licensed. Read it, change it, <a href="https://github.com/moberghr/cli-work-tree-manager/issues" style="color:#fff">tell us what's wrong with it</a>.</li>
     </ul>
   </div>
@@ -630,7 +634,7 @@
 
 <span class="dim"># look around first, on a made-up world</span>
 <span class="me">$</span> work web --demo</pre>
-      <ul class="needs" aria-label="What work uses">
+      <ul class="needs" aria-label="What Dirigent uses">
         <li><span>Git</span><span>needed</span><span>worktrees</span></li>
         <li><span>Claude Code</span><span>needed</span><span>the agent in each session</span></li>
         <li><span>GitHub CLI</span><span>optional</span><span>pull requests on GitHub</span></li>
@@ -646,7 +650,7 @@
   <div class="qa">
     <details>
       <summary>Why worktrees?</summary>
-      <p>Each branch gets its own folder, with its own <code>node_modules</code>, build output, dev server and agent. Several agents work at once without stepping on each other, and you never stash to switch. work warns you when two live sessions change the same files.</p>
+      <p>Each branch gets its own folder, with its own <code>node_modules</code>, build output, dev server and agent. Several agents work at once without stepping on each other, and you never stash to switch. Dirigent warns you when two live sessions change the same files.</p>
     </details>
     <details>
       <summary>Does closing the app stop my agents?</summary>
@@ -666,7 +670,7 @@
     </details>
     <details>
       <summary>What does it cost?</summary>
-      <p>Nothing. work is free and MIT licensed. You pay for your agent as you already do.</p>
+      <p>Nothing. Dirigent is free and MIT licensed. You pay for your agent as you already do.</p>
     </details>
     <details>
       <summary>Do I have to use the desktop app?</summary>
@@ -690,7 +694,7 @@
     <h2 id="last-h">Start the next task while this one is still running.</h2>
     <p>Give every task its own branch and its own agent, and only look up when one of them needs you.</p>
     <div class="get">
-      <a class="btn btn-primary" id="dl-last" href="#install">Download work</a>
+      <a class="btn btn-primary" id="dl-last" href="#install">Download Dirigent</a>
       <span class="get-or">or</span>
       <div class="cmd"><span id="npm-cmd-2">npm install -g @moberg_hr/work-tree</span><button type="button" data-copy="npm-cmd-2">Copy</button></div>
     </div>
@@ -709,9 +713,9 @@
   <div class="wrap">
     <div class="foot">
       <div class="foot-brand">
-        <a class="lockup" href="https://www.moberg.hr" aria-label="Moberg"><img src="assets/logo-wordmark.svg" alt="Moberg" width="73" height="22"> <i>/</i> work</a>
+        <a class="lockup" href="https://www.moberg.hr" aria-label="Moberg"><img src="assets/logo-wordmark.svg" alt="Moberg" width="73" height="22"> <i>/</i> <img class="mark" src="assets/dirigent-mark-white.svg" alt="" width="24" height="24"><span class="wm">dirigent</span></a>
         <p class="tagline">Serious engineering, infinite possibilities.</p>
-        <small>work is built by <a href="https://www.moberg.hr">Moberg</a>, and built with work.</small>
+        <small>Dirigent is built by <a href="https://www.moberg.hr">Moberg</a>, and built with Dirigent. It was called work until this release; the commands are still <code>work</code> and <code>wd</code>.</small>
       </div>
       <nav aria-label="The app">
         <h3>The app</h3>

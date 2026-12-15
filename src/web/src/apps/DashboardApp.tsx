@@ -833,7 +833,7 @@ export function DashboardApp({
   // Unread count in the browser tab, so a pinned tab shows it at a glance.
   const inboxCount = useMemo(() => sessions.filter((s) => !isArchived(s) && wantsYou(s)).length, [sessions]);
   useEffect(() => {
-    document.title = inboxCount > 0 ? `(${inboxCount}) work` : 'work';
+    document.title = inboxCount > 0 ? `(${inboxCount}) Dirigent` : 'Dirigent';
   }, [inboxCount]);
   // In the desktop app, the same count on its taskbar / Dock icon, and a flash when a session newly waits on you.
   // Sorted: the set, not the rail's order, says whether it changed.

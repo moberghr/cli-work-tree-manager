@@ -484,7 +484,7 @@ fn main() {
     tauri::Builder::default()
         .setup(move |app| {
             let mut builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
-                .title(if DEV { "work (dev)" } else { "work" })
+                .title(if DEV { "Dirigent (dev)" } else { "Dirigent" })
                 .inner_size(1480.0, 940.0)
                 .min_inner_size(720.0, 480.0)
                 // Tauri's own drop handler (for dropping files on the window)
