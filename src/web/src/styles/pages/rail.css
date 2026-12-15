@@ -179,8 +179,9 @@
 .wd-dash-rail-status-pill {
   flex-shrink: 0;
 }
+/* How long it has waited for you: the cue's text colour. */
 .wd-rail-slot-needs {
-  color: var(--del-fg);
+  color: var(--cue-fg);
   font-weight: 600;
 }
 .wd-rail-slot-working {
@@ -223,8 +224,8 @@
   background: #6e7681;
 }
 .wd-rail-dot-needs_input {
-  background: var(--del-fg);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--del-fg) 30%, transparent);
+  background: var(--cue);
+  box-shadow: 0 0 0 2px var(--cue-bg);
 }
 .wd-rail-dot-done {
   background: var(--accent);

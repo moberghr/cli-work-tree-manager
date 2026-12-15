@@ -156,6 +156,9 @@ textarea {
 }
 .wd-link-button-inherit {
   color: inherit;
+  /* the text around it in every way: a table header's small capitals stay small capitals */
+  text-transform: inherit;
+  letter-spacing: inherit;
   text-align: left;
 }
 
@@ -274,7 +277,8 @@ textarea {
   align-items: center;
   gap: var(--space-2);
   min-height: var(--tab-h);
-  padding: 0 var(--space-4);
+  /* Its sides: a strip short of room narrows them (`--tab-pad-x` on the strip: the top bar in a narrow window). */
+  padding: 0 var(--tab-pad-x, var(--space-4));
   margin: 0;
   border: 0;
   border-bottom: 2px solid transparent;
@@ -345,6 +349,10 @@ textarea {
 .wd-badge-merged {
   --badge-c: var(--tag-purple);
 }
+/* The cue: an agent waits for you. Its text colour; filled, it is --cue with --cue-on (white on coral is 2.6:1). */
+.wd-badge-cue {
+  --badge-c: var(--cue-fg);
+}
 /* A number: filled, white on its colour, never narrower than it is tall. */
 .wd-badge-count {
   min-width: var(--badge-h);
@@ -353,17 +361,24 @@ textarea {
   color: #fff;
   font-weight: 600;
 }
+.wd-badge-count.wd-badge-cue {
+  background: var(--cue);
+  color: var(--cue-on);
+}
 /* A label: outlined in a lighter shade of its colour (a neutral one in the border colour). */
 .wd-badge-tag {
   border-color: color-mix(in srgb, var(--badge-c) 45%, transparent);
 }
-.wd-badge-tag:not(.wd-badge-accent, .wd-badge-ok, .wd-badge-warn, .wd-badge-danger, .wd-badge-review, .wd-badge-merged) {
+.wd-badge-tag:not(.wd-badge-accent, .wd-badge-ok, .wd-badge-warn, .wd-badge-danger, .wd-badge-review, .wd-badge-merged, .wd-badge-cue) {
   border-color: var(--border);
 }
 /* A state: tinted with its colour. */
 .wd-badge-status {
   background: color-mix(in srgb, var(--badge-c) 14%, transparent);
   font-size: var(--text-xs);
+}
+.wd-badge-status.wd-badge-cue {
+  background: var(--cue-bg);
 }
 /* A file's letter: a tinted square. */
 .wd-badge-letter {

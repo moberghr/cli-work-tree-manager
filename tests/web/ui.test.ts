@@ -212,9 +212,10 @@ describe('Badge', () => {
     // Merged has its own colour; a draft, a kept row, an archived session are dashed.
     expect(badgeClass('tag', 'merged')).toBe('wd-badge wd-badge-tag wd-badge-merged');
     expect(badgeClass('tag', 'neutral', 'wd-pr-chip', true)).toBe('wd-badge wd-badge-tag wd-badge-dashed wd-pr-chip');
-    render(createElement(Badge, { kind: 'count', tone: 'danger', className: 'wd-dash-tab-badge', 'aria-label': '6 need you' }, '6'));
+    // What waits for you (the Inbox's count) is the cue, not danger's red.
+    render(createElement(Badge, { kind: 'count', tone: 'cue', className: 'wd-dash-tab-badge', 'aria-label': '6 need you' }, '6'));
     const b = container.querySelector('span')!;
-    expect(b.className).toBe('wd-badge wd-badge-count wd-badge-danger wd-dash-tab-badge');
+    expect(b.className).toBe('wd-badge wd-badge-count wd-badge-cue wd-dash-tab-badge');
     expect(b.getAttribute('aria-label')).toBe('6 need you');
     expect(b.textContent).toBe('6');
   });

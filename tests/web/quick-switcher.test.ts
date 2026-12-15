@@ -46,6 +46,12 @@ describe('switcherResults', () => {
     expect(switcherResults(SESSIONS, '  ').map((s) => s.id)).toEqual(['b', 'a', 'd']);
   });
 
+  it('nothing typed: the session you were on before (Alt+O’s) first, so Enter goes back; never an archived one', () => {
+    expect(switcherResults(SESSIONS, '', 'd').map((s) => s.id)).toEqual(['d', 'b', 'a']);
+    expect(switcherResults(SESSIONS, '', 'c').map((s) => s.id)).toEqual(['b', 'a', 'd']);
+    expect(switcherResults(SESSIONS, 'pdf', 'd').map((s) => s.id)).toEqual(['a', 'd']); // typed: as before
+  });
+
   it('typed: a name or branch starting with it first, then anything that has it, archived last', () => {
     expect(switcherResults(SESSIONS, 'pdf').map((s) => s.id)).toEqual(['a', 'd']); // "PDF speed" starts with it; "update-pdf-lib" has a part that does too, used later
     expect(switcherResults(SESSIONS, 'notes').map((s) => s.id)).toEqual(['c']); // found, though archived

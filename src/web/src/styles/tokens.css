@@ -76,6 +76,13 @@
   --review-fg: #bf3989;
   /* Still busy, but not on your turn: a background agent its turn started (teal: near working's green). */
   --background-fg: #0e7c86;
+  /* The cue (the brand's coral, #ff7a5c): an agent waits for you — needs input, and the count of what waits. Only
+     that, never a failure (that is --del-fg). --cue a filled glyph or badge (3:1 on the page and the rail), --cue-fg
+     text (4.5:1), --cue-bg a tint behind it, --cue-on text on a filled --cue. Light needs it deeper, same hue. */
+  --cue: #dd5d40;
+  --cue-fg: #bf3f22;
+  --cue-bg: rgba(255, 122, 92, 0.12);
+  --cue-on: #121212;
   /* Your colors for sessions (rail-layout.ts RAIL_COLORS): Finder's six, deep enough to show on white. */
   --tag-red: #e5383b;
   --tag-orange: #e16f24;
@@ -109,6 +116,10 @@
   --claude-bg: rgba(188, 140, 255, 0.12);
   --review-fg: #db61a2;
   --background-fg: #39c5cf;
+  --cue: #ff7a5c;
+  --cue-fg: #ff7a5c;
+  --cue-bg: rgba(255, 122, 92, 0.14);
+  --cue-on: #121212;
   /* Your colors for sessions, a little softer than the light theme's (about a fifth less saturated, same hue
      and lightness): full-strength they shouted off the dark rail. */
   --tag-red: #e5625c;
@@ -139,6 +150,10 @@
   --claude-bg: rgba(192, 132, 252, 0.12);
   --review-fg: #f472b6;
   --background-fg: #22d3ee;
+  --cue: #ff7a5c;
+  --cue-fg: #ff7a5c;
+  --cue-bg: rgba(255, 122, 92, 0.14);
+  --cue-on: #121212;
   --tag-red: #e5625c;
   --tag-orange: #dc8b52;
   --tag-yellow: #d1ac53;
@@ -182,6 +197,11 @@
   --claude-bg: rgba(255, 121, 198, 0.12);
   --review-fg: #ffb86c;
   --background-fg: #8be9fd;
+  /* A shade lighter as text: the brand's coral is 4.3:1 on a hovered row here. */
+  --cue: #ff7a5c;
+  --cue-fg: #ff8466;
+  --cue-bg: rgba(255, 122, 92, 0.14);
+  --cue-on: #121212;
   --tag-red: #e5625c;
   --tag-orange: #dc8b52;
   --tag-yellow: #d1ac53;
@@ -224,6 +244,10 @@
   --claude-bg: rgba(187, 154, 247, 0.12);
   --review-fg: #ff9e64;
   --background-fg: #1abc9c;
+  --cue: #ff7a5c;
+  --cue-fg: #ff7a5c;
+  --cue-bg: rgba(255, 122, 92, 0.14);
+  --cue-on: #121212;
   --tag-red: #e5625c;
   --tag-orange: #dc8b52;
   --tag-yellow: #d1ac53;
@@ -266,6 +290,10 @@
   --claude-bg: rgba(149, 127, 184, 0.14);
   --review-fg: #ffa066;
   --background-fg: #7aa89f;
+  --cue: #ff7a5c;
+  --cue-fg: #ff7a5c;
+  --cue-bg: rgba(255, 122, 92, 0.14);
+  --cue-on: #121212;
   --tag-red: #e5625c;
   --tag-orange: #dc8b52;
   --tag-yellow: #d1ac53;

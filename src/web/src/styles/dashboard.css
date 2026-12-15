@@ -82,6 +82,61 @@
   flex: 1;
 }
 
+/* A window too narrow for the whole bar (the desktop app as half a screen; the bar is the window's width): what
+   gives way, in order, so that nothing on its right is ever cut — Ask's key hint (≤ 1120), the usage meter's words
+   (≤ 1080: its percent stays, .wd-usage-short), the brand's name (≤ 1020: its mark stays), the bar's spacing
+   (≤ 960) and the tabs' (≤ 840); past that the tabs scroll sideways (from 1279 down, so a long version or a count
+   never pushes the right side out). Below 720 the narrow window's rules (further down) add the rail's ☰. */
+@media (max-width: 1279px) {
+  .wd-dash-topnav > * {
+    flex-shrink: 0;
+  }
+  .wd-dash-tabs {
+    flex-shrink: 1;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+    /* Room below for the tab's underline, which sits on the bar's border (.wd-dash-tab): a scroller clips at its edge. */
+    align-self: flex-start;
+    height: calc(100% + 1px);
+    padding-bottom: 1px;
+  }
+  .wd-dash-tabs::-webkit-scrollbar {
+    display: none;
+  }
+}
+@media (max-width: 1020px) {
+  .wd-dash-brand {
+    gap: 0;
+  }
+  .wd-dash-brand-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+@media (max-width: 960px) {
+  .wd-dash-topnav {
+    gap: 8px;
+    padding: 0 8px;
+  }
+  .wd-dash-topnav-spacer {
+    display: none;
+  }
+  /* The Tab's own side room, narrowed by the strip it is in (ui.css). */
+  .wd-dash-tabs {
+    --tab-pad-x: var(--space-3);
+  }
+}
+@media (max-width: 840px) {
+  .wd-dash-tabs {
+    --tab-pad-x: var(--space-2);
+  }
+}
+
 /* .wd-topnav-btn: ui/ui.css (Button, the quiet kind). */
 /* Tasks: a small panel under its button (TasksPanel), the Tasks list in it. */
 .wd-tasks-popover {
@@ -180,8 +235,9 @@
 .wd-status-icon svg {
   display: block;
 }
+/* Waits for you: the cue (coral), never a failure's red. */
 .wd-status-icon.wd-rail-dot-needs_input {
-  color: var(--del-fg);
+  color: var(--cue);
 }
 .wd-status-icon.wd-rail-dot-done {
   color: var(--accent);
@@ -245,11 +301,17 @@
   overflow: hidden;
 }
 /* .wd-tab-header: ui/ui.css (PageHeader). */
+/* Too many to fit: they go onto a second row whole (a segmented control isn't cut, a link doesn't break in two); a
+   search box gives way first (.wd-tab-search). */
 .wd-tab-controls {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 8px 12px;
   font-size: 12px;
+}
+.wd-tab-controls > * {
+  flex-shrink: 0;
 }
 /* A page header's picks (Select, compact: ui/ui.css). Where they sit: */
 .wd-tab-controls select {
@@ -493,9 +555,10 @@
 
 /* ---- Attention inbox ---------------------------------------------------
    State colors, shared by the inbox rows, the rail dots and the tab badge:
-   needs input = red (blocked on you), done-unseen = accent blue (review
-   me), working = green. */
-/* A top bar tab's count: a count Badge in red (TopNav). Where it sits: */
+   needs input = the cue, coral (blocked on you: --cue, its text --cue-fg),
+   done-unseen = accent blue (review me), working = green. Red is for what
+   failed or destroys, never for what waits. */
+/* A top bar tab's count: a count Badge (TopNav; the Inbox's in the cue). Where it sits: */
 .wd-dash-tab-badge {
   margin-left: 6px;
 }
@@ -806,7 +869,7 @@
   white-space: nowrap;
 }
 .wd-status-line-needs_input .wd-status-label {
-  color: var(--del-fg);
+  color: var(--cue-fg);
 }
 .wd-status-line-done .wd-status-label {
   color: var(--accent);
@@ -1297,7 +1360,8 @@
   font-size: 10px;
   color: var(--muted);
 }
-@media (max-width: 640px) {
+/* The first thing the top bar gives way (its order: by .wd-dash-topnav-spacer). */
+@media (max-width: 1120px) {
   .wd-assistant-toggle kbd {
     display: none;
   }
@@ -1381,9 +1445,13 @@
 .wd-pr-chip-open {
   cursor: pointer;
 }
-/* A page header's search box (Input): how wide. */
+/* A page header's search box (Input): how wide — 220 px when there is room, down to 140 before the controls wrap
+   (the width is what the header measures it at, the basis what a row of controls breaks at). */
 .wd-tab-search {
-  min-width: 220px;
+  width: 220px;
+  flex: 1 1 140px;
+  min-width: 140px;
+  max-width: 220px;
 }
 .wd-archive-hits {
   margin: 18px 24px 16px;
@@ -1622,7 +1690,8 @@
 .wd-usage-short {
   display: none;
 }
-@media (max-width: 900px) {
+/* Its words give way second in a narrow top bar (the order: by .wd-dash-topnav-spacer). */
+@media (max-width: 1080px) {
   .wd-usage-meter .wd-usage-long {
     display: none;
   }
@@ -3276,6 +3345,13 @@ td.wd-st-col-when {
 /* The session rail folded on the Reviews tab (its ⇤ button). */
 .wd-dash-rail-folded > .wd-dash-rail,
 .wd-dash-rail-folded > .wd-resize-divider {
+  display: none;
+}
+/* Focus mode on a session page (state/focus-mode.ts): no top bar, no rail (nor the narrow window's drawer). */
+.wd-dash-focus > .wd-dash-topnav,
+.wd-dash-focus > .wd-dash-body > .wd-dash-rail,
+.wd-dash-focus > .wd-dash-body > .wd-dash-rail-backdrop,
+.wd-dash-focus > .wd-dash-body > .wd-resize-divider {
   display: none;
 }
 /* Focused on opening (so the keys scroll it): no ring around the whole review. */

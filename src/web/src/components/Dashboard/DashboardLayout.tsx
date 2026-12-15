@@ -15,6 +15,8 @@ interface Props {
   route: DashboardRoute;
   /** The session rail folded away (the Reviews tab's toggle): the main slot takes the width. */
   railFolded?: boolean;
+  /** Focus mode on a session page (state/focus-mode.ts): no top bar, no rail; the main slot takes the window. */
+  focus?: boolean;
   sessions: SessionSummary[];
   /** The agent's accounts, when known (the rail's tooltips name a session's account by them). */
   accounts?: KnownAccounts;
@@ -70,6 +72,7 @@ export function DashboardLayout({
   dev = false,
   route,
   railFolded = false,
+  focus = false,
   sessions,
   accounts,
   onSelectTab,
@@ -98,11 +101,11 @@ export function DashboardLayout({
   // Narrow layouts (≤ 720 px, see dashboard.css) show the rail as an
   // off-canvas drawer; on wide ones this flag is inert.
   const [railOpen, setRailOpen] = useState(false);
-  // Any navigation — the Inbox, `n`, a link, back/forward — closes it, not
-  // just a click inside the drawer.
+  // Any navigation — the Inbox, Alt+I, a link, back/forward — closes it, not
+  // just a click inside the drawer; so does focus mode, which hides the rail.
   useEffect(() => {
     setRailOpen(false);
-  }, [route.tab, route.sessionId, route.sessionSubTab]);
+  }, [route.tab, route.sessionId, route.sessionSubTab, focus]);
   useEffect(() => {
     if (!railOpen) return;
     const onKey = (e: KeyboardEvent) => {
@@ -115,7 +118,8 @@ export function DashboardLayout({
   // Owns `--rail-width`; ResizeDivider writes it here during a drag.
   const bodyRef = useRef<HTMLDivElement>(null);
   return (
-    <div className="wd-dash-layout">
+    // Focus mode hides the top bar and the rail by a class (dashboard.css), so both keep their state behind it.
+    <div className={'wd-dash-layout' + (focus ? ' wd-dash-focus' : '')}>
       <TopNav
         dev={dev}
         active={route.tab}

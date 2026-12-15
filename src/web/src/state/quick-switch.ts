@@ -3,9 +3,10 @@ import { lastActiveAt, sessionMatches } from './session-display.js';
 
 /**
  * What the Ctrl+P switcher lists. Nothing typed: the sessions you used
- * last. Typed: every session the rail's search would find (branch, repo,
- * folder, name, summary, Jira key…), the ones whose name or branch starts
- * with it first, archived ones last. Pure.
+ * last — the one you were on before this (`back`, Alt+O's) first, so
+ * Ctrl+P Enter goes back too. Typed: every session the rail's search would
+ * find (branch, repo, folder, name, summary, Jira key…), the ones whose
+ * name or branch starts with it first, archived ones last. Pure.
  */
 
 const RECENT = 12;
@@ -15,13 +16,13 @@ const MAX = 30;
 export const switcherLabel = (s: Pick<SessionSummary, 'title' | 'titleIsYours' | 'branch' | 'target'>): string =>
   s.titleIsYours && s.title ? s.title : s.branch || s.target;
 
-export function switcherResults(sessions: SessionSummary[], query: string): SessionSummary[] {
+export function switcherResults(sessions: SessionSummary[], query: string, back: string | null = null): SessionSummary[] {
   const q = query.trim().toLowerCase();
   const recent = (a: SessionSummary, b: SessionSummary) => lastActiveAt(b).localeCompare(lastActiveAt(a));
   if (!q)
     return sessions
       .filter((s) => !s.archivedAt)
-      .sort(recent)
+      .sort((a, b) => Number(b.id === back) - Number(a.id === back) || recent(a, b))
       .slice(0, RECENT);
   // Ranked by every word (several words: each must start a name or a part of one).
   const words = q.split(/\s+/);

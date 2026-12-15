@@ -188,7 +188,7 @@ export function nestUnderCoordinators(groups: RailGroup<SessionSummary>[]): { gr
   return { groups: out, nest: { depth, kids } };
 }
 
-/** The rail's groups in a view, children under their coordinators: what the rail draws and what j/k walk before the rail has said what it shows. */
+/** The rail's groups in a view, children under their coordinators: what the rail draws and what Alt+J/K walk before the rail has said what it shows. */
 export function groupsForView(
   view: RailView,
   sessions: SessionSummary[],

@@ -101,6 +101,15 @@ export const COMMANDS: readonly CommandDef[] = [
     group: 'Navigate',
     keys: ['Alt+KeyI'],
   },
+  {
+    id: 'nav.prev-wants-you',
+    title: 'Previous session that wants you',
+    scope: 'global',
+    group: 'Navigate',
+    keys: ['Alt+Shift+KeyI'],
+  },
+  // O: the other one. Not Alt+` (GNOME's switch between an app's windows), not Ctrl+Tab (the browser's).
+  { id: 'nav.last-session', title: 'Back to the last session', scope: 'global', group: 'Navigate', keys: ['Alt+KeyO'] },
   ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(rail),
   { id: 'ask', title: 'Ask (the assistant)', scope: 'global', group: 'Navigate', keys: ['Mod+KeyK'] },
   { id: 'help.shortcuts', title: 'Keyboard shortcuts', scope: 'global', group: 'Navigate', keys: ['Mod+Slash'], leader: ['?'] },
@@ -124,6 +133,9 @@ export const COMMANDS: readonly CommandDef[] = [
   tab(6, 'plan', 'Plan tab'),
   tab(7, 'branches', 'Branches tab'),
   s('code-search', 'Search its code…', [], ['Mod+KeyT']),
+  // H: hide the rest. Not Alt+F (readline's word forward), not Alt+Z (on a QWERTZ Mac, ⌥ and the key marked Z reads
+  // as its position, US's Y), not Alt+M (Claude Code's permission modes), not Alt+Enter (its new line).
+  s('focus', 'Focus mode: only this session', [], ['Alt+KeyH']),
   s('prompt', 'Send a prompt…', ['KeyP']),
   s('catchup', 'Catch me up', ['KeyR']),
   s('copy-reply', 'Copy Claude’s last reply', []),

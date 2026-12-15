@@ -2,6 +2,7 @@ import { withKey } from '../../state/keyboard.js';
 import type { DashboardRoute } from '../../state/dashboard-route.js';
 import { ThemeMenu } from '../ThemeMenu.js';
 import { Badge, Button, Tab } from '../../ui/index.js';
+import { Mark } from './Mark.js';
 
 interface Props {
   active: DashboardRoute['tab'];
@@ -94,13 +95,9 @@ export function TopNav({
         </button>
       )}
       <button type="button" className="wd-dash-brand" onClick={onHome} title="Dirigent — dashboard home">
-        {/* The mark: a d that is a half note, its stem a baton, the cue at its tip (docs/assets/dirigent-mark.svg). */}
-        <svg viewBox="0 0 120 120" width="18" height="18" aria-hidden="true">
-          <ellipse cx="45" cy="83" rx="27" ry="19" transform="rotate(-24 45 83)" fill="none" stroke="currentColor" strokeWidth="16" />
-          <path d="M62 91 78 82 101 13 92 11z" fill="currentColor" />
-          <circle cx="96.5" cy="12" r="12" fill="#ff7a5c" />
-        </svg>
-        dirigent
+        <Mark size={18} />
+        {/* Its name gives way in a narrow window (dashboard.css); the mark stays. */}
+        <span className="wd-dash-brand-name">dirigent</span>
       </button>
       {dev && (
         <span
@@ -125,8 +122,9 @@ export function TopNav({
                   {reviewsCount}
                 </Badge>
               )}
+              {/* What waits for you: the cue's coral, not a failure's red. */}
               {t.key === 'inbox' && inboxCount > 0 && (
-                <Badge kind="count" tone="danger" className="wd-dash-tab-badge" aria-label={`${inboxCount} need you`}>
+                <Badge kind="count" tone="cue" className="wd-dash-tab-badge" aria-label={`${inboxCount} need you`}>
                   {inboxCount}
                 </Badge>
               )}

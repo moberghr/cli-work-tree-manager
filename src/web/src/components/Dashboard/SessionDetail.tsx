@@ -1,4 +1,5 @@
-import { useKeyCommand } from '../../state/keyboard.js';
+import { useKeyCommand, useKeymap, withKey } from '../../state/keyboard.js';
+import { toggleFocusMode, useFocusMode } from '../../state/focus-mode.js';
 import { BackgroundChip } from './BackgroundChip.js';
 import { SessionReviewTab } from './tabs/SessionReviewTab.js';
 import { SessionPlanTab } from './tabs/SessionPlanTab.js';
@@ -140,7 +141,7 @@ export function SessionDetail({
   // phase). A pick opens the Code tab at its line. Not over another dialog; not in a browser tab, which keeps
   // Ctrl+T for itself (the Code tab's button opens it there). Open: the query it starts with ('' from Ctrl+T and the button).
   const [searching, setSearching] = useState<string | null>(null);
-  // Whose pick it is: another session's Code tab (j/k keep the tab) mounts before a reset here would run.
+  // Whose pick it is: another session's Code tab (Alt+J/K keep the tab) mounts before a reset here would run.
   const [goto, setGoto] = useState<(CodePlace & { seq: number; sessionId: string }) | null>(null);
   useEffect(() => setGoto(null), [session.id]);
   useKeyCommand(
@@ -461,6 +462,13 @@ function SessionHeader({
   // One line from what the session's row says (no fetch): the PR tab has the rest.
   const needs = prNeedsLine(session);
   const needsTab = needsYouTab(session);
+  // Focus mode: no top bar or rail. Its way back stays in this header's corner (Esc is the terminal's, never this).
+  const focusOn = useFocusMode();
+  useKeymap(); // the corner button's tooltip names the key as rebound
+  const focusTitle = withKey(
+    focusOn ? 'Leave focus mode: the top bar and the sessions list back' : 'Focus mode: only this session',
+    'session.focus',
+  );
 
   // On the Terminal tab, then a new connection: a terminal not mounted any more (another tab,
   // let go by the deck) connects afresh when shown; a mounted one hears the request.
@@ -541,6 +549,7 @@ function SessionHeader({
     ...(onAddRepo ? { addRepo: onAddRepo } : {}),
     ...(onAccount ? { account: onAccount } : {}),
     ...(onKeep ? { keep: onKeep } : {}),
+    focus: { on: focusOn, toggle: toggleFocusMode },
   });
   // A session folder's repos, beside its name (a single repo's session: its target says it).
   const repos = headerRepos(session);
@@ -612,6 +621,29 @@ function SessionHeader({
           >
             ⋯
           </button>
+          <Button
+            variant="quiet"
+            icon
+            className="wd-session-focus"
+            aria-pressed={focusOn}
+            aria-label={focusOn ? 'Leave focus mode' : 'Focus mode'}
+            title={focusTitle}
+            onClick={toggleFocusMode}
+          >
+            {/* Corners out: fill the window; corners in: back. */}
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+              aria-hidden
+            >
+              <path d={focusOn ? 'M6 2v4H2M10 2v4h4M6 14v-4H2M10 14v-4h4' : 'M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4'} />
+            </svg>
+          </Button>
         </div>
       </header>
       {menu && <Menu x={menu.x} y={menu.y} anchor="right" items={items} footer={contextFooter(session)} onClose={() => setMenu(null)} />}

@@ -70,7 +70,13 @@ export function StatusLegend() {
               <b>Bold</b> — it wants you (its Claude needs input or finished, or something waits on you). The Inbox lists these in order
               {keyLabel('nav.next-wants-you') ? (
                 <>
-                  ; <kbd>{keyLabel('nav.next-wants-you')}</kbd> jumps to the next.
+                  ; <kbd>{keyLabel('nav.next-wants-you')}</kbd> jumps to the next
+                  {keyLabel('nav.prev-wants-you') && (
+                    <>
+                      , <kbd>{keyLabel('nav.prev-wants-you')}</kbd> back
+                    </>
+                  )}
+                  .
                 </>
               ) : (
                 '.'

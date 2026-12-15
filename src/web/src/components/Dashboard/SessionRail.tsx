@@ -75,7 +75,7 @@ interface Props {
   /** The view was picked here: remember it (the server's `layout.view` is what the next window opens in). */
   onViewChange?: (view: RailView) => void;
   /** The rows as shown, top to bottom (headings folded or not, Older among
-   *  them), whenever that changes — so j/k walk what's on screen. */
+   *  them), whenever that changes — so Alt+J/K walk what's on screen. */
   onShownChange?: (ids: string[]) => void;
 }
 
@@ -130,7 +130,7 @@ export function railDetails(
  * Order is yours: drag a row (or Alt+↑/↓ on it) and it stays there, in
  * every window (state.db). Rows you never placed come first, in the stable
  * order (project, then most recently entered — stableSessionOrder). Urgency
- * ordering lives in the Inbox and on `n`.
+ * ordering lives in the Inbox and on Alt+I.
  *
  * Grouped too, when you want: pinned sessions on top, then your sections
  * (right-click a row → Pin / Move to / New section…, or drag it under a

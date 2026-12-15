@@ -545,8 +545,8 @@ export function PtyView({ sessionId, target, branch, active = true, dictation = 
     let askRedraw = redrawNext.current;
     redrawNext.current = false;
     // Take the keyboard: you land here to answer Claude (Inbox "needs your
-    // input", `n`, a notification click). Without focus your answer went to
-    // the dashboard, whose j/k/n navigated away. Typing before the replay
+    // input", Alt+I, a notification click). Without focus your answer went to
+    // the dashboard, whose bare j/k/n navigated away then. Typing before the replay
     // arrives is queued below, so this is safe immediately.
     if (activeRef.current) term.focus();
 

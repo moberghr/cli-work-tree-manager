@@ -42,6 +42,7 @@ vi.mock('../../src/web/src/components/Dashboard/TimelineView.js', () => ({ Timel
 import { SessionDetail } from '../../src/web/src/components/Dashboard/SessionDetail.js';
 import { dispatchKey, hasCommand } from '../../src/web/src/state/keyboard.js';
 import { SESSION_ACTION_EVENT, type SessionAction } from '../../src/web/src/state/shortcuts.js';
+import { focusMode, setFocusMode } from '../../src/web/src/state/focus-mode.js';
 
 let container: HTMLDivElement;
 let root: Root;
@@ -59,6 +60,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
+  setFocusMode(false);
 });
 
 const base: SessionSummary = {
@@ -81,7 +83,8 @@ async function render(session: SessionSummary = base) {
 }
 
 const header = () => container.querySelector('.wd-session-detail-header')!;
-const buttonsIn = (el: Element) => [...el.querySelectorAll('button')].map((b) => b.textContent?.trim());
+// A button with no words (focus mode's corner glyph) by its name.
+const buttonsIn = (el: Element) => [...el.querySelectorAll('button')].map((b) => b.textContent?.trim() || b.getAttribute('aria-label'));
 const more = () => container.querySelector<HTMLButtonElement>('button[aria-label="More actions"]')!;
 
 describe('the session page is handed the accounts', () => {
@@ -125,18 +128,40 @@ function deferred<T>() {
 }
 
 describe('session header', () => {
-  it('shows target / branch, then only Archive and ⋯', async () => {
+  it('shows target / branch, then only Archive and ⋯ (and focus mode, quiet, in the corner)', async () => {
     await render();
     expect(header().querySelector('h1')!.textContent).toBe('repo/feat/x');
-    expect(buttonsIn(header())).toEqual(['Archive', '⋯']);
+    expect(buttonsIn(header())).toEqual(['Archive', '⋯', 'Focus mode']);
+  });
+
+  it('its corner button switches focus mode, with the key in its tooltip; ⋯ has it too', async () => {
+    await render();
+    const focus = () => header().querySelector<HTMLButtonElement>('.wd-session-focus')!;
+    expect(focus().getAttribute('aria-pressed')).toBe('false');
+    expect(focus().title).toBe('Focus mode: only this session (Alt+H)');
+    act(() => focus().click());
+    expect(focusMode()).toBe(true);
+    expect(focus().getAttribute('aria-pressed')).toBe('true');
+    expect(focus().title).toBe('Leave focus mode: the top bar and the sessions list back (Alt+H)');
+    act(() => more().click());
+    act(() => item(/^Leave focus mode/).click());
+    expect(focusMode()).toBe(false);
   });
 
   it('an archived one offers Restore, and its menu only what reads, names or deletes it', async () => {
     await render({ ...base, archivedAt: '2026-09-02T00:00:00Z' });
-    expect(buttonsIn(header())).toEqual(['Restore', '⋯']);
+    expect(buttonsIn(header())).toEqual(['Restore', '⋯', 'Focus mode']);
     act(() => more().click());
-    // Each with its key where it has one by default (core/settings/keymap.ts): only Rename's F2.
-    expect(menuItems()).toEqual(['Catch me up', 'Copy Claude’s last reply', 'Timeline', 'Notes', 'RenameF2', 'Delete…']);
+    // Each with its key where it has one by default (core/settings/keymap.ts): Focus mode's Alt+H, Rename's F2.
+    expect(menuItems()).toEqual([
+      'Catch me up',
+      'Copy Claude’s last reply',
+      'Timeline',
+      'Notes',
+      'Focus mode: only this sessionAlt+H',
+      'RenameF2',
+      'Delete…',
+    ]);
   });
 
   it('⋯ lists the rest, with how full the context is at the bottom; a second click closes it', async () => {
@@ -155,6 +180,7 @@ describe('session header', () => {
       'Notes',
       'Start dev server:3017',
       'Processes…',
+      'Focus mode: only this sessionAlt+H',
       'RenameF2',
       'Delete…',
     ]);

@@ -42,6 +42,17 @@ import { AGE_LABEL, ageBucket, lastActiveAt, sessionMatches, statusHint, type Ag
 import { groupRepoNames, groupSessionsByTarget } from '../../../utils/session-groups.js';
 import { DiffStatChip, overlapTitle, owedBadgeClass } from '../SessionBits.js';
 import { ARCHIVED_BY_SHORT, archivedAge, archivedLine, lastActiveLine, listTime } from '../../../state/archive-view.js';
+import {
+  ariaSortOf,
+  compareSessions,
+  nextSort,
+  parseSortPref,
+  SESSION_SORT_KEYS,
+  SESSION_SORT_LABEL,
+  sortPref,
+  type SessionSort,
+  type SessionSortKey,
+} from '../../../state/session-sort.js';
 import { KEEP_TITLE } from '../SessionRail.js';
 import { Badge, badgeClass, Input, Select, Menu, type MenuItem, Button, PageHeader, Segmented } from '../../../ui/index.js';
 
@@ -76,7 +87,6 @@ export const defaultBulk: BulkActions = {
   place: (s, patch) => placeSession(s.id, patch),
 };
 
-type Sort = 'recent' | 'name';
 type Filter = 'all' | StatusBucket;
 type Grouping = 'age' | 'project' | 'section' | 'none';
 /** The rail filter: everything, the pinned, one section (its id), or in none. */
@@ -91,6 +101,16 @@ export function inColor(color: RailColor | undefined, filter: ColorFilter): bool
 
 const GROUPING_KEY = 'work-web:sessions-grouping';
 const ARCHIVED_KEY = 'work-web:sessions-show-archived';
+const SORT_KEY = 'work-web:sessions-sort';
+
+/** The remembered sort; none stored is what waits on you first. */
+export function readSort(): SessionSort {
+  try {
+    return parseSortPref(localStorage.getItem(SORT_KEY));
+  } catch {
+    return parseSortPref(null);
+  }
+}
 
 /** Which sessions the table lists: the live ones, the archived ones (to restore one), or both. */
 export type ArchiveScope = 'live' | 'archived' | 'all';
@@ -191,7 +211,13 @@ export function SessionsTab({
       setPicked(new Set(results.filter((r) => !r.ok).map((r) => r.id)));
     });
   };
-  const [sort, setSort] = useState<Sort>('recent');
+  // Remembered: a header's click and View ▾'s Sort are one choice.
+  const [sort, setSortState] = useState<SessionSort>(readSort);
+  const setSort = (next: SessionSort) => {
+    setSortState(next);
+    writePref(SORT_KEY, sortPref(next));
+  };
+  const sortBy = (key: SessionSortKey) => setSort(nextSort(sort, key));
   const [filter, setFilter] = useState<Filter>('all');
   const [railFilter, setRailFilter] = useState<RailFilter>('any');
   const [colorFilter, setColorFilter] = useState<ColorFilter>('any');
@@ -262,16 +288,8 @@ export function SessionsTab({
     const matched = pool.filter(
       (s) => (filter === 'all' || sessionBucket(s) === filter) && inRail(s) && inColor(colorOf(s), colorFilter) && sessionMatches(s, query),
     );
-    return [...matched].sort((a, b) => {
-      if (sort === 'name') {
-        const an = (a.branch || a.target).toLowerCase();
-        const bn = (b.branch || b.target).toLowerCase();
-        return an.localeCompare(bn);
-      }
-      // The column's own time, so it reads in order (the Archived view shows when each was archived).
-      const archivedView = scope === 'archived';
-      return listTime(b, lastActiveAt(b), archivedView).localeCompare(listTime(a, lastActiveAt(a), archivedView));
-    });
+    // Recency is the column's own time, so it reads in order (the Archived view shows when each was archived).
+    return [...matched].sort(compareSessions(sort, { archivedView: scope === 'archived' }));
   }, [sessions, live, archivedOnly, scope, sort, filter, query, inRail, colorOf, colorFilter]);
 
   const selected = filtered.filter((s) => picked.has(s.id));
@@ -283,7 +301,8 @@ export function SessionsTab({
   }, [sessions]);
 
   const groups = useMemo(
-    () => (grouping === 'project' ? groupSessionsByTarget(filtered, sort === 'name') : null),
+    // By project, the projects come in the order the sort meets them (A to Z when sorted by project), by name A to Z.
+    () => (grouping === 'project' ? groupSessionsByTarget(filtered, sort.key === 'name') : null),
     [filtered, grouping, sort],
   );
   // Grouped as the rail is: Pinned, your sections, Other.
@@ -333,12 +352,28 @@ export function SessionsTab({
               />
             </th>
           )}
-          <th className="wd-st-col-status">Status</th>
-          <th>Session</th>
-          <th className="wd-st-col-project">Project</th>
+          <SortHeader className="wd-st-col-status" sortKey="needs" sort={sort} onSort={sortBy} title="What waits on you first">
+            Status
+          </SortHeader>
+          <SortHeader sortKey="name" sort={sort} onSort={sortBy}>
+            Session
+          </SortHeader>
+          <SortHeader className="wd-st-col-project" sortKey="project" sort={sort} onSort={sortBy}>
+            Project
+          </SortHeader>
           <th className="wd-st-col-summary">Summary</th>
-          <th className="wd-st-col-changes">Changes</th>
-          <th className="wd-st-col-when">{scope === 'archived' ? 'Archived' : 'Active'}</th>
+          <SortHeader className="wd-st-col-changes" sortKey="changes" sort={sort} onSort={sortBy} title="The biggest change first">
+            Changes
+          </SortHeader>
+          <SortHeader
+            className="wd-st-col-when"
+            sortKey="recent"
+            sort={sort}
+            onSort={sortBy}
+            title={scope === 'archived' ? 'Archived most recently first' : 'Active most recently first'}
+          >
+            {scope === 'archived' ? 'Archived' : 'Active'}
+          </SortHeader>
           <th className="wd-st-col-more">
             <span className="wd-visually-hidden">Actions</span>
           </th>
@@ -470,9 +505,19 @@ export function SessionsTab({
           </label>
           <label>
             Sort
-            <Select value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Sort by">
-              <option value="recent">recent</option>
-              <option value="name">name</option>
+            <Select
+              value={sort.key}
+              onChange={(e) => {
+                const key = SESSION_SORT_KEYS.find((k) => k === e.target.value);
+                if (key) setSort({ key, reversed: false });
+              }}
+              aria-label="Sort by"
+            >
+              {SESSION_SORT_KEYS.map((k) => (
+                <option key={k} value={k}>
+                  {SESSION_SORT_LABEL[k]}
+                </option>
+              ))}
             </Select>
           </label>
           <label className="wd-tab-check">
@@ -696,6 +741,47 @@ function ConversationHits({ query, scope, onOpen }: { query: string; scope: Arch
 }
 
 /**
+ * A column header that sorts the table: a button inside the `th` (reachable with Tab), a small arrow for the way the
+ * sort runs, and `aria-sort` on the `th` while it is the sort. Clicked again, the sort turns round.
+ */
+function SortHeader({
+  sortKey,
+  sort,
+  onSort,
+  className,
+  title,
+  children,
+}: {
+  sortKey: SessionSortKey;
+  sort: SessionSort;
+  onSort: (key: SessionSortKey) => void;
+  className?: string;
+  /** What the sort puts first, for its tooltip. */
+  title?: string;
+  children: React.ReactNode;
+}) {
+  const dir = ariaSortOf(sort, sortKey);
+  return (
+    <th className={className} aria-sort={dir}>
+      <Button
+        variant="link"
+        tone="inherit"
+        className="wd-st-sort"
+        onClick={() => onSort(sortKey)}
+        title={(title ?? `Sort by ${SESSION_SORT_LABEL[sortKey]}`) + (dir ? ' · click again to reverse' : '')}
+      >
+        {children}
+        {dir && (
+          <span className="wd-st-sort-arrow" aria-hidden="true">
+            {dir === 'ascending' ? '▴' : '▾'}
+          </span>
+        )}
+      </Button>
+    </th>
+  );
+}
+
+/**
  * "View ▾": how the table is cut — status filter, rail filter, color filter,
  * grouping, sort, archived, and selecting several for the bulk bar — in one place
  * instead of a row of controls.
@@ -814,7 +900,8 @@ function SessionRow({ session: s, onOpen, onMenu, selecting, picked, onPick, rai
           </span>
         ) : null}
       </td>
-      <td className="wd-st-session">
+      {/* Its project, for a narrow table: the Project column gives way and the project goes under the name (sessions.css). */}
+      <td className="wd-st-session" data-project={s.isGroup ? `${s.target} · group` : s.target}>
         <ColorMark color={color} />
         <span className={'wd-st-branch' + (named ? '' : ' wd-mono')} title={named ? `${s.title} (${s.branch})` : s.branch}>
           {named ? s.title : s.branch || '(base)'}

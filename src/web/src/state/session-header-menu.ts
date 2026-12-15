@@ -37,6 +37,8 @@ export interface HeaderMenuActions {
   addRepo?: () => void;
   /** Open Claude account… — given only while more than one account exists; offered for a live Claude session. */
   account?: () => void;
+  /** Focus mode (state/focus-mode.ts): whether it is on, and the switch. */
+  focus?: { on: boolean; toggle: () => void };
 }
 
 export function sessionHeaderItems(session: SessionSummary, dev: DevServerState | null, a: HeaderMenuActions): MenuItem[] {
@@ -77,6 +79,9 @@ export function sessionHeaderItems(session: SessionSummary, dev: DevServerState 
     { label: session.hasNote ? 'Notes •' : 'Notes', hint: sessionKey('notes'), run: a.notes },
     ...devItem,
     ...(!archived && a.processes ? [{ label: 'Processes…', run: a.processes }] : []),
+    ...(a.focus
+      ? [{ label: a.focus.on ? 'Leave focus mode' : 'Focus mode: only this session', hint: keyLabel('session.focus'), run: a.focus.toggle }]
+      : []),
     { label: 'Rename', hint: keyLabel('session.rename'), run: a.rename, separated: true },
     { label: 'Delete…', hint: sessionKey('delete'), run: a.remove, danger: true },
   ];

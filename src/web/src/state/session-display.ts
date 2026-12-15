@@ -30,7 +30,7 @@ export function isArchived(s: SessionSummary): boolean {
  * The rail's order: STABLE — by project, then most recently entered. It
  * deliberately ignores status: a list that reshuffles while you look at it
  * is a top complaint about these tools; urgency ordering is the Inbox's
- * and `n`'s job.
+ * and Alt+I's job.
  */
 export function stableSessionOrder(sessions: SessionSummary[]): SessionSummary[] {
   return [...sessions].sort(

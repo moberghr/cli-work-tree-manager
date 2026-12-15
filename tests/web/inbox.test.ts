@@ -141,10 +141,18 @@ describe('InboxTab', () => {
     expect(text(container)).toContain('No session has reported its status yet');
   });
 
-  it('says so when nothing needs you', () => {
+  it('says so when nothing needs you: the mark with its cue quiet, the line, and under it what the agents are doing', () => {
     act(() => root.render(createElement(InboxTab, { sessions: [session('q', att('idle', true, 5))], onOpenSession: () => {} })));
-    expect(text(container)).toContain('Nothing needs you right now.');
-    expect(text(container.querySelector('.wd-inbox-rest'))).toBe("1 quiet — it's in the list on the left.");
+    const empty = container.querySelector('.wd-inbox-empty')!;
+    expect(text(empty.querySelector('.wd-inbox-empty-line'))).toBe('Nothing waits for your cue.');
+    // The mark, its cue an empty ring in the mark's own colour (nothing waits), not the coral.
+    const mark = empty.querySelector('svg.wd-inbox-empty-mark')!;
+    expect(mark.getAttribute('width')).toBe('40');
+    const cue = mark.querySelector('circle')!;
+    expect(cue.getAttribute('stroke')).toBe('currentColor');
+    expect(cue.getAttribute('fill')).not.toBe('#ff7a5c');
+    expect(text(empty.querySelector('.wd-inbox-rest'))).toBe("1 quiet — it's in the list on the left.");
+    expect(container.querySelectorAll('.wd-inbox-rest')).toHaveLength(1);
   });
 });
 
@@ -352,6 +360,23 @@ describe('TopNav inbox badge', () => {
     expect(inbox.querySelector('.wd-dash-tab-badge')?.textContent).toBe('3');
     render(0);
     expect(container.querySelector('.wd-dash-tab-badge')).toBeNull();
+  });
+
+  it('is the cue (what waits for you), not the red of a failure', () => {
+    render(2);
+    const badge = container.querySelector('.wd-dash-tab-badge')!;
+    expect(badge.classList.contains('wd-badge-cue')).toBe(true);
+    expect(badge.classList.contains('wd-badge-danger')).toBe(false);
+  });
+
+  it('the brand keeps its mark: 18 px, its cue coral', () => {
+    render(0);
+    const svg = container.querySelector('.wd-dash-brand svg')!;
+    expect([svg.getAttribute('width'), svg.getAttribute('height'), svg.getAttribute('viewBox')]).toEqual(['18', '18', '0 0 120 120']);
+    expect(svg.getAttribute('aria-hidden')).toBe('true');
+    expect(svg.querySelector('circle')!.getAttribute('fill')).toBe('#ff7a5c');
+    expect(svg.querySelector('circle')!.hasAttribute('opacity')).toBe(false);
+    expect(svg.querySelector('ellipse')!.getAttribute('stroke-width')).toBe('16');
   });
 });
 

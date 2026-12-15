@@ -11,6 +11,7 @@ import { useUpdates } from '../hooks/use-updates.js';
 import { useAccounts } from '../hooks/use-accounts.js';
 import { useOutdatedAgents } from '../hooks/use-outdated-agents.js';
 import { useTaskbar } from '../hooks/use-taskbar.js';
+import { showFaviconBadge } from '../state/favicon-badge.js';
 import { AgentsRestartCard } from '../components/Dashboard/AgentsRestartCard.js';
 import { outdatedNames, outdatedText } from '../state/agent-restart-view.js';
 import { desktopWire, useDesktop } from '../hooks/use-desktop.js';
@@ -89,7 +90,10 @@ import { ReviewQueueBar } from '../components/Dashboard/ReviewQueueBar.js';
 import { AssistantPanel } from '../components/Dashboard/AssistantPanel.js';
 import { TerminalDeck } from '../components/Terminal/TerminalDeck.js';
 import { preloadTerminal } from '../components/Terminal/LazyPtyView.js';
-import { nextInQueue, queuePosition, startQueue, type ReviewQueue } from '../state/review-queue.js';
+import { nextInQueue, prevInQueue, queuePosition, startQueue, type ReviewQueue } from '../state/review-queue.js';
+import { cycleWantsYou, waitingTab } from '../state/wants-you.js';
+import { lastSession, noteSessionShown } from '../state/recent-sessions.js';
+import { toggleFocusMode, useFocusMode } from '../state/focus-mode.js';
 import { NewWorktreeModal } from '../components/Sidebar/NewWorktreeModal.js';
 import { DeleteSessionModal } from '../components/Dashboard/DeleteSessionModal.js';
 import { ForkSessionModal } from '../components/Dashboard/ForkSessionModal.js';
@@ -574,7 +578,7 @@ export function DashboardApp({
     void saveSessionOrder(order).catch(() => void fetchSessionOrder().then(setSessionOrder, () => {}));
   }, []);
 
-  // The rail's rows as it shows them, for j/k.
+  // The rail's rows as it shows them, for Alt+J/K.
   const railShownRef = useRef<string[]>([]);
   const onRailShownChange = useCallback((ids: string[]) => {
     railShownRef.current = ids;
@@ -610,10 +614,10 @@ export function DashboardApp({
     [showToast],
   );
 
-  // Moving between sessions (rail, j/k, n) opens the next one on its terminal, not on the tab you were on.
+  // Moving to another session (the rail, a notification) opens it on its terminal, not on the tab you were on. Alt+I
+  // opens where the thing that waits is (`waitingTab`, as the Inbox row), Alt+O the tab you left it on.
   const hopTo = useCallback((sessionId: string) => openSession(sessionId, 'term'), [openSession]);
-  // j/k walk the sessions with the keyboard: they keep the tab you are on (comparing diffs stays on the diff).
-  // Landing on a terminal would take the keyboard, and the next j would be typed into that session's Claude.
+  // Alt+J/K walk the sessions with the keyboard: they keep the tab you are on (comparing diffs stays on the diff).
   const walkTo = useCallback(
     (sessionId: string) => openSession(sessionId, route.sessionId ? route.sessionSubTab : 'term'),
     [openSession, route.sessionId, route.sessionSubTab],
@@ -639,6 +643,10 @@ export function DashboardApp({
   }, [reviewQueue, route.sessionId, sessions, openSession, navigate]);
   const reviewNextRef = useRef(reviewNext);
   reviewNextRef.current = reviewNext;
+  // The sessions that wanted you at the last Alt+I / Alt+Shift+I, in Inbox order (cycleWantsYou).
+  const wantsYouOrder = useRef<string[]>([]);
+  // What Alt+O goes back to: this window's sessions, newest first (recent-sessions.ts).
+  useEffect(() => noteSessionShown(route.sessionId, route.sessionSubTab), [route.sessionId, route.sessionSubTab]);
   notifyTarget.current = { sessionId: route.sessionId, open: openSession };
   const setSubTab = useCallback(
     (sub: SessionSubTab) => {
@@ -697,19 +705,37 @@ export function DashboardApp({
       if (!next) return false;
       walkTo(next.id);
     };
+    // The next (previous) session that wants you, in Inbox order, round and round (cycleWantsYou), opened where what
+    // waits is, as its Inbox row opens it (waitingTab); in the review queue, the next (previous) in the queue.
+    const wantsYouStep = (dir: 1 | -1) => () => {
+      if (reviewQueue && queuePosition(reviewQueue, route.sessionId) !== null) {
+        if (dir === 1) return void reviewNextRef.current();
+        const prev = prevInQueue(reviewQueue, route.sessionId, sessions);
+        if (!prev) return false;
+        return void openSession(prev, 'diff', { lastTurn: true });
+      }
+      const queue = sessions.filter((s) => !isArchived(s) && wantsYou(s)).sort(compareInbox);
+      const ids = queue.map((s) => s.id);
+      const id = cycleWantsYou(ids, route.sessionId, dir, wantsYouOrder.current);
+      wantsYouOrder.current = ids;
+      const next = queue.find((s) => s.id === id);
+      if (!next) return false;
+      const { sub, lastTurn } = waitingTab(next);
+      openSession(next.id, sub, { lastTurn });
+    };
     const handlers: Record<string, () => boolean | void> = {
       'help.shortcuts': () => setHelpOpen((o) => !o),
       'nav.new-worktree': () => openNew(null),
       'nav.next': walk(1),
       'nav.prev': walk(-1),
-      // The next session that wants you, in inbox order, cycling past the one you're on; in the review queue, the
-      // next in the queue.
-      'nav.next-wants-you': () => {
-        if (reviewQueue && queuePosition(reviewQueue, route.sessionId) !== null) return void reviewNextRef.current();
-        const queue = sessions.filter((s) => !isArchived(s) && wantsYou(s)).sort(compareInbox);
-        const next = queue.find((s) => s.id !== route.sessionId) ?? queue[0];
-        if (!next) return false;
-        hopTo(next.id); // its terminal, as every move to another session but j/k
+      'nav.next-wants-you': wantsYouStep(1),
+      'nav.prev-wants-you': wantsYouStep(-1),
+      // Back to the session you were on before this one, on the tab you left it on; again, and you're back.
+      'nav.last-session': () => {
+        const live = new Set(sessions.filter((s) => !isArchived(s)).map((s) => s.id));
+        const back = lastSession(route.sessionId, (id) => live.has(id));
+        // Nothing to go back to: the key is still ours (Alt+O in a terminal is ESC O, which starts a function key).
+        if (back) openSession(back.id, back.sub);
       },
       'go.inbox': go('inbox'),
       'go.sessions': go('sessions'),
@@ -753,10 +779,12 @@ export function DashboardApp({
       for (const action of SESSION_ACTIONS.filter((a) => !a.startsWith('tab-')))
         handlers[`session.${action}`] = () => runSessionKey(action, { archived: isArchived(s) }, sessionHandlers);
     }
+    // Only a session page takes focus mode (its header's corner button and ⋯ do the same).
+    if (route.sessionId) handlers['session.focus'] = toggleFocusMode;
     return handlers;
   }, [
     goTab,
-    hopTo,
+    openSession,
     walkTo,
     route.sessionId,
     sessions,
@@ -792,6 +820,8 @@ export function DashboardApp({
 
   // Current session (if route points at one).
   const activeSession = route.sessionId ? (sessions.find((s) => s.id === route.sessionId) ?? null) : null;
+  // Focus mode: a session page alone, no top bar or rail (focus-mode.ts); every other page ignores it.
+  const focusOn = useFocusMode() && !!route.sessionId;
 
   // Tell the assistant what is on screen while it is open (its prompt hook
   // adds this to every message), whenever the view changes.
@@ -830,10 +860,11 @@ export function DashboardApp({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- seenKey carries the stage's key: once per stage, not per row refresh
   }, [seenKey, looking]);
 
-  // Unread count in the browser tab, so a pinned tab shows it at a glance.
+  // Unread count in the browser tab, so a pinned tab shows it at a glance: in its title, and on its icon in the cue.
   const inboxCount = useMemo(() => sessions.filter((s) => !isArchived(s) && wantsYou(s)).length, [sessions]);
   useEffect(() => {
     document.title = inboxCount > 0 ? `(${inboxCount}) Dirigent` : 'Dirigent';
+    showFaviconBadge(inboxCount);
   }, [inboxCount]);
   // In the desktop app, the same count on its taskbar / Dock icon, and a flash when a session newly waits on you.
   // Sorted: the set, not the rail's order, says whether it changed.
@@ -1011,6 +1042,7 @@ export function DashboardApp({
         dev={dev}
         route={route}
         railFolded={route.tab === 'reviews' && !route.sessionId && reviewsRailFolded}
+        focus={focusOn}
         sessions={sessions}
         accounts={accounts}
         onSelectTab={goTab}
@@ -1103,6 +1135,7 @@ export function DashboardApp({
           layout={railLayout}
           initial={switcherInitial}
           current={switcherCurrent}
+          back={lastSession(route.sessionId, (id) => sessions.some((s) => s.id === id && !isArchived(s)))?.id ?? null}
         />
       )}
       {helpOpen && (
