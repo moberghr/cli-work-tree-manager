@@ -1461,7 +1461,7 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
     try {
       left = interruptedSetups();
     } catch (err) {
-      report('warn', `[web] could not read the setup runs an earlier work left: ${err instanceof Error ? err.message : String(err)}`);
+      report('warn', `[web] could not read the setup runs an earlier Dirigent left: ${err instanceof Error ? err.message : String(err)}`);
     }
     for (const { id } of left) {
       try {
@@ -1469,7 +1469,7 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
       } catch (err) {
         report(
           'warn',
-          `[web] could not settle the setup run of ${id} an earlier work left: ${err instanceof Error ? err.message : String(err)}`,
+          `[web] could not settle the setup run of ${id} an earlier Dirigent left: ${err instanceof Error ? err.message : String(err)}`,
         );
       }
     }

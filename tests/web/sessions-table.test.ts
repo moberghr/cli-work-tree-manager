@@ -258,7 +258,7 @@ describe('Sessions table', () => {
         .querySelector('.wd-archived-pill')!;
     expect(text(pill('a1'))).toBe('archived · by you');
     expect(text(pill('a2'))).toBe('archived · PR merged · folder removed');
-    expect(pill('a2').getAttribute('title')).toContain('its pull request merged, so work archived it');
+    expect(pill('a2').getAttribute('title')).toContain('its pull request merged, so Dirigent archived it');
     expect(text(pill('a3'))).toBe('archived · merged with Ship');
     expect(text(pill('a4'))).toBe('archived · Clean up');
     expect(text(pill('a5'))).toBe('archived'); // archived before work recorded who

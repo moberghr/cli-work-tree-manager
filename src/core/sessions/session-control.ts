@@ -73,7 +73,7 @@ export function sendHowText(how: SendHow): string {
     case 'next-turn':
       return 'queued: it is working, so it gets this when the turn ends';
     case 'outside':
-      return 'queued: its Claude runs in a terminal outside work, and gets this on its next turn there';
+      return 'queued: its Claude runs in a terminal outside Dirigent, and gets this on its next turn there';
     case 'started':
       return 'sent: its Claude was started (resuming its conversation) with this as the first message';
   }

@@ -41,7 +41,7 @@ export function useUpdates(api = { fetchUpdates, checkForUpdates, restartToUpdat
                 ? `work ${w.available.version} is out.`
                 : w.desktop?.state === 'checking'
                   ? 'Checking…'
-                  : `You have the newest work (${w.running}).`,
+                  : `You have the newest Dirigent (${w.running}).`,
           );
         },
         (err: Error) => setNote(`Couldn't check: ${err.message}`),

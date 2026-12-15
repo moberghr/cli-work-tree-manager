@@ -26,7 +26,7 @@ export function FolderGone({ session, onForget }: { session: SessionSummary; onF
         </p>
       ))}
       <p>
-        It was removed outside work, or is on a drive that isn&apos;t there now. Put it back and the terminal returns, or forget the
+        It was removed outside Dirigent, or is on a drive that isn&apos;t there now. Put it back and the terminal returns, or forget the
         session: the branch is kept.
       </p>
       <p>

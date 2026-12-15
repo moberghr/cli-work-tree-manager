@@ -28,7 +28,7 @@ export function TempoSetup({ posting }: { posting: { ready: boolean; why: string
         <Button
           variant="link"
           onClick={() =>
-            void ask('Disconnect Tempo? work forgets the token; nothing in Tempo changes.', { ok: 'Disconnect' }).then(async (yes) => {
+            void ask('Disconnect Tempo? Dirigent forgets the token; nothing in Tempo changes.', { ok: 'Disconnect' }).then(async (yes) => {
               if (yes) await disconnectTempo().catch((e: Error) => setError(e.message));
             })
           }

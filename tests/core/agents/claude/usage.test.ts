@@ -80,7 +80,7 @@ describe("Claude's usage source", () => {
 describe('restoreMessage', () => {
   it('says what happened for each outcome', () => {
     expect(restoreMessage('restored')).toContain('Your own status line is back');
-    expect(restoreMessage('not-ours')).toContain("isn't work's");
+    expect(restoreMessage('not-ours')).toContain("isn't Dirigent's");
     expect(restoreMessage('kept')).toContain('statusline.json');
     expect(restoreMessage('kept')).toContain('/statusline');
     expect(restoreMessage('failed')).toContain("couldn't be changed");

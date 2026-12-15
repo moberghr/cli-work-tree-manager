@@ -376,7 +376,7 @@ function stopRememberedTree(id: string, run: ScriptRun, look: PidLookups): Promi
     killTreeHard(pid);
     return whenGone(pid, started + STOP_WAIT_MS).then(() => {
       if (isPidAlive(pid))
-        report('warn', `The setup script of ${id} (pid ${pid}) could not be stopped: work goes on without waiting for it.`);
+        report('warn', `The setup script of ${id} (pid ${pid}) could not be stopped: Dirigent goes on without waiting for it.`);
     });
   });
 }

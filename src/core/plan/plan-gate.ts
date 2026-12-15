@@ -129,7 +129,7 @@ export function gateReason(d: { why: GateDenial; dataModel: boolean }, mode: Pla
       );
     case 'unreadable':
       return (
-        `${head} This session's plan record cannot be read by this version of work (written by a newer one?), so work ` +
+        `${head} This session's plan record cannot be read by this version of Dirigent (written by a newer one?), so Dirigent ` +
         'cannot tell whether a plan was approved, and `dirigent plan submit` cannot replace it. End your turn and tell the user: ' +
         "they can update Dirigent, or turn the plan mode off in Dirigent's settings. Do not write these files by other means meanwhile."
       );

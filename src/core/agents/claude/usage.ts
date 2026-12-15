@@ -20,9 +20,9 @@ const loadAsker = async (): Promise<Asker> => (asker ??= await import('./usage-a
 export function restoreMessage(o: UnwrapOutcome, saved = '~/.work/statusline.json'): string {
   switch (o) {
     case 'restored':
-      return 'Your own status line is back (work no longer reads the plan limits from it).';
+      return 'Your own status line is back (Dirigent no longer reads the plan limits from it).';
     case 'not-ours':
-      return "Its status line isn't work's: left as it is.";
+      return "Its status line isn't Dirigent's: left as it is.";
     case 'kept':
       return `Dirigent's status line left in place: the copy of yours (${saved}) is missing or damaged. Set yours again with /statusline in Claude Code.`;
     case 'failed':

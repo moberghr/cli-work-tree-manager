@@ -14,7 +14,7 @@ export const ARCHIVED_BY_SHORT: Record<ArchivedBy, string> = {
 const ARCHIVED_BY_LONG: Record<ArchivedBy, string> = {
   you: 'you archived it',
   shipped: 'Ship merged its pull request and archived it',
-  'pr-merged': 'its pull request merged, so work archived it',
+  'pr-merged': 'its pull request merged, so Dirigent archived it',
   cleanup: 'archived from Clean up',
 };
 

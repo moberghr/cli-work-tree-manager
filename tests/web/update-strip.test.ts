@@ -48,7 +48,7 @@ describe('UpdateStrip', () => {
     act(() => root.render(createElement(UpdateStrip, props)));
     act(() => button('Restart')!.click());
     expect(props.onRestart).toHaveBeenCalled();
-    expect(container.textContent).toContain('Installing work 2.1.0…');
+    expect(container.textContent).toContain('Installing Dirigent 2.1.0…');
     expect(container.textContent).toContain('The app closes and comes back in a few seconds. Your Claudes keep running.');
     // A bar that moves without a number: the install can't be counted from here.
     const bar = container.querySelector('[role="progressbar"]')!;
@@ -66,7 +66,7 @@ describe('UpdateStrip', () => {
         }),
       ),
     );
-    expect(container.textContent).toContain('Downloading work 2.0.3 · 45%');
+    expect(container.textContent).toContain('Downloading Dirigent 2.0.3 · 45%');
     expect(container.textContent).toContain('You can keep working; it installs when you restart.');
     const bar = container.querySelector('[role="progressbar"]')!;
     expect(bar.getAttribute('aria-valuenow')).toBe('45');
@@ -84,7 +84,7 @@ describe('UpdateStrip', () => {
         }),
       ),
     );
-    expect(container.textContent).toContain("work 2.0.3 is out. The app gets it by itself and says when it's ready.");
+    expect(container.textContent).toContain("Dirigent 2.0.3 is out. The app gets it by itself and says when it's ready.");
     expect(container.querySelector('[role="progressbar"]')).toBeNull();
     act(() => button('Later')!.click());
     expect(container.textContent).toBe('');
@@ -100,7 +100,7 @@ describe('UpdateStrip', () => {
     act(() => button('Later')!.click());
     expect(container.textContent).toBe('');
     act(() => root.render(createElement(UpdateStrip, { ...props, updates: wire({ available: { version: '2.0.3', how: 'restart' } }) })));
-    expect(container.textContent).toContain('work 2.0.3 is ready.');
+    expect(container.textContent).toContain('Dirigent 2.0.3 is ready.');
   });
 
   it('the app installing (a browser tab hears it through the server) shows Installing, not another Restart', () => {
@@ -116,7 +116,7 @@ describe('UpdateStrip', () => {
         }),
       ),
     );
-    expect(container.textContent).toContain('Installing work 2.0.3…');
+    expect(container.textContent).toContain('Installing Dirigent 2.0.3…');
     expect(button('Restart')).toBeUndefined();
   });
 
@@ -124,7 +124,7 @@ describe('UpdateStrip', () => {
     const props = { onRestart: vi.fn(async () => ({})), onWhatsNew: vi.fn() };
     act(() => root.render(createElement(UpdateStrip, { ...props, updates: wire({ available: { version: '2.0.3', how: 'restart' } }) })));
     act(() => button('Restart')!.click());
-    expect(container.textContent).toContain('Installing work 2.0.3…');
+    expect(container.textContent).toContain('Installing Dirigent 2.0.3…');
     // Applying failed: the app reports no update for a while…
     act(() => root.render(createElement(UpdateStrip, { ...props, updates: wire({}) })));
     // …then ready again.
@@ -155,7 +155,7 @@ describe('UpdateStrip', () => {
     act(() => button('Later')!.click());
     expect(container.textContent).toBe('');
     act(() => root.render(createElement(UpdateStrip, { ...props, restarting: true })));
-    expect(container.textContent).toContain('Installing work 2.1.0');
+    expect(container.textContent).toContain('Installing Dirigent 2.1.0');
   });
 
   it('nothing without an update', () => {
@@ -168,14 +168,14 @@ describe('UpdateStrip', () => {
     const onWhatsNew = vi.fn();
     const props = { updates: wire({ available: { version: '2.1.0', how: 'restart' } }), onRestart, onWhatsNew };
     act(() => root.render(createElement(UpdateStrip, props)));
-    expect(container.textContent).toContain('work 2.1.0 is ready.');
+    expect(container.textContent).toContain('Dirigent 2.1.0 is ready.');
     act(() => button('What’s new')?.click() ?? button("What's new")!.click());
     expect(onWhatsNew).toHaveBeenCalled();
     act(() => button('Later')!.click());
     expect(container.textContent).toBe('');
     // A newer one shows again.
     act(() => root.render(createElement(UpdateStrip, { ...props, updates: wire({ available: { version: '2.2.0', how: 'restart' } }) })));
-    expect(container.textContent).toContain('work 2.2.0 is ready.');
+    expect(container.textContent).toContain('Dirigent 2.2.0 is ready.');
   });
 
   it('npm or a git checkout: the command to run, which Copy copies; a failed restart says why', async () => {
@@ -233,7 +233,7 @@ describe('WhatsNew', () => {
     const onClose = vi.fn();
     act(() => root.render(createElement(WhatsNew, { focus: '2.1.0', onClose, load })));
     await flush();
-    expect(container.querySelector('h2')!.textContent).toBe('What’s new in work 2.1.0'.replace('’', "'"));
+    expect(container.querySelector('h2')!.textContent).toBe('What’s new in Dirigent 2.1.0'.replace('’', "'"));
     expect([...container.querySelectorAll('h3')].map((h) => h.textContent?.split(' ').slice(0, 2).join(' '))).toEqual([
       'work 2.1.0',
       'work 2.0.0',

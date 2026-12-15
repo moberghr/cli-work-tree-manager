@@ -7,7 +7,7 @@ description: Write a plan for the user to review in Dirigent's Plan tab before y
 
 ## When, and the loop
 
-The session's plan mode (set by the user) makes work hold your file edits until the user approves a plan. The plan is structured JSON; the user reviews it in the Plan tab: the data model first, then the code, then the decisions. The plan is the main thing they review, so it is worth the time.
+The session's plan mode (set by the user) makes Dirigent hold your file edits until the user approves a plan. The plan is structured JSON; the user reviews it in the Plan tab: the data model first, then the code, then the decisions. The plan is the main thing they review, so it is worth the time.
 
 1. **Explore.** Read the code the change touches. Derive the plan from it; don't guess.
 2. **Write the plan JSON outside the session's folders** (your scratch/temp folder). A file inside them would be refused by the gate.

@@ -161,7 +161,7 @@ export async function logWorkDay(
       comment: {
         type: 'doc',
         version: 1,
-        content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Logged from work (Claude Code session time)' }] }],
+        content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Logged from Dirigent (Claude Code session time)' }] }],
       },
     });
   } catch (err) {

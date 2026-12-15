@@ -215,7 +215,7 @@ export const SETTINGS: readonly SettingField[] = [
     path: 'claudeStatusLine',
     section: 'Agents & terminals',
     label: 'Status line under each Claude',
-    help: "work's: the model and how full its context is, the account, the folder and the branch, drawn by Dirigent with nothing started. Yours: the one in your Claude settings, run as before. Your settings are never changed.",
+    help: "Dirigent's: the model and how full its context is, the account, the folder and the branch, drawn by Dirigent with nothing started. Yours: the one in your Claude settings, run as before. Your settings are never changed.",
     kind: {
       type: 'choice',
       options: [
@@ -252,7 +252,7 @@ export const SETTINGS: readonly SettingField[] = [
   {
     path: 'claudePlugins',
     section: 'Agents & terminals',
-    label: 'Claude plugins installed with work',
+    label: 'Claude plugins installed with Dirigent',
     help: "From Moberg's plugin marketplace (moberg-plugins), one name a line: installed into every Claude account beside Dirigent's own and kept up to date. mtk is the Moberg toolkit. Empty: only Dirigent's.",
     kind: {
       type: 'list',
@@ -267,7 +267,7 @@ export const SETTINGS: readonly SettingField[] = [
     'claudeCode.autoUpdate',
     'Agents & terminals',
     'Keep Claude Code up to date',
-    "work looks for a newer Claude Code every hour and installs it the way you installed it (Homebrew, Claude's installer or npm). Sessions then restart onto it between turns, conversations kept; one you were typing in waits.",
+    "Dirigent looks for a newer Claude Code every hour and installs it the way you installed it (Homebrew, Claude's installer or npm). Sessions then restart onto it between turns, conversations kept; one you were typing in waits.",
     true,
   ),
   bool(

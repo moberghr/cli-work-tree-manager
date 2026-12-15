@@ -196,7 +196,7 @@ describe('what the agent is told', () => {
 
   it('unreadable: the record cannot be read by this work, so wait and tell the user — no text of the record in it', () => {
     const r = gateReason({ why: 'unreadable', dataModel: false }, 'always');
-    expect(r).toContain('cannot be read by this version of work');
+    expect(r).toContain('cannot be read by this version of Dirigent');
     expect(r).toContain('tell the user');
     expect(r).toContain('Always');
   });
@@ -249,7 +249,7 @@ describe('the gate for one tool call (editGate)', () => {
   it("an unreadable record: the repo's or global mode holds (its own mode can't be seen), refused saying why", () => {
     expect(gate({ record: 'unreadable' })).toEqual({ allow: true }); // no mode set anywhere: off
     const out = gate({ record: 'unreadable', config: { plan: { modes: { api: 'always' } } } as unknown as WorkConfig });
-    expect(!out.allow && out.reason).toContain('cannot be read by this version of work');
+    expect(!out.allow && out.reason).toContain('cannot be read by this version of Dirigent');
   });
 
   it("a group session: the strictest of its repos' modes", () => {

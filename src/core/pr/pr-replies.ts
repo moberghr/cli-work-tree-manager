@@ -159,7 +159,7 @@ export function saveDraft(sessionId: string, threadId: string, body: string, now
     if (!cur)
       return {
         ok: false,
-        error: `thread ${threadId} isn't an open review thread of this session's pull requests (as work last checked them)`,
+        error: `thread ${threadId} isn't an open review thread of this session's pull requests (as Dirigent last checked them)`,
       } as const;
     if (cur.status === 'posted') return { ok: false, error: 'a reply to this thread was already posted' } as const;
     const next: PrReply = { ...cur, status: 'draft', draft: text, draftedAt: now.toISOString() };

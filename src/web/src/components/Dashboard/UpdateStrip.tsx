@@ -84,14 +84,14 @@ export function UpdateStrip({
     <div className="wd-update-strip" role="status" aria-label="Update">
       {restarting ? (
         <>
-          <span className="wd-update-text">Installing work {a.version}…</span>
+          <span className="wd-update-text">Installing Dirigent {a.version}…</span>
           <ProgressBar />
           <span className="wd-update-sub">The app closes and comes back in a few seconds. Your Claudes keep running.</span>
         </>
       ) : a.how === 'downloading' && pct !== null ? (
         <>
           <span className="wd-update-text">
-            Downloading work {a.version} · {pct}%
+            Downloading Dirigent {a.version} · {pct}%
           </span>
           <span className="wd-update-actions">
             {whatsNew}
@@ -103,7 +103,7 @@ export function UpdateStrip({
       ) : a.how === 'downloading' ? (
         // No percentage (a browser tab, or an app that stopped saying): nothing to draw a bar from.
         <>
-          <span className="wd-update-text">work {a.version} is out. The app gets it by itself and says when it&apos;s ready.</span>
+          <span className="wd-update-text">Dirigent {a.version} is out. The app gets it by itself and says when it&apos;s ready.</span>
           <span className="wd-update-actions">
             {whatsNew}
             {laterButton}
@@ -111,7 +111,7 @@ export function UpdateStrip({
         </>
       ) : a.how === 'restart' ? (
         <>
-          <span className="wd-update-text">work {a.version} is ready.</span>
+          <span className="wd-update-text">Dirigent {a.version} is ready.</span>
           <span className="wd-update-actions">
             {whatsNew}
             {laterButton}
@@ -121,7 +121,7 @@ export function UpdateStrip({
         </>
       ) : (
         <>
-          <span className="wd-update-text">work {a.version} is out.</span>
+          <span className="wd-update-text">Dirigent {a.version} is out.</span>
           {a.command && (
             <span className="wd-update-command">
               <code>{a.command}</code>

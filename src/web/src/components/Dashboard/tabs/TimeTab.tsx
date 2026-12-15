@@ -409,7 +409,7 @@ export function TimeTab({
                       : day.status === 'posted'
                         ? 'Tempo has the day as it is'
                         : !day.entries.length
-                          ? 'Remove what work posted for this day from Tempo: worklogs you made by hand are left alone'
+                          ? 'Remove what Dirigent posted for this day from Tempo: worklogs you made by hand are left alone'
                           : 'Make the day in Tempo what you see here: worklogs you made by hand are left alone'
                 }
               >
@@ -449,7 +449,7 @@ function Evidence({ day, onOpenSession }: { day: TimeDayWire; onOpenSession: (id
   if (!ev.sessions.length && !ev.commits.length && !ev.jira.length && !meetings.length && !chats.length)
     return (
       <p className="wd-time-note">
-        {day.builtAt ? 'Nothing found for this day.' : 'Not gathered yet: work does it in the background, or Gather again.'}
+        {day.builtAt ? 'Nothing found for this day.' : 'Not gathered yet: Dirigent does it in the background, or Gather again.'}
       </p>
     );
   const ticket = (key: string | null | undefined, guessed?: true, none = 'no ticket') => (

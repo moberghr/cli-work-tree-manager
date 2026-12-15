@@ -241,7 +241,7 @@ describe('a plan record this work cannot read (written by a newer one?)', () => 
     const file = path.join(wt, 'src', 'orders.ts');
     config({ mode: 'always' });
     const reason = denial(await gate(edit(file), wt));
-    expect(reason).toContain('cannot be read by this version of work');
+    expect(reason).toContain('cannot be read by this version of Dirigent');
     expect(reason).toContain('tell the user');
     // Through an injected reader too; and the mode off anywhere it can be seen: nothing said.
     expect(
