@@ -3,6 +3,7 @@ import spawn from './spawn.js';
 import { detachHere } from './process.js';
 import { loadConfig } from './config.js';
 import { applyEnvDelta, hasEnvDelta, type EnvDelta } from './env-delta.js';
+import { ownWorkDirOnce, withOwnWorkFirst } from './own-work-path.js';
 import { buildAiLaunchArgs, type AiLaunchOpts, type AiToolSpec } from './ai-launcher.js';
 import { launchFor } from './batch-launch.js';
 
@@ -169,10 +170,13 @@ export function openVSCode(dir: string): void {
 export function launchAi(cwd: string, tool: AiToolSpec, opts: AiLaunchOpts = {}, port?: number, agentEnv?: EnvDelta): void {
   const { cmd, args } = buildAiLaunchArgs(tool, opts);
   // This terminal's environment, with the session's account change over it (agent.launch.env) and its port.
-  const env =
+  // And this work's own `work` first on PATH, so the plain `work …` the agent types is this work (own-work-path.ts).
+  const changed =
     hasEnvDelta(agentEnv) || port !== undefined
       ? { ...applyEnvDelta(process.env, agentEnv), ...(port !== undefined ? { PORT: String(port) } : {}) }
-      : undefined;
+      : process.env;
+  const ownFirst = withOwnWorkFirst(changed, ownWorkDirOnce());
+  const env = ownFirst === process.env ? undefined : ownFirst;
   const spawnOpts: Parameters<typeof spawn.sync>[2] =
     // The AI tool runs in this terminal: nothing to hide.
     env ? { cwd, stdio: 'inherit', windowsHide: false, env: env as NodeJS.ProcessEnv } : { cwd, stdio: 'inherit', windowsHide: false };

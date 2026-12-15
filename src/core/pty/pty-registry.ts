@@ -9,6 +9,7 @@ import { PtySession } from './pty-session.js';
 import { atomicWriteFile, ensureFile, withFileLockSync } from '../platform/fs-safe.js';
 import { dbPtySessions, type PtySessionsStore } from './pty-sessions-file.js';
 import { applyEnvDelta, hasEnvDelta, type EnvDelta } from '../platform/env-delta.js';
+import { ownWorkDirOnce, withOwnWorkFirst } from '../platform/own-work-path.js';
 import { isPersistedPty, keepEnv, type PersistedPty, type PersistedPtys, type PtyInfo, type SpawnSpec } from './pty-host-protocol.js';
 import { logSwallowed, swallow } from '../platform/best-effort.js';
 import { report } from '../platform/report.js';
@@ -223,6 +224,8 @@ export interface RegistryDeps {
   cwdExists?: (cwd: string) => boolean;
   /** The tool as it is started (default: its agent's `sessionTool`, which gives a Claude work's hooks). */
   sessionTool?: (tool: AiToolSpec) => AiToolSpec;
+  /** The folder whose `work` / `wd` are this work, first on every agent's PATH (default: platform/own-work-path.ts). */
+  ownWorkDir?: () => string | null;
   /** The output pacer's clock (tests). */
   timers?: PacerTimers;
   /** The `windowsPty` its clients are told with each screen (terminal-size.ts). None by default: the PTY host sets it
@@ -291,6 +294,7 @@ export class PtyRegistry {
   private readonly keepEnvNames: () => string[];
   private readonly sessionTool: (tool: AiToolSpec) => AiToolSpec;
   private readonly timers?: PacerTimers;
+  private readonly ownWorkDir: () => string | null;
   private readonly windowsPty?: WindowsPty;
   /**
    * The last grid a client set (a resize, an attach or a start that stated one): what a PTY started with no grid of its
@@ -313,6 +317,8 @@ export class PtyRegistry {
     this.cwdExists = deps.cwdExists ?? ((p) => fs.existsSync(p));
     this.keepEnvNames = deps.keepEnvNames ?? (() => loadConfig()?.hostEnv ?? []);
     this.sessionTool = deps.sessionTool ?? sessionToolFor;
+    // A test's fake spawner starts nothing: its PATH stays as given unless the test names a folder.
+    this.ownWorkDir = deps.ownWorkDir ?? (deps.spawner ? () => null : ownWorkDirOnce);
     this.timers = deps.timers;
     if (deps.windowsPty) this.windowsPty = deps.windowsPty;
     this.leftovers = deps.leftovers !== undefined ? deps.leftovers : deps.spawner ? null : realLeftoverWork;
@@ -431,7 +437,8 @@ export class PtyRegistry {
   /**
    * The env a spawn runs with: the shell's when it came from one; else the host's plus what its session kept; then the
    * session's account change (`agentEnv`) over it — on the host's own environment when there is nothing else, so a
-   * default session never inherits a CLAUDE_CONFIG_DIR the host was started with. Undefined: no change, the host's own env.
+   * default session never inherits a CLAUDE_CONFIG_DIR the host was started with; then this work's own folder first on
+   * PATH (`ownWorkDir`). Undefined: no change, the host's own env.
    */
   private launchEnv(spec: {
     env?: Record<string, string>;
@@ -439,7 +446,10 @@ export class PtyRegistry {
     agentEnv?: EnvDelta;
   }): Record<string, string> | undefined {
     const base = spec.env ?? (spec.keptEnv ? { ...(process.env as Record<string, string>), ...spec.keptEnv } : undefined);
-    return hasEnvDelta(spec.agentEnv) ? definedEnv(applyEnvDelta(base ?? process.env, spec.agentEnv)) : base;
+    const env = hasEnvDelta(spec.agentEnv) ? definedEnv(applyEnvDelta(base ?? process.env, spec.agentEnv)) : base;
+    // This work's own `work` first on PATH, so the plain `work …` an agent types is this work (own-work-path.ts).
+    const dir = this.ownWorkDir();
+    return dir ? withOwnWorkFirst(env ?? definedEnv(process.env), dir) : env;
   }
 
   /** `pty` becomes the entry's process: its output to the entry's clients, its exit told to them (then forgotten). */
