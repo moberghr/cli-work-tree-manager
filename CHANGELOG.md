@@ -3,6 +3,10 @@
 Notable changes per release. Releases up to 1.16.0 are described in the
 [GitHub Releases](https://github.com/moberghr/cli-work-tree-manager/releases).
 
+## Unreleased
+
+- **An agent's `work` is the work that started it.** An agent that typed `work …` ran whichever `work` came first on its PATH — on a Mac with an older Homebrew `work` before the app's, `work review session prepare` failed with "Unknown argument". Every agent work starts (new, restored, the Ctrl+K assistant, child sessions, `work tree` in your terminal) now has this work's `work` and `wd` first on its PATH: the app's `~/.work/bin`, or for an npm, Homebrew or checkout install, two small scripts in `~/.work/agent-bin`. Agents already running get it once the terminal host restarts (`work pty-host --restart`).
+
 ## 2.28.1 — 2026-12-14
 
 - **Dialogs look right, and alike.** Two clashing styles made every dialog look off (the archive question had a grey bar inside a padded box). Every dialog now has one look: a title, the text, the buttons on the right. Archiving asks “Archive “name”?”; with work still waiting in it, it lists what waits and the button says **Archive anyway**.

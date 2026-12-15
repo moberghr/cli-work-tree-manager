@@ -26,6 +26,13 @@ vi.mock('../../../src/core/platform/spawn.js', async () => {
   };
 });
 
+// This work's own folder (own-work-path.ts): none unless a test names one, so the env stays as each test says.
+const ownDir = vi.hoisted(() => ({ dir: null as string | null }));
+vi.mock('../../../src/core/platform/own-work-path.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../src/core/platform/own-work-path.js')>()),
+  ownWorkDirOnce: () => ownDir.dir,
+}));
+
 import {
   defaultAppCommand,
   editorArgs,
@@ -160,6 +167,26 @@ describe('launchAi: the environment it starts the agent with (T1)', () => {
     launchAi('/wt/api', tool, {}, 5124);
     expect(envOf()!.PORT).toBe('5124');
     expect(KEY in envOf()!).toBe(false);
+  });
+
+  it("this work's own folder first on PATH (an older `work` earlier on PATH never answers the agent's `work …`)", () => {
+    ownDir.dir = '/own/bin';
+    try {
+      launchAi('/wt/api', tool);
+      const p = envOf()!.PATH ?? envOf()!.Path ?? '';
+      expect(p.split(path.delimiter)[0]).toBe('/own/bin');
+      expect(p.split(path.delimiter).slice(1).join(path.delimiter)).toBe(
+        (process.env.PATH ?? process.env.Path ?? '')
+          .split(path.delimiter)
+          .filter((d) => d && d !== '/own/bin')
+          .join(path.delimiter),
+      );
+      launchAi('/wt/api', tool, {}, 5125);
+      expect((envOf()!.PATH ?? envOf()!.Path)!.split(path.delimiter)[0]).toBe('/own/bin');
+      expect(envOf()!.PORT).toBe('5125');
+    } finally {
+      ownDir.dir = null;
+    }
   });
 });
 
