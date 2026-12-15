@@ -223,6 +223,43 @@ describe('resolveRepoDiff (branch parent selection)', () => {
     expect(resolveRepoDiff(repoDir, 'branch', 'feat/old-and-gone').resolvedBase).toBe('main');
   });
 
+  // Reported (grunnur feat/more-ui): made from kb-answer-quality, whose work up to the fork point then reached
+  // main; the branch took in main. Since branch kept diffing from the old fork point: 2,482 files, not 77.
+  it('a recorded base the branch moved past (merged into main, main taken in since): the mainline', () => {
+    execSync('git checkout -q -b kb', { cwd: repoDir });
+    fs.writeFileSync(path.join(repoDir, 'kb.txt'), 'k');
+    execSync('git add . && git commit -q -m kb-work', { cwd: repoDir });
+    execSync('git checkout -q -b feat', { cwd: repoDir }); // made from kb
+    execSync('git checkout -q main', { cwd: repoDir });
+    execSync('git merge -q --no-ff --no-edit kb', { cwd: repoDir }); // kb merged into main (then deleted on origin)
+    for (const n of ['1', '2']) {
+      fs.writeFileSync(path.join(repoDir, `main${n}.txt`), n);
+      execSync(`git add . && git commit -q -m main${n}`, { cwd: repoDir });
+    }
+    const main = execSync('git rev-parse HEAD', { cwd: repoDir }).toString().trim();
+    execSync('git checkout -q feat', { cwd: repoDir });
+    execSync('git merge -q --no-edit main', { cwd: repoDir }); // took main in
+    fs.writeFileSync(path.join(repoDir, 'f.txt'), 'f');
+    execSync('git add . && git commit -q -m feat-work', { cwd: repoDir });
+    expect(resolveRepoDiff(repoDir, 'branch', 'kb')).toEqual({ resolvedBase: 'main', diffArg: main });
+  });
+
+  it('a stacked branch keeps its recorded base while that base is not in main, even after taking main in', () => {
+    execSync('git checkout -q -b feat/y', { cwd: repoDir });
+    fs.writeFileSync(path.join(repoDir, 'y.txt'), 'y');
+    execSync('git add . && git commit -q -m y-work', { cwd: repoDir });
+    const y = execSync('git rev-parse HEAD', { cwd: repoDir }).toString().trim();
+    execSync('git checkout -q -b feat/x', { cwd: repoDir });
+    execSync('git checkout -q main', { cwd: repoDir });
+    fs.writeFileSync(path.join(repoDir, 'm.txt'), 'm');
+    execSync('git add . && git commit -q -m main-news', { cwd: repoDir });
+    execSync('git checkout -q feat/x', { cwd: repoDir });
+    execSync('git merge -q --no-edit main', { cwd: repoDir });
+    fs.writeFileSync(path.join(repoDir, 'x.txt'), 'x');
+    execSync('git add . && git commit -q -m x-work', { cwd: repoDir });
+    expect(resolveRepoDiff(repoDir, 'branch', 'feat/y')).toEqual({ resolvedBase: 'feat/y', diffArg: y });
+  });
+
   it('honours an explicit session base branch over detection', () => {
     // `main` already exists from init.
     expect(resolveRepoDiff(repoDir, 'branch', 'main').resolvedBase).toBe('main');

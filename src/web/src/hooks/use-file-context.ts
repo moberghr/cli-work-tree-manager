@@ -28,12 +28,14 @@ export function useFileContext(
   repo: string | undefined,
   lang: string | null,
   expand: ExpandContextValue | null,
+  /** False while the file's diff table isn't drawn: nothing is read until it is. */
+  enabled = true,
 ): FileContext | null {
   const [ctx, setCtx] = useState<FileContext | null>(null);
   const end = contextEnd(file);
   useEffect(() => {
     setCtx(null);
-    if (!expand || !repo || !lang || end <= 0 || end > FILE_CONTEXT_MAX_LINES) return;
+    if (!enabled || !expand || !repo || !lang || end <= 0 || end > FILE_CONTEXT_MAX_LINES) return;
     let live = true;
     expand.loadLines(repo, file.path, 1, FILE_CONTEXT_MAX_LINES).then(
       (r) => {
@@ -45,6 +47,6 @@ export function useFileContext(
     return () => {
       live = false;
     };
-  }, [expand, repo, lang, file.path, end, file.hunks]);
+  }, [enabled, expand, repo, lang, file.path, end, file.hunks]);
   return ctx;
 }
