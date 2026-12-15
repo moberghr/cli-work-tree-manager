@@ -150,7 +150,7 @@ jobs:
           work attach 2> attach.err; code=$?
           set -e
           test "$code" = 1
-          grep "not inside a work session" attach.err
+          grep "not inside a Dirigent session" attach.err
   e2e:
     # Real `work web` + PTY host + browser, each test in an isolated HOME
     # (see e2e/fixtures.ts); Claude is replaced by e2e/fake-ai.cjs.
