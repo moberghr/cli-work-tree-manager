@@ -24,10 +24,11 @@ rebrand; the rename is done in layers.
     on npmjs.com and the tap's formula (`release.yml`).
   - `.claude/rules/` and the dated documents under `docs/specs`, `docs/plans`, `docs/adr`.
 - **The mark**: a lowercase d drawn as a half note, its stem a tapered baton, the cue a coral point at its tip.
-  One geometry, in a 120-unit box, in four places — keep them the same: `docs/assets/dirigent-mark.svg` (and
-  `-white`, `dirigent-icon.svg` on the tile), `TopNav.tsx` (inline, `currentColor`), and
-  `desktop/scripts/make-icon.mjs` (drawn pixel by pixel, no image dependency). `favicon.svg` (the site's and
-  `src/web/public/`) is a bolder cut that holds at 16 px.
+  One geometry, in a 120-unit box (head stroke 14, cue radius 9.5), in three places — keep them the same:
+  `docs/assets/dirigent-mark.svg` (and `-white`, `dirigent-icon.svg` on the tile), `docs/brand.html` (its
+  `#mark` symbol), and `desktop/scripts/make-icon.mjs` (drawn pixel by pixel, no image dependency). Two heavier
+  cuts for small sizes, on purpose: `favicon.svg` (the site's and `src/web/public/`), which holds at 16 px, and
+  the top bar's inline mark in `TopNav.tsx` (stroke 16, cue radius 12, `currentColor`), shown at 18 px.
 - **Colours**: Moberg Blue `#430cda` (the tile), white (the mark), coral `#ff7a5c` (the cue, and only the cue).
 - **The wordmark** is lowercase `dirigent`, in Jost 600 on the website (a Futura relative, like Moberg's own); in
   the app it is the app's own font. In prose the name is capitalised: Dirigent.
