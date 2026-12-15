@@ -44,7 +44,7 @@ const claudeAllows = (rules: readonly string[], command: string) =>
     if (m[1].endsWith(':*')) return command.startsWith(m[1].slice(0, -2));
     return m[1].endsWith(' *') ? command.startsWith(m[1].slice(0, -1)) : command === m[1];
   });
-/** work's own rules: exact, or a prefix. */
+/** Dirigent's own rules: exact, or a prefix. */
 const allows = (rules: AllowRule[], command: string) =>
   rules.some((r) => (r.prefix ? command.startsWith(r.command) : command === r.command));
 
@@ -123,7 +123,7 @@ describe('the assistant folder', () => {
     expect(fs.existsSync(path.join(spec.cwd, 'AGENTS.md'))).toBe(true);
   });
 
-  it('never pre-allows anything that changes things — in work’s rules, and in what Claude was given', () => {
+  it('never pre-allows anything that changes things — in Dirigent’s rules, and in what Claude was given', () => {
     prepareAssistantDir(claudeAgent);
     for (const read of [
       'work sessions --json',
@@ -228,7 +228,7 @@ describe('what it sees', () => {
   it('the hook gets it while it is fresh, and nothing once stale', () => {
     expect(readAssistantContext()).toBeNull();
     writeAssistantContext('The user is looking at the cleanup tab.', 1_000_000);
-    expect(readAssistantContext(1_000_000 + 60_000)).toBe('[work dashboard] The user is looking at the cleanup tab.');
+    expect(readAssistantContext(1_000_000 + 60_000)).toBe('[dirigent dashboard] The user is looking at the cleanup tab.');
     expect(readAssistantContext(1_000_000 + CONTEXT_TTL_MS + 1)).toBeNull();
   });
 });
@@ -317,7 +317,7 @@ describe('POST /api/assistant/context', () => {
     writeReview(demoReview(new Date('2026-11-02T10:00:00Z')));
     // A review exists now, and still nothing of it is in the stored context: only which PR.
     expect(readAssistantContext()).not.toContain('Refunds');
-    expect(readAssistantContext()).toContain('[work dashboard]');
+    expect(readAssistantContext()).toContain('[dirigent dashboard]');
     const said = readAssistantContext(Date.now(), describeReviewNow('api', 231))!;
     expect(said).toContain('the prepared review of api PR #231');
     expect(said).toContain('<<< Refunds: partial refunds on paid orders >>>'); // the PR's text fenced as data

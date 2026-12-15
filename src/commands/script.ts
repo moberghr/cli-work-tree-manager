@@ -28,7 +28,7 @@ function stateLine(d: SetupStateWire): string {
   if (r.state === 'running') return `${chalk.yellow('running')} since ${r.startedAt}${r.waiting ? ' (its agent starts when it ends)' : ''}`;
   if (r.state === 'done') return `${chalk.green('done')} at ${r.endedAt ?? r.startedAt}`;
   const why = r.interrupted
-    ? 'work stopped while it ran'
+    ? 'Dirigent stopped while it ran'
     : r.stopped
       ? 'stopped'
       : failing.map((x) => `${x.alias} ${x.timedOut ? 'timed out' : `exit ${x.exitCode ?? 'none'}`}`).join(', ');

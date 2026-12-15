@@ -673,7 +673,7 @@ describe('submitting, in every mode', () => {
     api.fetchReview.mockResolvedValue(left);
     api.settleReviewInDoubt.mockResolvedValue(review);
     await render();
-    expect(text('.wd-review-in-doubt')).toContain('work stopped while submitting it');
+    expect(text('.wd-review-in-doubt')).toContain('Dirigent stopped while submitting it');
     expect(container.textContent).not.toContain('Submitting…');
     for (const v of ['Comment', 'Request changes', 'Approve']) expect(verdict(v).disabled).toBe(true);
     await act(async () => button("It didn't").click());

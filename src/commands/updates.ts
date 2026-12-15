@@ -6,7 +6,7 @@ import type { UpdateWire } from '../core/api-types.js';
 import { VERSION } from '../version.js';
 
 /**
- * `dirigent updates` — where work's own update stands, as the top bar's version menu says it (`GET /api/updates`), the
+ * `dirigent updates` — where Dirigent's own update stands, as the top bar's version menu says it (`GET /api/updates`), the
  * release notes newer than what runs (`GET /api/updates/notes`); `--check` checks again (`POST …/check`: the release
  * list, and the desktop app's updater); `--restart` restarts into the update the desktop app downloaded
  * (`POST …/restart`). dirigent web holds all of it (it reads the list and watches the app): without it, only the
@@ -41,7 +41,7 @@ async function newerNotes(running: string, latest: string | null): Promise<Relea
 export const updatesCommand: CommandModule = {
   command: 'updates',
   describe:
-    "work's own update: installed vs available, and what's new; --check checks again; --restart installs a downloaded one (restarts the desktop app)",
+    "Dirigent's own update: installed vs available, and what's new; --check checks again; --restart installs a downloaded one (restarts the desktop app)",
   builder: (yargs) =>
     yargs
       .option('check', { type: 'boolean', describe: 'Check for an update now' })

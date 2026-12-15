@@ -223,7 +223,7 @@ export const azure: GitHost = {
     ],
     missing:
       'Optional: install the Azure CLI and its azure-devops extension (az extension add --name azure-devops) to see the pull requests of your Azure DevOps repos.',
-    failing: 'Optional: run `az login` so work can see your Azure DevOps pull requests.',
+    failing: 'Optional: run `az login` so Dirigent can see your Azure DevOps pull requests.',
   },
   matches: onAzure,
   repoId: azureRepoId,

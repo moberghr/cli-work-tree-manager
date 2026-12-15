@@ -260,7 +260,7 @@ export async function applyCleanup(
         if (fresh.verdict !== 'merged' && !(opts.force && mergedButDirty)) throw new Error(`Not removed: ${fresh.reason}.`);
       }
       if (it.action === 'forget' && fresh.verdict !== 'gone') throw new Error('Not forgotten: its folder exists again.');
-      if (it.action === 'archive' && s.untracked) throw new Error('Not archived: work does not track it.');
+      if (it.action === 'archive' && s.untracked) throw new Error('Not archived: Dirigent does not track it.');
       await deps.act(s, it.action);
       ok = true;
       message = it.action === 'delete' ? 'Worktree removed' : it.action === 'archive' ? 'Archived' : 'Forgotten';

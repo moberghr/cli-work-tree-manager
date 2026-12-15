@@ -318,7 +318,7 @@ describe('the status line per account', () => {
     // The hook now reads them straight from the settings.
     expect((await run({ CLAUDE_CONFIG_DIR: work })).trim()).toBe('w');
     // Again: nothing to do.
-    expect(await claudeUsage.setup!({ enabled: true, lean: false })).toMatch(/nothing of work's/);
+    expect(await claudeUsage.setup!({ enabled: true, lean: false })).toMatch(/nothing of Dirigent's/);
   });
 
   it('an account whose settings were copied from a wrapped default, with nothing saved for it, runs the default’s original (X2)', async () => {

@@ -642,7 +642,7 @@ function runScript(
         // is stopped, and settles failed by the exit (or the bounded shutdown) above.
         report(
           'error',
-          `work could not record the ${entry.alias} script it started (${err instanceof Error ? err.message : String(err)}): it is stopped.`,
+          `Dirigent could not record the ${entry.alias} script it started (${err instanceof Error ? err.message : String(err)}): it is stopped.`,
         );
         stopChildTree(child);
       }
@@ -996,7 +996,7 @@ async function drive(
     } catch (err) {
       report(
         'error',
-        `work could not record how the setup script of ${id} ended (${err instanceof Error ? err.message : String(err)}): it is treated as failed.`,
+        `Dirigent could not record how the setup script of ${id} ended (${err instanceof Error ? err.message : String(err)}): it is treated as failed.`,
       );
       unrecorded = me.pending;
       ended = {
@@ -1064,8 +1064,8 @@ export function setupLogTail(id: string, maxBytes = 64 * 1024): string {
 export function setupFailureNote(run: ScriptRun): string | null {
   if (run.state !== 'failed') return null;
   const why: string[] = [];
-  if (run.unrecorded) why.push('work could not record its result');
-  if (run.interrupted) why.push('work stopped while it ran');
+  if (run.unrecorded) why.push('Dirigent could not record its result');
+  if (run.interrupted) why.push('Dirigent stopped while it ran');
   for (const r of run.repos) {
     if (r.timedOut) why.push(`${r.alias}: ran past its time limit and was stopped`);
     else if (r.exitCode === null) why.push(`${r.alias}: ${run.stopped ? 'stopped before it finished' : 'did not exit by itself'}`);
@@ -1074,7 +1074,7 @@ export function setupFailureNote(run: ScriptRun): string | null {
   if (run.stopped && !why.length) why.push('it was stopped before it finished');
   if (!why.length) why.push('it did not finish');
   const where = run.log ? ` Its log: ${run.log}` : '';
-  return `Note from work: this worktree's setup script failed (${why.join('; ')}).${where} What it sets up (dependencies, generated files) may be missing.`;
+  return `Note from Dirigent: this worktree's setup script failed (${why.join('; ')}).${where} What it sets up (dependencies, generated files) may be missing.`;
 }
 
 /** Record that a start waits on this session's running setup run — only one this process drives. True when it

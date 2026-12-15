@@ -50,7 +50,7 @@ describe('modeChoices', () => {
     expect(inherited.options.map((o) => o.value)).toEqual(['default', 'off', 'data-model', 'always']);
     expect(inherited.options[0].label).toBe('Default: when the data model is touched (repo setting)');
     expect(modeChoices({ effective: 'off', own: null, source: 'default', label: 'Off' }).options[0].label).toBe(
-      'Default: off (work’s default)',
+      'Default: off (Dirigent’s default)',
     );
     const own = modeChoices({ effective: 'always', own: 'always', source: 'session', label: 'Always' });
     expect(own.value).toBe('always');

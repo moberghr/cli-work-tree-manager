@@ -10,7 +10,7 @@ import { report } from '../../core/platform/report.js';
  * proves to be work's (host-control.ts), and the new one restores every session with --continue.
  */
 export interface PtyHostRouteDeps {
-  /** The dev server never restarts the host: the installed work owns it. */
+  /** The dev server never restarts the host: the installed Dirigent owns it. */
   dev: boolean;
   health: () => HostHealth;
   restart: () => Promise<{ outcome: StopOutcome; pid: number | null }>;
@@ -21,7 +21,7 @@ const SAID: Record<StopOutcome | 'failed', string> = {
   stopped: 'restarted it; sessions are being restored',
   'not-running': 'started one; sessions are being restored',
   'stale-file': 'started one; sessions are being restored',
-  unresponsive: "it doesn't answer, and its process doesn't look like work's PTY host: nothing was stopped",
+  unresponsive: "it doesn't answer, and its process doesn't look like Dirigent's PTY host: nothing was stopped",
   failed: "couldn't stop it",
 };
 
@@ -29,7 +29,7 @@ export function mountPtyHostRoutes(app: Hono, deps: PtyHostRouteDeps): void {
   app.get('/api/pty-host/health', (c) => c.json(deps.health()));
 
   app.post('/api/pty-host/restart', async (c) => {
-    if (deps.dev) return c.json({ error: "the dev server doesn't restart the PTY host: the installed work owns it" }, 409);
+    if (deps.dev) return c.json({ error: "the dev server doesn't restart the PTY host: the installed Dirigent owns it" }, 409);
     const r = await deps.restart().catch((err: Error) => ({ outcome: 'failed' as const, pid: null, error: err.message }));
     const said = SAID[r.outcome];
     const why = 'error' in r && r.error ? ` (${r.error})` : '';

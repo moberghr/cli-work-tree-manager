@@ -78,7 +78,7 @@ export async function connectTempo(
       ok: false,
       needsAccountId: true,
       error:
-        "work couldn't find your Jira account id (acli isn't signed in to Jira). Paste it: it is the last part of your Jira profile's address (…/jira/people/<id>).",
+        "Dirigent couldn't find your Jira account id (acli isn't signed in to Jira). Paste it: it is the last part of your Jira profile's address (…/jira/people/<id>).",
     };
   try {
     await deps.client(cleaned.token).list(accountId, deps.today());

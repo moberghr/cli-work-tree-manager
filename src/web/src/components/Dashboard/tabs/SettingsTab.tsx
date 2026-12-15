@@ -10,7 +10,7 @@ import { SettingInput } from '../SettingInput.js';
 import { Button, Input, PageHeader } from '../../../ui/index.js';
 
 /**
- * Settings (`#/settings`, `g ,`): work's settings from config.json, by section (settings-schema.ts), each saved as you
+ * Settings (`#/settings`, `g ,`): Dirigent's settings from config.json, by section (settings-schema.ts), each saved as you
  * change it. One set by hand shows "Reset" (back to its default); the default is said beside each. A repo's own
  * settings are on the Repos page (Settings… on its row).
  */

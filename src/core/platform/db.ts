@@ -249,7 +249,7 @@ let depth = 0;
  * Would this build migrate state.db (its schema newer than the database's)?
  * Read without opening it the usual way, which migrates. For the dev server
  * (`dirigent web --dev`): it runs a checkout's build on the real database next
- * to the installed work, and must not move the database past what that one
+ * to the installed Dirigent, and must not move the database past what that one
  * reads. No database yet counts as one to make (`from: 0`): the installed
  * work makes it, importing what it finds — not a checkout. Null when there's
  * nothing to move. A database busy past the wait throws, with the reason.

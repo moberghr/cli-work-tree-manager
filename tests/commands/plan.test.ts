@@ -204,11 +204,11 @@ describe('dirigent plan submit (SC1)', () => {
     expect(errText()).toContain("inside the session's folders");
   });
 
-  it('outside a work session: says so, exit 1', async () => {
+  it('outside a Dirigent session: says so, exit 1', async () => {
     vi.mocked(process.cwd).mockReturnValue(scratch);
     await run('submit', { file: writePlan(examplePlan()) });
     expect(process.exitCode).toBe(1);
-    expect(errText()).toContain('not inside a work session');
+    expect(errText()).toContain('not inside a Dirigent session');
   });
 });
 
@@ -485,7 +485,7 @@ describe('dirigent plan export', () => {
   });
 });
 
-describe('a plan record this work cannot read (written by a newer one?)', () => {
+describe('a plan record this Dirigent cannot read (written by a newer one?)', () => {
   const newer = '{"status":"reviewing-v2","revisions":[{"n":1,"plan":{"version":2}}]}';
   const stored = () =>
     withDb((d) => (d.prepare('SELECT data FROM session_plans WHERE session_id = ?').get(id) as { data: string } | undefined)?.data);

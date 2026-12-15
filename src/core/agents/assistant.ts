@@ -71,7 +71,7 @@ export const assistantHooks = (): WorkHook[] => [
   { owner: 'assistant', edge: 'turn-start', command: workCommand(['hook', 'assistant-context']), timeoutSec: 5 },
 ];
 
-export const ASSISTANT_INSTRUCTIONS = `# You are the work dashboard's assistant
+export const ASSISTANT_INSTRUCTIONS = `# You are the Dirigent dashboard's assistant
 
 The user opens you with Ctrl+K in \`dirigent web\`, the dashboard over all their git worktrees and the coding agent session in each. Help them make sense of it and act on it: what needs them, what each session did, what can be cleaned up, which sessions will conflict.
 
@@ -233,5 +233,5 @@ function readStored(now: number): Partial<StoredContext> | null {
 export function readAssistantContext(now = Date.now(), dayNow?: string | null): string | null {
   const s = readStored(now);
   if (!s) return null;
-  return `[work dashboard] ${s.text}${dayNow ? `\n${dayNow}` : ''}`;
+  return `[dirigent dashboard] ${s.text}${dayNow ? `\n${dayNow}` : ''}`;
 }

@@ -124,7 +124,7 @@ export function cornerBadge(
     dom && 'Drawn without the GPU, which is slower while Claude works.',
     renderer === 'retrying' && 'The GPU renderer was lost; it is tried again by itself.',
     renderer === 'dom' && 'WebGL is unavailable here, or kept getting lost; reloading the page tries it again.',
-    latency && 'Each keystroke and every freeze of this window is written to work’s debug log (terminal-perf).',
+    latency && 'Each keystroke and every freeze of this window is written to Dirigent’s debug log (terminal-perf).',
   ]
     .filter(Boolean)
     .join(' ');

@@ -51,7 +51,7 @@ export function accountOverview(
 
 /** The agent's account administration, or the refusal every caller says the same way. */
 function adminOf(accounts: AgentAccounts | undefined): AgentAccountAdmin {
-  if (!accounts?.admin) throw new AccountAdminError('its accounts are not managed by work');
+  if (!accounts?.admin) throw new AccountAdminError('its accounts are not managed by Dirigent');
   return accounts.admin;
 }
 
@@ -123,7 +123,7 @@ export function createAccountLogins(deps: AccountLoginDeps): AccountLogins {
 /** How a skills install for an account went, as an Activity run (kind `accounts`): a failure lights the Activity dot. */
 export function accountSkillsNote(activity: Pick<ActivityLog, 'start'>): NonNullable<AccountLoginDeps['note']> {
   return (name, r) => {
-    const run = activity.start('accounts', `Work's skills for the ${name} account`);
+    const run = activity.start('accounts', `Dirigent's skills for the ${name} account`);
     if (r.ok) run.done(r.message);
     else {
       run.note(`${r.message} — or run \`dirigent account skills ${name}\``, { level: 'warn' });

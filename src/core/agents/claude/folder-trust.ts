@@ -6,7 +6,7 @@ import { globalConfigFile, withTrusted } from './setup-copy.js';
 import type { WorktreeSession } from '../../sessions/session-types.js';
 
 /**
- * A folder work starts a session's Claude in is marked trusted in that session's account first (reported: a new
+ * A folder Dirigent starts a session's Claude in is marked trusted in that session's account first (reported: a new
  * worktree, or a session switched to another account, stopped at Claude Code's "Is this a project you created or one
  * you trust?" though work had made the folder itself, from a repo you added).
  *
@@ -15,7 +15,7 @@ import type { WorktreeSession } from '../../sessions/session-types.js';
  * entry has to be the folder's own: `projects[<folder>].hasTrustDialogAccepted` in the account's global config
  * (`~/.claude.json` for the default folder, `<dir>/.claude.json` for another).
  *
- * Only a folder work starts a session in: its worktree, a repo you added, or a group's root over them; or one it adds to
+ * Only a folder Dirigent starts a session in: its worktree, a repo you added, or a group's root over them; or one it adds to
  * it (a child's coordinator's scratch folders, `--add-dir`: pty-pool.ts). Written only
  * when missing, under the config's lock with the rest of the file as Claude Code left it; never a file that doesn't
  * exist yet (an account never started is set up by Claude Code itself) or can't be read.
@@ -85,7 +85,7 @@ export function sessionConfigFile(session: Pick<WorktreeSession, 'account'> | nu
   return globalConfigFile(dir);
 }
 
-/** Before work starts a session's Claude in `cwd`: that folder trusted on the session's account. */
+/** Before Dirigent starts a session's Claude in `cwd`: that folder trusted on the session's account. */
 export function trustSessionFolder(session: Pick<WorktreeSession, 'account'> | null, cwd: string, io: TrustIo = realTrustIo): string[] {
   return trustFoldersIn(sessionConfigFile(session), [cwd], io);
 }

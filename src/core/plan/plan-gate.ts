@@ -106,18 +106,18 @@ export function gateReason(d: { why: GateDenial; dataModel: boolean }, mode: Pla
   const scope = d.dataModel
     ? ' Only data-model files (migrations, schema, entities) are held until the plan is approved; other files may be edited.'
     : '';
-  const head = `work holds this edit: this session plans before it builds (plan mode: ${modeLabel(mode)}).${scope}`;
+  const head = `Dirigent holds this edit: this session plans before it builds (plan mode: ${modeLabel(mode)}).${scope}`;
   switch (d.why) {
     case 'no-plan':
       return (
         `${head} Write your plan as JSON in a file outside the session's folders (your scratch folder): ` +
         '`dirigent plan schema` prints the format and an example, and the work-plan skill explains it. ' +
-        "Then run `dirigent plan submit <file>`, end your turn and wait: the user reviews it in work's Plan tab. " +
+        "Then run `dirigent plan submit <file>`, end your turn and wait: the user reviews it in Dirigent's Plan tab. " +
         'Do not write these files by other means meanwhile.'
       );
     case 'in-review':
       return (
-        `${head} Your plan is with the user, in work's Plan tab: end your turn and wait for their approval or comments. ` +
+        `${head} Your plan is with the user, in Dirigent's Plan tab: end your turn and wait for their approval or comments. ` +
         'If the plan itself must change, revise it and run `dirigent plan submit <file>` again (`dirigent plan schema` prints the format). ' +
         'Do not write these files by other means meanwhile.'
       );
@@ -131,7 +131,7 @@ export function gateReason(d: { why: GateDenial; dataModel: boolean }, mode: Pla
       return (
         `${head} This session's plan record cannot be read by this version of work (written by a newer one?), so work ` +
         'cannot tell whether a plan was approved, and `dirigent plan submit` cannot replace it. End your turn and tell the user: ' +
-        "they can update work, or turn the plan mode off in work's settings. Do not write these files by other means meanwhile."
+        "they can update Dirigent, or turn the plan mode off in Dirigent's settings. Do not write these files by other means meanwhile."
       );
   }
 }

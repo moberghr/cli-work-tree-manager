@@ -130,7 +130,7 @@ export function BlockedByDialog({
         <span>…or a pull request</span>
         <Input type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="A pull request link" disabled={busy} />
       </label>
-      {url.trim() && !pr && <p className="wd-modal-error">Not a pull request link of a git host work knows.</p>}
+      {url.trim() && !pr && <p className="wd-modal-error">Not a pull request link of a git host Dirigent knows.</p>}
       {error && (
         <p className="wd-modal-error" role="alert">
           {error}

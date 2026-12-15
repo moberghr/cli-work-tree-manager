@@ -29,7 +29,7 @@ export async function removeAgentAccount(
   name: string,
   opts: { force?: boolean; sessions?: () => readonly WorktreeSession[] } = {},
 ): Promise<void> {
-  if (!accounts.admin) throw new AccountAdminError('its accounts are not managed by work');
+  if (!accounts.admin) throw new AccountAdminError('its accounts are not managed by Dirigent');
   await accounts.admin.remove(name, () => {
     const users = sessionsOnAccount(name, accounts, opts.sessions ? opts.sessions() : loadHistory());
     return opts.force ? { live: users.live, archived: [] } : users;

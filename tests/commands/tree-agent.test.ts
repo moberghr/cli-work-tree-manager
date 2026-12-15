@@ -200,7 +200,7 @@ describe('dirigent tree: the setup script of a worktree it makes', () => {
     vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
     await treeWith();
     const prompt = vi.mocked(launchAi).mock.lastCall?.[2]?.initialPrompt ?? '';
-    expect(prompt).toMatch(/^Note from work: this worktree's setup script failed \(api: exited with code 3\)/);
+    expect(prompt).toMatch(/^Note from Dirigent: this worktree's setup script failed \(api: exited with code 3\)/);
   });
 
   it('coming back with --no-host while its setup script runs elsewhere starts no agent', async () => {
@@ -225,7 +225,7 @@ describe('dirigent tree: the setup script of a worktree it makes', () => {
     expect(process.exitCode ?? 0).toBe(0);
     expect(launchAi).toHaveBeenCalledTimes(1);
     const prompt = vi.mocked(launchAi).mock.lastCall?.[2]?.initialPrompt ?? '';
-    expect(prompt).toMatch(/^fix the login\n\nNote from work: this worktree's setup script failed \(api: exited with code 3\)/);
+    expect(prompt).toMatch(/^fix the login\n\nNote from Dirigent: this worktree's setup script failed \(api: exited with code 3\)/);
     expect(prompt).toContain('setup.log');
     expect(
       vi

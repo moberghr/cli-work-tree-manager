@@ -184,7 +184,7 @@ describe.skipIf(!hasBuild)('dirigent web lifecycle (built binary)', () => {
     expect(read('web-dev.url')).toBeNull(); // the stale files are gone
   }, 90_000);
 
-  it('--dev refuses a build that would migrate state.db (the installed work would then read a newer one)', () => {
+  it('--dev refuses a build that would migrate state.db (the installed Dirigent would then read a newer one)', () => {
     // A database from an older work: schema 1.
     const mk = spawnSync(
       process.execPath,

@@ -48,7 +48,7 @@ describe('dirigent time tempo', () => {
     answer = () => ({ ok: true, body: { ready: true, why: null, accountId: '557058:me', fromApp: true } });
     await run([]);
     expect(calls[0]).toMatchObject({ method: 'GET', route: '/api/time/tempo' });
-    expect(out.join('\n')).toContain('connected as Jira account 557058:me (token set up from work)');
+    expect(out.join('\n')).toContain('connected as Jira account 557058:me (token set up from Dirigent)');
     out.length = 0;
     await run(['--json']);
     expect(JSON.parse(out.join('\n'))).toEqual({ ready: true, why: null, accountId: '557058:me', fromApp: true });
@@ -90,7 +90,7 @@ describe('dirigent time tempo', () => {
 
   it('a refusal is said, with a hint when the account id is wanted; the token is not echoed', async () => {
     Object.defineProperty(process.stdin, 'isTTY', { value: true, configurable: true });
-    answer = () => ({ ok: false, status: 400, error: "work couldn't find your Jira account id (acli isn't signed in to Jira)." });
+    answer = () => ({ ok: false, status: 400, error: "Dirigent couldn't find your Jira account id (acli isn't signed in to Jira)." });
     await run(['connect']);
     expect(err.join('\n')).toContain('--account-id');
     expect(err.join('\n')).not.toContain('typed-token');

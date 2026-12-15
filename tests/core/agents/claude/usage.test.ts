@@ -53,7 +53,7 @@ describe("Claude's usage source", () => {
 
   it('setup gives back a status line an older dirigent web wrapped; settings with none of it are left alone', async () => {
     writeSettings({ statusLine: { type: 'command', command: 'echo mine' } });
-    expect(await claudeUsage.setup!({ enabled: true, lean: false })).toBe("status line: nothing of work's in your settings");
+    expect(await claudeUsage.setup!({ enabled: true, lean: false })).toBe("status line: nothing of Dirigent's in your settings");
     expect(statusLine()).toEqual({ type: 'command', command: 'echo mine' });
     oldWrap();
     expect(await claudeUsage.setup!({ enabled: true, lean: true })).toMatch(/given back in default/);

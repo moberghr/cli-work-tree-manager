@@ -24,19 +24,19 @@ export const DESTINATIONS: Record<Recognizer, AudioDestination> = {
     leaves: true,
     label: 'Apple recognizes it (on this Mac when macOS has the model)',
     notice:
-      'Apple recognizes what you say: on this Mac when macOS has the dictation model for the language, otherwise on Apple’s servers. work records and stores nothing.',
+      'Apple recognizes what you say: on this Mac when macOS has the dictation model for the language, otherwise on Apple’s servers. Dirigent records and stores nothing.',
   },
   google: {
     who: 'google',
     leaves: true,
     label: 'Audio goes to Google to be recognized',
-    notice: 'Chrome sends your audio to Google to be recognized (it has no on-device model here). work records and stores nothing.',
+    notice: 'Chrome sends your audio to Google to be recognized (it has no on-device model here). Dirigent records and stores nothing.',
   },
   microsoft: {
     who: 'microsoft',
     leaves: true,
     label: 'Audio goes to Microsoft to be recognized',
-    notice: 'Edge sends your audio to Microsoft to be recognized. work records and stores nothing.',
+    notice: 'Edge sends your audio to Microsoft to be recognized. Dirigent records and stores nothing.',
   },
   device: { who: 'device', leaves: false, label: 'Recognized on this computer', notice: null },
 };

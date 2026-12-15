@@ -431,7 +431,7 @@ export async function applySetupCopy(from: SetupAccount, to: SetupAccount, run: 
         const args = marketplaceAddArgs(
           isObject(markets) && isObject(markets[item.name]) ? (markets[item.name] as Record<string, unknown>).source : null,
         );
-        if (!args) throw new Error('work doesn’t know how to add this kind of marketplace');
+        if (!args) throw new Error('Dirigent doesn’t know how to add this kind of marketplace');
         const r = run(args, env);
         if (!r.ok) throw new Error(lastLine(r.out));
       } else if (item.kind === 'trust') {

@@ -63,7 +63,7 @@ export const showCommand: CommandModule = {
     const body = showBody(argv as Parameters<typeof showBody>[0], process.cwd());
     if (typeof body === 'string') return fail(body);
     const s = findSessionForCwd(process.cwd(), loadHistory());
-    if (!s) return fail('This folder is not inside a work session.');
+    if (!s) return fail('This folder is not inside a Dirigent session.');
     const url = `/api/sessions/${sessionIdFor(s)}/show`;
     const r = await callWorkWeb<SessionShownWire>('POST', url, body, 15_000);
     if (!r.ok) return fail(r.status === 0 ? 'dirigent web is not running: open the app, then run this again.' : r.error);

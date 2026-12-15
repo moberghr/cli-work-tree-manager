@@ -73,13 +73,13 @@ function realDeps(app: Hono): ControlDeps {
     lastReply: (id) => {
       const s = findSession(id);
       const agent = s ? agentOf(s) : null;
-      if (!s || !agent?.conversation) return { error: `work can't read ${agent?.name ?? 'its agent'}'s conversations yet` };
+      if (!s || !agent?.conversation) return { error: `Dirigent can't read ${agent?.name ?? 'its agent'}'s conversations yet` };
       return { text: lastReplyOf(agent.conversation.read(s, { last: 40 })) };
     },
     stopBackground: async (id) => {
       const s = findSession(id);
       const toolShell = s ? agentOf(s).live?.toolShell : undefined;
-      if (!s || !toolShell) return { error: `work can't tell ${s ? agentOf(s).name : 'its agent'}'s background commands apart yet` };
+      if (!s || !toolShell) return { error: `Dirigent can't tell ${s ? agentOf(s).name : 'its agent'}'s background commands apart yet` };
       return stopBackgroundWork(agentsBySession(liveAgents(), loadHistory()).get(id) ?? [], toolShell);
     },
   };

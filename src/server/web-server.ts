@@ -1309,7 +1309,7 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
   const updatesSchedule = !jobs ? null : activity.schedule('updates', 'Release notes and updates', UPDATES_EVERY_MS);
   const lookNow = () => {
     updatesSchedule?.next(Date.now() + UPDATES_EVERY_MS);
-    void lookForUpdates(updates, activity.start('updates', 'Looking for a newer work'), () =>
+    void lookForUpdates(updates, activity.start('updates', 'Looking for a newer Dirigent'), () =>
       broadcast('updates-changed', { ts: Date.now() }),
     );
   };
@@ -1362,7 +1362,7 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
   const refreshSkills = async () => {
     const key = skillsKey(VERSION, loadConfig());
     if (!skillsDue(lastSkillsRefresh(), key, Date.now())) return;
-    const run = activity.start('updates', "Installing work's skills and plugins");
+    const run = activity.start('updates', "Installing Dirigent's skills and plugins");
     const r = await runWorkChild(getWorkBin(), ['install-skills'], { timeoutMs: 10 * 60_000 });
     const said = childText(r.stdout) || childText(r.stderr);
     const failed = r.code !== 0 || !!r.spawnError || r.timedOut || /could not|not installed/i.test(r.stdout);
@@ -1387,7 +1387,7 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
     refresh: () => refreshUsage(knownAgents()),
   });
   // How the PTY host is doing (host-health.ts), and its Restart (the banner's button). Not the dev server's restart: it
-  // never starts a host (the installed work owns it).
+  // never starts a host (the installed Dirigent owns it).
   mountPtyHostRoutes(app, {
     dev: !!dev,
     health: () => hostHealth(hostBeat(), Date.now(), VERSION),

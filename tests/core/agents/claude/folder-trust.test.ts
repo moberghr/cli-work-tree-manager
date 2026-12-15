@@ -6,7 +6,7 @@ import { trustedConfigText, trustFoldersIn, trustSessionFolder, type TrustIo } f
 import { saveConfig, loadConfig } from '../../../../src/core/platform/config.js';
 
 /** Reported: a new worktree, or a session switched to another account, stopped at "do you trust this folder?". */
-describe('a folder work starts a session in is trusted on its account first', () => {
+describe('a folder Dirigent starts a session in is trusted on its account first', () => {
   let dir: string;
   let file: string;
   beforeEach(() => {

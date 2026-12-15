@@ -114,7 +114,7 @@ describe('dirigent fork', () => {
     expect(h.start).toHaveBeenCalledWith(
       sessionIdFor({ target: 'repo', branch: 'feat/x-f' }),
       expect.stringMatching(
-        /wait for my instruction\.\n\nNote from work: this worktree's setup script failed \(repo: exited with code 4\)/,
+        /wait for my instruction\.\n\nNote from Dirigent: this worktree's setup script failed \(repo: exited with code 4\)/,
       ),
     );
     expect(errors.join('\n')).toMatch(/setup script failed/);
@@ -124,7 +124,7 @@ describe('dirigent fork', () => {
     const cwd = vi.spyOn(process, 'cwd').mockReturnValue(homeDir);
     await run({ branch: 'feat/y' });
     cwd.mockRestore();
-    expect(errors.join('\n')).toContain('not inside a work session');
+    expect(errors.join('\n')).toContain('not inside a Dirigent session');
     process.exitCode = 0;
     await run({ branch: 'main', target: 'repo', from: 'feat/x' });
     expect(errors.join('\n')).toContain('Not forked: main already exists');

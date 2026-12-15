@@ -219,7 +219,7 @@ export function newBranchCheck(
  */
 export function childBrief(parentLabel: string, task: string, shared: readonly string[] = []): string {
   return [
-    `You were started by the work session "${parentLabel}", which coordinates this task and gave you a part of it:`,
+    `You were started by the Dirigent session "${parentLabel}", which coordinates this task and gave you a part of it:`,
     '',
     task.trim(),
     '',
@@ -264,7 +264,7 @@ export function asCoordinatorSend(
 
 /** A coordinator's message to its child (`dirigent child send`): from whom, and how to answer — an adopted child never got the brief. */
 export function coordinatorMessage(parentLabel: string, text: string): string {
-  return `From the work session "${parentLabel}", which coordinates this one (answer it with \`dirigent report -m "…"\`, not by your own session messaging):
+  return `From the Dirigent session "${parentLabel}", which coordinates this one (answer it with \`dirigent report -m "…"\`, not by your own session messaging):
 
 ${text.trim()}`;
 }

@@ -491,7 +491,7 @@ describe('never stuck on a stale check: the thread read from GitHub now (liveOpe
     const r = await draftReply('sess3', T, 'x', { repos: () => repos, run: gh(answer({ resolved: true })) });
     expect(r).toEqual({
       ok: false,
-      error: "the thread is resolved on GitHub: nothing to answer (work's last check didn't list it either)",
+      error: "the thread is resolved on GitHub: nothing to answer (Dirigent's last check didn't list it either)",
     });
   });
 });

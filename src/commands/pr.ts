@@ -25,7 +25,7 @@ async function nudgeWeb(sessionId: string): Promise<void> {
 function sessionHere() {
   const s = findSessionForCwd(process.cwd());
   if (!s) {
-    console.error(chalk.red('Not inside a work session (run this from the worktree).'));
+    console.error(chalk.red('Not inside a Dirigent session (run this from the worktree).'));
     process.exit(1);
   }
   return s;

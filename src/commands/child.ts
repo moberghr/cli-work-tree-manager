@@ -57,7 +57,7 @@ export const childCommand: CommandModule = {
     const action = argv.action as Action;
     const sessions = loadHistory();
     const me = findSessionForCwd(process.cwd(), sessions);
-    if (!me) return fail("This folder is not inside a work session: run `dirigent child` from the coordinating session's folder.");
+    if (!me) return fail("This folder is not inside a Dirigent session: run `dirigent child` from the coordinating session's folder.");
     const myId = sessionIdFor(me);
     const coordinates = () => mayCoordinate(myId, me, loadConfig());
     const json = argv.json === true;

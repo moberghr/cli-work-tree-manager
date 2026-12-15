@@ -24,7 +24,7 @@ const notRunning = (r: { status: number; error: string }) =>
 
 function statusLine(w: TimeTempoWire): string {
   if (!w.ready) return `Tempo: not connected. ${w.why ?? ''}`.trim();
-  return `Tempo: connected as Jira account ${w.accountId} (token ${w.fromApp ? 'set up from work' : 'from the environment'}).`;
+  return `Tempo: connected as Jira account ${w.accountId} (token ${w.fromApp ? 'set up from Dirigent' : 'from the environment'}).`;
 }
 
 /** All of stdin, as one string. */
@@ -56,7 +56,7 @@ const connectCommand: CommandModule = {
   builder: (b) =>
     b
       .option('token-stdin', { type: 'boolean', default: false, describe: 'Read the token from stdin (e.g. pbpaste | …)' })
-      .option('account-id', { type: 'string', describe: 'Your Jira account id, when work cannot find it (acli not signed in)' })
+      .option('account-id', { type: 'string', describe: 'Your Jira account id, when Dirigent cannot find it (acli not signed in)' })
       .option('json', { type: 'boolean', default: false }),
   handler: async (argv) => {
     const token = await readToken(argv['token-stdin'] === true);
@@ -80,14 +80,14 @@ const connectCommand: CommandModule = {
 
 const disconnectCommand: CommandModule = {
   command: 'disconnect',
-  describe: 'Forget the Tempo token set up from work (an environment variable, if set, still wins)',
+  describe: 'Forget the Tempo token set up from Dirigent (an environment variable, if set, still wins)',
   builder: (b) => b.option('json', { type: 'boolean', default: false }),
   handler: async (argv) => {
     const r = await callWorkWeb<{ ok: true }>('DELETE', '/api/time/tempo');
     if (!r.ok) return fail(notRunning(r));
     const now = await callWorkWeb<TimeTempoWire>('GET', '/api/time/tempo');
     if (argv.json) return void console.log(JSON.stringify(now.ok ? now.body : { ok: true }, null, 2));
-    console.log('Forgot the Tempo token set up from work.');
+    console.log('Forgot the Tempo token set up from Dirigent.');
     if (now.ok && now.body.ready) console.log(chalk.yellow(`Still connected: the token comes from dirigent web's environment.`));
   },
 };

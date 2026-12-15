@@ -144,11 +144,11 @@ pub fn launcher(script: &str) -> String {
     if cfg!(windows) {
         // %USERPROFILE% is where `dirigent` keeps ~/.work (os.homedir()).
         format!(
-            "@echo off\r\nsetlocal\r\nset \"RT=%USERPROFILE%\\.work\\runtime\"\r\nset \"V=\"\r\nif exist \"%RT%\\current\" set /p V=<\"%RT%\\current\"\r\nif \"%V%\"==\"\" goto missing\r\nif not exist \"%RT%\\%V%\\dist\\{script}\" goto missing\r\n\"%RT%\\%V%\\node.exe\" \"%RT%\\%V%\\dist\\{script}\" %*\r\nexit /b\r\n:missing\r\necho work: no CLI at %RT%\\%V% - start the work app once to put it there. 1>&2\r\nexit /b 1\r\n"
+            "@echo off\r\nsetlocal\r\nset \"RT=%USERPROFILE%\\.work\\runtime\"\r\nset \"V=\"\r\nif exist \"%RT%\\current\" set /p V=<\"%RT%\\current\"\r\nif \"%V%\"==\"\" goto missing\r\nif not exist \"%RT%\\%V%\\dist\\{script}\" goto missing\r\n\"%RT%\\%V%\\node.exe\" \"%RT%\\%V%\\dist\\{script}\" %*\r\nexit /b\r\n:missing\r\necho dirigent: no CLI at %RT%\\%V% - start the Dirigent app once to put it there. 1>&2\r\nexit /b 1\r\n"
         )
     } else {
         format!(
-            "#!/bin/sh\nRT=\"$HOME/.work/runtime\"\nV=\"$(cat \"$RT/current\" 2>/dev/null)\"\nif [ -z \"$V\" ] || [ ! -f \"$RT/$V/dist/{script}\" ]; then\n  echo \"work: no CLI at $RT/$V - start the work app once to put it there.\" >&2\n  exit 1\nfi\nexec \"$RT/$V/node\" \"$RT/$V/dist/{script}\" \"$@\"\n"
+            "#!/bin/sh\nRT=\"$HOME/.work/runtime\"\nV=\"$(cat \"$RT/current\" 2>/dev/null)\"\nif [ -z \"$V\" ] || [ ! -f \"$RT/$V/dist/{script}\" ]; then\n  echo \"dirigent: no CLI at $RT/$V - start the Dirigent app once to put it there.\" >&2\n  exit 1\nfi\nexec \"$RT/$V/node\" \"$RT/$V/dist/{script}\" \"$@\"\n"
         )
     }
 }

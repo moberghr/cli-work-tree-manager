@@ -108,8 +108,8 @@ export function HelpMenu({
         data-tour="help"
         className={'wd-help-btn' + (updates?.available || agentsText ? ' wd-help-btn-update' : '')}
         aria-expanded={open}
-        aria-label={`Help: work v${running}${status ? `, ${status}` : ''}${mismatch ? `, dirigent web is v${mismatch.server}` : ''}`}
-        title={`work v${running}${status ? ` · ${status}` : ''}${mismatch ? `\n⚠ ${mismatchText(mismatch)}` : ''}\nHelp: updates, what's new, keyboard shortcuts`}
+        aria-label={`Help: Dirigent v${running}${status ? `, ${status}` : ''}${mismatch ? `, dirigent web is v${mismatch.server}` : ''}`}
+        title={`Dirigent v${running}${status ? ` · ${status}` : ''}${mismatch ? `\n⚠ ${mismatchText(mismatch)}` : ''}\nHelp: updates, what's new, keyboard shortcuts`}
         onClick={() => setOpen((o) => !o)}
       >
         {mismatch && (
@@ -122,7 +122,7 @@ export function HelpMenu({
       {open && (
         <div className="wd-help-panel" role="dialog" data-popover aria-label="Help">
           <p className="wd-help-version">
-            work v{running}
+            Dirigent v{running}
             {status && <span className="wd-help-status"> · {status}</span>}
           </p>
           {mismatch && (

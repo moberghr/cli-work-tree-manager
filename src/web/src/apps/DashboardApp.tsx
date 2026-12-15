@@ -1121,7 +1121,7 @@ export function DashboardApp({
         restarting={desk ? desk.update?.state === 'installing' : upd.restarting}
         onWhatsNew={() => setWhatsNew({ focus: updates?.available?.version ?? null })}
       />
-      {/* One card at a time in that corner: work's own update first. */}
+      {/* One card at a time in that corner: Dirigent's own update first. */}
       {!updates?.available && (
         <AgentsRestartCard
           names={agentNames}

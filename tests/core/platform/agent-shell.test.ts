@@ -44,7 +44,7 @@ describe('the refusal', () => {
   it('names the command, says nothing was done, and where the user does it', () => {
     const text = userOnlyRefusal('dirigent plan approve');
     expect(text).toBe(
-      `"dirigent plan approve" is the user's to run: it was not done. Ask them to do it in work's Plan tab or their own terminal.`,
+      `"dirigent plan approve" is the user's to run: it was not done. Ask them to do it in Dirigent's Plan tab or their own terminal.`,
     );
   });
 });

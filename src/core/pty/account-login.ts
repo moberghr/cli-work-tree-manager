@@ -22,7 +22,7 @@ export function accountLoginSpec(
   accounts: Pick<AgentAccounts, 'has' | 'admin'> | undefined,
   dir: string = accountLoginDir(),
 ): SpawnSpec {
-  if (!accounts?.admin) throw new AccountAdminError('its accounts are not managed by work');
+  if (!accounts?.admin) throw new AccountAdminError('its accounts are not managed by Dirigent');
   if (!accounts.has(name)) throw new AccountAdminError(`no account “${name}”`);
   const { tool, agentEnv } = accounts.admin.loginLaunch(name);
   fs.mkdirSync(dir, { recursive: true });

@@ -199,7 +199,7 @@ export const shownDoubt = (r: PrReviewWire): PrReviewWire['inDoubt'] =>
   r.inDoubt ?? (r.submitting?.stale ? claimToDoubt(r, LEFT_OVER_SUBMIT).inDoubt : undefined);
 
 /** What a claim left over says once it's taken as in doubt. */
-export const LEFT_OVER_SUBMIT = 'work stopped while submitting it: it may have gone out';
+export const LEFT_OVER_SUBMIT = 'Dirigent stopped while submitting it: it may have gone out';
 
 /** Whose claims are left over: this process, when this machine booted, and whether a process still runs. */
 export interface ClaimOwner {

@@ -87,7 +87,7 @@ describe.skipIf(!hasBuild)('dirigent hook (built binary)', () => {
     writeAssistantContext('The user is looking at the cleanup tab.');
     const r = await hook('assistant-context', { prompt: 'clean these up' });
     expect(r.code).toBe(0);
-    expect(r.stdout.trim()).toBe('[work dashboard] The user is looking at the cleanup tab.');
+    expect(r.stdout.trim()).toBe('[dirigent dashboard] The user is looking at the cleanup tab.');
     writeAssistantContext('old', Date.now() - 2 * 3_600_000);
     expect((await hook('assistant-context', {})).stdout).toBe('');
   });

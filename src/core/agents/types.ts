@@ -132,7 +132,7 @@ export interface AgentLaunch {
    */
   startedWithSessionHooks?(commandLine: string): boolean;
   /**
-   * Before work starts a session's agent in `cwd` (a folder work made or you added): tell the agent that folder is
+   * Before Dirigent starts a session's agent in `cwd` (a folder work made or you added): tell the agent that folder is
    * trusted, so it doesn't stop at its own "do you trust this folder?" (Claude: claude/folder-trust.ts). Absent: nothing.
    */
   trustFolder?(session: Pick<WorktreeSession, 'account'> | null, cwd: string): void;
@@ -471,7 +471,7 @@ export interface AgentAdapter {
   /** The folders where it writes a session's scratch files (an artifact's HTML before it is published): the pane beside
    *  the terminal may show a file in one of these, as well as the session's own files; absent: only those. */
   tempFolders?(session: Pick<WorktreeSession, 'paths' | 'isGroup'>): string[];
-  /** Installing work's skills for it (skills.ts); absent: it isn't told about `dirigent`'s commands. */
+  /** Installing Dirigent's skills for it (skills.ts); absent: it isn't told about `dirigent`'s commands. */
   skills?: AgentSkills;
   /** Its settings in a folder work runs it in (the Ctrl+K assistant); absent: only the instructions file is written, and it asks before every command. */
   workspace?: AgentWorkspace;

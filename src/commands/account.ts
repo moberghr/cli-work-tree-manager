@@ -30,7 +30,7 @@ function fail(message: string): void {
 function accountsOrFail(): { name: string; accounts: AgentAccounts } | null {
   const agent = agentFor(loadConfig());
   if (agent.accounts) return { name: agent.name, accounts: agent.accounts };
-  fail(`${agent.name} has no accounts work knows about`);
+  fail(`${agent.name} has no accounts Dirigent knows about`);
   return null;
 }
 
@@ -106,7 +106,7 @@ function skills(name: string | undefined): void {
   if (!name) return fail('Usage: dirigent account skills <name>');
   const found = accountsOrFail();
   if (!found) return;
-  if (!found.accounts.admin) return fail('its accounts are not managed by work');
+  if (!found.accounts.admin) return fail('its accounts are not managed by Dirigent');
   const r = found.accounts.admin.installSkills(name);
   if (r.ok) console.log(r.message);
   else fail(r.message);
@@ -147,7 +147,7 @@ async function login(name: string | undefined, opts: { stop: boolean; here: bool
   if (opts.here) {
     const found = accountsOrFail();
     if (!found) return;
-    if (!found.accounts.admin) return fail('its accounts are not managed by work');
+    if (!found.accounts.admin) return fail('its accounts are not managed by Dirigent');
     if (!found.accounts.has(name)) return fail(`no account “${name}”`);
     if (!process.stdin.isTTY || !process.stdout.isTTY)
       return fail(`--here needs your own terminal: run \`dirigent account login ${name} --here\` in one (not from an agent)`);
@@ -163,7 +163,7 @@ async function login(name: string | undefined, opts: { stop: boolean; here: bool
     if (!r.ok) return fail(r.status === 0 ? NO_WEB : r.error);
     if (opts.json) return void console.log(JSON.stringify({ ok: true, installingSkills: r.body.installingSkills }, null, 2));
     console.log(chalk.green(`${name}'s login terminal is closed.`));
-    if (r.body.installingSkills) console.log(chalk.gray(`Work's skills are going into its folder (Activity says how it went).`));
+    if (r.body.installingSkills) console.log(chalk.gray(`Dirigent's skills are going into its folder (Activity says how it went).`));
     console.log(chalk.gray(`\`dirigent account list\` says whether it is logged in.`));
     return;
   }
@@ -181,7 +181,7 @@ async function login(name: string | undefined, opts: { stop: boolean; here: bool
 }
 
 const INTERRUPTED_TEXT = 'It was working or waiting on you, so that turn was interrupted: tell it to continue.';
-const CONTINUED_TEXT = 'It was working or waiting on you, so that turn was interrupted: work tells it to continue once it is up.';
+const CONTINUED_TEXT = 'It was working or waiting on you, so that turn was interrupted: Dirigent tells it to continue once it is up.';
 
 const OUTCOME_TEXT: Record<AccountSwitchWire['outcome'], string> = {
   switched: 'its Claude restarted on it (its conversation goes on)',

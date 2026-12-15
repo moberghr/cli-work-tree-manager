@@ -47,7 +47,7 @@ const NUDGE_TIMEOUT_MS = 2_000;
 const ACT_TIMEOUT_MS = 15_000;
 
 const NOT_RUNNING = 'dirigent web is not running: start it (`dirigent web`) or use the Plan tab';
-const WAIT = "The user reviews it in work's Plan tab. End your turn and wait; do not start implementing.";
+const WAIT = "The user reviews it in Dirigent's Plan tab. End your turn and wait; do not start implementing.";
 
 const MODE_CHOICES = ['off', 'always', 'data-model', 'default'] as const;
 
@@ -191,7 +191,7 @@ function nextStep(st: PlanAgentView): string {
         : "Write your plan as JSON in a file outside the session's folders (`dirigent plan schema` prints the format), " +
             'run `dirigent plan submit <file>`, then end your turn and wait.';
     case 'review':
-      return `Waiting: the user reviews revision ${st.rev ?? '?'} in work's Plan tab. End your turn and wait; do not start implementing.`;
+      return `Waiting: the user reviews revision ${st.rev ?? '?'} in Dirigent's Plan tab. End your turn and wait; do not start implementing.`;
     case 'changes':
       return (
         'The user asked for changes: answer their threads with `dirigent plan reply <threadId> -m "…"`, revise the plan ' +

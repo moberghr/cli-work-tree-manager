@@ -601,7 +601,7 @@ describe('a script whose start cannot be recorded', () => {
     dbFaults.failTx = 1; // the script's pid (notePid)
     const run = await withReporter(reports, () => track(runSetup(s, config)));
     expect(dbFaults.failTx).toBe(0);
-    expect(reports.errors()).toEqual([expect.stringContaining('work could not record the web script it started (SQLITE_BUSY')]);
+    expect(reports.errors()).toEqual([expect.stringContaining('Dirigent could not record the web script it started (SQLITE_BUSY')]);
     // Settled by its exit, as a stopped script (not ended at once, with no repo, while the script ran on).
     expect(run.state).toBe('failed');
     expect(run.repos).toEqual([expect.objectContaining({ alias: 'web', exitCode: null })]);
@@ -807,7 +807,7 @@ describe('interruptedSetups (SC8)', () => {
     ]);
     const swept = starts.mock.calls.find((c) => c[0] === 'left-running')![2] as ScriptRun;
     expect(swept).toMatchObject({ state: 'failed', interrupted: true });
-    expect(setupFailureNote(swept)).toContain('work stopped while it ran');
+    expect(setupFailureNote(swept)).toContain('Dirigent stopped while it ran');
     expect(interruptedSetups()).toEqual([]);
     cancelSetup(mine);
   });
@@ -910,7 +910,7 @@ describe('a run whose end cannot be written (a busy or full disk)', () => {
     const run = await done;
     expect(dbFaults.failTx).toBe(0);
     expect(run).toMatchObject({ state: 'failed', unrecorded: true });
-    expect(reports.errors()).toEqual([expect.stringContaining(`work could not record how the setup script of ${id} ended`)]);
+    expect(reports.errors()).toEqual([expect.stringContaining(`Dirigent could not record how the setup script of ${id} ended`)]);
     // Its row still says running (the write failed), but nothing drives it: it reads interrupted, holds nothing back.
     expect((rowOf(id) as ScriptRun).state).toBe('running');
     expect(setupState(id)).toMatchObject({ state: 'failed', interrupted: true });
@@ -919,7 +919,7 @@ describe('a run whose end cannot be written (a busy or full disk)', () => {
     // What waited on it starts once, told that its result could not be recorded; then it leaves the row.
     expect(starts).toHaveBeenCalledTimes(1);
     expect(starts.mock.calls[0][1]).toEqual({ prompt: 'go on' });
-    expect(setupFailureNote(starts.mock.calls[0][2] as ScriptRun)).toContain('work could not record its result');
+    expect(setupFailureNote(starts.mock.calls[0][2] as ScriptRun)).toContain('Dirigent could not record its result');
     await until(() => (rowOf(id) as ScriptRun).pendingStart === undefined);
     // A new run is claimed (not the old one returned).
     const again = track(

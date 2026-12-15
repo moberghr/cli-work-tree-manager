@@ -436,7 +436,7 @@ export async function draftReply(
   const known = saveDraft(sessionId, threadId, body, now);
   if (known.ok || !ASK_GITHUB.test(known.error)) return known;
   const live = await liveOpenThread(threadId, io.repos(), io.run, now);
-  if ('error' in live) return { ok: false, error: `${live.error} (work's last check didn't list it either)` };
+  if ('error' in live) return { ok: false, error: `${live.error} (Dirigent's last check didn't list it either)` };
   return saveDraft(sessionId, threadId, body, now, { live: live.reply });
 }
 

@@ -31,7 +31,7 @@ export function sessionFromArgs(argv: Record<string, unknown>): WorktreeSession 
       chalk.red(
         target
           ? `No session for ${target}${branch ? ` ${branch}` : ' (base checkout)'}.`
-          : 'This folder is not inside a work session: pass <target> [branch].',
+          : 'This folder is not inside a Dirigent session: pass <target> [branch].',
       ),
     );
     process.exitCode = 1;

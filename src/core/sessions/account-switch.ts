@@ -15,7 +15,7 @@ import { switchRefusal } from './account-switch-rules.js';
  * is resumed in place on the new account — in that order, so nothing writes into the old folder while it moves. Working, or waiting
  * on you: the same, at once — its turn is interrupted (asked for: a switch that waited for the turn to end kept a session
  * whose limit ran out on the old account). The turn it interrupted is continued: once the restarted Claude is ready,
- * work tells it to (`carryOn`, asked for: "send continue after the switch is done", for the interrupted ones only); an
+ * Dirigent tells it to (`carryOn`, asked for: "send continue after the switch is done", for the interrupted ones only); an
  * idle session is left alone. Without `carryOn` the answer and Activity say to tell it. An agent restart waiting
  * for that turn is dropped (the switch restarts it), and one asked for meanwhile is folded into it (account-switch-link.ts).
  */
@@ -65,8 +65,8 @@ export type SwitchResult =
 
 /** Said of a switch that stopped its Claude mid-turn: the conversation is there, the turn's remaining work isn't done. */
 export const INTERRUPTED = '; it was working or waiting on you, so that turn was interrupted: tell it to continue';
-/** Said when work tells it to continue itself (asked for: "send continue after the switch is done"). */
-export const CONTINUED = '; it was working or waiting on you, so that turn was interrupted: work tells it to continue once it is ready';
+/** Said when Dirigent tells it to continue itself (asked for: "send continue after the switch is done"). */
+export const CONTINUED = '; it was working or waiting on you, so that turn was interrupted: Dirigent tells it to continue once it is ready';
 
 const msg = (err: unknown) => (err instanceof Error ? err.message : String(err));
 

@@ -286,14 +286,14 @@ describe("work's hooks in the spawn spec", () => {
     expect(pool.assistantSpec().tool.baseArgs.slice(0, 2)).toEqual(['--settings', file]);
   });
 
-  it('the dev server names the file the installed work wrote and never rewrites it with its own build', async () => {
+  it('the dev server names the file the installed Dirigent wrote and never rewrites it with its own build', async () => {
     const pool = await freshPool();
     const file = path.join(os.homedir(), '.work', 'claude-settings.json');
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, '{"written":"by the installed work"}');
+    fs.writeFileSync(file, '{"written":"by the installed Dirigent"}');
     pool.configurePtyPool({ workBin: '/checkout/dist/bin.js', startHost: false });
     expect(pool.spawnSpecFor(sessions.single as never)?.tool.baseArgs.slice(0, 2)).toEqual(['--settings', file]);
-    expect(fs.readFileSync(file, 'utf-8')).toBe('{"written":"by the installed work"}');
+    expect(fs.readFileSync(file, 'utf-8')).toBe('{"written":"by the installed Dirigent"}');
   });
 });
 

@@ -29,7 +29,7 @@ function TokenRow({ label, t, muted = false }: { label: string; t: TokenTotals; 
 /**
  * Plan limits and token use in the top bar: the window nearest its limit as
  * a small button (coloured from 70% and 90%), and a panel with every
- * agent's windows, the tokens work's sessions used today and this week, and
+ * agent's windows, the tokens Dirigent's sessions used today and this week, and
  * the sessions that used most. The limits are what the agent's status line
  * last reported (core/usage/), so the panel says how old they are.
  */
@@ -166,7 +166,7 @@ function Tokens({ data, onOpen }: { data: UsageWire; onOpen: (id: string) => voi
   const { today, week, byModel, topSessions } = data.tokens;
   return (
     <section>
-      <h3 className="wd-legend-title">Tokens (work's sessions)</h3>
+      <h3 className="wd-legend-title">Tokens (Dirigent's sessions)</h3>
       {/* One table, so the numbers line up: today and the week, then the week by model. */}
       <table className="wd-usage-tokens">
         <thead>

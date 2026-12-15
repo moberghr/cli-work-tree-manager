@@ -97,7 +97,7 @@ export function exportBundle(dest: string, now = new Date()): ExportResult {
   if (exists(dest) && fs.readdirSync(dest).length) throw new MoveError(`${dest} isn't empty: give a new folder`);
   const home = getConfigDir();
   const config = loadConfig();
-  if (!config) throw new MoveError('nothing to move: work has no config here');
+  if (!config) throw new MoveError('nothing to move: Dirigent has no config here');
   fs.mkdirSync(dest, { recursive: true });
   snapshotDb(path.join(dest, 'state.db'));
   fs.copyFileSync(getConfigPath(), path.join(dest, 'config.json'));
