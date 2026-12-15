@@ -49,7 +49,7 @@ beforeEach(() => {
     hooks: {
       Notification: [
         { hooks: [{ type: 'command', command: 'notify-me' }] },
-        { hooks: [{ type: 'command', command: 'dirigent hook x' }], _workHookOwner: 'web' },
+        { hooks: [{ type: 'command', command: 'work hook x' }], _workHookOwner: 'web' },
       ],
     },
     effortLevel: 'high',
@@ -69,7 +69,7 @@ beforeEach(() => {
     theme: 'dark',
     permissions: { allow: ['Bash(npm:*)'] },
     statusLine: { type: 'command', command: 'to' },
-    hooks: { Stop: [{ hooks: [{ type: 'command', command: 'dirigent hook y' }], _workHookOwner: 'web' }] },
+    hooks: { Stop: [{ hooks: [{ type: 'command', command: 'work hook y' }], _workHookOwner: 'web' }] },
   });
   write(path.join(to.dir, 'plugins', 'known_marketplaces.json'), {
     official: { source: { source: 'github', repo: 'anthropics/official' } },
@@ -90,7 +90,7 @@ describe('mergeSettings', () => {
     expect(merged.theme).toBe('dark');
     expect(merged.effortLevel).toBe('high');
     expect(merged.hooks).toEqual({
-      Stop: [{ hooks: [{ type: 'command', command: 'dirigent hook y' }], _workHookOwner: 'web' }],
+      Stop: [{ hooks: [{ type: 'command', command: 'work hook y' }], _workHookOwner: 'web' }],
       Notification: [{ hooks: [{ type: 'command', command: 'notify-me' }] }],
     });
   });

@@ -57,9 +57,9 @@ describe('unwrapStatusLine (an older dirigent web’s wrap given back)', () => {
   });
 
   it("with no saved file keeps work's status line rather than dropping it", async () => {
-    writeSettings({ statusLine: { type: 'command', command: 'dirigent hook statusline' } });
+    writeSettings({ statusLine: { type: 'command', command: 'work hook statusline' } });
     expect(await unwrapStatusLine()).toBe('kept');
-    expect(readSettings().statusLine).toEqual({ type: 'command', command: 'dirigent hook statusline' });
+    expect(readSettings().statusLine).toEqual({ type: 'command', command: 'work hook statusline' });
   });
 
   it('whose settings write fails keeps the saved original', async () => {
@@ -88,7 +88,7 @@ describe('userStatusLine (what the hook runs after recording the limits)', () =>
   });
 
   it('still wrapped by an older dirigent web: the saved original (never itself)', () => {
-    oldWrap({ type: 'command', command: 'echo mine' }, 'dirigent hook statusline || (echo mine)');
+    oldWrap({ type: 'command', command: 'echo mine' }, 'work hook statusline || (echo mine)');
     expect(userStatusLine()).toEqual({ command: 'echo mine' });
     expect(originalStatusLine()).toEqual({ command: 'echo mine' });
   });

@@ -218,7 +218,7 @@ describe('old hooks taken out of every account’s settings', () => {
   const old = (extra: Record<string, unknown> = {}) =>
     JSON.stringify({
       ...extra,
-      hooks: { UserPromptSubmit: [{ _workHookOwner: 'o', hooks: [{ type: 'command', command: 'dirigent hook turn-start' }] }] },
+      hooks: { UserPromptSubmit: [{ _workHookOwner: 'o', hooks: [{ type: 'command', command: 'work hook turn-start' }] }] },
     });
 
   it('from the default and each configured account; what else was there stays', async () => {
@@ -284,7 +284,7 @@ describe('the status line per account', () => {
   /** What an older dirigent web left: the account's line wrapped, its original saved for it. */
   const oldWrap = (dir: string, original: string | null, configDir?: string) => {
     writeSettings(dir, {
-      statusLine: { type: 'command', command: original ? `dirigent hook statusline || (${original})` : 'dirigent hook statusline' },
+      statusLine: { type: 'command', command: original ? `work hook statusline || (${original})` : 'work hook statusline' },
     });
     fs.mkdirSync(path.dirname(savedPath(configDir)), { recursive: true });
     fs.writeFileSync(savedPath(configDir), JSON.stringify({ original: original ? { type: 'command', command: original } : null }));

@@ -1,6 +1,6 @@
 import chalk from 'chalk';
 import type { CommandModule } from 'yargs';
-import { setupCompletions, printCompletionResults, printManualInstructions } from './shared/setup-completions.js';
+import { setupCompletions, printCompletionResults, printManualInstructions, fishCompletionScript } from './shared/setup-completions.js';
 
 /** The command's names: completions are registered for each (`work` is the name before the rename). */
 const NAMES = ['dirigent', 'work'] as const;
@@ -50,24 +50,19 @@ ${complete} -F _${name}_yargs_completions ${name}
 ###-end-${name}-completions-###
 `.trim();
 
-const fishScript = (name: string) =>
-  `
-# ${name} tab completions
-function __${name}_complete
-    set -l cmd (commandline -opc)
-    set -l cur (commandline -ct)
-    ${name} --get-yargs-completions $cmd $cur 2>/dev/null
-end
-
-complete -c ${name} -f -a '(__${name}_complete)'
-`.trim();
-
 const each = (script: (name: string) => string): string => NAMES.map(script).join('\n\n');
 
 const POWERSHELL_SCRIPT = each(powershellScript);
 const BASH_SCRIPT = each((n) => bashScript(n, 'complete -o bashdefault -o default'));
 const ZSH_SCRIPT = `autoload -Uz bashcompinit 2>/dev/null && bashcompinit 2>/dev/null\n${each((n) => bashScript(n, 'complete -o default'))}`;
-const FISH_SCRIPT = each(fishScript);
+
+/** The script `completion --shell <shell>` prints. For fish, `name` gives one command's (its own file). */
+export function completionScript(shell: string | undefined, name?: string): string {
+  if (shell === 'powershell' || shell === 'ps') return POWERSHELL_SCRIPT;
+  if (shell === 'zsh') return ZSH_SCRIPT;
+  if (shell === 'fish') return name ? fishCompletionScript(name) : each(fishCompletionScript);
+  return BASH_SCRIPT;
+}
 
 export const completionCommand: CommandModule = {
   command: 'completion',
@@ -77,6 +72,11 @@ export const completionCommand: CommandModule = {
       .option('shell', {
         describe: 'Shell type',
         choices: ['bash', 'zsh', 'fish', 'powershell', 'ps'] as const,
+        type: 'string',
+      })
+      .option('name', {
+        describe: 'With --shell fish: only this command (fish wants a file for each)',
+        choices: NAMES,
         type: 'string',
       })
       .option('install', {
@@ -97,16 +97,6 @@ export const completionCommand: CommandModule = {
       return;
     }
 
-    const shell = argv.shell as string | undefined;
-
-    if (shell === 'powershell' || shell === 'ps') {
-      console.log(POWERSHELL_SCRIPT);
-    } else if (shell === 'zsh') {
-      console.log(ZSH_SCRIPT);
-    } else if (shell === 'fish') {
-      console.log(FISH_SCRIPT);
-    } else {
-      console.log(BASH_SCRIPT);
-    }
+    console.log(completionScript(argv.shell as string | undefined, argv.name as string | undefined));
   },
 };
