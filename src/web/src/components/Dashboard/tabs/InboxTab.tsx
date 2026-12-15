@@ -11,8 +11,10 @@ import {
   snoozeSession,
   unsnoozeSession,
 } from '../../../api/client.js';
+import { AllowDenyButtons, usePermissionAnswer } from '../PermissionAnswer.js';
+import { CueSoundSwitch } from '../CueSoundSwitch.js';
 import { snoozeLabel } from '../../../../../core/rail/snooze.js';
-import { isArchived, lastActiveAt, agentCan, agentName, displayStatus, waitingOnOthers } from '../../../state/session-display.js';
+import { isArchived, lastActiveAt, canAnswerPrompt, displayStatus, waitingOnOthers } from '../../../state/session-display.js';
 import { prNeedsLine } from '../../../state/pr-tab.js';
 import { StatusIcon } from '../StatusIcon.js';
 import { InboxFollowUp } from '../InboxFollowUp.js';
@@ -134,18 +136,8 @@ export function InboxTab({
 }: Props) {
   /** The finished session whose follow-up panel is open (one at a time). */
   const [following, setFollowing] = useState<string | null>(null);
-  // Per session: the answer being sent, or why the server refused it.
-  const [answering, setAnswering] = useState<Record<string, 'allow' | 'deny'>>({});
-  const [answerError, setAnswerError] = useState<Record<string, string>>({});
-  const answer = (s: SessionSummary, choice: 'allow' | 'deny') => {
-    const request = s.attention?.request;
-    if (!request) return;
-    setAnswering((a) => ({ ...a, [s.id]: choice }));
-    setAnswerError(({ [s.id]: _, ...rest }) => rest);
-    onAnswer(s.id, { answer: choice, request })
-      .catch((err: unknown) => setAnswerError((e) => ({ ...e, [s.id]: err instanceof Error ? err.message : String(err) })))
-      .finally(() => setAnswering(({ [s.id]: _, ...rest }) => rest));
-  };
+  // Per session: the answer being sent, or why the server refused it (shared with the rail's card).
+  const { answering, answerError, answer } = usePermissionAnswer(onAnswer);
   const [marking, setMarking] = useState<Set<string>>(new Set());
   const markSeen = (id: string, prStage: { kind: string; key: string } | null = null) => {
     setMarking((m) => new Set(m).add(id));
@@ -257,6 +249,7 @@ export function InboxTab({
     <div className="wd-dash-tab-pane wd-tab-inbox">
       <PageHeader title="Inbox" meta={waitingCount > 0 ? `${waitingCount} need${waitingCount === 1 ? 's' : ''} you` : undefined}>
         <NotificationOffer />
+        <CueSoundSwitch className="wd-cue-switch" />
       </PageHeader>
       {tracked === 0 ? (
         <div className="wd-tab-empty">
@@ -290,7 +283,7 @@ export function InboxTab({
             <ul className="wd-inbox-list">
               {bySection.get(sec.rank)!.map((s) => {
                 const request = sec.rank === 0 ? s.attention!.request : undefined;
-                const canAnswer = !!request && s.ptyStatus === 'running' && agentCan(s, 'answer');
+                const canAnswer = sec.rank === 0 && canAnswerPrompt(s);
                 // Where it opens: where what waits is (waitingTab — Alt+I opens the same).
                 const opens = waitingTab(s);
                 const opensOn = opens.sub;
@@ -388,26 +381,7 @@ export function InboxTab({
                         )}
                       </span>
                       {canAnswer ? (
-                        <>
-                          <button
-                            type="button"
-                            className="wd-row-action wd-row-action-allow"
-                            disabled={!!answering[s.id]}
-                            onClick={() => answer(s, 'allow')}
-                            title="Press Yes in its terminal — only if the prompt on screen is still this one"
-                          >
-                            {answering[s.id] === 'allow' ? 'Allowing…' : 'Allow'}
-                          </button>
-                          <button
-                            type="button"
-                            className="wd-row-action wd-row-action-danger"
-                            disabled={!!answering[s.id]}
-                            onClick={() => answer(s, 'deny')}
-                            title={`Say No; ${agentName(s)} stops and waits for you to say what to do instead`}
-                          >
-                            {answering[s.id] === 'deny' ? 'Denying…' : 'Deny'}
-                          </button>
-                        </>
+                        <AllowDenyButtons session={s} answering={answering[s.id]} onAnswer={answer} />
                       ) : (
                         <button type="button" className="wd-row-action" onClick={open}>
                           {sec.action}

@@ -264,8 +264,7 @@ test('a permission prompt is answered from the inbox, showing the command it all
   // It leaves the Inbox (working is the rail's), which says what was allowed.
   await expect(page.locator('.wd-inbox-rank-0', { hasText: 'feat/invoice-export' })).toHaveCount(0);
   await expect(page.locator('.wd-inbox-rest')).toContainText(/\d+ working/);
-  await expect(page.locator('.wd-dash-rail-item', { hasText: 'feat/invoice-export' })).toHaveAttribute(
-    'title',
+  await expect(page.locator('.wd-dash-rail-item', { hasText: 'feat/invoice-export' })).toHaveAccessibleDescription(
     /Allowed Bash: npm test -- invoices/,
   );
 });
@@ -404,10 +403,11 @@ test('an approved, green PR comes back to the Inbox as ready to merge, and leave
   await expect(page.locator('.wd-inbox-rest')).toContainText('in review');
   await ready.getByRole('button', { name: 'Open' }).click();
   await expect(page.locator('.wd-session-strip .wd-pr-stage')).toHaveText('#209 · ready to merge');
-  // Its row on the left carries the PR (its pill when there is room, else a dot), which says which on hover.
+  // Its row on the left carries the PR (its pill when there is room, else a dot), named for a screen reader; the row's
+  // card says which on hover.
   await expect(
     page.locator('.wd-dash-rail-item', { hasText: 'feat/order-history' }).locator('.wd-rail-pr-marks > [role="link"]'),
-  ).toHaveAttribute('title', /#209 · ready to merge/);
+  ).toHaveAttribute('aria-label', /#209 · ready to merge/);
   await page.goto(`${url}#/inbox`);
   await expect(page.locator('.wd-inbox-item', { hasText: 'feat/order-history' })).toHaveCount(0);
   // Seen: out of the Inbox, but the rail still says it's yours to merge (the badge), and the waiting one says in review.

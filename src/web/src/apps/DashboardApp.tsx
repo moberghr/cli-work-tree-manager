@@ -53,7 +53,8 @@ import {
   snoozeSession,
   unsnoozeSession,
 } from '../api/client.js';
-import { showNotify, showReviewNotify, usePresence } from '../hooks/use-presence.js';
+import { notifyWanted, showNotify, showReviewNotify, usePresence } from '../hooks/use-presence.js';
+import { cueForNotify } from '../state/cue-sound.js';
 import { coalesce } from '../utils/coalesce.js';
 import { compareInbox, needsAttention, prWantsYou, waitsOnYou, wantsYou } from '../../../core/status/attention.js';
 import { InboxTab } from '../components/Dashboard/tabs/InboxTab.js';
@@ -462,12 +463,16 @@ export function DashboardApp({
         showReviewNotify(data as ReviewNotifyEvent, reviewShownRef.current, (repo, number) =>
           navigate({ tab: 'reviews', sessionId: null, sessionSubTab: 'term', review: { repo, number, mode: 'overview', at: 0 } }),
         ),
-      notify: (data) =>
-        showNotify(data as NotifyEvent, notifyTarget.current.sessionId, (id, kind) =>
+      notify: (data) => {
+        const ev = data as NotifyEvent;
+        showNotify(ev, notifyTarget.current.sessionId, (id, kind) =>
           // Its terminal, as every way into a session (a finished turn too: where you pick it up); its Review tab
           // when it is its review that finished, its Plan tab when it is a plan that came in for your review.
           notifyTarget.current.open(id, kind === 'review' ? 'review' : kind === 'plan' ? 'plan' : 'term'),
-        ),
+        );
+        // The cue's sound, when it is on: on the same news, whether or not this browser may show notifications.
+        if (notifyWanted(ev, notifyTarget.current.sessionId)) cueForNotify(ev);
+      },
     },
   });
 

@@ -1,4 +1,4 @@
-import { withKey } from '../../state/keyboard.js';
+import { keyLabel, useKeymap, withKey } from '../../state/keyboard.js';
 import type { DashboardRoute } from '../../state/dashboard-route.js';
 import { ThemeMenu } from '../ThemeMenu.js';
 import { Badge, Button, Tab } from '../../ui/index.js';
@@ -80,6 +80,8 @@ export function TopNav({
   help,
   dev = false,
 }: Props) {
+  useKeymap(); // the Ask button names its key as bound (none: no hint)
+  const askKey = keyLabel('ask');
   const current = TAB_OF[active] ?? active;
   return (
     <nav className="wd-dash-topnav" role="navigation" aria-label="Dashboard">
@@ -143,7 +145,8 @@ export function TopNav({
           aria-pressed={!!assistantOpen}
           title={withKey('Ask Claude about your sessions', 'ask')}
         >
-          Ask <kbd>Ctrl K</kbd>
+          Ask
+          {askKey && <kbd>{askKey}</kbd>}
         </Button>
       )}
       {usage}

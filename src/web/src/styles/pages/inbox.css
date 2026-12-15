@@ -157,6 +157,17 @@
   color: var(--del-fg);
   font-size: 12px;
 }
+/* The cue's sound (CueSoundSwitch), in the header beside Enable notifications: a checkbox and its words, quiet. */
+.wd-cue-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--muted);
+  cursor: pointer;
+}
+.wd-cue-switch input {
+  margin: 0;
+}
 /* Review queue: a slim bar over the session while walking finished work. */
 .wd-inbox-review-all {
   font-size: 12px;

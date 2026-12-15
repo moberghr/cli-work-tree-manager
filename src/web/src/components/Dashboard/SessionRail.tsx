@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { behindText } from './BehindChip.js';
 import {
   EMPTY_RAIL_LAYOUT,
@@ -18,16 +18,7 @@ import type { SessionSummary } from '../../api/client.js';
 import { otherBranchText, owedBadgeClass, RailPrMarks } from './SessionBits.js';
 import { StatusLegend } from './StatusLegend.js';
 import { DISPLAY_LABEL, displayStatus, OLDER_GROUP, owedBadge, type PrLookup } from '../../state/session-display.js';
-import {
-  railCard,
-  railName,
-  railPrMarks,
-  railPrsText,
-  railStatus,
-  railTime,
-  type RailCard,
-  type RailPrMark,
-} from '../../state/rail-row.js';
+import { railCard, railName, railPrMarks, railPrsText, railStatus, railTime, type RailPrMark } from '../../state/rail-row.js';
 import {
   cardHome,
   groupsForView,
@@ -43,6 +34,9 @@ import { keyLabel, useKeyCommand, useKeyCommands } from '../../state/keyboard.js
 import { accountLabel, DEFAULT_ACCOUNT, hasAccounts, hasMultipleAccounts, identityOf, type KnownAccounts } from '../../state/accounts.js';
 import { snoozeLabel } from '../../../../core/rail/snooze.js';
 import { Badge, Button, Input, Menu, Segmented, type MenuItem } from '../../ui/index.js';
+import { modalOpen } from '../../state/modal-open.js';
+import { CARD_DESCRIBED_BY, RailHoverCard, useRailCard } from './RailHoverCard.js';
+import { usePermissionAnswer, type AnswerPrompt } from './PermissionAnswer.js';
 
 interface Props {
   sessions: SessionSummary[];
@@ -77,6 +71,8 @@ interface Props {
   /** The rows as shown, top to bottom (headings folded or not, Older among
    *  them), whenever that changes — so Alt+J/K walk what's on screen. */
   onShownChange?: (ids: string[]) => void;
+  /** Allow / Deny on a row's card (a permission prompt): the Inbox's call by default; tests swap it. */
+  onAnswer?: AnswerPrompt;
 }
 
 /** What the "keep" mark on a row means (the rail and the Sessions table). */
@@ -161,6 +157,7 @@ export function SessionRail({
   onSections,
   onViewChange,
   onShownChange,
+  onAnswer,
 }: Props) {
   const [dragId, setDragId] = useState<string | null>(null);
   const [drop, setDrop] = useState<{ id: string; before: boolean } | { group: string } | null>(null);
@@ -181,47 +178,13 @@ export function SessionRail({
   }, [layout.view]);
   // The narrow rail's view menu, where its button is.
   const [viewMenu, setViewMenu] = useState<{ x: number; y: number } | null>(null);
-  // The Project view's card: the row it is for and where that row is. Shown after a short wait on hover, at once on focus.
-  const [card, setCard] = useState<{ id: string; top: number; left: number } | null>(null);
-  const cardTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const hideCard = () => {
-    if (cardTimer.current) clearTimeout(cardTimer.current);
-    cardTimer.current = null;
-    setCard(null);
-  };
-  const showCard = (id: string, row: HTMLElement, wait: number) => {
-    if (cardTimer.current) clearTimeout(cardTimer.current);
-    const show = () => {
-      // Gone meanwhile (being renamed, archived): no card for a row that isn't there.
-      if (!row.isConnected) return;
-      const r = row.getBoundingClientRect();
-      setCard({ id, top: r.top, left: r.right + CARD_GAP });
-    };
-    if (wait === 0) show();
-    else cardTimer.current = setTimeout(show, wait);
-  };
-  // The pointer left a row: its pending card, or its card. Another row's card (the focused one's) stays.
-  const leaveRow = (id: string) => {
-    if (cardTimer.current) clearTimeout(cardTimer.current);
-    cardTimer.current = null;
-    setCard((c) => (c?.id === id ? null : c));
-  };
-  useEffect(
-    () => () => {
-      if (cardTimer.current) clearTimeout(cardTimer.current);
-    },
-    [],
-  );
-  // Esc takes the card away, wherever the focus is (a hovered row need not have it).
-  const cardShown = card !== null;
-  useEffect(() => {
-    if (!cardShown) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') hideCard();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [cardShown]);
+  // A row's card (RailHoverCard), in every view: after a short wait on hover, at once on the keyboard's focus; never
+  // while a row is dragged or a menu or dialog is up.
+  const dragging = useRef(dragId);
+  dragging.current = dragId;
+  const { card, hide: hideCard, rowHandlers, cardHandlers, cardEl } = useRailCard(() => dragging.current !== null || modalOpen());
+  // Allow / Deny on a card: the Inbox's answer (one per session at a time; a refusal is said on the card).
+  const { answering, answerError, answer } = usePermissionAnswer(onAnswer);
   // Mine: every current session in its group (the selected one and the pinned ones too, however old), then the rest
   // of the older ones under Older. State: the same rows by what they need.
   const { groups, nest, flat } = useMemo(
@@ -287,9 +250,9 @@ export function SessionRail({
   // The card is placed where its row was when it showed: when the rows change under it (one moved, went, came), or
   // one is being renamed, it goes rather than point at another row. A row that unmounts fires no leave or blur.
   const cardRowsKey = visible.map((s) => s.id).join('\n');
-  useEffect(() => hideCard(), [cardRowsKey, renamingId]);
+  useEffect(() => hideCard(), [cardRowsKey, renamingId, hideCard]);
   const mine = view === 'mine';
-  // Project's rows are one line, with a card in place of the tooltip.
+  // Project's rows are one line.
   const compact = view === 'project';
   const canReorder = mine && !!onReorder;
   const canPlace = mine && !!onPlace;
@@ -409,23 +372,25 @@ export function SessionRail({
 
   /**
    * A row. `oneLine`: Project's row under a project heading; under Older, which mixes projects and names none, a row
-   * keeps its two lines (the project among them) and its tooltip, in every view. In the Project view it is also a piece
-   * of its project's card (`inCard`: the project's color, and whether it is the card's last row). There the project's
-   * color is the card's edge, so a row draws its own bar only for a color of its own.
+   * keeps its two lines (the project among them), in every view. In the Project view it is also a piece of its
+   * project's card (`inCard`: the project's color, and whether it is the card's last row). There the project's color
+   * is the card's edge, so a row draws its own bar only for a color of its own. Every row has the hover card (no
+   * tooltip: two hovers would cover each other); a screen reader gets its state and the agent's line from a hidden
+   * description, the whole card while it shows.
    */
-  const renderRow = (s: SessionSummary, index: number, oneLine: boolean, inCard?: { color?: RailColor; end: boolean }) => {
+  const renderRow = (s: SessionSummary, oneLine: boolean, inCard?: { color?: RailColor; end: boolean }) => {
     // Under its coordinator: indented, a guide line down its left (rail-views.ts nestUnderCoordinators).
     const depth = nest.depth.get(s.id) ?? 0;
     const kind = displayStatus(s);
     const isActive = s.id === activeSessionId;
     // Your name for it, when you gave one; else its branch (its `feat/` apart, drawn muted).
     const name = railName(s);
-    const other = otherBranchText(s);
-    const behind = behindText(s);
     const time = railTime(s, kind);
     const status = railStatus(s);
     const marks = railPrMarks(s, prsFor?.(s) ?? []);
     const summary = s.attention?.summary;
+    const request = kind === 'needs_input' ? s.attention?.request : undefined;
+    const descId = `wd-rail-desc-${s.id}`;
     // Your color for it: a bar down the row's edge (its own spot, so never read as a status), one block with its neighbours of that color.
     const own = layout.places[s.id]?.color;
     const color = inCard ? (own && own !== inCard.color ? own : undefined) : sessionColor(layout, s);
@@ -445,19 +410,14 @@ export function SessionRail({
       );
     }
     const over = drop && 'id' in drop && drop.id === s.id && dragId !== s.id ? drop : null;
-    // The one status: what waits on you is a status Badge, "snoozed" / "in review" small quiet text. Its own hover
-    // only where the row has a tooltip (Project's card says it).
+    // The one status: what waits on you is a status Badge, "snoozed" / "in review" small quiet text. No hover of its
+    // own: the card says it.
     const statusEl =
       status?.kind === 'owed' ? (
-        <span className={owedBadgeClass(status.owed, ' wd-dash-rail-status-pill')} title={oneLine ? undefined : status.title}>
-          {status.text}
-        </span>
+        <span className={owedBadgeClass(status.owed, ' wd-dash-rail-status-pill')}>{status.text}</span>
       ) : (
         status && (
-          <span
-            className={'wd-dash-rail-status ' + (status.kind === 'snoozed' ? 'wd-rail-slot-snoozed' : 'wd-rail-slot-waiting')}
-            title={oneLine ? undefined : status.title}
-          >
+          <span className={'wd-dash-rail-status ' + (status.kind === 'snoozed' ? 'wd-rail-slot-snoozed' : 'wd-rail-slot-waiting')}>
             {status.text}
           </span>
         )
@@ -481,6 +441,7 @@ export function SessionRail({
         style={pieceStyle}
         onDragStart={(e) => {
           if (!canReorder && !canPlace) return;
+          hideCard();
           setDragId(s.id);
           e.dataTransfer.effectAllowed = 'move';
           e.dataTransfer.setData('text/plain', s.id);
@@ -517,22 +478,9 @@ export function SessionRail({
             e.preventDefault();
             setMenu({ id: s.id, x: e.clientX, y: e.clientY });
           }}
-          onMouseEnter={oneLine ? (e) => showCard(s.id, e.currentTarget, CARD_WAIT_MS) : undefined}
-          onMouseLeave={oneLine ? () => leaveRow(s.id) : undefined}
-          onFocus={oneLine ? (e) => focusVisible(e.currentTarget) && showCard(s.id, e.currentTarget, 0) : undefined}
-          onBlur={oneLine ? hideCard : undefined}
-          aria-describedby={oneLine && card?.id === s.id ? CARD_ID : undefined}
+          {...rowHandlers(s.id)}
+          aria-describedby={card?.id === s.id ? CARD_DESCRIBED_BY : descId}
           data-rail-row={s.id}
-          title={
-            // Project: the card says it (two hovers at once would cover each other).
-            oneLine
-              ? undefined
-              : `${s.target} · ${s.branch}${other ? ` (${other})` : ''}${s.stackedOn ? ` · stacked on ${s.stackedOn.branch}` : ''}${behind ? ` · ${behind}` : ''}${s.title ? `\n${s.title}` : ''}\n${DISPLAY_LABEL[kind]}` +
-                (summary ? ` — ${summary}` : '') +
-                railDetails(s, new Date(), marks, accounts) +
-                (color ? `\nColor: ${RAIL_COLOR_LABEL[color]}` : '') +
-                (index < 9 ? `\nAlt+${index + 1}` : '')
-          }
         >
           <StatusIcon kind={kind} labelled muted={!!s.snoozed} />
           {/* Every row the same four places: its name and a time, then its project (and branch, when you named
@@ -564,15 +512,21 @@ export function SessionRail({
                 {statusEl}
                 {/* Kept once its PR merges (its menu's Keep after its PR merges): said on the row, beside the PRs it is about. */}
                 {s.keepAfterMerge && (
-                  <Badge dashed className="wd-rail-keep" title={KEEP_TITLE}>
+                  <Badge dashed className="wd-rail-keep">
                     keep
                   </Badge>
                 )}
-                <RailPrMarks marks={marks} />
+                <RailPrMarks marks={marks} plain />
               </span>
             </span>
           )}
         </button>
+        {/* What its card says first, for a screen reader while no card shows (the row points at it). */}
+        <span id={descId} hidden>
+          {DISPLAY_LABEL[kind]}
+          {summary ? ` — ${summary}` : ''}
+          {request ? `: ${request.tool} ${request.detail}` : ''}
+        </span>
         {/* The guide line down its left folds the sessions its coordinator started (asked for: the line that said
             "N started by it" took a row of its own; folded, one slim line says how many and who needs you). */}
         {guideOf(s.id)}
@@ -580,7 +534,6 @@ export function SessionRail({
     );
   };
 
-  let index = 0;
   return (
     <aside className="wd-dash-rail" role="navigation" aria-label="Sessions" data-tour="rail">
       {/* The view switch, the legend and New worktree. Finding a session by name is the switcher (QuickSwitcher, `palette.sessions`). */}
@@ -623,7 +576,7 @@ export function SessionRail({
       ) : (
         <ul
           className="wd-dash-rail-list"
-          onScroll={compact ? hideCard : undefined}
+          onScroll={hideCard}
           onDragOver={(e) => {
             // Anywhere in the list while a row is dragged (a row or a heading set where first): keep the drop allowed.
             if (dragId && drop) e.preventDefault();
@@ -764,7 +717,7 @@ export function SessionRail({
                 ]);
                 return items.map((it, i) => {
                   const inCard = project !== null ? { color: cardColor, end: i === items.length - 1 } : undefined;
-                  if (it.kind === 'row') return renderRow(it.s, index++, compact && !older, inCard);
+                  if (it.kind === 'row') return renderRow(it.s, compact && !older, inCard);
                   const key = kidsKey(it.s.id);
                   const shut = folded(key);
                   const fam = familyOf(it.s.id);
@@ -808,8 +761,7 @@ export function SessionRail({
           })}
         </ul>
       )}
-      {compact &&
-        card &&
+      {card &&
         (() => {
           const s = visible.find((x) => x.id === card.id);
           if (!s) return null;
@@ -819,17 +771,31 @@ export function SessionRail({
           const at = visible.indexOf(s);
           const other = otherBranchText(s);
           const behind = behindText(s);
-          // What the tooltip says in the other views, the PRs apart (the card lists them): where its checkout really
-          // is, what it is stacked on, how far behind, its automatic title, what you owe, then the details.
+          // After its PRs (the card lists them): where its checkout really is, what it is stacked on, how far behind,
+          // its automatic title, what you owe, then the details, and its key (Alt+1…9).
           const notes = [
             [other, s.stackedOn ? `stacked on ${s.stackedOn.branch}` : '', behind].filter(Boolean).join(' · '),
             s.title && !s.titleIsYours ? s.title : '',
             owedBadge(s)?.title ?? '',
+            s.keepAfterMerge ? KEEP_TITLE : '',
             railDetails(s, new Date(), null, accounts).trim(),
             color ? `Color: ${RAIL_COLOR_LABEL[color]}` : '',
-            at >= 0 && at < 9 ? `Alt+${at + 1}` : '',
+            at >= 0 && at < 9 ? keyLabel(`nav.rail-${at + 1}`) : '',
           ].filter(Boolean);
-          return <RailCardView card={railCard(s, kind, prs)} notes={notes} top={card.top} left={card.left} />;
+          return (
+            <RailHoverCard
+              at={card}
+              card={railCard(s, kind, prs)}
+              notes={notes}
+              session={s}
+              answering={answering[s.id]}
+              answerError={answerError[s.id]}
+              // Answered: the card has done its part. Refused: it stays, saying why.
+              onAnswer={(x, choice) => void answer(x, choice).then((ok) => ok && hideCard())}
+              cardEl={cardEl}
+              handlers={cardHandlers}
+            />
+          );
         })()}
       {menu && (
         <Menu
@@ -894,70 +860,6 @@ function HomeIcon() {
       <title>Its own checkout</title>
       <path d="M2 6 L6 2.5 L10 6 M3.2 5 V10 H8.8 V5" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" />
     </svg>
-  );
-}
-
-/** The focus came from the keyboard (a click's focus shows no card: the pointer's hover does). */
-function focusVisible(el: Element): boolean {
-  try {
-    return el.matches(':focus-visible');
-  } catch {
-    // An engine without the selector: treat every focus as the keyboard's.
-    return true;
-  }
-}
-
-/** The card's element id: the row it is for points at it (`aria-describedby`). One card at a time. */
-const CARD_ID = 'wd-rail-card';
-/** How long the pointer rests on a row before its card shows: moving down the rail shows none. */
-const CARD_WAIT_MS = 350;
-/** Between the row's right edge and the card, and between the card and the window's edge. */
-const CARD_GAP = 8;
-
-/**
- * A Project row's card, beside the rail: its name, project and branch, its state, each PR with its title and stage,
- * then what a tooltip says in the other views. Read-only (`pointer-events: none`): a PR opens from its dot. Placed at
- * its row's top, moved up when it would pass the window's bottom edge, and left when it would pass the right one (the
- * narrow-screen drawer, where the rail is most of the window). Esc takes it away.
- */
-function RailCardView({ card, notes, top, left }: { card: RailCard; notes: string[]; top: number; left: number }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [at, setAt] = useState({ x: left, y: top });
-  // Measured again when what it says can change its size.
-  const size = `${card.prs.length}:${notes.join('|').length}:${card.state.length}`;
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    setAt({
-      x: Math.max(CARD_GAP, Math.min(left, window.innerWidth - el.offsetWidth - CARD_GAP)),
-      y: Math.max(CARD_GAP, Math.min(top, window.innerHeight - el.offsetHeight - CARD_GAP)),
-    });
-  }, [top, left, size]);
-  return (
-    <div ref={ref} id={CARD_ID} role="tooltip" className="wd-rail-card" style={{ top: at.y, left: at.x }}>
-      <div className="wd-rail-card-name">{card.name}</div>
-      <div className="wd-rail-card-where">{card.where}</div>
-      <div className="wd-rail-card-state">{card.state}</div>
-      {card.prs.length > 0 && (
-        <ul className="wd-rail-card-prs">
-          {card.prs.map((p) => (
-            <li key={p.key}>
-              <span className={`wd-rail-pr-mark wd-rail-pr-mark-${p.tone}`} aria-hidden="true" />
-              <span className="wd-rail-card-pr">
-                <span className="wd-rail-card-pr-ref">{p.label}</span>
-                {p.title && <span className="wd-rail-card-pr-title">{p.title}</span>}
-                <span className="wd-rail-card-pr-stage">{p.stage}</span>
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-      {notes.map((n) => (
-        <div key={n} className="wd-rail-card-note">
-          {n}
-        </div>
-      ))}
-    </div>
   );
 }
 

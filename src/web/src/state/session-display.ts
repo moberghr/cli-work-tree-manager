@@ -17,6 +17,15 @@ export function agentCan(s: Pick<SessionSummary, 'agent'>, what: keyof NonNullab
   return s.agent ? (s.agent.can[what] ?? false) : true;
 }
 
+/**
+ * Allow / Deny can answer its prompt from the dashboard (the Inbox's row, the rail's card): it asks for a permission
+ * whose tool call the hook recorded, its terminal runs in the PTY host (`POST …/answer` types there), and its agent can
+ * be answered that way. A question menu is never answered from here.
+ */
+export function canAnswerPrompt(s: Pick<SessionSummary, 'attention' | 'ptyStatus' | 'agent'>): boolean {
+  return s.attention?.state === 'needs_input' && !!s.attention.request && s.ptyStatus === 'running' && agentCan(s, 'answer');
+}
+
 /** The badge's pill: blue for a finished turn to review (Done's colour), pink for what waits on you on GitHub. */
 export function owedClass(owed: { kind: string }): string {
   return 'wd-rail-slot-owed' + (owed.kind === 'turn' ? ' wd-rail-slot-owed-turn' : '');

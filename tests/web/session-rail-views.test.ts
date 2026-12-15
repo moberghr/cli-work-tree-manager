@@ -273,7 +273,17 @@ describe('folding and the keyboard in State', () => {
     expect(p.onSelect).toHaveBeenLastCalledWith('b');
     alt('Digit4');
     expect(p.onSelect).toHaveBeenLastCalledWith('a');
-    expect(row('feat/b').title).toContain('Alt+3');
+    // Its key is in its card, as bound.
+    vi.useFakeTimers();
+    try {
+      act(() => {
+        row('feat/b').dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+        vi.advanceTimersByTime(400);
+      });
+      expect(document.querySelector('.wd-rail-card')!.textContent).toContain('Alt+3');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
@@ -319,7 +329,7 @@ describe('the Project view', () => {
     expect(container.querySelector('.wd-dash-rail-group-add')).toBeNull();
   });
 
-  it('under Older a row keeps its two lines, its project and its tooltip, and has no card: Older mixes projects', () => {
+  it('under Older a row keeps its two lines and its project: Older mixes projects; it has the card as every row', () => {
     vi.useFakeTimers();
     try {
       project();
@@ -327,13 +337,13 @@ describe('the Project view', () => {
       const r = row('feat/old');
       expect(r.querySelectorAll('.wd-dash-rail-line')).toHaveLength(2);
       expect(r.querySelector('.wd-dash-rail-summary')!.textContent).toBe('api');
-      expect(r.getAttribute('title')).toContain('api · feat/old');
+      expect(r.getAttribute('title')).toBeNull();
       expect(r.classList.contains('wd-dash-rail-item-compact')).toBe(false);
       act(() => {
         r.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
         vi.advanceTimersByTime(400);
       });
-      expect(card()).toBeNull();
+      expect(card()!.querySelector('.wd-rail-card-where')!.textContent).toBe('api · feat/old');
       // A project's own rows are still one line.
       expect(row('feat/a').querySelectorAll('.wd-dash-rail-line')).toHaveLength(1);
     } finally {
@@ -352,14 +362,19 @@ describe('the Project view', () => {
     expect(row('Checkout rework').querySelector('.wd-rail-keep')).toBeNull();
     choose('Mine');
     expect(row('feat/w').querySelectorAll('.wd-dash-rail-line')).toHaveLength(2);
-    expect(row('feat/w').getAttribute('title')).toContain('web · feat/w');
+    // No row has a tooltip: the card says it, in every view.
+    expect(row('feat/w').getAttribute('title')).toBeNull();
   });
 
-  it('hovering a row shows its card after a wait; leaving takes it away', () => {
+  it('hovering a row shows its card after a wait; leaving takes it away after a moment', () => {
     vi.useFakeTimers();
     try {
       project();
       const r = row('Checkout rework');
+      // Before: the row points at a hidden line with its state, for a screen reader.
+      const desc = document.getElementById(r.getAttribute('aria-describedby')!)!;
+      expect(desc.hidden).toBe(true);
+      expect(desc.textContent).toBe('Idle');
       act(() => {
         r.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
       });
@@ -367,13 +382,21 @@ describe('the Project view', () => {
       act(() => {
         vi.advanceTimersByTime(400);
       });
-      expect(card()!.getAttribute('role')).toBe('tooltip');
+      // Not a tooltip (the pointer can go onto it), not a popover the keys stand back for: a group.
+      expect(card()!.getAttribute('role')).toBe('group');
+      expect(card()!.hasAttribute('data-popover')).toBe(false);
       expect(card()!.querySelector('.wd-rail-card-name')!.textContent).toBe('Checkout rework');
       expect(card()!.querySelector('.wd-rail-card-where')!.textContent).toBe('web · feat/named');
       expect(card()!.textContent).toContain('kept after its PR merges');
-      expect(r.getAttribute('aria-describedby')).toBe(card()!.id);
+      expect(r.getAttribute('aria-describedby')).toBe('wd-rail-card wd-rail-card-more');
+      expect(card()!.querySelector('#wd-rail-card')!.textContent).toContain('Checkout rework');
       act(() => {
         r.dispatchEvent(new MouseEvent('mouseout', { bubbles: true }));
+      });
+      // Time to cross onto it.
+      expect(card()).not.toBeNull();
+      act(() => {
+        vi.advanceTimersByTime(300);
       });
       expect(card()).toBeNull();
     } finally {
@@ -398,7 +421,7 @@ describe('the Project view', () => {
     }
   });
 
-  it('the card goes on a click and when the view changes; Mine and State show none', () => {
+  it('the card goes on a click and when the view changes; Mine and State show it too', () => {
     vi.useFakeTimers();
     try {
       const props = project();
@@ -420,7 +443,11 @@ describe('the Project view', () => {
       expect(card()).toBeNull();
       choose('State');
       hover('feat/a');
+      expect(card()!.querySelector('.wd-rail-card-name')!.textContent).toBe('feat/a');
+      choose('Mine');
       expect(card()).toBeNull();
+      hover('feat/a');
+      expect(card()!.querySelector('.wd-rail-card-name')!.textContent).toBe('feat/a');
     } finally {
       vi.useRealTimers();
     }
@@ -437,6 +464,11 @@ describe('the Project view', () => {
       });
       const pr = card()!.querySelector('.wd-rail-card-prs li')!;
       expect(pr.querySelector('.wd-rail-card-pr-ref')!.textContent).toBe('api #12');
+      // A link to it: the card can be reached and its PRs opened from it.
+      const link = pr.querySelector<HTMLAnchorElement>('a.wd-rail-card-pr-ref')!;
+      expect(link.getAttribute('href')).toBe('https://x/12');
+      expect(link.target).toBe('_blank');
+      expect(link.rel).toContain('noopener');
       expect(pr.querySelector('.wd-rail-card-pr-title')!.textContent).toBe('Retry webhooks');
       expect(pr.querySelector('.wd-rail-card-pr-stage')!.textContent).toBe('draft');
     } finally {
@@ -782,5 +814,182 @@ describe('sessions a coordinator started, under it (asked for: grouped like in a
     remount({ sessions: FAMILY, layout: { sections: [], places: {} }, activeSessionId: 'k2' });
     expect(shown()).toContain('feat/k2');
     expect(shown()).not.toContain('feat/k1');
+  });
+});
+
+describe('the card in every view', () => {
+  const asks = { tool: 'Bash', detail: 'npm test -- invoices' };
+  const waiting = (extra: Partial<SessionSummary> = {}) =>
+    session('p', {
+      attention: { ...attention('needs_input')!, summary: 'Wants to run the tests', request: asks },
+      ptyStatus: 'running',
+      ...extra,
+    });
+  const card = () => document.querySelector<HTMLElement>('.wd-rail-card');
+  const hover = (branch: string) =>
+    act(() => {
+      row(branch).dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+      vi.advanceTimersByTime(400);
+    });
+  const pointer = (el: Element, type: 'mouseover' | 'mouseout' | 'mousedown' | 'mouseup', related?: Element) =>
+    act(() => {
+      el.dispatchEvent(new MouseEvent(type, { bubbles: true, relatedTarget: related ?? null }));
+    });
+  const key = (k: string, init: KeyboardEventInit = {}) =>
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...init }));
+    });
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('in Mine, a permission prompt: what it asks, on the cue, with Allow and Deny that answer it as the Inbox does', async () => {
+    const onAnswer = vi.fn(async () => {});
+    render({ sessions: [waiting(), session('a')], onAnswer });
+    // The row's description says it before any card shows.
+    expect(document.getElementById(row('feat/p').getAttribute('aria-describedby')!)!.textContent).toBe(
+      'Needs your input — Wants to run the tests: Bash npm test -- invoices',
+    );
+    hover('feat/p');
+    expect(card()!.classList.contains('wd-rail-card-cue')).toBe(true);
+    expect(card()!.querySelector('.wd-rail-card-request')!.textContent).toBe('Bash npm test -- invoices');
+    const allow = [...card()!.querySelectorAll('button')].find((b) => b.textContent === 'Allow')!;
+    expect([...card()!.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Allow', 'Deny']);
+    await act(async () => {
+      allow.click();
+    });
+    expect(onAnswer).toHaveBeenCalledWith('p', { answer: 'allow', request: asks });
+    // Answered: the card has done its part.
+    expect(card()).toBeNull();
+  });
+
+  it('a refused answer stays on the card, saying why', async () => {
+    const onAnswer = vi.fn(async () => {
+      throw new Error('The prompt on screen changed');
+    });
+    render({ sessions: [waiting()], onAnswer });
+    hover('feat/p');
+    await act(async () => {
+      [...card()!.querySelectorAll('button')].find((b) => b.textContent === 'Deny')!.click();
+    });
+    expect(onAnswer).toHaveBeenCalledWith('p', { answer: 'deny', request: asks });
+    expect(card()!.querySelector('[role="alert"]')!.textContent).toBe('The prompt on screen changed');
+  });
+
+  it('no Allow / Deny where the Inbox has none: its terminal not in the PTY host, or an agent that can’t be answered so', () => {
+    render({ sessions: [waiting({ ptyStatus: 'idle' })] });
+    hover('feat/p');
+    expect(card()!.querySelector('.wd-rail-card-request')).not.toBeNull();
+    expect(card()!.querySelectorAll('button')).toHaveLength(0);
+  });
+
+  it('the cue only for what waits for you: not a working row, not a snoozed one', () => {
+    render({ sessions: [session('w', { attention: attention('working') }), waiting({ snoozed: { until: null } })] });
+    choose('State');
+    hover('feat/w');
+    expect(card()!.classList.contains('wd-rail-card-cue')).toBe(false);
+    act(() => row('feat/w').click());
+    hover('feat/p');
+    expect(card()!.classList.contains('wd-rail-card-cue')).toBe(false);
+  });
+
+  it('the pointer can move onto the card: it stays there, and goes once the pointer leaves it', () => {
+    render({ sessions: [waiting(), session('a')] });
+    hover('feat/p');
+    const c = card()!;
+    pointer(row('feat/p'), 'mouseout', c);
+    pointer(c, 'mouseover', row('feat/p'));
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(card()).toBe(c);
+    pointer(c, 'mouseout');
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(card()).toBeNull();
+  });
+
+  it('from one row to the next: the first card goes after its moment, the next one still comes', () => {
+    render({ sessions: [waiting(), session('a')] });
+    hover('feat/p');
+    pointer(row('feat/p'), 'mouseout', row('feat/a'));
+    pointer(row('feat/a'), 'mouseover', row('feat/p'));
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(card()).toBeNull();
+    act(() => {
+      vi.advanceTimersByTime(100);
+    });
+    expect(card()!.querySelector('.wd-rail-card-name')!.textContent).toBe('feat/a');
+  });
+
+  it('selecting text in it: a button held in the card keeps it until let go', () => {
+    render({ sessions: [waiting()] });
+    hover('feat/p');
+    const c = card()!;
+    pointer(c, 'mouseover');
+    pointer(c.querySelector('.wd-rail-card-name')!, 'mousedown');
+    pointer(c, 'mouseout');
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(card()).toBe(c);
+    act(() => {
+      window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+      vi.advanceTimersByTime(300);
+    });
+    expect(card()).toBeNull();
+  });
+
+  it('a modifier alone and a copy leave it; any other key (Alt+J) takes it away and still does its own thing', () => {
+    const onSelect = vi.fn();
+    render({ sessions: [waiting(), session('a')], onSelect, activeSessionId: 'p' });
+    hover('feat/p');
+    key('Alt', { altKey: true });
+    key('Shift', { shiftKey: true });
+    key('c', { ctrlKey: true });
+    expect(card()).not.toBeNull();
+    key('j', { code: 'KeyJ', altKey: true });
+    expect(card()).toBeNull();
+  });
+
+  it('a press outside it takes it away; one inside doesn’t', () => {
+    render({ sessions: [waiting()] });
+    hover('feat/p');
+    pointer(card()!, 'mousedown');
+    expect(card()).not.toBeNull();
+    pointer(document.body, 'mousedown');
+    expect(card()).toBeNull();
+  });
+
+  it('a menu or dialog opening takes it away, and none opens while one is up', async () => {
+    render({ sessions: [waiting()] });
+    hover('feat/p');
+    const dialog = document.createElement('div');
+    dialog.setAttribute('role', 'dialog');
+    await act(async () => {
+      document.body.appendChild(dialog);
+    });
+    expect(card()).toBeNull();
+    pointer(row('feat/p'), 'mouseout');
+    hover('feat/p');
+    expect(card()).toBeNull();
+    dialog.remove();
+  });
+
+  it('a drag takes it away, and none opens while a row is dragged', () => {
+    render({ sessions: [waiting(), session('a')] });
+    hover('feat/p');
+    drag(row('feat/p').closest('li')!, 'dragstart');
+    expect(card()).toBeNull();
+    hover('feat/a');
+    expect(card()).toBeNull();
+  });
+
+  it('beside the rail at its row, never over it', () => {
+    render({ sessions: [waiting()] });
+    hover('feat/p');
+    expect(card()!.dataset.side).toBe('right');
   });
 });

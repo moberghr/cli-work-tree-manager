@@ -133,3 +133,20 @@ describe('HelpMenu (the top bar)', () => {
     expect(helpButton().querySelector('.wd-help-mismatch')).toBeNull();
   });
 });
+
+describe('HelpMenu: the cue’s sound', () => {
+  it('Play a sound when a session needs you: off by default, kept in this browser, beside the other choices', () => {
+    localStorage.clear();
+    act(() => root.render(createElement(HelpMenu, { updates: wire({}), onCheck: () => {}, onWhatsNew: () => {}, onShortcuts: () => {} })));
+    act(() => helpButton().click());
+    const label = [...panel()!.querySelectorAll('label')].find((l) => l.textContent === 'Play a sound when a session needs you')!;
+    const box = label.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    expect(label.className).toBe('wd-help-toggle');
+    expect(box.checked).toBe(false);
+    act(() => box.click());
+    expect(box.checked).toBe(true);
+    expect(localStorage.getItem('work-web:cue-sound')).toBe('on');
+    act(() => box.click());
+    expect(localStorage.getItem('work-web:cue-sound')).toBeNull();
+  });
+});

@@ -1,7 +1,15 @@
 import type { SessionSummary } from '../api/client.js';
 import type { PrInfo } from '../api/panes.js';
 import { relativeTime } from '../utils/time.js';
-import { DISPLAY_LABEL, lastActiveAt, owedBadge, waitingOnOthers, type DisplayKind, type OwedBadge } from './session-display.js';
+import {
+  canAnswerPrompt,
+  DISPLAY_LABEL,
+  lastActiveAt,
+  owedBadge,
+  waitingOnOthers,
+  type DisplayKind,
+  type OwedBadge,
+} from './session-display.js';
 import { prsBeyondStage, stagePhrase, stageTone, type PrStageKind } from '../../../core/pr/pr-stage.js';
 import { snoozeLabel } from '../../../core/rail/snooze.js';
 
@@ -151,38 +159,83 @@ export function railPrsText(marks: { shown: RailPrMark[]; more: RailPrMark[] }):
   return `${all.length === 1 ? 'PR' : 'PRs'} ${all.map((m) => m.label).join(', ')}`;
 }
 
-/** One PR on the card: `api #12`, its title when the dashboard's PR list has it, and where it stands. */
+/** One PR on the card: `api #12` (a link to it), its title when the dashboard's PR list has it, and where it stands. */
 export interface RailCardPr {
   key: string;
   tone: RailPrMark['tone'];
   label: string;
+  url: string;
   title: string | null;
   stage: string;
 }
 
-/** What a Project row's card says (the row is one line, so the card carries what the other views' second line and tooltip do). */
+/** What a row's card says: what the row has no room for, in every rail view (SessionRail's `RailHoverCard`). */
 export interface RailCard {
   name: string;
   /** `api · feat/x`: the project and branch, whole. */
   where: string;
-  /** `Working — running the tests`: its status, with its agent's last line. */
+  /** `Needs input — Claude needs your permission to use Bash`: its status, with its agent's last line. */
   state: string;
+  /** Its agent asks for your input (not snoozed): the card is drawn in the cue, the one state that waits for you. */
+  cue: boolean;
+  /** A permission prompt: what it asks to run, as the Inbox's row shows it (`Bash` `npm test -- invoices`). */
+  request: { tool: string; detail: string } | null;
+  /** Allow / Deny answer it from the card, as from the Inbox (`canAnswerPrompt`). */
+  answerable: boolean;
   prs: RailCardPr[];
 }
 
 /**
- * The card of a row: its name, where it is, its state, and every PR (the watch's with its stage, then the dashboard's
- * others: `railPrMarks`' list, uncapped) with its title, which only the dashboard's list (`prs`) has.
+ * The card of a row: its name, where it is, its state, what a permission prompt asks (and whether the card can answer
+ * it), and every PR (the watch's with its stage, then the dashboard's others: `railPrMarks`' list, uncapped) with its
+ * title, which only the dashboard's list (`prs`) has.
  */
 export function railCard(s: SessionSummary, kind: DisplayKind, prs: readonly PrInfo[]): RailCard {
   const name = railName(s);
   const marks = railPrMarks(s, prs, Infinity).shown;
   const titles = new Map(prs.map((p) => [`${p.repoAlias}#${p.number}`, p.title]));
   const summary = s.attention?.summary;
+  const asks = kind === 'needs_input' ? (s.attention?.request ?? null) : null;
   return {
     name: name.prefix + name.rest,
     where: s.branch ? `${s.target} · ${s.branch}` : s.target,
     state: DISPLAY_LABEL[kind] + (summary ? ` — ${summary}` : ''),
-    prs: marks.map((m) => ({ key: m.key, tone: m.tone, label: m.ref, title: titles.get(m.key) || null, stage: m.stage })),
+    cue: kind === 'needs_input' && !s.snoozed,
+    request: asks ? { tool: asks.tool, detail: asks.detail } : null,
+    answerable: kind === 'needs_input' && canAnswerPrompt(s),
+    prs: marks.map((m) => ({ key: m.key, tone: m.tone, label: m.ref, url: m.url, title: titles.get(m.key) || null, stage: m.stage })),
   };
+}
+
+/** Where a card goes: beside the rail, else under its row, else over it — never on the row it is about. */
+export type CardSide = 'right' | 'below' | 'above';
+
+interface Box {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+}
+
+/**
+ * Where a row's card is placed (`position: fixed`), so that it never covers its row: to the right of the rail at the
+ * row's top (moved up to stay in the window), else — the narrow window's drawer, where the rail is most of the
+ * window — under the row, else over it, kept inside the window's sides. `bridge`: the gap between the rail's edge and
+ * a card on its right, which the card covers with an unseen strip so the pointer crossing it stays on the card. Pure.
+ */
+export function placeRailCard(
+  row: Box,
+  rail: Box,
+  card: { width: number; height: number },
+  win: { width: number; height: number },
+  gap: number,
+): { x: number; y: number; side: CardSide; bridge: number } {
+  const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(v, hi));
+  const right = rail.right + gap;
+  if (right + card.width + gap <= win.width) {
+    return { x: right, y: clamp(row.top, gap, win.height - card.height - gap), side: 'right', bridge: gap };
+  }
+  const x = clamp(row.left, gap, win.width - card.width - gap);
+  if (row.bottom + gap + card.height + gap <= win.height) return { x, y: row.bottom + gap, side: 'below', bridge: 0 };
+  return { x, y: Math.max(gap, row.top - gap - card.height), side: 'above', bridge: 0 };
 }

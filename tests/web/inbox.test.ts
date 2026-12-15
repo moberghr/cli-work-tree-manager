@@ -65,6 +65,14 @@ describe('InboxTab', () => {
     expect(text(container.querySelector('.wd-inbox-rest'))).toBe("1 working, 2 quiet — they're in the list on the left."); // the untracked one is in the rail too
   });
 
+  it('the cue’s sound: its switch in the header, beside the notifications, off by default', () => {
+    localStorage.removeItem('work-web:cue-sound');
+    act(() => root.render(createElement(InboxTab, { sessions: SESSIONS, onOpenSession: () => {} })));
+    const sw = container.querySelector('.wd-tab-header .wd-cue-switch')!;
+    expect(text(sw)).toBe('Play a sound when a session needs you');
+    expect(sw.querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked).toBe(false);
+  });
+
   it('a session in the background is counted apart in the closing line, never in a section or the count', () => {
     const bg = { ...att('working', true, 3), background: { what: '/code-review' } };
     const sessions = [...SESSIONS, session('bg', bg)];
@@ -292,7 +300,11 @@ describe('SessionRail with attention', () => {
     const blocked = byName('blocked-old');
     expect(blocked.className).toContain('wd-dash-rail-item-unseen');
     expect(blocked.querySelector('.wd-rail-dot')!.className).toContain('wd-rail-dot-needs_input');
-    expect(blocked.getAttribute('title')).toContain('Claude needs your permission to use Edit');
+    // What it waits on: no tooltip (the row's card says it), and for a screen reader the row's description.
+    expect(blocked.getAttribute('title')).toBeNull();
+    expect(document.getElementById(blocked.getAttribute('aria-describedby')!)!.textContent).toContain(
+      'Claude needs your permission to use Edit',
+    );
     // A finished turn you haven't seen: the icon says idle, the blue review badge (and bold) that it's yours to look at.
     const done = byName('done');
     expect(done.querySelector('.wd-rail-dot')!.className).toContain('wd-rail-dot-quiet');
@@ -322,7 +334,18 @@ describe('SessionRail with attention', () => {
     const busy = row('busy').querySelector('.wd-rail-slot-owed')!;
     expect(text(busy)).toBe('1 reply +1');
     expect(busy.className).not.toContain('wd-rail-slot-owed-turn'); // pink: GitHub's
-    expect(busy.getAttribute('title')).toBe('Needs you: 1 reply to post · 1 review thread with no answer');
+    // What it owes, whole: in the row's card (no tooltip on the pill: two hovers would cover each other).
+    expect(busy.getAttribute('title')).toBeNull();
+    vi.useFakeTimers();
+    try {
+      act(() => {
+        row('busy').dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+        vi.advanceTimersByTime(400);
+      });
+      expect(document.querySelector('.wd-rail-card')!.textContent).toContain('Needs you: 1 reply to post · 1 review thread with no answer');
+    } finally {
+      vi.useRealTimers();
+    }
     expect(row('plain').querySelector('.wd-rail-slot-owed')).toBeNull();
     expect(row('plain').className).not.toContain('wd-dash-rail-item-unseen');
   });

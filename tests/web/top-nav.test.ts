@@ -14,6 +14,8 @@ vi.mock('../../src/web/src/api/panes.js', async (orig) => ({
 }));
 
 import { TopNav } from '../../src/web/src/components/Dashboard/TopNav.js';
+import { AssistantPanel } from '../../src/web/src/components/Dashboard/AssistantPanel.js';
+import { setKeyPlatform, takeKeysConfig } from '../../src/web/src/state/keyboard.js';
 import { NowTodayToggle } from '../../src/web/src/components/Dashboard/NowTodayToggle.js';
 import { TasksPanel } from '../../src/web/src/components/Dashboard/TasksPanel.js';
 import { backgroundLine, railDetails } from '../../src/web/src/components/Dashboard/SessionRail.js';
@@ -118,5 +120,36 @@ describe('railDetails: what a one-line rail row keeps for its tooltip', () => {
       blockedBy: [{ kind: 'pr', url: 'u', label: 'PR #12' }],
     } as unknown as SessionSummary;
     expect(railDetails(s)).toBe('\nsnoozed until it changes · waits on PR #12');
+  });
+});
+
+describe('Ask’s key, as bound', () => {
+  afterEach(() => {
+    takeKeysConfig(undefined);
+    setKeyPlatform(false);
+  });
+  const ask = () => container.querySelector('.wd-assistant-toggle')!;
+  const render = () =>
+    act(() =>
+      root.render(
+        createElement('div', null, [
+          createElement(TopNav, { key: 'nav', active: 'inbox', onSelect: () => {}, onHome: () => {}, onAssistant: () => {} }),
+          createElement(AssistantPanel, { key: 'panel', open: true, onClose: () => {}, seeing: 'Inbox' }),
+        ]),
+      ),
+    );
+
+  it('the button and the panel name the key the user has, on a Mac its way; none bound: no hint', () => {
+    render();
+    expect(ask().querySelector('kbd')!.textContent).toBe('Ctrl+K');
+    expect(container.querySelector('.wd-assistant-keys kbd')!.textContent).toBe('Ctrl+K');
+    act(() => setKeyPlatform(true));
+    expect(ask().querySelector('kbd')!.textContent).toBe('⌘K');
+    act(() => takeKeysConfig({ leader: null, labels: 'auto', bind: { ask: ['Alt+KeyA'] } }));
+    expect(ask().querySelector('kbd')!.textContent).toBe('⌥A');
+    act(() => takeKeysConfig({ leader: null, labels: 'auto', bind: { ask: [] } }));
+    expect(ask().textContent).toBe('Ask');
+    expect(ask().querySelector('kbd')).toBeNull();
+    expect(container.querySelector('.wd-assistant-keys')).toBeNull();
   });
 });

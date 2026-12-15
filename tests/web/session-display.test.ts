@@ -26,6 +26,25 @@ vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
+/** A rail row's card: what its tooltip said (hovered, after the card's wait). */
+function railCardText(row: Element): string {
+  vi.useFakeTimers();
+  try {
+    act(() => {
+      row.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+      vi.advanceTimersByTime(400);
+    });
+    const text = document.querySelector('.wd-rail-card')?.textContent ?? '';
+    act(() => {
+      row.dispatchEvent(new MouseEvent('mouseout', { bubbles: true }));
+      vi.advanceTimersByTime(400);
+    });
+    return text;
+  } finally {
+    vi.useRealTimers();
+  }
+}
+
 const minsAgo = (m: number) => new Date(Date.now() - m * 60_000).toISOString();
 const att = (state: SessionAttention['state'], seen: boolean, summary?: string): SessionAttention => ({
   state,
@@ -269,8 +288,11 @@ describe('SessionRail rows', () => {
     const kept = rows.find((r) => r.textContent?.includes('feat/kept'))!;
     const usual = rows.find((r) => r.textContent?.includes('feat/usual'))!;
     expect(kept.querySelector('.wd-rail-keep')?.textContent).toBe('keep');
-    expect(kept.querySelector('.wd-rail-keep')?.getAttribute('title')).toBe(KEEP_TITLE);
+    // What it means: in the row's card (the mark has no tooltip of its own: two hovers would cover each other).
+    expect(kept.querySelector('.wd-rail-keep')?.getAttribute('title')).toBeNull();
+    expect(railCardText(kept)).toContain(KEEP_TITLE);
     expect(usual.querySelector('.wd-rail-keep')).toBeNull();
+    expect(railCardText(usual)).not.toContain(KEEP_TITLE);
   });
 
   it('an archived session being restored is back in the rail at once, as Restoring; one that is not stays out', () => {
@@ -283,7 +305,7 @@ describe('SessionRail rows', () => {
     expect(rows[0].textContent).toContain('restoring…');
   });
 
-  it('two lines a row, the same for every row: branch and time, then project and PRs; the rest is in its tooltip; hides archived', () => {
+  it('two lines a row, the same for every row: branch and time, then project and PRs; the rest is in its card; hides archived', () => {
     const sessions = [
       s({
         id: 'feat/x',
@@ -312,11 +334,13 @@ describe('SessionRail rows', () => {
     // never what its Claude said last (that's the session's header).
     expect(row.querySelector('.wd-dash-rail-summary')?.textContent).toBe('api');
     expect(row.querySelector('.wd-dash-rail-sub .wd-rail-pr-mark')?.getAttribute('aria-label')).toBe('api #42 · open');
-    expect(row.getAttribute('title')).toContain('PR api #42 · open'); // the row shows a dot: its number is on hover
+    expect(row.getAttribute('title')).toBeNull();
     expect(row.textContent).not.toContain('Claude needs your permission');
-    expect(row.getAttribute('title')).toContain('Claude needs your permission to use Bash');
+    const card = railCardText(row);
+    expect(card).toContain('api #42'); // the row shows a dot: its number is in the card
+    expect(card).toContain('Claude needs your permission to use Bash');
     // Its +/− lines are the Diff tab's, not the list's.
-    expect(row.getAttribute('title')).not.toContain('+5');
+    expect(card).not.toContain('+5');
     expect(row.querySelector('.wd-dash-rail-slot')?.className).toContain('wd-rail-slot-needs');
   });
 

@@ -55,9 +55,9 @@ const render = (onRename = vi.fn(async () => {}), activeSessionId: string | null
   );
   return onRename;
 };
-// A row by its branch: in its tooltip (a named row shows its name, and its branch only while open).
-const row = (branch: string) =>
-  [...container.querySelectorAll<HTMLButtonElement>('.wd-dash-rail-item')].find((b) => b.title.includes(` · ${branch}`))!;
+// A row by its branch, through its session (a named row shows its name, and its branch only while open; no tooltip).
+const ROW_ID: Record<string, string> = { 'fix/keys': 'a', 'feat/csv': 'b', 'tmp/encryption-keys': 'c' };
+const row = (branch: string) => container.querySelector<HTMLButtonElement>(`.wd-dash-rail-item[data-rail-row="${ROW_ID[branch]}"]`)!;
 const field = () => container.querySelector<HTMLInputElement>('.wd-dash-rail-rename');
 const key = (el: EventTarget, k: string) => {
   // A key on a row is pressed with the row focused, as a user does.
@@ -139,7 +139,7 @@ describe('SessionRail: renaming a session', () => {
     expect(row('feat/csv').querySelector('.wd-dash-rail-name')!.textContent).toBe('feat/csv');
   });
 
-  it('a worktree on another branch says so in the row’s tooltip', () => {
+  it('a worktree on another branch says so in the row’s card', () => {
     act(() =>
       root.render(
         createElement(SessionRail, {
@@ -150,7 +150,18 @@ describe('SessionRail: renaming a session', () => {
         }),
       ),
     );
-    expect(row('tmp/encryption-keys').title).toContain('api · tmp/encryption-keys (on fix/terminal-encryption-key-nexo)');
+    vi.useFakeTimers();
+    try {
+      act(() => {
+        row('tmp/encryption-keys').dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+        vi.advanceTimersByTime(400);
+      });
+      const card = document.querySelector('.wd-rail-card')!;
+      expect(card.querySelector('.wd-rail-card-where')!.textContent).toBe('api · tmp/encryption-keys');
+      expect(card.textContent).toContain('fix/terminal-encryption-key-nexo');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('without onRename, no menu and F2 does nothing', () => {

@@ -145,16 +145,32 @@ describe('the rail in groups', () => {
     expect(p.onPlace).toHaveBeenLastCalledWith('a', { pinned: false, section: op.id });
   });
 
-  it('a colored row: a bar down its edge (its place in the rail unchanged), its name in the tooltip and for screen readers', () => {
+  it('a colored row: a bar down its edge (its place in the rail unchanged), its name in the card and for screen readers', () => {
     render({ layout: { ...LAYOUT, places: { ...LAYOUT.places, a: { color: 'orange' }, b: { section: 'x', color: 'blue' } } } });
     expect(shown()).toEqual(['# Pinned', 'feat/c', 'feat/old', '# Client X', 'feat/b', '# Waiting', '# Other', 'feat/a', 'feat/d']);
     const li = (branch: string) => row(branch).closest('li')!;
     expect(li('feat/a').className).toContain('wd-dash-rail-colored wd-tag-orange');
     expect(li('feat/b').className).toContain('wd-tag-blue');
     expect(li('feat/d').className).not.toContain('wd-dash-rail-colored');
-    expect(row('feat/a').title).toContain('Color: Orange');
     expect(row('feat/a').querySelector('.wd-visually-hidden')?.textContent).toBe('Color: Orange');
-    expect(row('feat/d').title).not.toContain('Color:');
+    const cardOf = (branch: string) => {
+      vi.useFakeTimers();
+      try {
+        act(() => {
+          row(branch).dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+          vi.advanceTimersByTime(400);
+        });
+        return document.querySelector('.wd-rail-card')!.textContent!;
+      } finally {
+        act(() => {
+          row(branch).dispatchEvent(new MouseEvent('mouseout', { bubbles: true }));
+          vi.advanceTimersByTime(400);
+        });
+        vi.useRealTimers();
+      }
+    };
+    expect(cardOf('feat/a')).toContain('Color: Orange');
+    expect(cardOf('feat/d')).not.toContain('Color:');
   });
 
   it('right-click → Color: a swatch colors the row, No color takes it off', () => {

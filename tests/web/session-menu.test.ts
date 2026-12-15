@@ -10,6 +10,25 @@ import { Toast, useToast } from '../../src/web/src/components/Dashboard/Toast.js
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
+/** A rail row's card: what its tooltip said (hovered, after the card's wait). */
+function railCardText(row: Element): string {
+  vi.useFakeTimers();
+  try {
+    act(() => {
+      row.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+      vi.advanceTimersByTime(400);
+    });
+    const text = document.querySelector('.wd-rail-card')?.textContent ?? '';
+    act(() => {
+      row.dispatchEvent(new MouseEvent('mouseout', { bubbles: true }));
+      vi.advanceTimersByTime(400);
+    });
+    return text;
+  } finally {
+    vi.useRealTimers();
+  }
+}
+
 const now = new Date().toISOString();
 const session = (id: string, extra: Partial<SessionSummary> = {}): SessionSummary =>
   ({
@@ -104,7 +123,7 @@ describe('sessionMenuItems', () => {
 });
 
 describe('the rail is handed the accounts', () => {
-  it("a row's tooltip names the default account once there are several, with its organisation", () => {
+  it("a row's card names the default account once there are several, with its organisation", () => {
     const account = (name: string, identity?: { email: string; organization: string }) => ({
       name,
       dir: `~/.claude-${name}`,
@@ -113,7 +132,7 @@ describe('the rail is handed the accounts', () => {
       ...(identity ? { identity } : {}),
     });
     const props = { sessions: [session('a')], activeSessionId: null, onSelect: () => {}, onNewWorktree: () => {} };
-    const title = () => container.querySelector<HTMLElement>('.wd-dash-rail-item')!.title;
+    const title = () => railCardText(container.querySelector<HTMLElement>('.wd-dash-rail-item')!);
     act(() => root.render(createElement(SessionRail, props)));
     expect(title()).not.toContain('account');
     const accounts = { accounts: [account('default', { email: 'ana@example.com', organization: 'Acme' }), account('work')] };
