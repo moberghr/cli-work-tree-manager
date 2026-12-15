@@ -14,7 +14,6 @@
   :root {
     --blue: #430cda;
     --pit: #2a068f;
-    --cue: #ff7a5c;
     --black: #121212;
     --text-muted: #545454;
     --border: #e1e7eb;
@@ -56,8 +55,8 @@
   .on-pit { background: var(--pit); color: #fff; }
   .on-black { background: #0d0f12; color: #e8ebef; }
   .on-white { background: #fff; border: 1px solid var(--border); }
-  .s4 { grid-column: span 4; } .s5 { grid-column: span 5; } .s6 { grid-column: span 6; } .s7 { grid-column: span 7; } .s8 { grid-column: span 8; } .s12 { grid-column: span 12; }
-  @media (max-width: 860px) { .s4, .s5, .s6, .s7, .s8 { grid-column: span 12; } }
+  .s4 { grid-column: span 4; } .s5 { grid-column: span 5; } .s7 { grid-column: span 7; } .s8 { grid-column: span 8; } .s12 { grid-column: span 12; }
+  @media (max-width: 860px) { .s4, .s5, .s7, .s8 { grid-column: span 12; } }
   .show { display: grid; place-items: center; min-height: 240px; }
   .show svg { width: 150px; height: 150px; }
   .caption { margin-top: 14px; font-size: 14px; line-height: 1.45; opacity: 0.8; }
@@ -81,7 +80,7 @@
   .states div:first-child { background: rgba(18, 18, 18, 0.07); font-weight: 600; }
   .states span { margin-left: auto; font: 14px/1.3 var(--font-body); }
   .dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
-  .dot.cue { background: #d9452a; } .dot.play { background: var(--blue); } .dot.rest { background: none; box-shadow: inset 0 0 0 2px #6b7280; }
+  .dot.cue { background: #ff7a5c; } .dot.play { background: var(--blue); } .dot.rest { background: none; box-shadow: inset 0 0 0 2px #6b7280; }
   pre { margin: 20px 0 0; font: 15px/1.85 var(--font-mono); white-space: pre; overflow-x: auto; }
   pre b { color: #fff; font-weight: 600; } pre i { font-style: normal; color: #a996ff; } pre u { text-decoration: none; color: #ff7a5c; } pre s { text-decoration: none; color: #8b95a2; }
   .rules { margin-top: 36px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 40px; padding: 0; list-style: none; }
@@ -111,17 +110,12 @@
     <path d="M64 90 77 82 100 13 93 11z" fill="currentColor"/>
     <circle cx="96.5" cy="11" r="9.5" fill="#ff7a5c"/>
   </symbol>
-  <symbol id="mark-small" viewBox="0 0 120 120">
-    <ellipse cx="44" cy="82" rx="25" ry="17" transform="rotate(-24 44 82)" fill="none" stroke="currentColor" stroke-width="18"/>
-    <path d="M60 93 80 82 103 14 91 10z" fill="currentColor"/>
-    <circle cx="97" cy="13" r="13" fill="#ff7a5c"/>
-  </symbol>
 </svg>
 
 <header class="field">
   <div class="wrap">
     <a class="back" href="./">Back to Dirigent</a>
-    <h1 class="big" aria-label="Dirigent"><svg aria-hidden="true"><use href="#mark"/></svg><span>dirigent</span></h1>
+    <h1 class="big" aria-label="Dirigent"><svg viewBox="0 0 120 120" aria-hidden="true"><use href="#mark"/></svg><span>dirigent</span></h1>
     <p class="line">Ten agents. You give the cue.</p>
     <p class="sub">This page is how Dirigent looks and speaks: the mark, the colours, the type and the words, with the files to use. Dirigent is made by Moberg, and its look stays inside the Moberg house.</p>
   </div>
@@ -148,7 +142,7 @@
     <div class="tile on-paper s12">
       <h3>Drawing it</h3>
       <p>The mark lives in a 120-unit square. The note head is an ellipse at (45, 83) with radii 27 and 19, turned 24 degrees, drawn as a 14-unit stroke with nothing inside. The baton is one four-point shape from (64, 90) and (77, 82) up to (100, 13) and (93, 11). The cue is a circle of radius 9.5 at (96.5, 11). The head and the baton take one colour: white on blue or dark, Moberg Blue on white. The cue is coral everywhere.</p>
-      <p>Leave clear space of half a note head's width on every side. Below 32 pixels use the small cut, which is heavier so the head stays open.</p>
+      <p>Leave clear space of half a note head's width on every side. At 32 pixels and below use the small cut, which is heavier so the head stays open.</p>
     </div>
   </div>
 </section>
@@ -262,12 +256,12 @@
       <tr><td><a href="assets/dirigent-mark.svg">dirigent-mark.svg</a></td><td>The mark in Moberg Blue</td><td>On white and light backgrounds</td></tr>
       <tr><td><a href="assets/dirigent-mark-white.svg">dirigent-mark-white.svg</a></td><td>The mark in white</td><td>On blue, Pit and dark backgrounds</td></tr>
       <tr><td><a href="assets/dirigent-icon.svg">dirigent-icon.svg</a></td><td>The app icon: the white mark on a blue tile</td><td>Where an app or a profile picture is shown</td></tr>
-      <tr><td><a href="assets/favicon.svg">favicon.svg</a></td><td>The small cut on the tile</td><td>Below 32 pixels: browser tabs, lists</td></tr>
+      <tr><td><a href="assets/favicon.svg">favicon.svg</a></td><td>The small cut on the tile</td><td>At 32 pixels and below: browser tabs, lists</td></tr>
       <tr><td><a href="assets/og.png">og.png</a></td><td>The share card</td><td>Link previews</td></tr>
     </tbody>
   </table>
   </div>
-  <p class="lead">The desktop app's icons are drawn from the same numbers by <code>desktop/scripts/make-icon.mjs</code>, and the app's top bar draws the mark inline. If the mark changes, change it in all of them; <code>.claude/references/work/branding.md</code> in the repository lists where.</p>
+  <p class="lead">The desktop app's icons are drawn from the same numbers by <code>desktop/scripts/make-icon.mjs</code>. The app's top bar draws its own heavier cut inline, since it is shown at 18 pixels. If the mark changes, change it in all of them; <code>.claude/references/work/branding.md</code> in the repository lists where.</p>
 </section>
 
 </main>
