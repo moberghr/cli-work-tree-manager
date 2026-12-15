@@ -486,7 +486,7 @@ describe("a session's own repos (repos)", () => {
   it('an upsert given repos records them; one without keeps what the row has', async () => {
     await upsertSessionWithPort('shop', true, 'feat', paths, {}, undefined, undefined, undefined, { repos: ['api', 'web', 'docs'] });
     expect(findSession(loadHistory(), 'shop', 'feat')?.repos).toEqual(['api', 'web', 'docs']);
-    await upsertSession('shop', true, 'feat', paths); // `work resume`, `work recent`: the same paths, no repos
+    await upsertSession('shop', true, 'feat', paths); // `dirigent resume`, `dirigent recent`: the same paths, no repos
     expect(findSession(loadHistory(), 'shop', 'feat')?.repos).toEqual(['api', 'web', 'docs']);
     await upsertSessionWithPort('shop', true, 'feat', paths, {});
     expect(findSession(loadHistory(), 'shop', 'feat')?.repos).toEqual(['api', 'web', 'docs']);

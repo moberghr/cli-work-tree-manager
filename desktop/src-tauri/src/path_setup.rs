@@ -1,5 +1,5 @@
-//! Putting `~/.work/bin` (the `work` / `wd` launchers, runtime.rs) on the
-//! user's PATH, at the END: an npm-installed `work` that is already there keeps
+//! Putting `~/.work/bin` (the `dirigent` / `wd` launchers, runtime.rs) on the
+//! user's PATH, at the END: an npm-installed `dirigent` that is already there keeps
 //! coming first. Best effort throughout — a PATH that can't be edited means
 //! typing the launcher's full path, a smaller problem than an app that won't
 //! start.

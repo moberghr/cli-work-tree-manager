@@ -27,7 +27,7 @@ export interface SessionMeta {
    *  UserPromptSubmit hook. Drops to zero after Claude takes its next turn. */
   pendingForClaudeCount: number;
   /** Hook-driven agent status for the attention inbox; null until the
-   *  session's Claude has fired a hook under a full `work web`. */
+   *  session's Claude has fired a hook under a full `dirigent web`. */
   attention: EffectiveStatus | null;
 }
 

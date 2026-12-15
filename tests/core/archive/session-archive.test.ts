@@ -163,7 +163,7 @@ describe('archiveSession', () => {
     expect(readArchive(sessionIdFor(session), root)?.keptBecause).toBe('3 uncommitted files');
   });
 
-  it('every archive that went through is told to its listeners (work web: stacked sessions move onto main); one that failed is not', async () => {
+  it('every archive that went through is told to its listeners (dirigent web: stacked sessions move onto main); one that failed is not', async () => {
     const { onArchived } = await import('../../../src/core/archive/session-archive.js');
     const seen: string[] = [];
     const off = onArchived((s) => void seen.push(s.branch));

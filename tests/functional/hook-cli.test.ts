@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 /**
- * `work hook <event>` through the BUILT binary, as Claude Code runs it: a
+ * `dirigent hook <event>` through the BUILT binary, as Claude Code runs it: a
  * JSON payload on stdin, a 5 s timeout, several hooks per turn. Under a
  * throwaway HOME.
  */
@@ -42,7 +42,7 @@ function hook(event: string, payload: unknown): Promise<{ code: number | null; s
   });
 }
 
-describe.skipIf(!hasBuild)('work hook (built binary)', () => {
+describe.skipIf(!hasBuild)('dirigent hook (built binary)', () => {
   it('records a permission prompt as "needs input", fast', async () => {
     const { upsertSession } = await import('../../src/core/sessions/history.js');
     const { sessionIdFor } = await import('../../src/core/sessions/session-id.js');

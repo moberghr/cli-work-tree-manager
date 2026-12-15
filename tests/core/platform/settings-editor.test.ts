@@ -134,7 +134,7 @@ describe('editSettings', () => {
   it('keeps a dotfiles-symlinked settings.json a symlink', async () => {
     linkToDotfiles({ model: 'opus' });
     await editSettings((s) => {
-      s.hooks!.Stop = [{ hooks: [{ type: 'command', command: 'work hook stop' }] }];
+      s.hooks!.Stop = [{ hooks: [{ type: 'command', command: 'dirigent hook stop' }] }];
     });
     expect(fs.lstatSync(link).isSymbolicLink()).toBe(true);
     const written = JSON.parse(fs.readFileSync(real, 'utf8'));

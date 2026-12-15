@@ -82,7 +82,7 @@ const h = vi.hoisted(() => {
   };
 });
 
-// The event stream: a test fires events as work web would.
+// The event stream: a test fires events as dirigent web would.
 const sse = vi.hoisted(() => ({ handlers: {} as Record<string, (d: unknown) => void>, historyCalls: 0 }));
 vi.mock('../../src/web/src/api/events.js', () => ({
   useSse: (_path: string, o: { events: Record<string, (d: unknown) => void> }) => void Object.assign(sse.handlers, o.events),

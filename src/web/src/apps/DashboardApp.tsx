@@ -137,7 +137,7 @@ const TAB_LABEL: Record<DashboardTab, string> = {
  * cross-cutting sessions list once (refreshed via SSE), and renders the
  * appropriate tab or session-detail view inside `DashboardLayout`.
  *
- * This is the `work web` direct-load view. `wd`'s `/diff/<hash>` opens
+ * This is the `dirigent web` direct-load view. `wd`'s `/diff/<hash>` opens
  * `ReviewApp` instead (the bare reviewer) — different shell entirely.
  */
 const PR_REFRESH_MS = 120_000;
@@ -153,7 +153,7 @@ function safeLocalStorage(): Storage | null {
 }
 
 /**
- * `dev`: served by the dev server (`work web --dev`) — the top bar says so. `demo`: a demo world; `tour`: one work web
+ * `dev`: served by the dev server (`dirigent web --dev`) — the top bar says so. `demo`: a demo world; `tour`: one dirigent web
  * started for the guided tour, and the dashboard to go back to (guided-tour.md).
  */
 export function DashboardApp({
@@ -161,7 +161,7 @@ export function DashboardApp({
   demo = false,
   tour: tourCtx,
 }: { dev?: boolean; demo?: boolean; tour?: { returnTo: string } } = {}) {
-  // A bare URL (`work web` reopened the browser, or a PC restart) resumes
+  // A bare URL (`dirigent web` reopened the browser, or a PC restart) resumes
   // on the last route this browser was on; an explicit hash always wins.
   const [route, setRoute] = useState<DashboardRoute>(() => {
     const hash = initialHash(window.location.hash, safeLocalStorage());
@@ -439,7 +439,7 @@ export function DashboardApp({
   }, []);
   useEffect(loadReviewsCount, [loadReviewsCount]);
   useSse('/events', {
-    // (Re)connected: whatever changed while the stream was down (work web
+    // (Re)connected: whatever changed while the stream was down (dirigent web
     // restarting, the laptop asleep) was never sent — fetch it now.
     // Changes may have been missed while not connected — on a reconnect, and
     // between the first load and this first connect: fetch again (coalesced).
@@ -596,7 +596,7 @@ export function DashboardApp({
       void placeSession(id, patch).then(setRailLayout, (err: Error) => showToast({ text: err.message, kind: 'error' })),
     [showToast],
   );
-  // The view picked in the rail: kept on the server, since the browser's storage is lost with work web's next address.
+  // The view picked in the rail: kept on the server, since the browser's storage is lost with dirigent web's next address.
   const rememberRailView = useCallback(
     (view: RailViewId) => void saveRailView(view).then(setRailLayout, (err: Error) => showToast({ text: err.message, kind: 'error' })),
     [showToast],
@@ -1050,7 +1050,7 @@ export function DashboardApp({
             agentNames={agentNames}
             onOpenSession={(id) => openSession(id)}
             taskbarFlash={taskbar.inApp ? { on: taskbar.flashOn, set: taskbar.setFlashOn } : undefined}
-            // In the app: its own version against the work web this window shows (the server's own `running`).
+            // In the app: its own version against the dirigent web this window shows (the server's own `running`).
             mismatch={desk ? versionMismatch(desk.update.appVersion, upd.updates?.running) : null}
           />
         }

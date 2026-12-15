@@ -2,7 +2,7 @@ import { monitorEventLoopDelay } from 'node:perf_hooks';
 import { takeSlowestSync } from '../core/platform/sync-work.js';
 
 /**
- * Is the server's event loop being blocked? Everything work web does — the
+ * Is the server's event loop being blocked? Everything dirigent web does — the
  * status a hook just recorded reaching the windows, a terminal's keystrokes,
  * notifications — waits behind synchronous work. This samples the loop's
  * delay and, when it stalled past `thresholdMs`, says how long and which

@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { WebSocket } from 'ws';
 
 /**
- * Isolation: every `work` process an e2e test starts gets HOME and
+ * Isolation: every `dirigent` process an e2e test starts gets HOME and
  * USERPROFILE pointed at a fresh temp dir (os.homedir() reads USERPROFILE
  * on Windows, HOME elsewhere). So ~/.work (config, history, web.url,
  * pty-host.json, pty-sessions.json) and ~/.claude (hooks, transcripts)
@@ -136,7 +136,7 @@ export class WorkEnv {
       .map((l) => JSON.parse(l));
   }
 
-  /** Every session as work web reports it (archived ones included). */
+  /** Every session as dirigent web reports it (archived ones included). */
   async sessions(): Promise<Array<{ target: string; branch: string; archivedAt: string | null }>> {
     const res = await fetch(new URL('api/sessions?archived=1', this.url));
     return ((await res.json()) as { sessions: Array<{ target: string; branch: string; archivedAt: string | null }> }).sessions;
@@ -164,7 +164,7 @@ export class WorkEnv {
   }
 
   /** Temp git repo with one commit, config pointing at it, and one
-   *  `work tree --setup-only` worktree session per branch. */
+   *  `dirigent tree --setup-only` worktree session per branch. */
   setup(branches: string[]): void {
     this.initRepo(this.repo);
     this.writeConfig({ app: this.repo }, {});
@@ -180,7 +180,7 @@ export class WorkEnv {
     this.work(['tree', 'shop', branch, '--setup-only', '--no-pull']);
   }
 
-  /** Where `work tree shop <branch>` put a sub-repo. */
+  /** Where `dirigent tree shop <branch>` put a sub-repo. */
   groupWorktreePath(branch: string, repo: string): string {
     return path.join(this.home, 'worktrees', 'shop', branch.replace(/\//g, '-'), repo);
   }
@@ -255,12 +255,12 @@ export class WorkEnv {
     return r.stdout + r.stderr;
   }
 
-  /** Where `work tree app <branch>` put the worktree. */
+  /** Where `dirigent tree app <branch>` put the worktree. */
   worktreePath(branch: string): string {
     return path.join(this.home, 'worktrees', path.basename(this.repo), branch.replace(/\//g, '-'));
   }
 
-  /** Fire a Claude hook the way Claude Code does: `work hook <event>` with
+  /** Fire a Claude hook the way Claude Code does: `dirigent hook <event>` with
    *  the hook payload as JSON on stdin (cwd inside the worktree). */
   hook(event: string, payload: Record<string, unknown>): void {
     const r = spawnSync(process.execPath, [BIN, 'hook', event], {
@@ -269,7 +269,7 @@ export class WorkEnv {
       encoding: 'utf-8',
       timeout: 30_000,
     });
-    if (r.status !== 0) throw new Error(`work hook ${event} exited ${r.status}: ${r.stderr}`);
+    if (r.status !== 0) throw new Error(`dirigent hook ${event} exited ${r.status}: ${r.stderr}`);
   }
 
   sessionId(target: string, branch: string): string {
@@ -289,7 +289,7 @@ export class WorkEnv {
       stdio: ['ignore', log, log],
     });
     fs.closeSync(log);
-    this.url = await until('work web url', async () => {
+    this.url = await until('dirigent web url', async () => {
       const u = fs.existsSync(urlFile) ? fs.readFileSync(urlFile, 'utf-8').trim() : '';
       if (!u) return null;
       const res = await fetch(u + 'api/context');
@@ -368,7 +368,7 @@ export class WorkEnv {
    * A Claude as work sees one running outside it (a terminal of your own):
    * a live `node` process with Claude Code's state file for a worktree,
    * `~/.claude/sessions/<pid>.json`. Without one, a session nothing runs for
-   * can't stay working or waiting once work web has listed the processes.
+   * can't stay working or waiting once dirigent web has listed the processes.
    */
   fakeClaude(branch: string, status: 'busy' | 'idle' | 'waiting'): number {
     const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1 << 30)'], { stdio: 'ignore' });

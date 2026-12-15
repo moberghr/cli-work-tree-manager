@@ -229,7 +229,7 @@ describe('reply drafts', () => {
     expect(listReplies('s1')[0].status).toBe('draft');
   });
 
-  it('postDrafts (`work pr post`) posts the drafts as they stand — your dashboard edit included — and reports each', async () => {
+  it('postDrafts (`dirigent pr post`) posts the drafts as they stand — your dashboard edit included — and reports each', async () => {
     const s = { target: 'api', branch: 'fix/x', paths: [home] };
     const id = sessionIdFor(s);
     rememberSent(id, [thread(T1), thread(T2)]);
@@ -345,7 +345,7 @@ describe('reply routes', () => {
     expect(w.answered).toEqual([T1]);
   });
 
-  it('a reply `work pr post` posted (it calls /api/replies-changed) leaves it too — read from what was posted, not the request', async () => {
+  it('a reply `dirigent pr post` posted (it calls /api/replies-changed) leaves it too — read from what was posted, not the request', async () => {
     session.paths = [home];
     saveHistory([session]);
     const id = sessionIdFor(session);
@@ -457,7 +457,7 @@ describe('never stuck on a stale check: the thread read from GitHub now (liveOpe
     const io = { repos: () => repos, run };
     expect(await draftReply(id, T1, 'Known one', io)).toMatchObject({ ok: true });
     expect(run).not.toHaveBeenCalled();
-    // Not in work's last check (reported: two new bot threads, and `work pr reply` refused them).
+    // Not in work's last check (reported: two new bot threads, and `dirigent pr reply` refused them).
     const got = await draftReply(id, T, 'We keep http:// for local development.', io);
     expect(got).toMatchObject({
       ok: true,

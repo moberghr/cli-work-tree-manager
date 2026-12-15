@@ -8,7 +8,7 @@ import { focusStep, menuStep } from '../../ui/Menu.js';
 const ADD_FIELD = '.wd-task-add input';
 
 /**
- * "Tasks" in the top bar: your to-do list (`work todo`) in a small panel
+ * "Tasks" in the top bar: your to-do list (`dirigent todo`) in a small panel
  * under it, rather than a page of its own. Picking a task starts a
  * worktree for it. Esc or a click elsewhere closes it; `g t` toggles it.
  *

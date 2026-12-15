@@ -12,7 +12,7 @@ export interface Task {
 
 // Tasks live in state.db's `tasks` table (db.ts), one row per task; the
 // next id is meta 'tasks:nextId' so a removed task's id is never reused.
-// Every change is a transaction, so concurrent `work todo` and work web
+// Every change is a transaction, so concurrent `dirigent todo` and dirigent web
 // edits can't clobber each other.
 
 function isTask(x: unknown): x is Task {

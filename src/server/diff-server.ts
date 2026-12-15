@@ -17,7 +17,7 @@ export interface DiffServerOptions {
   repos: RepoSpec[];
   /** Short human-readable label for /api/context. */
   scopeLabel: string;
-  /** Optional session baseBranch (the value captured at `work tree --base`).
+  /** Optional session baseBranch (the value captured at `dirigent tree --base`).
    *  When set, the `?base=branch` route uses it instead of auto-detection,
    *  so the diff matches what the user actually declared. */
   sessionBaseBranch?: string;

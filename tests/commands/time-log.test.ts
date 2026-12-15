@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import yargs from 'yargs';
 
 /**
- * `work time --log` writes to Jira under the `work review submit` rule (security.md §1.7): without `--yes` only what
+ * `dirigent time --log` writes to Jira under the `dirigent review submit` rule (security.md §1.7): without `--yes` only what
  * it would write and a token of it; `--yes <token>` writes it, and only while that is still what would go.
  */
 const h = vi.hoisted(() => ({ ms: 75 * 60_000, post: vi.fn(async () => 'w1') }));
@@ -58,7 +58,7 @@ const run = (args: string[]) =>
 const tokenOf = () => /Token: (\w+)/.exec(out.join('\n'))?.[1];
 const id = sessionIdFor({ target: 'api', branch: 'feat/w' });
 
-describe('work time --log', () => {
+describe('dirigent time --log', () => {
   it('without --yes: what it would write and its token, nothing written', async () => {
     await run([]);
     const text = out.join('\n');

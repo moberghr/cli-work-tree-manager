@@ -147,7 +147,7 @@ describe('askClaudeUsage', () => {
     await askClaudeUsage({ now: T0, run: answers, accounts, loggedIn: (d) => d !== other });
     expect(asked).toHaveLength(1);
     await askClaudeUsage({ now: T0 + ASK_EVERY_MS - 1, run: answers, accounts, loggedIn: () => true });
-    expect(asked).toHaveLength(2); // only `work`, which wasn't asked
+    expect(asked).toHaveLength(2); // only `dirigent`, which wasn't asked
     await askClaudeUsage({ now: T0 + ASK_EVERY_MS, run: answers, accounts, loggedIn: () => true });
     expect(asked).toHaveLength(3); // `default` again
   });

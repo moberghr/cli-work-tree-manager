@@ -1,7 +1,7 @@
 /**
  * PURE — what the plan routes are asked, read: the request bodies (a comment, a resolve, an answer, a mode, the CLI's
- * nudge), a revision's number, the export's format; and the export itself (`planExport`). work web's routes
- * (`session-plan-routes.ts`), the demo's (`demo-plan.ts`) and `work plan export` read them the same way. Each parser
+ * nudge), a revision's number, the export's format; and the export itself (`planExport`). dirigent web's routes
+ * (`session-plan-routes.ts`), the demo's (`demo-plan.ts`) and `dirigent plan export` read them the same way. Each parser
  * takes what the request held (`unknown`) and gives the value, or the words of the 400 to answer.
  */
 

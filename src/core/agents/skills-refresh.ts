@@ -1,11 +1,11 @@
 import { json, withDb } from '../platform/db.js';
 
 /**
- * work web makes sure each agent has work's skills — and the plugins installed with them, the Moberg toolkit (mtk) by
+ * dirigent web makes sure each agent has work's skills — and the plugins installed with them, the Moberg toolkit (mtk) by
  * default — instead of trusting the install step to have done it (asked for: "can we make our moberg toolkit be
  * shipped with work?"; found then: the Homebrew formula runs npm with install scripts allowed only for
  * better-sqlite3 and node-pty, so work's postinstall never ran and no account had work's plugin). It runs
- * `work install-skills` in a child when work's version or the plugin list changed, and otherwise once a day, which
+ * `dirigent install-skills` in a child when work's version or the plugin list changed, and otherwise once a day, which
  * also brings installed plugins up to date. A failure isn't recorded: the next start tries again.
  */
 

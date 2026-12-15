@@ -50,7 +50,7 @@ export function cleanSnoozeRequest(raw: unknown): SnoozeRequest | null {
 }
 
 /**
- * Snooze a session — the dashboard's menu and `work snooze` both. "Until it
+ * Snooze a session — the dashboard's menu and `dirigent snooze` both. "Until it
  * changes" is taken against the status the hooks recorded (and the review
  * threads the caller knows of), as the check that ends it compares.
  */

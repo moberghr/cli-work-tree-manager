@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import { serve, type ServerType } from '@hono/node-server';
 import { refuseReason } from './local-origin.js';
 
-// The one way to start a local HTTP server (work web, wd, the comment
+// The one way to start a local HTTP server (dirigent web, wd, the comment
 // server, the demo): 127.0.0.1 only, random port, behind the Host/Origin
 // guard. Its own module so a server that needs no git/fs — the demo — can
 // use it without importing the diff server.

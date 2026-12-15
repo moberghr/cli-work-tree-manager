@@ -1,5 +1,5 @@
 /**
- * Shared selection logic for the fleet commands (`work run`, `work broadcast`).
+ * Shared selection logic for the fleet commands (`dirigent run`, `dirigent broadcast`).
  * Pure helpers so command files stay thin and the filtering is unit-testable.
  *
  * Direction: core does NOT import from commands. Commands import these.

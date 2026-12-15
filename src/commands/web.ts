@@ -30,17 +30,17 @@ import {
 import { pendingMigration } from '../core/platform/db.js';
 import { bestEffort, logSwallowed, swallow } from '../core/platform/best-effort.js';
 
-/** How often a work web looks again while agents from before the update still run on the old hooks. */
+/** How often a dirigent web looks again while agents from before the update still run on the old hooks. */
 const HOOK_MIGRATION_EVERY_MS = 2 * 60_000;
 
 /**
  * Take out what older work webs wrote into each agent's own settings (Claude: ~/.claude/settings.json and every
  * account's): their hooks, and the status line they wrapped. The agents work starts carry both themselves now
  * (agents/session-hooks.ts, `AgentLaunch.sessionTool`); left in the user's settings, every agent run on the machine fired
- * them, with whatever `work` its PATH found. Settings already clean aren't written. Lean too: wd's server once
+ * them, with whatever `dirigent` its PATH found. Settings already clean aren't written. Lean too: wd's server once
  * installed its checkpoint hooks the same way.
  *
- * Without a session missing a turn (agents/hook-migration.ts): while a session's agent started before this work web
+ * Without a session missing a turn (agents/hook-migration.ts): while a session's agent started before this dirigent web
  * still runs, the hooks stay — as the exact commands its new agents carry — and go once none is left. Looked at again
  * every two minutes until then. Resolves when the first step is done; returns a stop for the timer.
  */
@@ -92,7 +92,7 @@ import { ensureAgentPath } from '../core/agents/agent-path.js';
 export type WebStopOutcome = 'stopped' | 'not-running' | 'stale' | 'unresponsive' | 'failed';
 
 /**
- * Stop the running work web — only after it proves it's work web with the
+ * Stop the running dirigent web — only after it proves it's dirigent web with the
  * recorded pid (it answers /api/context with its own pid). A stale
  * web.pid can name a process that reused the PID after a crash/reboot;
  * killing that blind could take down anything.
@@ -148,13 +148,13 @@ export const webCommand: CommandModule = {
       .option('stop', {
         type: 'boolean',
         default: false,
-        describe: 'Stop a running work web instance and exit.',
+        describe: 'Stop a running dirigent web instance and exit.',
       })
       .option('demo', {
         type: 'boolean',
         default: false,
         describe:
-          'Run the dashboard against a simulated, in-memory world (no repos, agents or ~/.work touched) — for screenshots, UI work and demos. Runs beside a real work web.',
+          'Run the dashboard against a simulated, in-memory world (no repos, agents or ~/.work touched) — for screenshots, UI work and demos. Runs beside a real dirigent web.',
       })
       .option('tour', {
         type: 'boolean',
@@ -165,19 +165,19 @@ export const webCommand: CommandModule = {
         type: 'boolean',
         default: false,
         describe:
-          "A second server with this checkout's build, next to the real work web, on the same sessions — what the dev app shows. No Claude hooks, notifications or background jobs (the real one keeps those); refuses a build that would migrate state.db. With --stop: stop it.",
+          "A second server with this checkout's build, next to the real dirigent web, on the same sessions — what the dev app shows. No Claude hooks, notifications or background jobs (the real one keeps those); refuses a build that would migrate state.db. With --stop: stop it.",
       })
       .option('autostart', {
         type: 'string',
         choices: ['on', 'off'],
-        describe: 'Start work web at login (Windows), so sessions come back after a reboot.',
+        describe: 'Start dirigent web at login (Windows), so sessions come back after a reboot.',
       })
       .option('lean', {
         type: 'boolean',
         default: false,
         hidden: true,
         describe:
-          'Internal: start without dashboard-only features (Claude activity watcher + hooks). Used by `wd` when it auto-starts work web for a diff-only session.',
+          'Internal: start without dashboard-only features (Claude activity watcher + hooks). Used by `wd` when it auto-starts dirigent web for a diff-only session.',
       }),
   handler: async (argv) => {
     if (argv.dev) {
@@ -190,11 +190,11 @@ export const webCommand: CommandModule = {
       info(
         chalk.gray(
           {
-            stopped: 'Stopped work web.',
-            'not-running': 'No work web running.',
-            stale: 'No work web running (removed stale discovery files; nothing was killed).',
-            unresponsive: 'work web is not responding (busy?). Nothing was stopped — try again in a moment.',
-            failed: 'Could not stop work web.',
+            stopped: 'Stopped dirigent web.',
+            'not-running': 'No dirigent web running.',
+            stale: 'No dirigent web running (removed stale discovery files; nothing was killed).',
+            unresponsive: 'dirigent web is not responding (busy?). Nothing was stopped — try again in a moment.',
+            failed: 'Could not stop dirigent web.',
           }[outcome],
         ),
       );
@@ -208,7 +208,7 @@ export const webCommand: CommandModule = {
       try {
         const on = argv.autostart === 'on';
         const file = setAutostart(on, resolveWorkBinPath(process.argv[1]));
-        info(chalk.gray(on ? `work web will start at login (${file}).` : 'Login autostart removed.'));
+        info(chalk.gray(on ? `dirigent web will start at login (${file}).` : 'Login autostart removed.'));
         process.exit(0);
       } catch (err) {
         info(chalk.red((err as Error).message));
@@ -216,7 +216,7 @@ export const webCommand: CommandModule = {
       }
     }
 
-    // Singleton enforcement. Two work web servers running at once is
+    // Singleton enforcement. Two dirigent web servers running at once is
     // strictly bad: each one holds a port, and only the most-recently-started is
     // discoverable via `web.url`. Detect a live previous instance and
     // either reuse it (open browser) or refuse to start.
@@ -224,7 +224,7 @@ export const webCommand: CommandModule = {
     const existingPid = readWebPid();
     if (existingPid && isPidAlive(existingPid) && !lean) {
       // A lean instance (autostarted by `wd`) has no Claude hooks, inbox,
-      // PR watch or session restore — reusing it for `work web` left all of
+      // PR watch or session restore — reusing it for `dirigent web` left all of
       // that silently off. Replace it with the full server. Likewise one
       // from an older build: it outlived a rebuild or upgrade, and reads
       // state and serves routes as they were then (build-stamp.ts).
@@ -234,8 +234,8 @@ export const webCommand: CommandModule = {
         info(
           chalk.gray(
             probe.lean
-              ? 'Replacing the lean work web that `wd` started with the full dashboard…'
-              : 'Replacing the running work web: it is from an older build than this one.',
+              ? 'Replacing the lean dirigent web that `wd` started with the full dashboard…'
+              : 'Replacing the running dirigent web: it is from an older build than this one.',
           ),
         );
         await stopExisting();
@@ -244,13 +244,13 @@ export const webCommand: CommandModule = {
     if (existingPid && isPidAlive(existingPid)) {
       const url = readWebUrl();
       if (url && (await existingWebDecision(url)) === 'reuse') {
-        info(chalk.gray(`work web already running at ${url} (PID ${existingPid}). Opening browser.`));
+        info(chalk.gray(`dirigent web already running at ${url} (PID ${existingPid}). Opening browser.`));
         if (argv.open) openUrl(url);
         process.exit(0);
       }
       info(
         chalk.yellow(
-          `PID ${existingPid} is alive but not responding at ${url ?? '<unknown>'}. Use \`work web --stop\` to kill it, then re-run.`,
+          `PID ${existingPid} is alive but not responding at ${url ?? '<unknown>'}. Use \`dirigent web --stop\` to kill it, then re-run.`,
         ),
       );
       process.exit(1);
@@ -265,7 +265,7 @@ export const webCommand: CommandModule = {
     // and wd waits only a few seconds for it.
     if (!lean) ensureAgentPath();
 
-    // The PTY host is spawned from the `work` binary, not the `wd` shim.
+    // The PTY host is spawned from the `dirigent` binary, not the `wd` shim.
     configurePtyPool({ workBin: resolveWorkBinPath(process.argv[1]) });
     let shutdown = (_how: string) => {};
     // How the last one ended, when it couldn't say (killed outright: nothing in the log), and this one's record.
@@ -275,12 +275,12 @@ export const webCommand: CommandModule = {
     recordExit(process, life);
     const handle = await startWebServer({
       lean,
-      onShutdownRequest: () => shutdown('asked to stop (work web --stop, or the app replacing it)'),
+      onShutdownRequest: () => shutdown('asked to stop (dirigent web --stop, or the app replacing it)'),
     });
-    bestEffort('write work web discovery files', () => writeWebDiscovery(handle.url, process.pid));
+    bestEffort('write dirigent web discovery files', () => writeWebDiscovery(handle.url, process.pid));
 
-    info(chalk.gray(`work web running at ${handle.url}${lean ? ' (lean — diff-only mode)' : ''}`));
-    info(chalk.gray('Press Ctrl+C to stop. Or: `work web --stop` from another shell.'));
+    info(chalk.gray(`dirigent web running at ${handle.url}${lean ? ' (lean — diff-only mode)' : ''}`));
+    info(chalk.gray('Press Ctrl+C to stop. Or: `dirigent web --stop` from another shell.'));
     if (argv.open) openUrl(handle.url);
 
     // Reboot / crash recovery: bring back the Claude sessions that were live
@@ -302,7 +302,7 @@ export const webCommand: CommandModule = {
     shutdown = (how: string) => {
       life.end(how);
       hookMigration.stop();
-      info(chalk.gray(`\nStopping work web (${how}).`));
+      info(chalk.gray(`\nStopping dirigent web (${how}).`));
       clearWebDiscovery(process.pid);
       void handle.stop().finally(() => process.exit(0));
     };
@@ -313,13 +313,13 @@ export const webCommand: CommandModule = {
     const discoveryTimer = setInterval(() => {
       life.beat(); // still alive: the next one can tell when this one was last seen
       void discoveryCheck({ pid: process.pid, url: handle.url }).then((d) => {
-        if (d === 'reclaim') bestEffort('rewrite work web discovery files', () => writeWebDiscovery(handle.url, process.pid));
+        if (d === 'reclaim') bestEffort('rewrite dirigent web discovery files', () => writeWebDiscovery(handle.url, process.pid));
         if (d !== 'retire') return;
-        info(chalk.gray(`Another work web (${readWebUrl()}) is the running one; stopping this duplicate.`));
+        info(chalk.gray(`Another dirigent web (${readWebUrl()}) is the running one; stopping this duplicate.`));
         life.end(`stopped as a duplicate: ${readWebUrl()} is the running one`);
         clearInterval(discoveryTimer);
         void handle.stop().finally(() => process.exit(0));
-      }, swallow('check work web discovery'));
+      }, swallow('check dirigent web discovery'));
     }, 20_000);
     discoveryTimer.unref?.();
     // Windows doesn't deliver SIGTERM reliably; trap exit too so we
@@ -333,7 +333,7 @@ export const webCommand: CommandModule = {
 };
 
 /**
- * `work web --dev`: this checkout's build beside the installed work, on the
+ * `dirigent web --dev`: this checkout's build beside the installed work, on the
  * same state.db and PTY host — the latest code on your real sessions. Not
  * the singleton: its own discovery files (web-dev.url, which only the dev
  * app reads), no Claude hooks, and none of the jobs that act
@@ -342,7 +342,7 @@ export const webCommand: CommandModule = {
 async function runDev(open: boolean): Promise<void> {
   const found = await findDevWeb();
   if (found.kind === 'running') {
-    info(chalk.gray(`work web --dev already running at ${found.url} (PID ${found.pid}).`));
+    info(chalk.gray(`dirigent web --dev already running at ${found.url} (PID ${found.pid}).`));
     if (open) openUrl(found.url);
     process.exit(0);
   }
@@ -358,14 +358,16 @@ async function runDev(open: boolean): Promise<void> {
     process.exit(1);
   }
   if (pending?.from === 0) {
-    info(chalk.red("There's no state.db yet: the installed work makes it. Start it (its app or `work web`) once, then the dev server."));
+    info(
+      chalk.red("There's no state.db yet: the installed work makes it. Start it (its app or `dirigent web`) once, then the dev server."),
+    );
     process.exit(1);
   }
   if (pending) {
     info(
       chalk.red(
         `This build would move state.db from schema v${pending.from} to v${pending.to}, and the installed work would then read a database newer than it knows. ` +
-          "Try it on the demo (npm run app:demo), or stop the installed app's work web and run `work web` from this checkout.",
+          "Try it on the demo (npm run app:demo), or stop the installed app's dirigent web and run `dirigent web` from this checkout.",
       ),
     );
     process.exit(1);
@@ -374,10 +376,10 @@ async function runDev(open: boolean): Promise<void> {
   let stop = () => {};
   const handle = await startWebServer({ dev: true, onShutdownRequest: () => stop() });
   bestEffort('write the dev server discovery files', () => writeDevWebDiscovery(handle.url, process.pid));
-  info(chalk.cyan(`work web DEV at ${handle.url}`));
+  info(chalk.cyan(`dirigent web DEV at ${handle.url}`));
   info(
     chalk.gray(
-      "This checkout's build on your real sessions, beside the installed work. Claude hooks, notifications and background jobs stay with the real work web.",
+      "This checkout's build on your real sessions, beside the installed work. Claude hooks, notifications and background jobs stay with the real dirigent web.",
     ),
   );
   if (open) openUrl(handle.url);
@@ -391,7 +393,7 @@ async function runDev(open: boolean): Promise<void> {
   await new Promise(() => {});
 }
 
-/** `work web --dev --stop`: ask the dev server to shut down (only it: findDevWeb), and wait until it has. */
+/** `dirigent web --dev --stop`: ask the dev server to shut down (only it: findDevWeb), and wait until it has. */
 async function stopDev(): Promise<boolean> {
   const found = await findDevWeb();
   if (found.kind === 'none') {
@@ -411,7 +413,7 @@ async function stopDev(): Promise<boolean> {
     while (Date.now() < until && isPidRunning(found.pid)) await new Promise((r) => setTimeout(r, 100));
   };
   if (asked) await waitGone(10_000);
-  // Still there: end it, as `work web --stop` does. It is ours — it answered as the dev server with this pid.
+  // Still there: end it, as `dirigent web --stop` does. It is ours — it answered as the dev server with this pid.
   if (isPidRunning(found.pid)) {
     try {
       process.kill(found.pid);
@@ -427,9 +429,9 @@ async function stopDev(): Promise<boolean> {
 }
 
 /**
- * `work web --demo`: the real SPA against the in-memory demo API. It is not
+ * `dirigent web --demo`: the real SPA against the in-memory demo API. It is not
  * the singleton — no web.url / web.pid, no Claude hooks, no PTY host — so it
- * can run next to a real work web without either noticing the other.
+ * can run next to a real dirigent web without either noticing the other.
  */
 async function runDemo(open: boolean, tour = false): Promise<void> {
   const webRoot = resolveWebRoot();
@@ -440,7 +442,7 @@ async function runDemo(open: boolean, tour = false): Promise<void> {
   const handle = await startDemoServer({ webRoot });
   // --tour: the page starts the guided tour (guided-tour.md); it runs in place and ends there.
   const page = tour ? `${handle.url}?tour=1` : handle.url;
-  info(chalk.cyan(`work web DEMO at ${page}`));
+  info(chalk.cyan(`dirigent web DEMO at ${page}`));
   info(chalk.gray('Simulated data only: nothing here touches your repos, agents or ~/.work. Ctrl+C to stop.'));
   if (open) openUrl(page);
   const stop = () => {

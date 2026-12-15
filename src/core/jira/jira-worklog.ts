@@ -95,7 +95,7 @@ export function worklogPlan(sessionId: string, issueKey: string, day: string, ms
 
 /**
  * A short token for exactly what would be written to Jira (the site and user, the session, issue, day and seconds):
- * `work time --log --yes <token>` writes only while it still hashes the same — the `work review submit` rule
+ * `dirigent time --log --yes <token>` writes only while it still hashes the same — the `dirigent review submit` rule
  * (security.md §1.7). Pure.
  */
 export function worklogToken(s: Pick<WorklogSettings, 'site' | 'email'>, sessionId: string, plan: WorklogPlan): string {
@@ -124,7 +124,7 @@ export async function logWorkDay(
   if (ms < 60_000) return { ok: false, status: 409, error: 'no work that day to log' };
   const total = quarterSeconds(ms);
   // Claim the day before posting (a tx can't span the await): a second call
-  // — another tab, `work time --log` beside the dashboard — sees the claim
+  // — another tab, `dirigent time --log` beside the dashboard — sees the claim
   // and refuses instead of posting the same time to Jira again.
   const claim = tx((db) => {
     const prev = readDay(db, sessionId, day);

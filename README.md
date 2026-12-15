@@ -21,7 +21,7 @@ what each one planned and changed, what a review of it says, and where its pull 
 
 </div>
 
-> **Dirigent is the new name of work.** Nothing else changed: the commands are still `work` and `wd`, and the package and your settings are where they were.
+> **Dirigent is the new name of work.** The commands are now `dirigent` and `dg`; `dirigent` and `dg` still run them, and the package and your settings are where they were.
 
 > **New this month:** [plan before building](#agree-on-the-plan-before-it-builds) · keys that work from inside a terminal, a command palette · [setup and archive scripts per repo](#and-the-rest) · which Claude account a session runs on · a [two-minute guided tour](#install) · dictation. The [changelog](CHANGELOG.md) has every release.
 
@@ -35,7 +35,7 @@ what each one planned and changed, what a review of it says, and where its pull 
 - **Review by turn, not by wall of diff.** Every turn of the agent is recorded. See what the last instruction changed, or everything since you last looked, and leave comments it reads on its next turn.
 - **A second opinion before you open a PR.** One click reads the branch and tells you what it adds, where the risk is, what no test covers and whether it would merge it. The same for the pull requests waiting on your review.
 - **Pull requests that look after themselves.** Failing checks, review comments and merge conflicts go to the session's agent. It fixes and drafts replies; nothing is posted or merged without your yes.
-- **Agents that outlive the window.** They run in a background host: closing or updating the app doesn't stop them, a reboot doesn't lose the conversation, and `work attach` opens the same session in your own terminal.
+- **Agents that outlive the window.** They run in a background host: closing or updating the app doesn't stop them, a reboot doesn't lose the conversation, and `dirigent attach` opens the same session in your own terminal.
 
 Dirigent runs on your machine, with the agent and the logins you already have. There is no account to make and nothing is sent to us ([details](#your-code-and-your-data)).
 
@@ -43,7 +43,7 @@ Dirigent runs on your machine, with the agent and the logins you already have. T
 
 ## Install
 
-**The desktop app** has the dashboard in its own window and the `work` and `wd` commands. It updates itself.
+**The desktop app** has the dashboard in its own window and the `dirigent` and `dg` commands. It updates itself.
 
 | | |
 |:---|:---|
@@ -55,10 +55,10 @@ Dirigent runs on your machine, with the agent and the logins you already have. T
 
 ```bash
 npm install -g @moberg_hr/work-tree     # or: brew install moberghr/work-tree/work
-work web
+dirigent web
 ```
 
-**Just looking?** `work web --demo` opens the real app on a made-up world of repos, agents, pull requests and issues. It touches nothing of yours. Every screenshot here is from it. **Take the tour** (offered on the Welcome page, and always in the version menu) walks you through it in two minutes: an agent asks you something, you review its change and ship it. `work web --demo --tour` opens the demo with the tour running.
+**Just looking?** `dirigent web --demo` opens the real app on a made-up world of repos, agents, pull requests and issues. It touches nothing of yours. Every screenshot here is from it. **Take the tour** (offered on the Welcome page, and always in the version menu) walks you through it in two minutes: an agent asks you something, you review its change and ship it. `dirigent web --demo --tour` opens the demo with the tour running.
 
 On first start, **Welcome** asks where your repos are, lists the ones it finds, and checks your tools:
 
@@ -94,7 +94,7 @@ Turn on **Plan before building** for one session, a repo or everything, either a
 
 Comment on any entity, field, step or call. **Request changes** sends your comments in one message; the agent answers in threads and hands in a new revision, and the tab shows what changed since the last. A second agent reads every plan before you do and leaves its doubts as comments. **Approve** waits until every decision has your answer.
 
-Until you approve, the agent's file edits are refused (Claude Code's own edit tools; a shell command that writes a file is not stopped, and neither is another agent). Once it is built, the plan is compared with what actually changed, and `work plan export --format md` gives it to you for the PR description.
+Until you approve, the agent's file edits are refused (Claude Code's own edit tools; a shell command that writes a file is not stopped, and neither is another agent). Once it is built, the plan is compared with what actually changed, and `dirigent plan export --format md` gives it to you for the PR description.
 
 <img src="docs/assets/screens/plan-migration.png" alt="The same plan further down: three migration steps, each with its backfill, lock and rollback and the SQL, the third marked destructive with a doubt from the second agent" width="920">
 
@@ -124,7 +124,7 @@ The **Reviews** page does the same for the pull requests that wait on you. It re
 
 ### Hand one agent a team
 
-Tell a session to split a job and it starts sessions of its own, each on its own branch, sends them their part and gets their reports back. You see the children under their coordinator and can open any of them. Sessions can also read, message and wait for each other through the `work` command line, which every session is told about when it starts.
+Tell a session to split a job and it starts sessions of its own, each on its own branch, sends them their part and gets their reports back. You see the children under their coordinator and can open any of them. Sessions can also read, message and wait for each other through the `dirigent` command line, which every session is told about when it starts.
 
 ### And the rest
 
@@ -162,7 +162,7 @@ Tell a session to split a job and it starts sessions of its own, each on its own
 - **It uses your own logins.** It reaches GitHub, Azure DevOps and Jira through the CLIs you are already signed in to, and Tempo or Outlook only if you connect them. It checks GitHub for its own updates and keeps Claude Code up to date (a setting).
 - **Your agent, your plan.** Sessions run the Claude Code you installed, on your login. AI features inside Dirigent (reviews, summaries, the assistant) run through it too, so your code goes where your agent already sends it and nowhere else, and it counts against the same plan; the usage meter shows it. Dictation, if you use it, goes through your browser's speech service.
 - **Agents keep their permission prompts.** Dirigent never starts an agent with its permission checks off. An agent's review or reply is posted, and a PR is merged, only when you say so.
-- **What it adds to Claude Code.** A plugin that tells each session about the `work` command and, by default, Moberg's `mtk` toolkit from Moberg's plugin marketplace (Settings → Agents & terminals turns that one off). Its hooks apply to the sessions it starts and are not written into your own Claude Code settings.
+- **What it adds to Claude Code.** A plugin that tells each session about the `dirigent` command and, by default, Moberg's `mtk` toolkit from Moberg's plugin marketplace (Settings → Agents & terminals turns that one off). Its hooks apply to the sessions it starts and are not written into your own Claude Code settings.
 
 [SECURITY.md](SECURITY.md) says how to report a problem.
 
@@ -173,18 +173,18 @@ Tell a session to split a job and it starts sessions of its own, each on its own
 Everything the app does is also a command: for scripts, for your own terminal, and for the agents themselves.
 
 ```bash
-work tree api feat/login --prompt "Add rate limiting to login"   # a worktree and an agent on it
-work sessions                             # every session and where it stands
-work attach                               # this folder's session in this terminal (Ctrl+] detaches)
-work digest --since yesterday             # what each session did, as a standup note
-work search "rate limit"                  # every conversation, live and archived
-work send api feat/login -m "…" --wait    # message another session and wait for its reply
-work review session                       # the review of this branch's changes
-work plan export --format md              # this session's plan, with its diagram, for the PR description
-work script --log                         # what this session's setup script printed
-work ship                                 # what pushing, opening the PR and merging would do
-work cleanup                              # what can go, and why
-wd                                        # the diff page for any folder
+dirigent tree api feat/login --prompt "Add rate limiting to login"   # a worktree and an agent on it
+dirigent sessions                             # every session and where it stands
+dirigent attach                               # this folder's session in this terminal (Ctrl+] detaches)
+dirigent digest --since yesterday             # what each session did, as a standup note
+dirigent search "rate limit"                  # every conversation, live and archived
+dirigent send api feat/login -m "…" --wait    # message another session and wait for its reply
+dirigent review session                       # the review of this branch's changes
+dirigent plan export --format md              # this session's plan, with its diagram, for the PR description
+dirigent script --log                         # what this session's setup script printed
+dirigent ship                                 # what pushing, opening the PR and merging would do
+dirigent cleanup                              # what can go, and why
+dg                                            # the diff page for any folder
 ```
 
 [All commands, keys and settings →](docs/reference.md)

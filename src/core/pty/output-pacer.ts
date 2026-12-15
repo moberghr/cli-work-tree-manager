@@ -38,7 +38,7 @@ export const COALESCE_MS = 5;
 /** A frame grows by coalescing to at most this many characters; a chunk bigger than that (node-pty reads ≤ 64 KiB) goes alone. */
 export const MAX_FRAME_CHARS = 64 * 1024;
 /**
- * The longest the PTY waits for the client that holds it. A tab in front, or `work attach` in a native terminal,
+ * The longest the PTY waits for the client that holds it. A tab in front, or `dirigent attach` in a native terminal,
  * draws 100 000 characters in a few ms to a few tens. A background tab parses in timer slices that run once a second
  * (once a minute after five): it would release each pause at its next tick, never time out, and hold the agent to
  * ~100 000 characters a second (measured: 20 MB took 159 s with a 2 s limit). Under a second, it times out on its first

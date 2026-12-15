@@ -8,8 +8,8 @@ import { sessionFromArgs, sessionPositionals } from './shared/session-arg.js';
 import { viaWorkWebOrCore } from './shared/web-or-core.js';
 
 /**
- * `work order` — move a session in the rail's order, as dragging its row does (`PUT /api/session-order`, the new
- * order made by the same `moveSession`): before or after another session, or to the top or bottom. `work rail` shows
+ * `dirigent order` — move a session in the rail's order, as dragging its row does (`PUT /api/session-order`, the new
+ * order made by the same `moveSession`): before or after another session, or to the top or bottom. `dirigent rail` shows
  * the order. The other session is `<alias>:<branch>` (a branch never holds a colon).
  */
 

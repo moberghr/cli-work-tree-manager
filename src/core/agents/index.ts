@@ -86,7 +86,7 @@ function plainAgent(id: string): AgentAdapter {
   };
 }
 
-/** Every agent work has an adapter for (whose hooks work web installs, whose running processes it reads). */
+/** Every agent work has an adapter for (whose hooks dirigent web installs, whose running processes it reads). */
 export function knownAgents(): AgentAdapter[] {
   return [...ADAPTERS.values()];
 }

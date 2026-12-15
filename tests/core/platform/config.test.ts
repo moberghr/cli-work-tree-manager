@@ -75,7 +75,7 @@ describe('loadConfig', () => {
     expect(loadConfig()?.launchViaHost).toBe(true);
     write(false);
     expect(loadConfig()?.launchViaHost).toBe(false);
-    // Not a boolean, or absent: undefined, and `work tree` applies its own
+    // Not a boolean, or absent: undefined, and `dirigent tree` applies its own
     // default (the host). Coercing these to false used to switch it off.
     write('yes');
     expect(loadConfig()?.launchViaHost).toBeUndefined();

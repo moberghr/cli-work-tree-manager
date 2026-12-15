@@ -5,15 +5,15 @@ import { shQuote, workCommand, workInvocation } from '../../../src/core/platform
 import { shellFor } from '../../../src/core/agents/claude/statusline-run.js';
 
 /**
- * How Claude Code runs THIS work for a hook or its status line. Reported: a bare `work hook turn-end` ran an old
+ * How Claude Code runs THIS work for a hook or its status line. Reported: a bare `dirigent hook turn-end` ran an old
  * `npm link` that PATH found first, which knew no `turn-end` and printed its usage as a hook error on every turn.
  */
 describe('workInvocation', () => {
-  it('an npm (or checkout) install: its node and its real bin.js, never a bare `work`', () => {
+  it('an npm (or checkout) install: its node and its real bin.js, never a bare `dirigent`', () => {
     expect(
       workInvocation({ argv1: '/usr/lib/node_modules/w/dist/bin.js', execPath: '/usr/bin/node', configDir: '/h/.work', platform: 'linux' }),
     ).toEqual(['/usr/bin/node', '/usr/lib/node_modules/w/dist/bin.js']);
-    // Run as `wd`: its sibling, the `work` binary.
+    // Run as `wd`: its sibling, the `dirigent` binary.
     // (the sibling is joined with this platform's separator: resolveWorkBinPath's own)
     expect(workInvocation({ argv1: '/x/dist/wd-bin.js', execPath: '/n', configDir: '/h/.work', platform: 'linux' })).toEqual([
       '/n',

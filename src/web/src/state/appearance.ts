@@ -11,15 +11,15 @@ import { takeKeysConfig } from './keyboard.js';
  * the page draws with, kept outside any component. Five terminals in the deck read the settings once, not five times,
  * and the whole page restyles together when a setting is saved.
  *
- * What it knows: the settings' values once the page has read them (work web; `wd` never has them), the browser's cache
- * of the app theme (localStorage `wd:theme`) and the computer's light or dark mode. In work web config.json wins once it
+ * What it knows: the settings' values once the page has read them (dirigent web; `wd` never has them), the browser's cache
+ * of the app theme (localStorage `wd:theme`) and the computer's light or dark mode. In dirigent web config.json wins once it
  * is read (absent is System); until then, and always in `wd`, the cache does. The terminal takes the palette the app's
  * theme maps to unless it is given one of its own.
  *
  * It stamps the result on `<html>`: `data-theme` (the light or dark base, for every stylesheet), `data-app-theme` (a
  * named theme's own colours in tokens.css) and `--term-bg` / `--term-fg` (what the stylesheets paint around a terminal:
  * its padding, the "Connecting…" cover, the deck's slot). The boot script in index.html paints the same from the cache
- * before the first frame, so nothing flashes; in work web the cache mirrors config.json for the next load.
+ * before the first frame, so nothing flashes; in dirigent web the cache mirrors config.json for the next load.
  */
 
 const STORAGE_KEY = 'wd:theme';
@@ -37,7 +37,7 @@ export interface AppThemeState {
 // The last settings read (null until the page has them).
 let values: Record<string, unknown> | null = null;
 let colors: Record<string, string> | null = null;
-// This page keeps its theme in config.json: its settings answered (work web, the dashboard and its diff and review pages
+// This page keeps its theme in config.json: its settings answered (dirigent web, the dashboard and its diff and review pages
 // alike; `wd` has none, its server says 404).
 let fromSettings = false;
 // Saves of the theme not answered yet, and the latest one's choice: a read that crosses them may predate them, so the
@@ -207,7 +207,7 @@ export function preloadAppearance(): void {
 }
 
 /**
- * Choose the app's theme. In work web it is a setting: the page changes at once and config.json is written; the page
+ * Choose the app's theme. In dirigent web it is a setting: the page changes at once and config.json is written; the page
  * settles from the save's answer (the cache with it, so another tab reads config.json only once it holds the choice),
  * and a failed save reads the settings again, so the page shows what is really kept. In `wd`, which has no settings,
  * this browser remembers it.

@@ -46,7 +46,7 @@ function realNorm(p: string): string {
 /**
  * Resolve what scope to diff based on cwd. Handles single-repo worktrees,
  * group worktrees (cwd at group root or anywhere inside a sub-repo), and
- * "random" git repos not managed by `work`.
+ * "random" git repos not managed by `dirigent`.
  */
 export function resolveScope(cwd: string): DiffScope | null {
   const normCwd = normPath(cwd);
@@ -104,7 +104,7 @@ export function resolveScope(cwd: string): DiffScope | null {
     }
   }
 
-  // 3. Fall back to git rev-parse for repos not managed by `work`.
+  // 3. Fall back to git rev-parse for repos not managed by `dirigent`.
   if (!toplevel) return null;
   return {
     isGroup: false,
@@ -269,7 +269,7 @@ export function resolveBase(scope: DiffScope, argv: { base?: string; branch?: bo
  *
  * `perRepoBase` (keyed by repo root) overrides `base` for individual repos —
  * used by group worktrees forked with different bases per repo
- * (`work tree --base backend=dev --base frontend=feat/x`). A repo without an
+ * (`dirigent tree --base backend=dev --base frontend=feat/x`). A repo without an
  * override falls back to the shared `base`.
  */
 export function buildRepoSpecs(scope: DiffScope, base: string, perRepoBase?: Record<string, string>): RepoSpec[] {
@@ -300,7 +300,7 @@ export interface ResolvedRepoDiff {
  *
  * For `base === 'uncommitted'` this is trivially `HEAD`. For
  * `base === 'branch'` it prefers an explicit `sessionBaseBranch` (the
- * value the user recorded with `work tree --base`), falling back to
+ * value the user recorded with `dirigent tree --base`), falling back to
  * `findAnyParentBranch` (so the toggle stays available even when the
  * branch has no commits past parent yet — diff just renders empty).
  */

@@ -4,7 +4,7 @@ import { sessionFromArgs, sessionPositionals } from './shared/session-arg.js';
 import { answerSession } from './shared/answer-session.js';
 
 /**
- * `work answer` — what a session's agent waits on: its permission prompt (--allow / --deny, the inbox's Allow / Deny)
+ * `dirigent answer` — what a session's agent waits on: its permission prompt (--allow / --deny, the inbox's Allow / Deny)
  * or its question menu (--choose, one per question: an option's number, or your own words). Shown without a flag.
  * Answered through POST …/answer, which first checks its screen shows that very prompt or menu. Never put this on an
  * allow list: approving another agent's tool call is yours to say, so Claude Code should ask you every time.

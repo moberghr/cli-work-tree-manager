@@ -10,7 +10,7 @@ import {
 } from '../../../../src/core/agents/claude/tool-update.js';
 
 /** Asked for: "Update available! Run: brew upgrade claude-code — i don't want to run it, work should keep it up to date". */
-describe('how Claude Code was installed, and how work updates it that way', () => {
+describe('how Claude Code was installed, and how dirigent updates it that way', () => {
   it('a Homebrew cask (yours): <prefix>/bin/brew upgrade --cask claude-code', () => {
     expect(claudeInstallOf('/opt/homebrew/Caskroom/claude-code/2.1.323/claude', 'darwin')).toEqual({
       kind: 'brew-cask',

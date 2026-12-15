@@ -22,7 +22,7 @@ import { timeCommand } from '../../src/commands/time.js';
 import { readBlock } from '../../src/core/rail/session-blocks.js';
 import { readNote } from '../../src/core/rail/session-notes.js';
 
-/** `work snooze | pin | section | update | catchup`: the dashboard's session actions, from a terminal. */
+/** `dirigent snooze | pin | section | update | catchup`: the dashboard's session actions, from a terminal. */
 
 let homeDir: string;
 let wt: string;
@@ -74,7 +74,7 @@ const run = async (_file: string, name: string, argv: Record<string, unknown> = 
   await COMMANDS[name].handler({ _: [name], ...argv });
 };
 
-describe('work snooze', () => {
+describe('dirigent snooze', () => {
   it('for a while, until a time, until it changes; --off; a time that is none is refused', async () => {
     await run('snooze', 'snoozeCommand', {});
     expect(readSnooze(id)?.until).toBeTruthy(); // 2h by default
@@ -96,7 +96,7 @@ describe('work snooze', () => {
   });
 });
 
-describe('work color', () => {
+describe('dirigent color', () => {
   it('sets a color, says it, keeps it through a pin, takes it off', async () => {
     out.length = 0;
     await run('color', 'colorCommand', {});
@@ -114,7 +114,7 @@ describe('work color', () => {
   });
 });
 
-describe('work pin / work section', () => {
+describe('dirigent pin / dirigent section', () => {
   it('pins and unpins; puts it under a section (made when new), takes it out, lists them', async () => {
     await run('pin', 'pinCommand', {});
     expect(readRailLayout().places[id]).toEqual({ pinned: true });
@@ -134,7 +134,7 @@ describe('work pin / work section', () => {
   });
 });
 
-describe('work update / work catchup', () => {
+describe('dirigent update / dirigent catchup', () => {
   it('update: refused while its Claude works; already up to date otherwise (no origin here: says why)', async () => {
     await recordStatusEvent(id, { kind: 'prompt', prompt: 'go' });
     await run('update', 'updateCommand', {});
@@ -149,7 +149,7 @@ describe('work update / work catchup', () => {
   });
 });
 
-describe('work note', () => {
+describe('dirigent note', () => {
   it('append, print, set, clear', async () => {
     await run('note', 'noteCommand', { append: 'first' });
     await run('note', 'noteCommand', { append: 'second' });
@@ -163,7 +163,7 @@ describe('work note', () => {
   });
 });
 
-describe('work block', () => {
+describe('dirigent block', () => {
   it('waits on a PR (a bad URL refused), lists it, --off', async () => {
     await run('block', 'blockCommand', { pr: 'https://github.com/acme/api/pull/12' });
     expect(readBlock(id)?.by).toEqual([expect.objectContaining({ kind: 'pr', label: 'api#12' })]);
@@ -178,7 +178,7 @@ describe('work block', () => {
   });
 });
 
-describe('work time', () => {
+describe('dirigent time', () => {
   it("one session's days; --all for the week; --log needs Jira set up (and says how)", async () => {
     out.length = 0;
     await run('time', 'timeCommand', {});

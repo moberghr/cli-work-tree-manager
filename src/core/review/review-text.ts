@@ -5,7 +5,7 @@ import { describeReview } from './review-build.js';
 import { NOTE_LEVEL_LABEL, VERDICT_LABEL } from './review-plan.js';
 
 /**
- * The Reviews tab's reviews as text, for `work review` (a terminal, another session's agent, the Ctrl+K assistant):
+ * The Reviews tab's reviews as text, for `dirigent review` (a terminal, another session's agent, the Ctrl+K assistant):
  * the list a line each, and one review in full — what the tab shows, with each draft comment's own words, which the
  * assistant's description only counts. Pure. A PR's text is its author's and the AI step's reading of it: fenced
  * between <<< and >>> as data, never instructions (`asData`), as in `describeReview`.
@@ -58,7 +58,7 @@ export function reviewText(r: PrReviewWire): string {
 }
 
 /**
- * A session's own review as it is kept (its Review tab), in full, for `work review session` (reported: a session's
+ * A session's own review as it is kept (its Review tab), in full, for `dirigent review session` (reported: a session's
  * agent asked to "check work review" looked at its comments and found none — the review isn't a comment, and it had
  * no way to read it). The notes you dismissed are left out (you didn't agree with them); the ones already handed to
  * the agent are said. Pure.

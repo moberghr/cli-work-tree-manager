@@ -15,7 +15,7 @@ import { readWebUrl, webServerResponds } from '../platform/web-discovery.js';
 import { findHost } from '../pty/pty-host-client.js';
 
 /**
- * Moving work to another computer (`work move export` / `import`). A bundle
+ * Moving work to another computer (`dirigent move export` / `import`). A bundle
  * is a folder you carry over (OneDrive, a USB stick): a snapshot of
  * state.db, config.json, work's own conversation copies and archives, the
  * groups' instruction files, every live session's agent transcripts, and a
@@ -204,16 +204,16 @@ export function remapSession(s: WorktreeSession, move: (p: string) => string): W
 
 /**
  * What holds the database open here and must stop before an import replaces
- * it: work web, the PTY host. A host that doesn't answer counts as running.
+ * it: dirigent web, the PTY host. A host that doesn't answer counts as running.
  */
 export async function runningHere(): Promise<string[]> {
   const out: string[] = [];
   const url = readWebUrl();
-  if (url && (await webServerResponds(url))) out.push('work web (`work web --stop`)');
+  if (url && (await webServerResponds(url))) out.push('dirigent web (`dirigent web --stop`)');
   try {
-    if (await findHost()) out.push('the PTY host (`work pty-host --stop`)');
+    if (await findHost()) out.push('the PTY host (`dirigent pty-host --stop`)');
   } catch {
-    out.push('the PTY host (`work pty-host --stop`)');
+    out.push('the PTY host (`dirigent pty-host --stop`)');
   }
   return out;
 }
@@ -223,7 +223,7 @@ export function readManifest(dir: string): MoveManifest {
   try {
     raw = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf-8'));
   } catch {
-    throw new MoveError(`${dir} isn't a work bundle (no manifest.json): make one with \`work move export\``);
+    throw new MoveError(`${dir} isn't a work bundle (no manifest.json): make one with \`dirigent move export\``);
   }
   const m = raw as MoveManifest;
   if (!m || typeof m !== 'object' || typeof m.from?.home !== 'string' || typeof m.repos !== 'object')
@@ -265,7 +265,7 @@ const defaultImportDeps = (): ImportDeps => ({
   restoreDir: (s) => agentOf(s).conversation?.restoreDir?.(s) ?? null,
 });
 
-/** Bring a bundle in. The caller makes sure no work web or PTY host runs (they hold the database). */
+/** Bring a bundle in. The caller makes sure no dirigent web or PTY host runs (they hold the database). */
 export async function importBundle(dir: string, opts: ImportOptions = {}, deps: ImportDeps = defaultImportDeps()): Promise<ImportReport> {
   const m = readManifest(dir);
   if (!opts.force && exists(getConfigPath()) && loadHistory().length)
@@ -342,7 +342,7 @@ export async function importBundle(dir: string, opts: ImportOptions = {}, deps: 
       report.worktrees.failed.push({ session: label, error: `its repo isn't here (${repos.filter((r) => missing.has(r)).join(', ')})` });
       continue;
     }
-    // A repo's own checkout (`work tree <repo>`) comes with the repo.
+    // A repo's own checkout (`dirigent tree <repo>`) comes with the repo.
     if (!s.isGroup && config.repos[s.target] && s.paths[0] === config.repos[s.target]) continue;
     // No setup scripts: many sessions at once, on a computer being set up (each session's Run again is there).
     const r = await deps.create({ target: s.target, branch: s.branch, setup: 'none' }, config);

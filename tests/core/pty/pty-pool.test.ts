@@ -550,7 +550,7 @@ describe('writeToPty / disposePty / detach', () => {
     expect(host.killed).toEqual([]);
   });
 
-  it('detaching (work web shutdown) kills nothing', async () => {
+  it('detaching (dirigent web shutdown) kills nothing', async () => {
     const pool = await freshPool();
     await pool.ensurePty('single');
     pool.detachPtyPool();
@@ -679,7 +679,7 @@ describe('a PTY host from before accounts (review W4)', () => {
     cfg.value = { claudeAccounts: { work } };
     (sessions.single as { account?: string }).account = 'work';
     await expect(pool.ensurePty('single')).rejects.toThrow(pool.OLD_HOST_ACCOUNTS);
-    expect(pool.OLD_HOST_ACCOUNTS).toContain('work pty-host --restart');
+    expect(pool.OLD_HOST_ACCOUNTS).toContain('dirigent pty-host --restart');
     expect(host.spawned).toEqual([]);
     // A default session (the variable only taken out) still starts; one already running there is only attached to.
     await pool.ensurePty('group');

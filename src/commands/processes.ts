@@ -7,10 +7,10 @@ import { sessionIdFor } from '../core/sessions/session-id.js';
 import { sessionFromArgs, sessionPositionals } from './shared/session-arg.js';
 
 /**
- * `work processes` — what a session's agent and the things it started hold in memory (GET …/processes, the session
+ * `dirigent processes` — what a session's agent and the things it started hold in memory (GET …/processes, the session
  * header's memory chip), and stopping what was left running: `--stop <pid>` / `--stop-all` (POST …/processes/stop,
  * each with the start time it was listed with, so a reused pid is never stopped; never the agent itself), and
- * `--background`: its agent's background commands, at its prompt (POST …/background/stop). Through work web.
+ * `--background`: its agent's background commands, at its prompt (POST …/background/stop). Through dirigent web.
  */
 
 function fail(message: string): void {
@@ -73,7 +73,7 @@ export const processesCommand: CommandModule = {
     const stopped: { pid: number; what: string }[] = [];
     for (const t of targets) {
       if (typeof t === 'number') {
-        fail(`${t}: not one of ${name}'s processes (work processes lists them)`);
+        fail(`${t}: not one of ${name}'s processes (dirigent processes lists them)`);
         continue;
       }
       const r = await callWorkWeb<SessionProcessesWire>('POST', `/api/sessions/${id}/processes/stop`, {

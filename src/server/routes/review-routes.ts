@@ -77,7 +77,7 @@ export function mountReviewRoutes(app: Hono, deps: ReviewRouteDeps): void {
   app.get('/api/reviews/:repo/:number', (c) => {
     const n = num(c.req.param('number'));
     const r = n === null ? null : deps.read(c.req.param('repo'), n);
-    // A submit claim a stopped work web left is shown stale (settle it), never "Submitting…" for good.
+    // A submit claim a stopped dirigent web left is shown stale (settle it), never "Submitting…" for good.
     return r ? c.json(shownReview(deps, r)) : c.json({ error: 'no review of that PR' }, 404);
   });
 
@@ -192,7 +192,7 @@ export function mountReviewRoutes(app: Hono, deps: ReviewRouteDeps): void {
     return c.json(next);
   });
 
-  // A draft's text changed ({body}; `work review draft edit`): it stays whose it was.
+  // A draft's text changed ({body}; `dirigent review draft edit`): it stays whose it was.
   app.put('/api/reviews/:repo/:number/drafts/:id', async (c) => {
     const repo = c.req.param('repo');
     const n = num(c.req.param('number'));

@@ -9,7 +9,7 @@ import { saveHistory, type WorktreeSession } from '../../../src/core/sessions/hi
 import { sessionIdFor } from '../../../src/core/sessions/web-state.js';
 import type { SessionShownWire } from '../../../src/core/api-types.js';
 
-/** A file a session shows beside its terminal: show it (by absolute path, as `work show` does), read which, close it. */
+/** A file a session shows beside its terminal: show it (by absolute path, as `dirigent show` does), read which, close it. */
 let home: string;
 let wt: string;
 let scratch: string;
@@ -95,7 +95,7 @@ describe('session show routes', () => {
     expect(events).toEqual([]);
   });
 
-  it('close takes it away, by DELETE or by `work show --close` (a POST)', async () => {
+  it('close takes it away, by DELETE or by `dirigent show --close` (a POST)', async () => {
     const a = app();
     await post(a, { file: path.join(wt, 'docs', 'spec.md') });
     expect((await (await a.request(`/api/sessions/${id}/show`, { method: 'DELETE' })).json()) as SessionShownWire).toEqual({
@@ -190,7 +190,7 @@ describe('session show routes', () => {
     expect((await a.request(`/api/sessions/${id}/show/page`)).status).toBe(404);
   });
 
-  it("the page's own requests to work web are refused: from its opaque origin they are cross-site", () => {
+  it("the page's own requests to dirigent web are refused: from its opaque origin they are cross-site", () => {
     const port = 4321;
     // A fetch or form from the sandboxed page: Origin null, cross-site — a read and a write alike.
     expect(
@@ -209,7 +209,7 @@ describe('session show routes', () => {
     ).toBeNull();
   });
 
-  describe('the pane beside the terminal (`work show --diff`, a pane tab)', () => {
+  describe('the pane beside the terminal (`dirigent show --diff`, a pane tab)', () => {
     it("opens on the session's Diff, Review or Code; showing a file opens it on the file; close closes it", async () => {
       const a = app();
       const diff = (await (await post(a, { view: 'diff' })).json()) as SessionShownWire;
@@ -228,7 +228,7 @@ describe('session show routes', () => {
       expect(await (await post(a, { close: true })).json()).toEqual({ shown: null, pane: null });
     });
 
-    it('the Code view at a place: a file the Code tab lists, its line (`work show --code file:line`)', async () => {
+    it('the Code view at a place: a file the Code tab lists, its line (`dirigent show --code file:line`)', async () => {
       const a = app();
       const at = (await (await post(a, { view: 'code', file: path.join(wt, 'docs', 'spec.md'), line: 12 })).json()) as SessionShownWire;
       expect(at.pane).toMatchObject({ tab: 'code', place: { repo: 'wt', path: 'docs/spec.md', line: 12 } });

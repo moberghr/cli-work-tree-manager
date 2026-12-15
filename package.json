@@ -4,6 +4,8 @@
   "description": "Cross-platform Git worktree manager for multiple repositories",
   "type": "module",
   "bin": {
+    "dirigent": "./dist/bin.js",
+    "dg": "./dist/wd-bin.js",
     "work": "./dist/bin.js",
     "wd": "./dist/wd-bin.js"
   },

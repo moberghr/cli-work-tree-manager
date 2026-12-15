@@ -31,7 +31,7 @@ export function createSeenStores(): (sessionId: string) => { has: (k: string) =>
 
 /**
  * The PR watch's last check of each session: state.db's `pr_watch_state`
- * (session_id, data), removed with the session. Kept so a restarted work web
+ * (session_id, data), removed with the session. Kept so a restarted dirigent web
  * shows each session's PRs at once rather than after its first sweep reaches
  * it (a minute or two with many sessions); that sweep then replaces it.
  */

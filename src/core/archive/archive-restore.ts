@@ -11,7 +11,7 @@ import { report } from '../platform/report.js';
  * Restore of an archived session whose worktree was removed: put back the
  * uncommitted work archiving saved (archive-uncommitted.ts), once. A repo
  * whose save was put back, or couldn't be, isn't tried again — a later
- * `work tree` into it must not bring old changes back over newer work. What
+ * `dirigent tree` into it must not bring old changes back over newer work. What
  * couldn't be put back says where it is (its ref and patch stay).
  */
 export async function restoreArchivedUncommitted(

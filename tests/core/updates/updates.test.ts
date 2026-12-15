@@ -92,7 +92,7 @@ describe('availableUpdate while installing', () => {
 });
 
 describe('inAppUpdates (the desktop app tells its window)', () => {
-  // What a dev checkout's work web would say: its own version, a git command.
+  // What a dev checkout's dirigent web would say: its own version, a git command.
   const server = {
     running: '2.0.0',
     install: 'dev' as const,

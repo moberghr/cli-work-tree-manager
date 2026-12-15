@@ -43,7 +43,7 @@ import { rulesWith } from '../core/review/change-kinds.js';
 import { listProcessUsage } from '../core/platform/process-usage.js';
 import { leftoverSummary, sweepLeftovers } from '../core/sessions/leftover-sweep.js';
 
-/** How often work web looks for processes sessions left running. */
+/** How often dirigent web looks for processes sessions left running. */
 const LEFTOVERS_EVERY_MS = 60 * 60_000;
 import { killTreeAsync } from '../core/platform/process.js';
 import { mountCodeRoutes } from './routes/code-routes.js';
@@ -246,7 +246,7 @@ export interface WebServerOptions {
   onShutdownRequest?: () => void;
   /** When true, skip features that are only useful for the full
    *  dashboard view (Claude transcript activity watcher, etc.). Used
-   *  when `wd` auto-starts work web on demand: the user opened a diff,
+   *  when `wd` auto-starts dirigent web on demand: the user opened a diff,
    *  not the dashboard, so paying for activity tracking + Claude hooks
    *  is wasted setup. Defaults to false (full dashboard).
    *
@@ -257,21 +257,21 @@ export interface WebServerOptions {
    *  Lean mode skips:
    *    - chokidar watcher over `~/.claude/projects` (activity feed)
    *    - the 10s decay tick (sessions-changed re-broadcast)
-   *  Claude-hooks installation is gated separately in `work web`'s
+   *  Claude-hooks installation is gated separately in `dirigent web`'s
    *  command handler — it's not in `startWebServer`. */
   lean?: boolean;
-  /** The dev server (`work web --dev`): a checkout's build next to the
+  /** The dev server (`dirigent web --dev`): a checkout's build next to the
    *  installed work, on the same data. Everything that shows live state
    *  runs (activity watcher, decay tick, PTY host heartbeat, a look-only PR
    *  watch); nothing that acts does — no idle sleep, archive upkeep,
    *  conversation sync, Jira watch, block sweep, stack sync or update
-   *  lookups: the real work web does those, and they must not run twice. */
+   *  lookups: the real dirigent web does those, and they must not run twice. */
   dev?: boolean;
 }
 
 export async function startWebServer(opts: WebServerOptions = {}): Promise<WebServerHandle> {
   const { lean = false, dev = false } = opts;
-  // Background jobs that act: the real, full work web's alone.
+  // Background jobs that act: the real, full dirigent web's alone.
   const jobs = !lean && !dev;
   const webRoot = resolveWebRoot();
   if (!webRoot) {
@@ -318,7 +318,7 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
     },
   });
 
-  // Worktrees created or removed by other terminals, and `work todo` edits,
+  // Worktrees created or removed by other terminals, and `dirigent todo` edits,
   // show up live: every write bumps a change counter in state.db (db.ts
   // triggers), and polling two counters once a second is cheaper than the
   // file watches it replaces.
@@ -328,7 +328,7 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
     const now = bestEffort('poll state.db revisions', revs, seenRev) ?? seenRev;
     if (now.sessions !== seenRev.sessions) broadcast('sessions-changed', { ts: Date.now() });
     if (now.tasks !== seenRev.tasks) broadcast('tasks-changed', { ts: Date.now() });
-    // Pins and sections changed by another process (`work pin`, `work section`).
+    // Pins and sections changed by another process (`dirigent pin`, `dirigent section`).
     if (now.rail !== seenRev.rail) broadcast('rail-changed', { ts: Date.now() });
     seenRev = now;
   }, 1000);
@@ -387,15 +387,15 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
       loop.request(`${c.req.method} ${c.req.path}`, performance.now() - t0);
   });
 
-  // pid lets `work web --stop` confirm it's killing THIS server, not a
+  // pid lets `dirigent web --stop` confirm it's killing THIS server, not a
   // process that reused a stale web.pid (core/web-discovery.ts).
-  // `version`: the desktop app replaces a work web that isn't its own version (desktop/src-tauri/src/main.rs).
+  // `version`: the desktop app replaces a dirigent web that isn't its own version (desktop/src-tauri/src/main.rs).
   app.get('/api/context', (c) =>
     c.json({ mode: 'dashboard', pid: process.pid, lean, build: buildStamp(), version: VERSION, ...(dev ? { dev: true } : {}) }),
   );
   app.get('/api/activity', (c) => c.json(activity.snapshot() satisfies ActivityWire));
 
-  // Graceful stop, for `work web --stop`: on Windows killing the process is
+  // Graceful stop, for `dirigent web --stop`: on Windows killing the process is
   // TerminateProcess, which skips the shutdown path (Claude hooks stay in
   // ~/.claude/settings.json, checkpoint refs aren't swept). Mutating, so the
   // origin guard keeps web pages out; the CLI sends no Origin.
@@ -409,7 +409,7 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
   // broadcast once when values change — see diff-stat.ts.
   let diffStatBroadcast: NodeJS.Timeout | null = null;
   // Behind main, per session: slow refresh (main moves slowly), a broadcast when it changes.
-  // Making a worktree runs git synchronously: in a child `work tree --setup-only`,
+  // Making a worktree runs git synchronously: in a child `dirigent tree --setup-only`,
   // so a slow fetch doesn't hold up every request (setup-child.ts).
   // One creation (or add of a repo to a session) at a time per project or repo: they fetch and add worktrees in the same repos.
   const worktreeQueue = keyedQueue();
@@ -547,7 +547,7 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
 
   // GETs change nothing (§1.5 — a page on another site can make the browser
   // open one). The turns are read from the manifest on disk by hash, so
-  // they're there right after a work web restart too; the scope that
+  // they're there right after a dirigent web restart too; the scope that
   // records them is created by the status hook (a POST), not here.
   app.get('/api/sessions/:id/checkpoints', async (c) => {
     const session = findSession(c.req.param('id'));
@@ -592,7 +592,7 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
   // Scope pages list a session's comments too, so a change here reaches their streams (scopeApi is mounted later).
   mountSessionCommentRoutes(app, { broadcast, notifyScope: (data) => scopeApi?.emitCommentsChanged(data) });
 
-  // Driving a session from outside its terminal: send, start, stop, its screen (`work send` …).
+  // Driving a session from outside its terminal: send, start, stop, its screen (`dirigent send` …).
   mountSessionControlRoutes(app, { broadcast });
 
   // Revert an uncommitted file/hunk and tell Claude (posts via the comment
@@ -626,7 +626,7 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
       const stage = prStageOf(stageRepos(stageInputOf(prWatch.state(id))));
       const news = stageNewsFor(id, stage);
       if (threadsMoved || news !== 'none') broadcast('sessions-changed', { ts: Date.now() });
-      // The real work web notifies; the dev server would say it twice.
+      // The real dirigent web notifies; the dev server would say it twice.
       if (news === 'notify' && stage && !dev) {
         const s = findSession(id);
         const name = s ? `${s.target} · ${s.branch}` : id;
@@ -696,8 +696,8 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
   });
   mountAgentRestartRoutes(app, {
     deps: { list: listHostPtys, installedAt: installedAtCache(), busy: restartBusy, restarter },
-    // The dev server shares the real PTY host and acts on nothing: the real work web restarts.
-    lookOnly: dev ? 'the dev server restarts nothing: use the real work web (the app, or `work restart`)' : undefined,
+    // The dev server shares the real PTY host and acts on nothing: the real dirigent web restarts.
+    lookOnly: dev ? 'the dev server restarts nothing: use the real dirigent web (the app, or `dirigent restart`)' : undefined,
   });
   // Moving a session to another Claude account (account-switch.ts): at once, working or not (`busy` only says whether a
   // turn was interrupted). Not in the dev server, which acts on nothing.
@@ -721,7 +721,7 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
           // Up: the host's own Claude for it, started after the switch stopped the old one, says it is at its prompt
           // (Claude Code's state file, as a note's delivery asks; `restartedReady`).
           ready: (sid) => restartedReady(agentsBySession(liveAgents(), loadHistory()).get(sid) ?? [], ptyPids(), since),
-          // As `work send`: a published note, typed in now that it is idle.
+          // As `dirigent send`: a published note, typed in now that it is idle.
           send: async (sid, text) => {
             const res = await app.request(`/api/sessions/${encodeURIComponent(sid)}/comments`, {
               method: 'POST',
@@ -737,7 +737,7 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
   mountAccountRoutes(app, {
     switcher: accountSwitcher,
     broadcast,
-    lookOnly: dev ? 'the dev server changes no account: use the real work web (the app, or `work account`)' : undefined,
+    lookOnly: dev ? 'the dev server changes no account: use the real dirigent web (the app, or `dirigent account`)' : undefined,
     // The Accounts page's login terminals, in the PTY host (not the dev server's: it starts nothing there).
     logins: dev ? undefined : defaultAccountLogins({ activity, workBin: getWorkBin }),
   });
@@ -830,7 +830,7 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
     queue: reviewQueue,
     activity,
     jobs,
-    // A submit a stopped work web left mid-way: in doubt, for you to say whether it went (never "Submitting…" for good).
+    // A submit a stopped dirigent web left mid-way: in doubt, for you to say whether it went (never "Submitting…" for good).
     tidy: () => tidyLeftOverSubmits(reviewIo, activity, (r) => broadcast('reviews-changed', r)),
   });
   mountReviewRoutes(app, {
@@ -1148,7 +1148,7 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
   // a turn touched files, so the row's +N −M refreshes too.
   statusNotify = mountStatusRoutes(app, {
     broadcast,
-    // The dev server's tabs: the real work web notifies, so it hears where you look.
+    // The dev server's tabs: the real dirigent web notifies, so it hears where you look.
     ...(dev
       ? {
           forwardPresence: (body) => {
@@ -1217,7 +1217,7 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
   mountRailRoutes(app, { broadcast });
   // Your notes on a session.
   mountNoteRoutes(app, { broadcast });
-  // A file a session shows beside its terminal (`work show`): which one, in memory.
+  // A file a session shows beside its terminal (`dirigent show`): which one, in memory.
   mountSessionShowRoutes(app, { broadcast });
   // A session's own changes as a review (prepared on a click, kept in memory). Its AI step reads the diff alone,
   // in a lane of its own: its passes (one over everything, one per repo) run together, behind no PR's review.
@@ -1272,11 +1272,11 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
     },
   });
   planRow = plans.row;
-  // A critic the last work web was running when it stopped is said failed; a plan submitted while none ran is read
+  // A critic the last dirigent web was running when it stopped is said failed; a plan submitted while none ran is read
   // now, a few at a time (the dev server leaves the real one's be).
   if (!dev) {
     bestEffort('marking interrupted plan critics failed', () => failInterruptedCritics());
-    void plans.startPendingCritics().catch(swallow('starting the plan critics a stopped work web missed'));
+    void plans.startPendingCritics().catch(swallow('starting the plan critics a stopped dirigent web missed'));
   }
   mountSessionProcessRoutes(app, { list: () => listProcessUsage(), agentPid: ptyPid, kill: killTreeAsync });
   mountCodeRoutes(app);
@@ -1321,7 +1321,7 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
   // Agents kept up to date (AgentAdapter.selfUpdate; Claude Code: agents/claude/tool-update.ts, setting
   // claudeCode.autoUpdate, on by default): every hour each is updated the way it was installed when there is a newer
   // one; then the sessions move onto it between turns — also after an update from elsewhere (Claude's own updater).
-  // Not the dev server's or lean's: the installed work web's.
+  // Not the dev server's or lean's: the installed dirigent web's.
   const CLAUDE_UPDATE_EVERY_MS = 3600_000;
   const claudeSchedule = !jobs ? null : activity.schedule('updates', 'Keeping agents up to date', CLAUDE_UPDATE_EVERY_MS);
   const claudeInstalledAt = installedAtCache(0);
@@ -1357,7 +1357,7 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
   const claudeTimer = !jobs ? null : setInterval(() => void keepClaude(), CLAUDE_UPDATE_EVERY_MS);
   claudeTimer?.unref?.();
   // Work's skills and the plugins shipped with them (mtk by default) into every agent account (agents/skills-refresh.ts):
-  // a child `work install-skills` when work's version or the plugin list changed, else once a day. The install step
+  // a child `dirigent install-skills` when work's version or the plugin list changed, else once a day. The install step
   // can't be trusted to have done it (Homebrew runs no install script of ours).
   const refreshSkills = async () => {
     const key = skillsKey(VERSION, loadConfig());
@@ -1407,7 +1407,7 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
       }, 5_000);
   hostTick?.unref?.();
   // What a session waits on (and a look straight away: the blocker may be done already).
-  // A block set or cleared is swept at once — by the real work web (the dev server leaves it to that one's 3-minute sweep).
+  // A block set or cleared is swept at once — by the real dirigent web (the dev server leaves it to that one's 3-minute sweep).
   mountBlockRoutes(app, { broadcast, changed: () => void (jobs && sweepBlocksNow()) });
 
   app.get('/events', (c) => {
@@ -1449,12 +1449,12 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
 
   const handle = await launch(app);
   const wsBridge = attachTerminalWs(handle.httpServer, handle.port);
-  // Pick up PTYs that survived a previous `work web` in the PTY host so
+  // Pick up PTYs that survived a previous `dirigent web` in the PTY host so
   // their badges show immediately. Never spawns a host.
   void initPtyPool();
   // Setup runs an earlier work process left (it stopped while one ran, or before it started the agent that waited):
   // each still ours is stopped, the run marked failed, and the agent that waited on it started now with the note
-  // (stopSetup → the starter set above). Not the dev server: the real work web does it, and must not twice. Each run on
+  // (stopSetup → the starter set above). Not the dev server: the real dirigent web does it, and must not twice. Each run on
   // its own: one that can't be settled is reported and the rest still are.
   if (!dev) {
     let left: Array<{ id: string }> = [];
@@ -1511,7 +1511,7 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
       disposeAllWatchers();
       // Sweep checkpoint refs + manifests for every active scope BEFORE
       // wiping the registry — otherwise `refs/wd/<hash>/*` refs leak
-      // across `work web` restarts and accumulate without bound in
+      // across `dirigent web` restarts and accumulate without bound in
       // every repo the user has reviewed.
       // Not the sessions' own scopes: their turn history outlives restarts.
       for (const scope of scopesToSweep(

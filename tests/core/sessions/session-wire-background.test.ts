@@ -21,7 +21,7 @@ vi.mock('../../../src/core/sessions/session-meta.js', () => ({
 }));
 vi.mock('../../../src/core/conversations/context-usage.js', () => ({ readContextUsage: () => null }));
 
-// The session's agent: Claude's, but with its background lookup answered here (`work` decides what it says).
+// The session's agent: Claude's, but with its background lookup answered here (`dirigent` decides what it says).
 const background = vi.hoisted(() => ({
   answer: null as { what: string | null } | null,
   asked: [] as number[],

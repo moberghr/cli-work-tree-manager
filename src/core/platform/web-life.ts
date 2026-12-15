@@ -5,7 +5,7 @@ import { getConfigDir } from './config.js';
 import { atomicWriteFile } from './fs-safe.js';
 
 /**
- * How the last work web ended, so a crash isn't a mystery. Each work web
+ * How the last dirigent web ended, so a crash isn't a mystery. Each dirigent web
  * keeps a small record (`~/.work/web-life.json`): its pid, when it started,
  * when it was last seen alive (a heartbeat), and — when it ends on its own —
  * how (exit code, signal, a replacement). One that vanishes without writing
@@ -56,19 +56,19 @@ function write(life: WebLife): void {
 }
 
 /**
- * What the record of the last work web says about how it ended, in a line, or
+ * What the record of the last dirigent web says about how it ended, in a line, or
  * null when there's nothing to say: none before, it ended on its own (that's in
  * the log already), or it is still running (a second one starting beside it). Pure.
  */
 export function previousEnd(prev: WebLife | null, alive: (pid: number) => boolean, myPid: number): string | null {
   if (!prev || prev.ended || prev.pid === myPid || alive(prev.pid)) return null;
   return (
-    `the work web before this one (${prev.version}, pid ${prev.pid}, up since ${prev.startedAt}) ended without saying how — ` +
+    `the dirigent web before this one (${prev.version}, pid ${prev.pid}, up since ${prev.startedAt}) ended without saying how — ` +
     `last seen alive at ${prev.lastSeen}. It was stopped from outside (killed, or the app or the machine went down with it), not by an error of its own.`
   );
 }
 
-/** This work web's record, started now; `beat` keeps it current, `end` says how it ended. */
+/** This dirigent web's record, started now; `beat` keeps it current, `end` says how it ended. */
 export function startWebLife(version: string, now: () => Date = () => new Date()): { beat: () => void; end: (how: string) => void } {
   const life: WebLife = { pid: process.pid, version, startedAt: now().toISOString(), lastSeen: now().toISOString() };
   write(life);
@@ -89,7 +89,7 @@ export function startWebLife(version: string, now: () => Date = () => new Date()
   };
 }
 
-/** The signals that stop a work web, and how each is said (Windows: a closed console is SIGHUP, Ctrl+Break SIGBREAK). */
+/** The signals that stop a dirigent web, and how each is said (Windows: a closed console is SIGHUP, Ctrl+Break SIGBREAK). */
 export const STOP_SIGNALS = {
   SIGINT: 'stopped on SIGINT (Ctrl+C)',
   SIGTERM: 'stopped on SIGTERM',

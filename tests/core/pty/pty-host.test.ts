@@ -194,7 +194,7 @@ describe('PTY host', () => {
     b.ws.close();
   });
 
-  it('a dashboard page attaches with a one-time ticket work web got for its origin — never the token', async () => {
+  it('a dashboard page attaches with a one-time ticket dirigent web got for its origin — never the token', async () => {
     await client.spawn('s1', { cwd: dir, tool: tool as never });
     const page = 'http://127.0.0.1:54989';
     const url = (await client.ticketUrl('s1', page))!;
@@ -229,7 +229,7 @@ describe('PTY host', () => {
     // A ticket for one terminal doesn't open another.
     await client.spawn('s2', { cwd: dir, tool: tool as never });
     expect(await open((await client.ticketUrl('s1', page))!.replace('/s1/', '/s2/'), page).result).toBe('refused');
-    // Only for a page on this machine; and only work web, with the token, can ask for one.
+    // Only for a page on this machine; and only dirigent web, with the token, can ask for one.
     expect(await client.ticketUrl('s1', 'https://evil.example')).toBeNull();
     const asked = await fetch(`http://127.0.0.1:${host.info.port}/tickets`, {
       method: 'POST',
@@ -806,7 +806,7 @@ describe('flow control (terminal-rendering.md, "Flow control and coalescing")', 
     expect(holder.control.at(-1)).toEqual({ type: 'exit', code: 0 });
   });
 
-  it('a client that asks for screen-only catch-ups (work attach) is sent the screen without the scrollback mid-session; its first replay has it', async () => {
+  it('a client that asks for screen-only catch-ups (dirigent attach) is sent the screen without the scrollback mid-session; its first replay has it', async () => {
     await client.spawn('f7', { cwd: dir, tool: tool as never });
     const pty = spawned.at(-1) as FlowPty;
     pty.print('first line\r\n' + Array.from({ length: 40 }, (_, i) => `before ${i}`).join('\r\n'));
@@ -879,7 +879,7 @@ describe('startup restore ordering (reviewed bug)', () => {
     fs.rmSync(d, { recursive: true, force: true });
   });
 
-  it('`work pty-host` restores inside its start lock (not after releasing it)', () => {
+  it('`dirigent pty-host` restores inside its start lock (not after releasing it)', () => {
     const src = fs.readFileSync(path.resolve(__dirname, '../../../src/commands/pty-host.ts'), 'utf-8');
     expect(src).not.toMatch(/restore:\s*false/);
     expect(src).not.toMatch(/registry\.restore\(\)/);

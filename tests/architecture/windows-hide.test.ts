@@ -5,11 +5,11 @@ import { describe, expect, it } from 'vitest';
 /**
  * Every process work starts says `windowsHide`. On Windows a console program
  * (git, gh, cmd, PowerShell, node) started by a process with no console of its
- * own — work web, the PTY host, a detached child — gets a new console window,
+ * own — dirigent web, the PTY host, a detached child — gets a new console window,
  * which flashes up and is gone a moment later (reported: windows blinking
  * during test runs; the desktop toast's PowerShell flashed with every
  * notification). `windowsHide: true` stops that. A process that is meant to be
- * seen, or that shares this terminal (an editor, `work run`, Windows
+ * seen, or that shares this terminal (an editor, `dirigent run`, Windows
  * Terminal), says `windowsHide: false` with the reason.
  *
  * The check reads the calls of every function that starts a process —

@@ -8,7 +8,7 @@ import { describeTimeMonth } from './time-month.js';
 
 /**
  * What both front-ends do to a day beyond reading it (the Time tab's routes
- * and `work timesheet`): post it to Tempo and record what Tempo has now.
+ * and `dirigent timesheet`): post it to Tempo and record what Tempo has now.
  */
 
 /** A day in words as it is now (state.db and the settings), for the assistant's prompt hook. */

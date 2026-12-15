@@ -7,7 +7,7 @@ export type WebOrCoreAnswer<T> = { ok: true; body: T; via: 'web' | 'core' } | { 
 /**
  * A change the dashboard makes through a route whose state is local (config.json, state.db): through the running work
  * web's route when there is one, so every open window is told at once (the route broadcasts), else straight through the
- * same core function the route calls (`local`). A work web that didn't answer in time may still be at it: that is an
+ * same core function the route calls (`local`). A dirigent web that didn't answer in time may still be at it: that is an
  * error, never done again here.
  */
 export async function viaWorkWebOrCore<T>(

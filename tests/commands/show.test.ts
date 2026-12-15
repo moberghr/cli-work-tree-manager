@@ -2,7 +2,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { showBody, splitFileLine } from '../../src/commands/show.js';
 
-/** `work show`: a file, or the session's Diff / Review / Code, beside its terminal (asked for: a diff next to the conversation). */
+/** `dirigent show`: a file, or the session's Diff / Review / Code, beside its terminal (asked for: a diff next to the conversation). */
 describe('splitFileLine', () => {
   it('a line after the name (a column after it too), the name alone otherwise; a drive letter is no line', () => {
     expect(splitFileLine('src/a.ts:12')).toEqual({ file: 'src/a.ts', line: 12 });
@@ -30,7 +30,7 @@ describe('showBody', () => {
   });
 
   it('says what is wrong: nothing asked, two asked, a file with --diff', () => {
-    expect(showBody({}, cwd)).toMatch(/^Usage: work show/);
+    expect(showBody({}, cwd)).toMatch(/^Usage: dirigent show/);
     expect(showBody({ diff: true, review: true }, cwd)).toMatch(/one of/);
     expect(showBody({ diff: true, close: true }, cwd)).toMatch(/one of/);
     expect(showBody({ diff: true, file: 'a.ts' }, cwd)).toBe('--diff takes no file.');

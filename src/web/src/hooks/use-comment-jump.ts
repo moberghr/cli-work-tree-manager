@@ -6,7 +6,7 @@ import { dispatcherMounted, useKeyCommand } from '../state/keyboard.js';
 const THREAD = '.wd-comment-row';
 
 /**
- * Next / previous comment thread in the diff, flashed. In work web its keys are the keymap's (`diff.next-comment`,
+ * Next / previous comment thread in the diff, flashed. In dirigent web its keys are the keymap's (`diff.next-comment`,
  * Alt+] / Alt+[ by default — physical keys, Alt+Đ / Alt+Š on a Croatian layout); in `wd`, which has no keymap, the
  * bare `]` / `[` it always had. Walks from the last thread jumped to while it is still on screen, else from the top.
  */

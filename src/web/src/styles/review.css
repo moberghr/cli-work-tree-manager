@@ -110,7 +110,7 @@
   flex-direction: column;
   min-height: 0;
 }
-/* `work web` session diff: the sidebar is split into a scrolling file tree
+/* `dirigent web` session diff: the sidebar is split into a scrolling file tree
    and a height-resizable comments panel, instead of one long scroller. */
 .wd-web-review-sidebar.wd-web-review-sidebar-split {
   overflow: hidden;

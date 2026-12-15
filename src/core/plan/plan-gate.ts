@@ -4,7 +4,7 @@ import { matchesAny, modeLabel, planModeFor } from './plan-mode.js';
 import type { PlanMode, PlanRecord, PlanStatus } from './plan-types.js';
 
 /**
- * The edit gate's decision: may a session's agent write this file now? Pure — the hook (`work hook edit-gate`) reads
+ * The edit gate's decision: may a session's agent write this file now? Pure — the hook (`dirigent hook edit-gate`) reads
  * the session's plan record and the config and passes them in; this knows no agent (what the tool call's payload
  * holds, and how a refusal is said to the agent, are the adapter's: `AgentEvents.editGate`).
  *
@@ -111,26 +111,26 @@ export function gateReason(d: { why: GateDenial; dataModel: boolean }, mode: Pla
     case 'no-plan':
       return (
         `${head} Write your plan as JSON in a file outside the session's folders (your scratch folder): ` +
-        '`work plan schema` prints the format and an example, and the work-plan skill explains it. ' +
-        "Then run `work plan submit <file>`, end your turn and wait: the user reviews it in work's Plan tab. " +
+        '`dirigent plan schema` prints the format and an example, and the work-plan skill explains it. ' +
+        "Then run `dirigent plan submit <file>`, end your turn and wait: the user reviews it in work's Plan tab. " +
         'Do not write these files by other means meanwhile.'
       );
     case 'in-review':
       return (
         `${head} Your plan is with the user, in work's Plan tab: end your turn and wait for their approval or comments. ` +
-        'If the plan itself must change, revise it and run `work plan submit <file>` again (`work plan schema` prints the format). ' +
+        'If the plan itself must change, revise it and run `dirigent plan submit <file>` again (`dirigent plan schema` prints the format). ' +
         'Do not write these files by other means meanwhile.'
       );
     case 'changes-asked':
       return (
-        `${head} The user asked for changes to your plan. Read their comments with \`work plan status\`, ` +
-        'reply in their threads, revise the plan (`work plan schema` prints the format) and run `work plan submit <file>` again; ' +
+        `${head} The user asked for changes to your plan. Read their comments with \`dirigent plan status\`, ` +
+        'reply in their threads, revise the plan (`dirigent plan schema` prints the format) and run `dirigent plan submit <file>` again; ' +
         'then end your turn and wait. Do not write these files by other means meanwhile.'
       );
     case 'unreadable':
       return (
         `${head} This session's plan record cannot be read by this version of work (written by a newer one?), so work ` +
-        'cannot tell whether a plan was approved, and `work plan submit` cannot replace it. End your turn and tell the user: ' +
+        'cannot tell whether a plan was approved, and `dirigent plan submit` cannot replace it. End your turn and tell the user: ' +
         "they can update work, or turn the plan mode off in work's settings. Do not write these files by other means meanwhile."
       );
   }

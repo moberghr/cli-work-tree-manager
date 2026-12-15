@@ -5,12 +5,12 @@ import { needsBuild } from './time-month.js';
 import { readDays } from './time-store.js';
 
 /**
- * Keeps the Time tab's days current as you go (work web runs it): today
+ * Keeps the Time tab's days current as you go (dirigent web runs it): today
  * again after a turn ends and every half hour, and every day of this month
  * (or the last `catchUpDays`, when further) whose last build was before it ended — never built (a day you didn't
- * run work web, or before the tab existed; a weekend or holiday too), only edited (no
+ * run dirigent web, or before the tab existed; a weekend or holiday too), only edited (no
  * evidence yet), or built while it was still going (its late turns count,
- * also after a night with work web closed). One run at a time; each run says
+ * also after a night with dirigent web closed). One run at a time; each run says
  * what it did in the Activity panel (kind `time`).
  */
 
@@ -53,7 +53,7 @@ export function createTimeKeeper(
     const builtAt = new Map(readDays(from, today).map((r) => [r.day, r.builtAt]));
     const days = daysBetween(from, today).filter((d) => {
       if (d === today) return true;
-      // Never built: every day, a weekend or holiday too (you may have worked it with work web closed; the list
+      // Never built: every day, a weekend or holiday too (you may have worked it with dirigent web closed; the list
       // shows a non-workday only when it has something).
       return needsBuild(d, builtAt.get(d));
     });
@@ -87,7 +87,7 @@ export function createTimeKeeper(
       while (next) {
         const kind = next;
         again = null;
-        // Never a rejection: callers fire it and forget (work web), and an unhandled one ends the process.
+        // Never a rejection: callers fire it and forget (dirigent web), and an unhandled one ends the process.
         await runNow(kind).catch((err: Error) => {
           try {
             opts.activity?.start('time', 'Updating the Time tab').fail(err.message);

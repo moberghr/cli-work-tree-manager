@@ -8,7 +8,7 @@ import { LATER_TEXT } from '../core/pty/restart-view.js';
 import { sessionFromArgs, sessionPositionals } from './shared/session-arg.js';
 
 /**
- * `work restart` — restart a session's agent in the PTY host (its conversation goes on, its terminals stay attached):
+ * `dirigent restart` — restart a session's agent in the PTY host (its conversation goes on, its terminals stay attached):
  * after its tool updated, so it runs the new version. One working or waiting on you restarts when its turn ends
  * (POST /api/agents/restart, core/pty/agent-restart.ts).
  */

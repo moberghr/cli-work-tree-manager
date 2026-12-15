@@ -311,7 +311,7 @@ export function parseEntries(v: unknown, step: number): TimeEntry[] | null {
 /**
  * A day in words, for the Ctrl+K assistant (what the Time tab shows): the
  * rows, the suggestion when you changed them, and the evidence behind them
- * — and how to change it (`work timesheet`, which asks before it does).
+ * — and how to change it (`dirigent timesheet`, which asks before it does).
  */
 export function describeTimeDay(w: TimeDayWire): string {
   // Every text from others through asData: one line, no fence marker (a subject can't close the fence early).
@@ -348,7 +348,7 @@ export function describeTimeDay(w: TimeDayWire): string {
     ),
     '>>>',
     `  Rules: Claude minutes × ${w.settings.multiplier}, ${w.settings.stepHours} h steps, at least ${w.settings.minHours} h a ticket, the rest to ${w.settings.gapTicket ?? 'nothing (no gap ticket set)'}.`,
-    `  To change the day: \`work timesheet set ${w.day} KEY=HOURS …\` (all its rows), \`work timesheet reset ${w.day}\` (back to the suggestion), \`work timesheet off ${w.day}\`. Posting to Tempo is the user's: \`work timesheet post ${w.day}\` only when they ask.`,
+    `  To change the day: \`dirigent timesheet set ${w.day} KEY=HOURS …\` (all its rows), \`dirigent timesheet reset ${w.day}\` (back to the suggestion), \`dirigent timesheet off ${w.day}\`. Posting to Tempo is the user's: \`dirigent timesheet post ${w.day}\` only when they ask.`,
   ];
   return lines.join('\n');
 }

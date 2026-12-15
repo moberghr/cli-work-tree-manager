@@ -15,7 +15,7 @@ import {
 } from '../../../src/core/platform/web-discovery.js';
 
 /**
- * Deciding whether the recorded work web is still there, against real HTTP
+ * Deciding whether the recorded dirigent web is still there, against real HTTP
  * servers. Getting this wrong orphaned a busy server: `wd` deleted
  * web.url, the replacement exited on the live pid, and nothing could find
  * the running one any more.
@@ -34,7 +34,7 @@ afterEach(async () => {
   );
 });
 
-/** A work web that answers /api/context after `delayMs`. */
+/** A dirigent web that answers /api/context after `delayMs`. */
 async function server(delayMs: number, body: unknown = { mode: 'dashboard', pid: 1 }): Promise<string> {
   const s = http.createServer((_req, res) => {
     setTimeout(() => {
@@ -56,9 +56,9 @@ describe('probeWeb', () => {
       build: '1727600000000',
       dev: false,
     });
-    // The dev server says so (work web --dev): its stop and reuse act only on it.
+    // The dev server says so (dirigent web --dev): its stop and reuse act only on it.
     expect(await probeWeb(await server(0, { mode: 'dashboard', pid: 8, dev: true }))).toMatchObject({ kind: 'ours', pid: 8, dev: true });
-    // What a work web from before September's build stamps answers.
+    // What a dirigent web from before September's build stamps answers.
     expect(await probeWeb(await server(0, { mode: 'dashboard' }))).toEqual({
       kind: 'ours',
       pid: null,
@@ -93,7 +93,7 @@ describe('existingWebDecision', () => {
     expect(await existingWebDecision(url)).toBe('start');
   });
 
-  it('starts a new one when something that is not work web holds the port', async () => {
+  it('starts a new one when something that is not dirigent web holds the port', async () => {
     expect(await existingWebDecision(await server(0, { hello: 'world' }))).toBe('start');
   });
 });
@@ -107,7 +107,7 @@ describe('discoveryCheck', () => {
     expect(await discoveryCheck(self, { readPid: () => 100 })).toBe('keep');
   });
 
-  it('retires when another work web won the discovery files and answers as itself', async () => {
+  it('retires when another dirigent web won the discovery files and answers as itself', async () => {
     expect(await discoveryCheck(self, { readPid: () => 200, alive: () => true, readUrl: () => other, probe: ours(200) })).toBe('retire');
   });
 
@@ -124,14 +124,14 @@ describe('discoveryCheck', () => {
   });
 });
 
-describe("the dev server's discovery files (work web --dev)", () => {
+describe("the dev server's discovery files (dirigent web --dev)", () => {
   afterEach(() => vi.restoreAllMocks());
-  it('its own files: nothing that looks for work web finds it; cleared only by its owner', () => {
+  it('its own files: nothing that looks for dirigent web finds it; cleared only by its owner', () => {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), 'dev-disc-'));
     vi.spyOn(os, 'homedir').mockReturnValue(home);
     writeDevWebDiscovery('http://127.0.0.1:5000/', process.pid);
     expect(fs.readFileSync(devWebUrlPath(), 'utf-8')).toBe('http://127.0.0.1:5000/');
-    expect(readWebUrl()).toBeNull(); // the real work web's discovery knows nothing of it
+    expect(readWebUrl()).toBeNull(); // the real dirigent web's discovery knows nothing of it
     clearDevWebDiscovery(process.pid + 1); // someone else's: left alone
     expect(fs.existsSync(devWebUrlPath())).toBe(true);
     clearDevWebDiscovery(process.pid);
@@ -140,7 +140,7 @@ describe("the dev server's discovery files (work web --dev)", () => {
   });
 });
 
-describe('findDevWeb (work web --dev: start, reuse, stop)', () => {
+describe('findDevWeb (dirigent web --dev: start, reuse, stop)', () => {
   let home: string;
   afterEach(() => {
     vi.restoreAllMocks();
@@ -159,7 +159,7 @@ describe('findDevWeb (work web --dev: start, reuse, stop)', () => {
     expect(await findDevWeb(ours(4242, true), () => true)).toEqual({ kind: 'running', url: 'http://127.0.0.1:5000/', pid: 4242 });
   });
 
-  it('the real work web on a reused port and pid is not it: none, and the stale files go', async () => {
+  it('the real dirigent web on a reused port and pid is not it: none, and the stale files go', async () => {
     setup();
     expect(await findDevWeb(ours(4242, false), () => true)).toEqual({ kind: 'none' });
     expect(fs.existsSync(devWebUrlPath())).toBe(false);

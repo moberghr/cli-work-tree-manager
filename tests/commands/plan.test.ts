@@ -6,8 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CommandModule } from 'yargs';
 
 /**
- * `work plan …` (SC1, SC5). work web is faked when a test sets `answer`; otherwise the real `callWorkWeb` runs, and
- * finds no work web under the test's own HOME. Every test controls the agent-shell variable itself: this suite may
+ * `dirigent plan …` (SC1, SC5). dirigent web is faked when a test sets `answer`; otherwise the real `callWorkWeb` runs, and
+ * finds no dirigent web under the test's own HOME. Every test controls the agent-shell variable itself: this suite may
  * well run under Claude Code, which sets CLAUDECODE=1 in the shells it starts.
  */
 
@@ -92,7 +92,7 @@ afterEach(() => {
   fs.rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
-/** The example plan submitted as revision 1, then the record changed by `fn` (as work web's routes would). */
+/** The example plan submitted as revision 1, then the record changed by `fn` (as dirigent web's routes would). */
 async function submitted(fn?: Parameters<typeof updatePlan>[1]): Promise<void> {
   await run('submit', { file: writePlan(examplePlan()) });
   if (fn) updatePlan(id, fn);
@@ -101,8 +101,8 @@ async function submitted(fn?: Parameters<typeof updatePlan>[1]): Promise<void> {
   calls.length = 0;
 }
 
-describe('work plan submit (SC1)', () => {
-  it('stores a valid plan as revision 1 in review, says what comes next, nudges work web (silent when none runs)', async () => {
+describe('dirigent plan submit (SC1)', () => {
+  it('stores a valid plan as revision 1 in review, says what comes next, nudges dirigent web (silent when none runs)', async () => {
     asAgent(true); // the agent's own command: an agent's shell runs it
     await run('submit', { file: writePlan(examplePlan()) });
     expect(process.exitCode).toBe(0);
@@ -114,7 +114,7 @@ describe('work plan submit (SC1)', () => {
     expect(outText()).toContain('4 entities (1 new, 1 changed) · 3 migration steps (1 destructive)');
     expect(outText()).toContain('End your turn and wait; do not start implementing.');
     expect(calls).toEqual([{ method: 'POST', route: `/api/sessions/${id}/plan/changed`, body: { kind: 'submit' } }]);
-    expect(errText()).not.toContain('work web');
+    expect(errText()).not.toContain('dirigent web');
   });
 
   it('a key the format does not have is dropped and said: a warning in its checks, kept with the revision', async () => {
@@ -213,7 +213,7 @@ describe('work plan submit (SC1)', () => {
 });
 
 describe("the user's acts refuse under an agent's shell (SC5)", () => {
-  it('approve, request-changes and mode: exit 1, the refusal said, nothing changed, no call to work web', async () => {
+  it('approve, request-changes and mode: exit 1, the refusal said, nothing changed, no call to dirigent web', async () => {
     await submitted();
     const before = readPlan(id);
     asAgent(true);
@@ -226,7 +226,7 @@ describe("the user's acts refuse under an agent's shell (SC5)", () => {
       errors.length = 0;
       await run(name, argv);
       expect(process.exitCode, name).toBe(1);
-      expect(errText(), name).toContain(`"work plan ${name}" is the user's to run: it was not done.`);
+      expect(errText(), name).toContain(`"dirigent plan ${name}" is the user's to run: it was not done.`);
     }
     expect(calls).toEqual([]);
     expect(readPlan(id)).toEqual(before);
@@ -241,7 +241,7 @@ describe("the user's acts refuse under an agent's shell (SC5)", () => {
   });
 });
 
-describe('work plan mode', () => {
+describe('dirigent plan mode', () => {
   it("sets the session's own mode, and default clears it; says the effective mode and where it comes from", async () => {
     asAgent(false);
     await run('mode', { mode: 'always' });
@@ -265,13 +265,13 @@ describe('work plan mode', () => {
   });
 });
 
-describe('work plan approve | request-changes (through work web)', () => {
-  it('no work web: says so plainly, exit 1', async () => {
+describe('dirigent plan approve | request-changes (through dirigent web)', () => {
+  it('no dirigent web: says so plainly, exit 1', async () => {
     asAgent(false);
     await submitted();
     await run('approve');
     expect(process.exitCode).toBe(1);
-    expect(errText()).toContain('work web is not running: start it (`work web`) or use the Plan tab');
+    expect(errText()).toContain('dirigent web is not running: start it (`dirigent web`) or use the Plan tab');
   });
 
   it('posts to its route; prints its answer, or its refusal (exit 1)', async () => {
@@ -298,7 +298,7 @@ describe('work plan approve | request-changes (through work web)', () => {
   });
 });
 
-describe('work plan reply', () => {
+describe('dirigent plan reply', () => {
   it("adds the agent's reply to a thread; refuses an unknown thread (exit 1)", async () => {
     await submitted((record) => {
       const r = addComment(record, { anchor: 'entity:ScheduledMessage', body: 'Why a new table?' }, 'user', NOW, 't1');
@@ -343,7 +343,7 @@ describe('work plan reply', () => {
   });
 });
 
-describe('work plan status', () => {
+describe('dirigent plan status', () => {
   it('--json: the stable shape; the user’s threads only once sent, the answers, what is unanswered', async () => {
     await submitted((record) => {
       let r = addComment(record, { anchor: 'entity:ScheduledMessage', body: 'Why a new table?' }, 'user', NOW, 't1');
@@ -429,7 +429,7 @@ describe('work plan status', () => {
   });
 });
 
-describe('work plan schema', () => {
+describe('dirigent plan schema', () => {
   it('--json is the example alone, a valid plan; without it the format comes first', async () => {
     vi.mocked(process.cwd).mockReturnValue(scratch); // needs no session
     await run('schema', { json: true });
@@ -441,7 +441,7 @@ describe('work plan schema', () => {
   });
 });
 
-describe('work plan export', () => {
+describe('dirigent plan export', () => {
   it('--format md holds the Mermaid diagram; json is the plan; --out writes a file; an unknown revision is refused', async () => {
     await submitted();
     await run('export', { format: 'md' });

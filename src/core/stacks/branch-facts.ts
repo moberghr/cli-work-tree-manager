@@ -252,7 +252,7 @@ export function branchesWire(
 }
 
 /**
- * The sessions list's branches (work web): each row's recorded branches with
+ * The sessions list's branches (dirigent web): each row's recorded branches with
  * their facts — read in the background (BranchFactsCache), what it finds kept
  * (deleted, merged, pushed once) — and, once per session recorded before the
  * list began, its reflog read into the record (backfillSessionBranches; again
@@ -346,7 +346,7 @@ export function branchJobs(
 }
 
 /**
- * The same now, for the CLI (`work sessions --json`, `work status`): the record (read from the reflog first
+ * The same now, for the CLI (`dirigent sessions --json`, `dirigent status`): the record (read from the reflog first
  * when it never was), each branch looked at with git, the PR from the PR watch's last check. Null when it stayed
  * on one branch.
  */

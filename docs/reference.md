@@ -72,101 +72,101 @@ Then `g` and a letter goes to a page: `g i` Inbox, `g s` Sessions, `g d` Today, 
 
 ## The command line
 
-Everything the app does is also a command. `work --help` and `work <command> --help` list every flag; most commands take `--json`. A command that acts on a session takes `<repo> <branch>`, or nothing for the session of the folder you are in.
+Everything the app does is also a command. `dirigent --help` and `dirigent <command> --help` list every flag; most commands take `--json`. A command that acts on a session takes `<repo> <branch>`, or nothing for the session of the folder you are in.
 
 ### Sessions
 
 ```bash
-work tree api feat/login --prompt "Add rate limiting to login"   # a new worktree and agent, your terminal attached
-work tree api                         # the repo's own checkout: pull, continue the last conversation
-work attach                           # this terminal on the session for this folder (Ctrl+] detaches)
-work sessions [--changes] [--all]     # every session and its status, as the app shows it
-work fork feat/login-v2               # a new branch and agent from where this session is
-work add-repo docs [--base main]      # check another repo out into this session's folder
-work update                           # bring the branch up to date from main (or the session it is stacked on)
-work update --pull                    # only fetch and fast-forward the branch itself
-work start | stop | restart           # its agent (start resumes; an archived session is restored first)
-work archive [--off]                  # archive, or restore
-work title --set "…"                  # rename
-work web [--demo]                     # the dashboard
+dirigent tree api feat/login --prompt "Add rate limiting to login"   # a new worktree and agent, your terminal attached
+dirigent tree api                         # the repo's own checkout: pull, continue the last conversation
+dirigent attach                           # this terminal on the session for this folder (Ctrl+] detaches)
+dirigent sessions [--changes] [--all]     # every session and its status, as the app shows it
+dirigent fork feat/login-v2               # a new branch and agent from where this session is
+dirigent add-repo docs [--base main]      # check another repo out into this session's folder
+dirigent update                           # bring the branch up to date from main (or the session it is stacked on)
+dirigent update --pull                    # only fetch and fast-forward the branch itself
+dirigent start | stop | restart           # its agent (start resumes; an archived session is restored first)
+dirigent archive [--off]                  # archive, or restore
+dirigent title --set "…"                  # rename
+dirigent web [--demo]                     # the dashboard
 ```
 
 ### Knowing what happened
 
 ```bash
-work digest --since yesterday         # what each session did, as a Markdown standup note
-work search "rate limit"              # every conversation, live and archived
-work catchup                          # where a session stands, in a few sentences
-work overlaps                         # live sessions changing the same files
-work usage                            # plan limits and tokens
-work processes                        # what a session still runs
-work ci                               # its pull requests' checks
+dirigent digest --since yesterday         # what each session did, as a Markdown standup note
+dirigent search "rate limit"              # every conversation, live and archived
+dirigent catchup                          # where a session stands, in a few sentences
+dirigent overlaps                         # live sessions changing the same files
+dirigent usage                            # plan limits and tokens
+dirigent processes                        # what a session still runs
+dirigent ci                               # its pull requests' checks
 ```
 
 ### Organising
 
 ```bash
-work snooze --for 2h | --until fri | --off
-work pin | color --set blue | note | block --pr <url>
-work section --to "This week" | rail --view state | order --before api:feat/x
-work todo                             # the Tasks list
+dirigent snooze --for 2h | --until fri | --off
+dirigent pin | color --set blue | note | block --pr <url>
+dirigent section --to "This week" | rail --view state | order --before api:feat/x
+dirigent todo                             # the Tasks list
 ```
 
 ### Reviews and pull requests
 
 ```bash
-work review session [prepare|send]    # the review of this session's changes; send its notes to the agent
-work review list | show <repo> <n>    # pull requests prepared as reviews
-work review submit <repo> <n>         # prints what would be posted; posts only with --yes <token>
-work plan submit <file>               # for the agent: hand in a plan (JSON) for you to review in the Plan tab
-work plan status | reply | schema     # the agent reads your comments, answers a thread, prints the format
-work plan export [--format md|json]   # the plan with a Mermaid diagram of its data model, for the PR description
-work plan mode <off|always|data-model|default>   # yours: this session's plan mode
-work plan approve | request-changes   # yours, through work web: refused from an agent's shell
-work pr comments | reply | post       # a PR's conversation; draft replies; post them
-work ci fix                           # hand the failing checks to the session's agent
-work ship                             # what Ship would do; --push, --open-pr, --merge do it
-work revert <repo> <file> [--lines a-b]
+dirigent review session [prepare|send]    # the review of this session's changes; send its notes to the agent
+dirigent review list | show <repo> <n>    # pull requests prepared as reviews
+dirigent review submit <repo> <n>         # prints what would be posted; posts only with --yes <token>
+dirigent plan submit <file>               # for the agent: hand in a plan (JSON) for you to review in the Plan tab
+dirigent plan status | reply | schema     # the agent reads your comments, answers a thread, prints the format
+dirigent plan export [--format md|json]   # the plan with a Mermaid diagram of its data model, for the PR description
+dirigent plan mode <off|always|data-model|default>   # yours: this session's plan mode
+dirigent plan approve | request-changes   # yours, through dirigent web: refused from an agent's shell
+dirigent pr comments | reply | post       # a PR's conversation; draft replies; post them
+dirigent ci fix                           # hand the failing checks to the session's agent
+dirigent ship                             # what Ship would do; --push, --open-pr, --merge do it
+dirigent revert <repo> <file> [--lines a-b]
 ```
 
 ### Sessions talking to sessions
 
 ```bash
-work read api feat/login              # what its agent and you said lately
-work screen api feat/login            # its terminal right now
-work send api feat/login -m "…" --wait   # message it and wait for the reply
-work wait api feat/login --timeout 15m   # until it finishes or asks something
-work answer api feat/login            # the prompt it waits on (--allow, --deny, --choose answer it)
-work coordinate --on                  # let this session start sessions of its own
-work child spawn api fix/a -m "…"     # start one; also: child list | send | finish
-work report -m "…"                    # a child, to the session that started it
-work show plan.md                     # put a file beside this session's terminal (--diff, --review, --code file:line)
+dirigent read api feat/login              # what its agent and you said lately
+dirigent screen api feat/login            # its terminal right now
+dirigent send api feat/login -m "…" --wait   # message it and wait for the reply
+dirigent wait api feat/login --timeout 15m   # until it finishes or asks something
+dirigent answer api feat/login            # the prompt it waits on (--allow, --deny, --choose answer it)
+dirigent coordinate --on                  # let this session start sessions of its own
+dirigent child spawn api fix/a -m "…"     # start one; also: child list | send | finish
+dirigent report -m "…"                    # a child, to the session that started it
+dirigent show plan.md                     # put a file beside this session's terminal (--diff, --review, --code file:line)
 ```
 
 ### Housekeeping
 
 ```bash
-work cleanup [--apply <id>… --action archive|delete|forget]   # what can go, and why
-work run --all npm test               # a command in every worktree
-work broadcast --all "rebase onto main"   # a prompt to every live session
-work dev start | stop                 # a session's dev server
-work script [--log|--run|--stop]      # a session's setup script: state, output, run again, stop
-work account list | add | default | switch | login   # Claude logins
-work time | timesheet show | month | post            # work time; the Time tab's days
-work move export <dir> | import <dir>                # to another computer
-work config add | remove | list | group | repo …     # repos, groups, a repo's settings
-work settings --set key=value         # the Settings page
-work setup                            # first-run setup, scriptable
-work updates [--check | --restart]
-work completion                       # shell tab completion
-wd [-c] [--static]                    # the diff page for this folder (-c: review with comments)
+dirigent cleanup [--apply <id>… --action archive|delete|forget]   # what can go, and why
+dirigent run --all npm test               # a command in every worktree
+dirigent broadcast --all "rebase onto main"   # a prompt to every live session
+dirigent dev start | stop                 # a session's dev server
+dirigent script [--log|--run|--stop]      # a session's setup script: state, output, run again, stop
+dirigent account list | add | default | switch | login   # Claude logins
+dirigent time | timesheet show | month | post            # work time; the Time tab's days
+dirigent move export <dir> | import <dir>                # to another computer
+dirigent config add | remove | list | group | repo …     # repos, groups, a repo's settings
+dirigent settings --set key=value         # the Settings page
+dirigent setup                            # first-run setup, scriptable
+dirigent updates [--check | --restart]
+dirigent completion                       # shell tab completion
+dg [-c] [--static]                    # the diff page for this folder (-c: review with comments)
 ```
 
 ---
 
 ## Settings
 
-Most are on the **Settings** page, where every setting shows its default, and `work settings --set key=value` sets the same ones. Repos, groups and a repo's own settings (which checks count, its dev command, its reviews, its colour) are on **Repos & groups**. All of it is kept in `~/.work/config.json`, and a few keys are only there (marked *file only* below):
+Most are on the **Settings** page, where every setting shows its default, and `dirigent settings --set key=value` sets the same ones. Repos, groups and a repo's own settings (which checks count, its dev command, its reviews, its colour) are on **Repos & groups**. All of it is kept in `~/.work/config.json`, and a few keys are only there (marked *file only* below):
 
 ```json
 {
@@ -197,7 +197,7 @@ Most are on the **Settings** page, where every setting shows its default, and `w
 | `prompts` | *File only.* Your own saved prompts for **Send a prompt** (replacing the defaults; each can be limited to some repos). |
 | `prWatch` | Pull requests: `trustedBots` (whose review comments reach the agent), `wakeClaude` (start a stopped agent for a PR note), `fixConflicts: false` (don't ask the agent to resolve merge conflicts). |
 | `reviews` | Reviews: which pull requests are listed or prepared by themselves, how many a day, and `focus` (what reviews pay attention to). |
-| `plan` | Plan before building: `mode` (`off`, `data-model` or `always`; default `off`), `critic` (a second agent reads each plan first; default on), and per repo `modes` and `paths` (extra globs for what counts as the data model). Settings → Plans and a repo's Settings panel; `work config repo <alias> --set planMode=always`. |
+| `plan` | Plan before building: `mode` (`off`, `data-model` or `always`; default `off`), `critic` (a second agent reads each plan first; default on), and per repo `modes` and `paths` (extra globs for what counts as the data model). Settings → Plans and a repo's Settings panel; `dirigent config repo <alias> --set planMode=always`. |
 | `sleepIdleAfterMinutes` | When an idle agent with nobody at its terminal is stopped to free memory (default 10, at least 5; 0 = never). Never one that is working, waiting on you, or has a background command, sub-agent or dev server running. |
 | `time` | The Time tab: hours a day, tickets for gaps and days off, Tempo and Outlook settings. |
 | `aiCommand`, `aiCommandFlags` | The agent new sessions run (default Claude Code); its flags are *file only*. |

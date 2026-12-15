@@ -25,7 +25,7 @@ import { sessionIdFor } from '../../src/core/sessions/session-id.js';
 import { withDb } from '../../src/core/platform/db.js';
 
 /**
- * The dev server (`work web --dev`) beside the real work web, on the same
+ * The dev server (`dirigent web --dev`) beside the real dirigent web, on the same
  * data: it shows everything, but none of the jobs that act run in it — they
  * would run twice. What a server has scheduled is what its Activity panel
  * lists.
@@ -76,7 +76,7 @@ async function until(check: () => boolean, ms = 10_000): Promise<void> {
   }
 }
 
-describe.skipIf(!hasBuild)('work web --dev (startWebServer dev)', () => {
+describe.skipIf(!hasBuild)('dirigent web --dev (startWebServer dev)', () => {
   it('says it is the dev server, and schedules only the look-only PR check', async () => {
     server = await startWebServer({ dev: true });
     expect(await (await fetch(`${server.url}api/context`)).json()).toMatchObject({ mode: 'dashboard', dev: true });

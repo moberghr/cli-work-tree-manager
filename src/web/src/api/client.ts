@@ -118,7 +118,7 @@ export interface SessionSummary {
   draftCount?: number;
   commentCount?: number;
   claudeCount?: number;
-  /** True when *our* `work web` PTY pool spawned a Claude for this session. */
+  /** True when *our* `dirigent web` PTY pool spawned a Claude for this session. */
   ptyStatus?: PtyStatus;
   /** ms-since-epoch of Claude's most recent transcript write for this
    *  worktree — picks up any Claude on the box, not just our pool. */
@@ -129,7 +129,7 @@ export interface SessionSummary {
    *  once the UserPromptSubmit hook fires inside a live Claude here. */
   pendingForClaudeCount?: number;
   /** Hook-driven agent status (attention inbox); null/absent until the
-   *  session's Claude fires a hook under a full `work web`. */
+   *  session's Claude fires a hook under a full `dirigent web`. */
   attention?: SessionAttention | null;
   /** Working-tree change vs HEAD across the session's repos (tracked
    *  numstat + untracked files). Null until computed — the server fills it
@@ -592,7 +592,7 @@ interface ScopeDiff {
 }
 
 /** Returns the boot payload when the page was opened as a static file
- *  rather than served by `wd -c` / `work web`. */
+ *  rather than served by `wd -c` / `dirigent web`. */
 function getBoot(): StaticBoot | null {
   const w = window as unknown as { __WD_BOOT__?: StaticBoot };
   return w.__WD_BOOT__ ?? null;
@@ -603,9 +603,9 @@ export function isStaticMode(): boolean {
 }
 export interface DashboardContext {
   mode: 'dashboard';
-  /** The dev server (`work web --dev`): this checkout's build beside the real work web. */
+  /** The dev server (`dirigent web --dev`): this checkout's build beside the real dirigent web. */
   dev?: boolean;
-  /** The demo world (`work web --demo`, or one work web started for the tour): nothing in it is real. */
+  /** The demo world (`dirigent web --demo`, or one dirigent web started for the tour): nothing in it is real. */
   demo?: boolean;
   /** A demo world started for the guided tour: the dashboard to go back to when it ends (guided-tour.md). */
   tour?: { returnTo: string };
@@ -658,9 +658,9 @@ export function staticHasBranchScope(): boolean {
 export type CheckpointRangeEnd = number | 'working';
 
 /**
- * Fetch a diff for a registered scope from the shared `work web` server.
+ * Fetch a diff for a registered scope from the shared `dirigent web` server.
  * Used by URLs like `/diff/<hash>` and `/review/<hash>` where the SPA is
- * served by `work web` and a `wd` invocation has registered the scope.
+ * served by `dirigent web` and a `wd` invocation has registered the scope.
  *
  * When `range` is provided, the server resolves each endpoint to the
  * commit captured at that checkpoint and returns a diff between them
@@ -695,7 +695,7 @@ export interface FileLinesResult {
 }
 
 /** Fetch a range of file lines to reveal unchanged context around a hunk.
- *  `hash` selects the scope-mounted endpoint (`work web`); pass undefined
+ *  `hash` selects the scope-mounted endpoint (`dirigent web`); pass undefined
  *  for the standalone diff-server route. `ref` is omitted for the common
  *  working-tree case. */
 export function fetchFileLines(
@@ -802,7 +802,7 @@ export interface RepoData {
   root: string;
   files: ParsedFile[];
   /** Per-repo parent branch the diff was computed against. Present on
-   *  scope and session diffs from `work web`; absent on static boot. For
+   *  scope and session diffs from `dirigent web`; absent on static boot. For
    *  group worktrees, sub-repos may have different parents — UI labels
    *  can show this value rather than the top-level `resolvedBase`
    *  (which is just the primary repo's value, for the sidebar header). */
@@ -1313,7 +1313,7 @@ export async function devAction(sessionId: string, action: 'start' | 'stop'): Pr
   }
 }
 
-/** What GitHub says about the session's PRs (from work web's PR watch). */
+/** What GitHub says about the session's PRs (from dirigent web's PR watch). */
 export function fetchSessionCi(sessionId: string): Promise<SessionCi> {
   return getJson<SessionCi>(`/api/sessions/${encodeURIComponent(sessionId)}/ci`);
 }
@@ -1338,7 +1338,7 @@ export async function stopBackgroundCommands(sessionId: string): Promise<import(
   return body;
 }
 
-/** Set Tempo up from the app: the token is tried on Tempo, then kept by work web (never sent back). */
+/** Set Tempo up from the app: the token is tried on Tempo, then kept by dirigent web (never sent back). */
 export async function connectTempo(token: string, accountId?: string): Promise<{ accountId: string }> {
   const res = await fetch('/api/time/tempo', {
     method: 'POST',

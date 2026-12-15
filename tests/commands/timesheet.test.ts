@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 /**
- * `work timesheet` with no work web running (tests have their own HOME):
+ * `dirigent timesheet` with no dirigent web running (tests have their own HOME):
  * changes are made in-process, in state.db.
  */
 
@@ -42,7 +42,7 @@ const run = async (args: string[]) =>
     .parseAsync();
 const text = () => out.join('\n').replace(/\x1b\[[0-9;]*m/g, '');
 
-describe('work timesheet', () => {
+describe('dirigent timesheet', () => {
   it("set: all of a day's rows; show prints them; reset goes back; off books the time-off ticket", async () => {
     await run(['set', '2026-10-08', 'app-1=2.5', 'APP-434=5']);
     expect(readDay('2026-10-08')?.edited).toEqual([

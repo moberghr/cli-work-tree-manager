@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { AGENT_SHELL_VARS, runByAgent, userOnlyRefusal } from '../../../src/core/platform/agent-shell.js';
 import { PARENT_SESSION_VARS } from '../../../src/core/agents/claude/env.js';
 
-/** SC5's check: a user-only command (`work plan approve`, …) refuses when an agent's shell runs it. */
+/** SC5's check: a user-only command (`dirigent plan approve`, …) refuses when an agent's shell runs it. */
 describe('run by an agent', () => {
   it("Claude Code's shells (CLAUDECODE=1): yes", () => {
     expect(runByAgent({ PATH: '/bin', CLAUDECODE: '1' })).toBe(true);
@@ -42,9 +42,9 @@ describe('run by an agent', () => {
 
 describe('the refusal', () => {
   it('names the command, says nothing was done, and where the user does it', () => {
-    const text = userOnlyRefusal('work plan approve');
+    const text = userOnlyRefusal('dirigent plan approve');
     expect(text).toBe(
-      `"work plan approve" is the user's to run: it was not done. Ask them to do it in work's Plan tab or their own terminal.`,
+      `"dirigent plan approve" is the user's to run: it was not done. Ask them to do it in work's Plan tab or their own terminal.`,
     );
   });
 });

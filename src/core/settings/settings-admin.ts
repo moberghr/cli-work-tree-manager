@@ -86,7 +86,7 @@ export async function writeSetting(path: string, value: unknown): Promise<Settin
 }
 
 /**
- * The folders as `work init` takes them: `~` for the home folder, a full path, made (the worktrees folder) or there
+ * The folders as `dirigent init` takes them: `~` for the home folder, a full path, made (the worktrees folder) or there
  * (a folder to scan). Others are as checked. Throws why not.
  */
 function checkedFolders(at: string, value: unknown): unknown {
@@ -154,7 +154,7 @@ export async function writeRepoSetting(alias: string, key: string, value: unknow
   return readRepoSettings(alias);
 }
 
-/** work web's settings: config.json. */
+/** dirigent web's settings: config.json. */
 export const configSettings: SettingsSource = {
   read: readSettings,
   write: writeSetting,

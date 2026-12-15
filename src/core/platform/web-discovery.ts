@@ -4,7 +4,7 @@ import path from 'node:path';
 import { isPidAlive } from './process.js';
 
 /**
- * How everything finds the running `work web` (the singleton): the
+ * How everything finds the running `dirigent web` (the singleton): the
  * `web.url` + `web.pid` files it writes in ~/.work. One module instead of
  * copies in the web command, `wd`, and the Claude hook bridge.
  *
@@ -82,9 +82,9 @@ export const writeWebDiscovery = (url: string, pid: number): void => writeFiles(
 export const clearWebDiscovery = (ownerPid?: number): void => clearFiles('web', ownerPid);
 
 /**
- * The dev server's (`work web --dev`): a checkout's build next to the
+ * The dev server's (`dirigent web --dev`): a checkout's build next to the
  * installed work, found by the dev app through these files only — nothing
- * that looks for work web (`wd`, the CLI, the Claude hooks, the installed
+ * that looks for dirigent web (`wd`, the CLI, the Claude hooks, the installed
  * app) reads them, so it never takes the dev server for the real one.
  */
 export const devWebUrlPath = (): string => fileOf('web-dev', 'url');
@@ -93,7 +93,7 @@ export const writeDevWebDiscovery = (url: string, pid: number): void => writeFil
 /** Remove them, only while they still name `ownerPid`. */
 export const clearDevWebDiscovery = (ownerPid: number): void => clearFiles('web-dev', ownerPid, true);
 
-/** Where the dev server stands, for `work web --dev` (start, reuse, stop). */
+/** Where the dev server stands, for `dirigent web --dev` (start, reuse, stop). */
 export type DevWebState =
   | { kind: 'running'; url: string; pid: number }
   /** Its process runs but it didn't answer in time: busy, never proof it's gone (as findHost). */
@@ -103,7 +103,7 @@ export type DevWebState =
 /**
  * The recorded dev server, only when it answers /api/context with the
  * recorded pid and says it's the dev server: files that outlived a crash
- * can name a reused pid, and their port another work web — the real one,
+ * can name a reused pid, and their port another dirigent web — the real one,
  * which `--dev --stop` (run by every `npm run app:dev`) would then shut
  * down. Files that name no live dev server are removed.
  */
@@ -128,9 +128,9 @@ export type WebProbe =
       pid: number | null;
       lean: boolean;
       /** null: a build before stamps. */ build: string | null;
-      /** The dev server (`work web --dev`). */ dev: boolean;
+      /** The dev server (`dirigent web --dev`). */ dev: boolean;
     }
-  /** Nothing listens there (or something that isn't work web answered). */
+  /** Nothing listens there (or something that isn't dirigent web answered). */
   | { kind: 'gone' }
   /** No answer in time — possibly just busy; never proof it's gone. */
   | { kind: 'timeout' };
@@ -155,8 +155,8 @@ export async function probeWeb(url: string, timeoutMs = 1500): Promise<WebProbe>
 }
 
 /**
- * What to do with the recorded work web before starting one:
- *   - 'reuse'  it answered as work web — or it is BUSY (timed out, possibly
+ * What to do with the recorded dirigent web before starting one:
+ *   - 'reuse'  it answered as dirigent web — or it is BUSY (timed out, possibly
  *              more than once): a slow server is still the running one, and
  *              replacing it orphans it (the new one sees the live pid and
  *              exits; the old one keeps the port and hooks but can no longer
@@ -179,16 +179,16 @@ export async function existingWebDecision(
 }
 
 /**
- * A running work web checks, now and then, that it is still THE one:
+ * A running dirigent web checks, now and then, that it is still THE one:
  *   - 'keep'    web.pid names us.
- *   - 'retire'  web.pid names another work web that answers as itself: two
+ *   - 'retire'  web.pid names another dirigent web that answers as itself: two
  *               were started at once (a restart racing the desktop app's
  *               watchdog, which starts one when none answers) and the other
  *               won the discovery files. Ours can no longer be found, but it
  *               kept its PR watch and gh calls going — twice the GitHub API
  *               use — and the desktop app stayed on it, an old build.
  *   - 'reclaim' nothing recorded (or a dead pid): write ours back, so `wd`,
- *               the app and `work web --stop` find the one that runs.
+ *               the app and `dirigent web --stop` find the one that runs.
  * A busy or silent other is never reason to retire (see existingWebDecision).
  */
 export async function discoveryCheck(
@@ -208,7 +208,7 @@ export async function discoveryCheck(
 /**
  * Liveness only: is a server serving the recorded URL (any 2xx at
  * api/context)? Enough for "reuse it / autostart one". Identity — is it
- * work web, with the recorded pid — is probeWeb's job, and only matters
+ * dirigent web, with the recorded pid — is probeWeb's job, and only matters
  * before killing something.
  */
 export async function webServerResponds(url: string, timeoutMs = 1500): Promise<boolean> {
@@ -221,7 +221,7 @@ export async function webServerResponds(url: string, timeoutMs = 1500): Promise<
 }
 
 /**
- * GET a JSON route from the running work web, for what only it holds (the
+ * GET a JSON route from the running dirigent web, for what only it holds (the
  * PR watch's cache, which PTYs are live). Null when none runs or it doesn't
  * answer in time: callers go without that part rather than fail.
  */
@@ -240,11 +240,11 @@ export type WorkWebAnswer<T> =
   { ok: true; body: T } | { ok: false; status: number; error: string } | { ok: false; status: 0; error: string };
 
 /**
- * Call a route of the running work web (what only it can do: type into a
+ * Call a route of the running dirigent web (what only it can do: type into a
  * terminal it owns, start a Claude in the PTY host). Unlike askWorkWeb, a
- * refusal comes back with its reason, and "no work web" is its own answer
+ * refusal comes back with its reason, and "no dirigent web" is its own answer
  * (status 0: none recorded, or the connection refused), so the caller can say
- * how to start one — or do it itself. A work web that didn't answer in time
+ * how to start one — or do it itself. A dirigent web that didn't answer in time
  * (or dropped the connection) is NOT "none" (status -1): it may still be doing
  * it, and doing it here too would do it twice (two posts to Tempo).
  */
@@ -255,7 +255,7 @@ export async function callWorkWeb<T>(
   timeoutMs = 15_000,
 ): Promise<WorkWebAnswer<T>> {
   const url = readWebUrl();
-  if (!url) return { ok: false, status: 0, error: 'work web is not running (start it with `work web`, or open the desktop app)' };
+  if (!url) return { ok: false, status: 0, error: 'dirigent web is not running (start it with `dirigent web`, or open the desktop app)' };
   try {
     const res = await fetch(`${url}${route.replace(/^\//, '')}`, {
       method,
@@ -264,14 +264,14 @@ export async function callWorkWeb<T>(
     });
     const json = (await res.json().catch(() => null)) as (T & { error?: unknown }) | null;
     if (res.ok && json) return { ok: true, body: json };
-    return { ok: false, status: res.status, error: typeof json?.error === 'string' ? json.error : `work web answered ${res.status}` };
+    return { ok: false, status: res.status, error: typeof json?.error === 'string' ? json.error : `dirigent web answered ${res.status}` };
   } catch (err) {
     const code = (err as { cause?: { code?: string } }).cause?.code;
-    if (code === 'ECONNREFUSED') return { ok: false, status: 0, error: 'work web is not running (its address answers nothing)' };
+    if (code === 'ECONNREFUSED') return { ok: false, status: 0, error: 'dirigent web is not running (its address answers nothing)' };
     return {
       ok: false,
       status: -1,
-      error: `work web did not answer in time (${(err as Error).message}): it may still be at it — look again in a moment`,
+      error: `dirigent web did not answer in time (${(err as Error).message}): it may still be at it — look again in a moment`,
     };
   }
 }

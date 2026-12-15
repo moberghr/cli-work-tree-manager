@@ -45,7 +45,7 @@ export function saveNote(sessionId: string, text: string, now = new Date()): Ses
   return note;
 }
 
-/** Add a line at the end (`work note --append`), in one transaction with the read. */
+/** Add a line at the end (`dirigent note --append`), in one transaction with the read. */
 export function appendNote(sessionId: string, line: string, now = new Date()): SessionNote | null {
   return tx((d) => {
     const row = d.prepare('SELECT data FROM session_notes WHERE session_id = ?').get(sessionId) as { data: string } | undefined;

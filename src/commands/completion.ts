@@ -2,8 +2,12 @@ import chalk from 'chalk';
 import type { CommandModule } from 'yargs';
 import { setupCompletions, printCompletionResults, printManualInstructions } from './shared/setup-completions.js';
 
-const POWERSHELL_SCRIPT = `
-Register-ArgumentCompleter -CommandName work -Native -ScriptBlock {
+/** The command's names: completions are registered for each (`work` is the name before the rename). */
+const NAMES = ['dirigent', 'work'] as const;
+
+const powershellScript = (name: string) =>
+  `
+Register-ArgumentCompleter -CommandName ${name} -Native -ScriptBlock {
     param($wordToComplete, $commandAst, $cursorPosition)
 
     # When $wordToComplete is non-empty, the last CommandElement IS that word.
@@ -18,7 +22,7 @@ Register-ArgumentCompleter -CommandName work -Native -ScriptBlock {
         $completedArgs += $el.ToString()
     }
 
-    $results = & work --get-yargs-completions work @completedArgs $wordToComplete 2>$null
+    $results = & ${name} --get-yargs-completions ${name} @completedArgs $wordToComplete 2>$null
     $results | ForEach-Object {
         if ($_.Trim()) {
             [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_)
@@ -27,53 +31,43 @@ Register-ArgumentCompleter -CommandName work -Native -ScriptBlock {
 }
 `.trim();
 
-const BASH_SCRIPT = `
-###-begin-work-completions-###
-_work_yargs_completions()
+const bashScript = (name: string, complete: string) =>
+  `
+###-begin-${name}-completions-###
+_${name}_yargs_completions()
 {
     local cur_word args type_list
     cur_word="\${COMP_WORDS[COMP_CWORD]}"
     args=("\${COMP_WORDS[@]}")
-    type_list=$(work --get-yargs-completions "\${args[@]}")
+    type_list=$(${name} --get-yargs-completions "\${args[@]}")
     COMPREPLY=( $(compgen -W "\${type_list}" -- \${cur_word}) )
     if [ \${#COMPREPLY[@]} -eq 0 ]; then
       COMPREPLY=()
     fi
     return 0
 }
-complete -o bashdefault -o default -F _work_yargs_completions work
-###-end-work-completions-###
+${complete} -F _${name}_yargs_completions ${name}
+###-end-${name}-completions-###
 `.trim();
 
-const ZSH_SCRIPT = `
-###-begin-work-completions-###
-autoload -Uz bashcompinit 2>/dev/null && bashcompinit 2>/dev/null
-_work_yargs_completions()
-{
-    local cur_word args type_list
-    cur_word="\${COMP_WORDS[COMP_CWORD]}"
-    args=("\${COMP_WORDS[@]}")
-    type_list=$(work --get-yargs-completions "\${args[@]}")
-    COMPREPLY=( $(compgen -W "\${type_list}" -- \${cur_word}) )
-    if [ \${#COMPREPLY[@]} -eq 0 ]; then
-      COMPREPLY=()
-    fi
-    return 0
-}
-complete -o default -F _work_yargs_completions work
-###-end-work-completions-###
-`.trim();
-
-const FISH_SCRIPT = `
-# work tab completions
-function __work_complete
+const fishScript = (name: string) =>
+  `
+# ${name} tab completions
+function __${name}_complete
     set -l cmd (commandline -opc)
     set -l cur (commandline -ct)
-    work --get-yargs-completions $cmd $cur 2>/dev/null
+    ${name} --get-yargs-completions $cmd $cur 2>/dev/null
 end
 
-complete -c work -f -a '(__work_complete)'
+complete -c ${name} -f -a '(__${name}_complete)'
 `.trim();
+
+const each = (script: (name: string) => string): string => NAMES.map(script).join('\n\n');
+
+const POWERSHELL_SCRIPT = each(powershellScript);
+const BASH_SCRIPT = each((n) => bashScript(n, 'complete -o bashdefault -o default'));
+const ZSH_SCRIPT = `autoload -Uz bashcompinit 2>/dev/null && bashcompinit 2>/dev/null\n${each((n) => bashScript(n, 'complete -o default'))}`;
+const FISH_SCRIPT = each(fishScript);
 
 export const completionCommand: CommandModule = {
   command: 'completion',

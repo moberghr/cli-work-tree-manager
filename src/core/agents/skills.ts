@@ -5,12 +5,12 @@ import { knownAgents } from './index.js';
 import type { AgentAdapter } from './types.js';
 
 /**
- * work's skills — how to use `work` (work-sessions) and `wd -c` (wd-review) —
+ * work's skills — how to use `dirigent` (work-sessions) and `wd -c` (wd-review) —
  * are SKILL.md folders under plugins/work-tree/skills, the Agent Skills
  * format. Each agent's adapter makes them available its own way
  * (types.ts `AgentSkills`; Claude's: its plugin marketplace). Run at npm
  * install (scripts/postinstall.mjs → dist/install-skills-bin.js) and by the
- * desktop app's first start; `work install-skills` by hand.
+ * desktop app's first start; `dirigent install-skills` by hand.
  */
 
 /** The shipped skills folder: plugins/ beside dist/ in the package (or in this repo, in dev). */
@@ -23,7 +23,7 @@ export function skillsDir(): string | null {
 /**
  * The work-sessions skill's text, without its frontmatter (null: not shipped here, unreadable). Every work session's
  * agent is given it when its conversation starts (asked for: "can we load the work commands knowledge in every work
- * claude session?" — a skill is read only when the agent thinks to, and coordinators guessed at `work` instead).
+ * claude session?" — a skill is read only when the agent thinks to, and coordinators guessed at `dirigent` instead).
  */
 export function workSessionsSkillText(dir: string | null = skillsDir()): string | null {
   if (!dir) return null;

@@ -7,10 +7,10 @@ import type { PrReviewWire } from '../api-types.js';
  * Fix it myself claims the drafts it takes (`fixing` in the review's row, set in the transaction that checked it)
  * while it makes the session — up to a minute or more —, so a submit, or a second Fix it myself from another window,
  * can't take the same drafts meanwhile. The claim ends with it (taken off, or released on a failure); one left by a
- * work web that stopped stands only `FIX_CLAIM_STALE_MS`.
+ * dirigent web that stopped stands only `FIX_CLAIM_STALE_MS`.
  */
 
-/** A Fix it myself claim older than this is left over (work web stopped mid-way): it no longer stands. Past a slow creation. */
+/** A Fix it myself claim older than this is left over (dirigent web stopped mid-way): it no longer stands. Past a slow creation. */
 export const FIX_CLAIM_STALE_MS = 10 * 60_000;
 
 /** A Fix it myself claim stands (made, and not left over). */

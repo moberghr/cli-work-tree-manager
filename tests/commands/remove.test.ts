@@ -50,7 +50,7 @@ const run = async (force = false) => {
   await (removeCommand.handler as (argv: unknown) => unknown)({ _: ['remove'], target: 'repo', branch: 'feat/x', force });
 };
 
-describe('work remove', () => {
+describe('dirigent remove', () => {
   it("refuses while the session's Claude is working — like the dashboard's delete — and --force goes ahead", async () => {
     await recordStatusEvent(sessionIdFor({ target: 'repo', branch: 'feat/x' }), { kind: 'prompt', prompt: 'go' });
     await run();
@@ -69,7 +69,7 @@ describe('work remove', () => {
     expect(fs.existsSync(wt)).toBe(false);
   });
 
-  it("--worktree-only (work web's Archive, in a child): the folder goes, the session stays, and it says how it went — whatever waits", async () => {
+  it("--worktree-only (dirigent web's Archive, in a child): the folder goes, the session stays, and it says how it went — whatever waits", async () => {
     const logged: string[] = [];
     vi.spyOn(console, 'log').mockImplementation((m: unknown) => void logged.push(String(m)));
     // Uncommitted work and a Claude mid-turn don't hold it: the archive checked and saved before asking.
@@ -158,7 +158,7 @@ fs.writeFileSync(file, String(process.pid)); setInterval(() => {}, 1000); setTim
       expect(ranIn()).toEqual([]);
     });
 
-    it("a session on the repo's own checkout (`work tree repo`, no branch) runs none: never in your real folder", async () => {
+    it("a session on the repo's own checkout (`dirigent tree repo`, no branch) runs none: never in your real folder", async () => {
       withScripts();
       const repo = (loadConfig() as WorkConfig).repos.repo;
       await upsertSession('repo', false, 'main', [repo]);

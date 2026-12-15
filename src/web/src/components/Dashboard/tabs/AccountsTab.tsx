@@ -84,7 +84,7 @@ interface Pending {
 /**
  * Claude accounts (`#/accounts`): every login work knows — its folder, whether it is logged in,
  * its last usage reading, which one new sessions use, who runs on it — and Add account…, Log in,
- * Make default and Remove, with the same core as `work account` (account-admin.ts). Logging in
+ * Make default and Remove, with the same core as `dirigent account` (account-admin.ts). Logging in
  * happens in a terminal on this page (AccountLoginPanel), not in yours.
  */
 export function AccountsTab({ api = httpAccounts, startAdding, onAddingShown, LoginPanel = AccountLoginPanel, now = Date.now }: Props) {

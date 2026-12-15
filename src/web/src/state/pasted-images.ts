@@ -1,9 +1,9 @@
 /**
  * Images pasted into New worktree's prompt, as Claude Code shows them: `[Image #N]` where you pasted, the image itself
- * kept by work web until the session's agent starts (core/sessions/pasted-images.ts). Pure.
+ * kept by dirigent web until the session's agent starts (core/sessions/pasted-images.ts). Pure.
  */
 
-/** One pasted image in the dialog: its number in the text, its preview, and work web's id once it is kept. */
+/** One pasted image in the dialog: its number in the text, its preview, and dirigent web's id once it is kept. */
 export interface PastedImage {
   n: number;
   url: string;

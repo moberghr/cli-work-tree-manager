@@ -102,7 +102,7 @@ export function TasksTab({ onPick }: Props) {
       {visible.length === 0 ? (
         <div className="wd-tab-empty">
           {tasks.length === 0
-            ? 'No tasks yet. Add one above, or `work todo add <text>` from a terminal.'
+            ? 'No tasks yet. Add one above, or `dirigent todo add <text>` from a terminal.'
             : 'No open tasks — toggle "show done" to see completed ones.'}
         </div>
       ) : (

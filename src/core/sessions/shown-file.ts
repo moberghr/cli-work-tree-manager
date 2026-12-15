@@ -6,12 +6,12 @@ import { networkMountRoots, onNetworkVolume } from '../platform/network-mounts.j
 /**
  * A file a session shows beside its terminal (asked for: an agent wrote a spec and asked for approval, and reading
  * the spec meant leaving the terminal for the Code tab and coming back to answer). The agent, or you, names a file
- * of the session (`work show <file>`); the Terminal tab draws it next to the terminal — Markdown rendered with its
+ * of the session (`dirigent show <file>`); the Terminal tab draws it next to the terminal — Markdown rendered with its
  * contents, an image as an image, anything else as text — and follows the file as it changes.
  *
  * Only a file the Code tab would show: inside one of the session's folders and not ignored by git (the routes check
  * through `codeFilePath`) — or one in its agent's own scratch folders (`tempFolders`: Claude writes an artifact's HTML
- * there before it publishes it), judged on the real path (`findTempFile`). What is shown is work web's memory: gone
+ * there before it publishes it), judged on the real path (`findTempFile`). What is shown is dirigent web's memory: gone
  * with a restart, as the pane's content is the file.
  */
 
@@ -175,7 +175,7 @@ export function shownAbsolute(
 export type PaneTab = 'file' | 'diff' | 'code' | 'review';
 export const PANE_TABS: readonly PaneTab[] = ['file', 'diff', 'code', 'review'];
 
-/** A place the Code view opens at (`work show --code <file>:<line>`). */
+/** A place the Code view opens at (`dirigent show --code <file>:<line>`). */
 export interface PanePlace {
   repo: string;
   path: string;

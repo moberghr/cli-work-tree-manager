@@ -517,7 +517,7 @@ export function SessionsTab({
               : scope === 'archived' && archivedCount === 0
                 ? 'No archived sessions.'
                 : sessions.length === 0
-                  ? 'No worktrees yet. Run `work tree <target> <branch>` in any terminal, or click "New worktree" above.'
+                  ? 'No worktrees yet. Run `dirigent tree <target> <branch>` in any terminal, or click "New worktree" above.'
                   : 'No sessions match the current filter.'}
           </div>
         ) : railGroups ? (
@@ -838,7 +838,7 @@ function SessionRow({ session: s, onOpen, onMenu, selecting, picked, onPick, rai
           <Badge
             tone="warn"
             className="wd-st-full"
-            title={`The conversation is ${full}: start fresh for the next task (work tree … --fresh, or /clear)`}
+            title={`The conversation is ${full}: start fresh for the next task (dirigent tree … --fresh, or /clear)`}
           >
             {full}
           </Badge>

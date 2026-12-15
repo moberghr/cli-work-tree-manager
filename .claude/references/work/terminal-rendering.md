@@ -1,6 +1,6 @@
 # Terminal rendering (what an attaching terminal is sent)
 
-**The mirror.** Each PTY in the PTY host has a copy of its screen, `ScreenMirror` (`core/pty/screen-mirror.ts`, owned by `PtySession`): an @xterm/headless 6 terminal that is written everything the agent prints, with the serialize addon loaded. A client that attaches (a Terminal tab, `work attach`) is first sent the mirror's `snapshot()` as the `replay` frame, then live output (`registry.attach`, see pty-host.md). Raw output history isn't sent instead: it can start in the middle of a sequence, and it was drawn for another client's grid. VS Code does the same.
+**The mirror.** Each PTY in the PTY host has a copy of its screen, `ScreenMirror` (`core/pty/screen-mirror.ts`, owned by `PtySession`): an @xterm/headless 6 terminal that is written everything the agent prints, with the serialize addon loaded. A client that attaches (a Terminal tab, `dirigent attach`) is first sent the mirror's `snapshot()` as the `replay` frame, then live output (`registry.attach`, see pty-host.md). Raw output history isn't sent instead: it can start in the middle of a sequence, and it was drawn for another client's grid. VS Code does the same.
 
 § The mirror measures text with Unicode 11 widths, as the browser does (`PtyView` loads `@xterm/addon-unicode11` and sets version 11). With the default Unicode 6 table, 👍 ⭐ ✅ ⏳ 🚀 were 1 column in the mirror and 2 in the browser, so every replayed line that had one was laid out for the wrong columns. `@xterm/addon-unicode11` is therefore a runtime dependency, kept external in `tsup.config.ts` beside `@xterm/headless` and `@xterm/addon-serialize`.
 
@@ -10,13 +10,13 @@ The serialize addon (0.14.0) draws the normal screen and its scrollback, then th
 
 So a snapshot is three parts.
 
-- **Start.** `ESC 7`, `CSI ? 1049 l`, home, clear, DECSTR (`CSI ! p`) and `CSI 0 m`. This puts the target in the state the addon's output assumes: the normal screen, cleared, with the default character sets, no scroll region, no origin mode and the default pen. A fresh terminal is in that state already. A terminal that was written a snapshot before (reported: the second copy drew its text through the DEC line-drawing set the first one left, `r` came out as `⎼`) or the real terminal `work attach` writes into may not be. `ESC 7` comes first so that the cursor `1049 l` restores is where the cursor already is. A snapshot written twice ends in the state it ends in once: the screen, the cursor and the modes are the same, and the first copy's screen goes to the scrollback. A snapshot of a terminal written a snapshot is the same snapshot byte for byte (tested).
+- **Start.** `ESC 7`, `CSI ? 1049 l`, home, clear, DECSTR (`CSI ! p`) and `CSI 0 m`. This puts the target in the state the addon's output assumes: the normal screen, cleared, with the default character sets, no scroll region, no origin mode and the default pen. A fresh terminal is in that state already. A terminal that was written a snapshot before (reported: the second copy drew its text through the DEC line-drawing set the first one left, `r` came out as `⎼`) or the real terminal `dirigent attach` writes into may not be. `ESC 7` comes first so that the cursor `1049 l` restores is where the cursor already is. A snapshot written twice ends in the state it ends in once: the screen, the cursor and the modes are the same, and the first copy's screen goes to the scrollback. A snapshot of a terminal written a snapshot is the same snapshot byte for byte (tested).
 - **The addon's output.** When the alternate screen is shown, the normal screen's own state goes just before the addon's `1049 h`: its scroll region, its cursor again (DECSTBM homes it, and 1049 saves it) and its kitty flags. A terminal leaving the alternate screen later then lands where the app left it.
 - **Rehydration**, in this order, because some of it moves the cursor:
   1. `CSI ? 6 l` if origin mode is on, so that the positions below are absolute.
   2. The saved cursor (DECSC: `ESC 7`, `CSI s`, `1048 h`) as a position plus `ESC 7`. Reproduced: the addon drops it, and a later `ESC 8` went to the top-left corner (xterm.js #6232).
   3. The mouse. First every protocol off, then the app's protocol on. Then every encoding off, then the app's encodings (1005, 1006, 1015, 1016) replayed in the order it wrote them, one per mode. The resets must come first: in xterm.js any protocol reset turns off whichever is on, and `1016 l` turns off SGR as well as SGR-pixel. The encodings are replayed in order rather than reduced to one, because terminals differ: xterm.js ignores 1005 and 1015, xterm takes the last one set. Each terminal then ends where the live stream would have left it.
-  4. The DEC modes: 1, 7, 25, 45, 1004 and 2004 are stated either way (`h` or `l`), plus the keypad (`ESC =` / `ESC >`) and insert mode (`CSI 4 h/l`). Their default is the same everywhere, so stating them puts `work attach`'s real terminal right even if something left it otherwise. 12 (cursor blink), 1007 (alternate scroll) and 2031 (colour-scheme reports) are stated only if the app set them. In xterm.js, `? 12 l` turns off the page's own `cursorBlink` option, and terminals differ on 1007's default.
+  4. The DEC modes: 1, 7, 25, 45, 1004 and 2004 are stated either way (`h` or `l`), plus the keypad (`ESC =` / `ESC >`) and insert mode (`CSI 4 h/l`). Their default is the same everywhere, so stating them puts `dirigent attach`'s real terminal right even if something left it otherwise. 12 (cursor blink), 1007 (alternate scroll) and 2031 (colour-scheme reports) are stated only if the app set them. In xterm.js, `? 12 l` turns off the page's own `cursorBlink` option, and terminals differ on 1007's default.
   5. DECSCUSR and the title (`OSC 2`, control characters removed), only if the app set them.
   6. The active screen's kitty flags as pushes, bottom first, then modifyOtherKeys (`CSI > 4 ; n m`), then any G0–G3 designation other than ASCII. Line drawing in G0 was lost (#6232), and `qqq` drew as `qqq` after a replay.
   7. The scroll region, which homes the cursor and was lost. It is stated as `CSI r` too if one was stated for the normal screen first, because a terminal that keeps a single region would otherwise carry it into the alternate screen.
@@ -35,7 +35,7 @@ So a snapshot is three parts.
 - A resize puts both screens' regions back to the whole screen.
 - Leaving the alternate screen forgets its region (its buffer is cleared) and its kitty flags. A snapshot never carries an inactive alternate screen anyway.
 - `1049 l` forgets the normal screen's saved cursor: 1049 overwrote it on the way in and restored it on the way out.
-- Kitty flags are kept per screen, as the protocol requires ("separate stacks for the main and alternate screens"). Push, pop and set (`CSI > f u`, `CSI < n u`, `CSI = f ; mode u`, with modes 1, 2 and 3) work as in kitty. The depth is 8, and a push past it drops the oldest. xterm.js 6.0 ignores these sequences; they are kept for the native terminal behind `work attach`.
+- Kitty flags are kept per screen, as the protocol requires ("separate stacks for the main and alternate screens"). Push, pop and set (`CSI > f u`, `CSI < n u`, `CSI = f ; mode u`, with modes 1, 2 and 3) work as in kitty. The depth is 8, and a push past it drops the oldest. xterm.js 6.0 ignores these sequences; they are kept for the native terminal behind `dirigent attach`.
 
 What a snapshot doesn't carry: the GL shift (SO/SI are C0 controls, and the parser offers no hook for them), tab stops (setting them moves the cursor, as zmx found), the pending wrap in the case above, and an inactive alternate screen's saved cursor.
 
@@ -56,9 +56,9 @@ Measured on a developer laptop, 200 columns × 50 rows of coloured agent output 
 
 **The last snapshot is kept until the screen changes.** `ScreenMirror.snapshot()` keeps the text it last made (one with the scrollback, one of the screen only) and hands it out again until a write or a resize: attaching again to a session that printed nothing since — a reload, switching back to it — skips the `serialize()` above. It is kept and used only with nothing queued, because xterm parses a long write in slices and a snapshot between two of them is of a screen still changing. Cost: the frame's text held per session that was attached to, until its next output. Measured with the terminal bench (`--only flood,open`, 2000 lines of history, headed Chromium at 120 Hz): the socket's first frame arrives 14–17 ms after it opens where it took 25–31 ms; switching back to the session draws in ~15.5 ms where it took ~21 ms, and a reload's first draw is at ~143 ms where it was ~157 ms. A session that is printing gains nothing: every write drops what was kept.
 
-## `work attach` letting go
+## `dirigent attach` letting go
 
-When `work attach` stops showing a session (Ctrl+], the agent ended, the host went away), it writes `TERMINAL_RESET` (`core/pty/terminal-reset.ts`) to your terminal. Without it, the agent's modes stayed on in the shell you returned to. The mouse sent escape codes on every click, a paste arrived wrapped in `200~` / `201~`, the keys stayed in kitty's CSI-u encoding (Superset fixes the same "keys stuck after a killed agent"), the cursor stayed hidden, or the alternate screen stayed up. The sequence is fixed rather than tracked: the client doesn't parse what it shows, and each part is harmless when the mode is already off (tested).
+When `dirigent attach` stops showing a session (Ctrl+], the agent ended, the host went away), it writes `TERMINAL_RESET` (`core/pty/terminal-reset.ts`) to your terminal. Without it, the agent's modes stayed on in the shell you returned to. The mouse sent escape codes on every click, a paste arrived wrapped in `200~` / `201~`, the keys stayed in kitty's CSI-u encoding (Superset fixes the same "keys stuck after a killed agent"), the cursor stayed hidden, or the alternate screen stayed up. The sequence is fixed rather than tracked: the client doesn't parse what it shows, and each part is harmless when the mode is already off (tested).
 
 - Kitty: `CSI < 255 u` (more pops than any stack holds, which empties it) and then `CSI = 0 ; 1 u`, which is Superset's disarm. It is done on the alternate screen, and again on the main screen after leaving it.
 - `ESC 7 CSI ? 1049 l` leaves the alternate screen. The cursor goes back to where 1049 saved it, or, already on the main screen, stays where it is.
@@ -71,7 +71,7 @@ When `work attach` stops showing a session (Ctrl+], the agent ended, the host we
   - It follows modes with its own regex scanner over the raw output, buffering a partial sequence across chunks. We use xterm's parser hooks, which see exactly what xterm parsed.
   - It tracks no title, cursor shape, scroll region, kitty flags or cursor position, and a RIS or DECSTR in the stream doesn't reset what it tracked.
   - It loads no Unicode 11 and replays 5000 lines.
-  - Its kitty disarm is what `work attach` uses.
+  - Its kitty disarm is what `dirigent attach` uses.
 - **zmx** (`serializeTerminalState`, over ghostty's formatter):
   - The title and DECSCUSR come after the content, because neither moves the cursor.
   - Tab stops are left out, because they move the cursor after CUP.
@@ -96,7 +96,7 @@ An agent asks its terminal things (device attributes, the cursor position, wheth
 - **Clients attached**: the host stays silent, and one client's answers go through: the one used last (it typed or resized, `attached.lead()`: it has the PTY's size), else the first attached. Every client is still sent the query; the others' answers are dropped (`attached.replies`). Focus and mouse-motion reports go through from any client, as before, and don't count as use. What a client sent on its own is told from typing by `replyParts` (`core/pty/terminal-replies.ts`: the replies a frame is made of, or null when anything in it is typing); A frame with typing in it goes through whole, replies and all: typing is never dropped.
 - **The answerer is fixed per chunk** until the next one arrives, so its late answer still goes through. A client that becomes the one used last after a query arrived (a new tab's post-replay resize) doesn't take that query over. When the answering client detaches, the next attached takes over (it was sent the same).
 - **A client drawing its replay** has the query held for it and answers once it draws it.
-- The relay (`terminal-ws.ts`) and `work attach` are clients like any other: one host connection each.
+- The relay (`terminal-ws.ts`) and `dirigent attach` are clients like any other: one host connection each.
 - **Windows**: nothing assumes ConPTY passes every query on. Whatever reaches the host is handled the same; what ConPTY answers itself never arrives.
 
 Left open: a query whose answering client leaves with no other attached stays unanswered (the screen copy parsed it as a client's). A double answer is possible if the answering client's reply comes after the next chunk designated another client. `CSI ? 997 ; n` colour-scheme reports are not recognised as replies, so they count as typing.
@@ -116,7 +116,7 @@ What Claude Code (2.1.330, its bundled JS) reads to decide how to draw:
 Left as is, and why:
 
 - **XTVERSION**: not answered. Answering `xterm.js(…)` would switch on the wheel tuning and change the profile for every session at once. Superset answers `Paradev (xterm.js)` only because it ships a wheel handler that sends what native terminals send. Measure Claude's scrolling in the tab with and without it before choosing.
-- **TERM_PROGRAM and the other identity variables**: inherited from the terminal that started the host (`WT_SESSION` on purpose, so `work tree --host` matches in Windows Terminal). Right for that native view, wrong for the tab: a host started from Ghostty tells Claude it draws into Ghostty (profile `ghostty`) while xterm.js draws. Options: drop them for sessions the dashboard starts, or set `TERM_PROGRAM=xterm.js` there (Claude's `xtermjs` profile).
+- **TERM_PROGRAM and the other identity variables**: inherited from the terminal that started the host (`WT_SESSION` on purpose, so `dirigent tree --host` matches in Windows Terminal). Right for that native view, wrong for the tab: a host started from Ghostty tells Claude it draws into Ghostty (profile `ghostty`) while xterm.js draws. Options: drop them for sessions the dashboard starts, or set `TERM_PROGRAM=xterm.js` there (Claude's `xtermjs` profile).
 
 ## Flow control and coalescing
 
@@ -124,7 +124,7 @@ Output used to go to every client chunk by chunk, as fast as the agent wrote it.
 
 **Coalescing.** The first output after a quiet moment goes out at once, so a keystroke's echo waits for nothing. Whatever arrives within the next `COALESCE_MS` (5) goes out as one frame, up to `MAX_FRAME_CHARS` (64 KiB). A single chunk bigger than that goes alone. The mirror is still written chunk by chunk (PtySession, before the registry sees it), and the window stays open while output keeps coming. A synchronized frame (DEC 2026) is not coalesced this way: it is held whole (see "Synchronized output").
 
-**Acks.** A client that acks says so with `?flow=1` on its attach address (`withFlow`). It sends `{ type: 'ack', chars }` every `ACK_EVERY` (5 000) characters it has finished drawing. The browser counts in `term.write`'s callback, `work attach` in `process.stdout.write`'s. The unit is the host's: UTF-16 code units, the length of the string it sent. A client receives UTF-8 and counts it with `utf16Length` without decoding: one per sequence, two for a 4-byte one, and the counts still add up when a frame is cut inside a sequence. A screen (a replay frame) is never counted or acked.
+**Acks.** A client that acks says so with `?flow=1` on its attach address (`withFlow`). It sends `{ type: 'ack', chars }` every `ACK_EVERY` (5 000) characters it has finished drawing. The browser counts in `term.write`'s callback, `dirigent attach` in `process.stdout.write`'s. The unit is the host's: UTF-16 code units, the length of the string it sent. A client receives UTF-8 and counts it with `utf16Length` without decoding: one per sequence, two for a 4-byte one, and the counts still add up when a frame is cut inside a sequence. A screen (a replay frame) is never counted or acked.
 
 **Per client**, the pacer counts what it sent and what was acked (an ack never pays for more than was sent):
 
@@ -159,7 +159,7 @@ Output used to go to every client chunk by chunk, as fast as the agent wrote it.
 - **`too-old`**: what it missed is no longer all in the tail. **`split`**: the offset is inside a surrogate pair.
 - **A frame open**: the catch-up already waits for its end (`whenNoFrame`), so what it missed never ends inside one.
 
-Any doubt is a screen, as before. So is every catch-up of `work attach` (`catchup=screen`: it draws each over a cleared screen), and of a client whose output is still held for a screen being taken.
+Any doubt is a screen, as before. So is every catch-up of `dirigent attach` (`catchup=screen`: it draws each over a cleared screen), and of a client whose output is still held for a screen being taken.
 
 § What it missed is not counted against its flow, as a screen isn't: it doesn't go through the pacer, and the tab doesn't ack it (`drawMissed`, as a resume). The client's position moves to the replay's offset (`StreamPosition.replay`), and live output and acks go on from there. Its queries were answered when they came: a client that is behind is never picked to answer (`pick` skips it), and the tab drops what it answers while it draws missed output (`quiet`).
 
@@ -181,19 +181,19 @@ So a client's queue holds at most the tail plus `HIGH_WATERMARK` plus one frame.
 **A screen mid-session** (a client caught up with one) must redraw and nothing else:
 
 - **The browser** (`PtyView`) resizes to the snapshot's grid. It writes `ESC c` (RIS: in order with what was queued before it; it clears the scrollback too) followed by the screen, and stays at that grid, the PTY's (see "Resizing and attaching at a size"). It takes no focus, sends no size (that would take the PTY's size from the terminal in use), holds no input and leaves the phase alone.
-- **`work attach`** (`commands/shared/attach-output.ts`) asks for screen-only catch-ups (`withFlow(…, { screenOnly: true })`, `?catchup=screen`). Its mid-session screen is the visible screen without the scrollback (`snapshot({ scrollback: false })`), so a catch-up adds nothing to your terminal's history. The saved cursor and the scroll region are positions on the screen (the saved cursor's buffer line less `baseY`), so they come out the same without the scrollback (round-trip tests, over a fresh terminal and over one with history in it). Every screen is drawn over a cleared screen (`CLEAR_SCREEN`), never `CSI 3 J`, so your shell's history from before the attach is kept. The first screen still carries the session's scrollback.
+- **`dirigent attach`** (`commands/shared/attach-output.ts`) asks for screen-only catch-ups (`withFlow(…, { screenOnly: true })`, `?catchup=screen`). Its mid-session screen is the visible screen without the scrollback (`snapshot({ scrollback: false })`), so a catch-up adds nothing to your terminal's history. The saved cursor and the scroll region are positions on the screen (the saved cursor's buffer line less `baseY`), so they come out the same without the scrollback (round-trip tests, over a fresh terminal and over one with history in it). Every screen is drawn over a cleared screen (`CLEAR_SCREEN`), never `CSI 3 J`, so your shell's history from before the attach is kept. The first screen still carries the session's scrollback.
 
 **A screen that can't be taken.** `ScreenMirror.snapshot()` gives `null` (logged, `logSwallowed`), never `''`: an empty screen would be drawn by a client over the one it has, blank. What the registry does (`pty-registry.ts`):
 
 - **A first attach** attaches all the same, on an empty screen the agent's next repaint fills, and reports it (`report('warn', …)`). A terminal that got no first frame would take no input.
 - **A catch-up** (a client that fell behind, caught up) sends a frame that changes nothing, `data: ''`, `stream: ''`, `resumed: true`, and reports it. The tab keeps its screen, draws nothing and no longer knows where it stands (no stream), so it never resumes from there. It missed output meanwhile.
-- **`work attach`** (`screenOnlyCatchUp`) is sent nothing: it draws every screen over a cleared one and never resumes.
+- **`dirigent attach`** (`screenOnlyCatchUp`) is sent nothing: it draws every screen over a cleared one and never resumes.
 
 The browser also bounds each `term.write` at `WRITE_PIECE` (64 KiB). xterm.js parses one write whole before it looks at the clock, so a big frame or screen written at once is one long freeze. The keystroke-latency meter still marks the echo as the frame arrives.
 
 **Offsets.** Each frame ends at an offset: the characters of output since the entry was spawned (restarts keep counting), `pacer.offset`. A frame cut at `MAX_FRAME_CHARS` ends where the chunk that didn't fit starts, though the tail already has that chunk (tested): a catch-up from the tail continues from a frame's end. `attach` returns the offset its snapshot stands at. Every `replay` frame carries it (`offset`, with the stream's id), and a reconnecting tab asks for what it missed from its own: see "Reattach where you left off".
 
-**Negotiation and compatibility.** There is no protocol version bump and no `HOST_FEATURES` entry, because no client needs to know whether the host paces. An older host ignores the parameter and the `ack` frames (unknown types are dropped), so a new client behaves as before. An older client sends neither, so the host sends it everything, unpaced. The relay (`terminal-ws.ts`) passes `?flow=1` on to the host and the acks through as they are. A mid-session replay only ever goes to a client that asked for flow. `work attach` also sends `catchup=screen` (`CATCH_UP_PARAM`), which an older host ignores like `flow=1`. Its catch-up then carries the scrollback, drawn into your history again: a duplicate, nothing lost, nothing erased.
+**Negotiation and compatibility.** There is no protocol version bump and no `HOST_FEATURES` entry, because no client needs to know whether the host paces. An older host ignores the parameter and the `ack` frames (unknown types are dropped), so a new client behaves as before. An older client sends neither, so the host sends it everything, unpaced. The relay (`terminal-ws.ts`) passes `?flow=1` on to the host and the acks through as they are. A mid-session replay only ever goes to a client that asked for flow. `dirigent attach` also sends `catchup=screen` (`CATCH_UP_PARAM`), which an older host ignores like `flow=1`. Its catch-up then carries the scrollback, drawn into your history again: a duplicate, nothing lost, nothing erased.
 
 **Stress** (20 MB of coloured lines from a real PtySession through the host to an `@xterm/headless` client acking in its write callbacks, in one process):
 
@@ -225,7 +225,7 @@ Whole synchronized-output frames (`HOLD 2026`) are in the pacer now: see "Synchr
 - **Scroll position.** When you have scrolled up, a marker on the line at the top of the view follows it through the reflow, and the view is put back on it. When the view was at the bottom, it stays there.
 - **A catch-up screen** (output-pacer.ts) stays at the snapshot's grid, the PTY's. Only if the pane's own grid changed since this tab last told the PTY are both changed, through the same scheduler.
 
-**Attaching at a size.** A client that takes the PTY's size anyway states its grid on its attach address: the Terminal tab when shown, and `work attach`. A tab hidden in the deck never states one. `registry.attach` (`AttachOptions.grid`) then does these steps before it takes the snapshot:
+**Attaching at a size.** A client that takes the PTY's size anyway states its grid on its attach address: the Terminal tab when shown, and `dirigent attach`. A tab hidden in the deck never states one. `registry.attach` (`AttachOptions.grid`) then does these steps before it takes the snapshot:
 
 - makes the client the one used last (`leader`, `pacer.used`), as its first resize would have;
 - resizes the PTY and the mirror to that grid (`resize`; mid-restart only the entry's grid, which the new process starts at).
@@ -245,7 +245,7 @@ The grid also goes:
 **Compatibility.** The parameters are additive. There is no protocol bump and no `HOST_FEATURES` entry.
 
 - **An older host** ignores them. The tab's resize after the replay, sent as before, then does it the old way.
-- **`work attach`** used to nudge the size a row and back after every replay. Now it sends one resize, and only when the replay's grid isn't its terminal's (an older host).
+- **`dirigent attach`** used to nudge the size a row and back after every replay. Now it sends one resize, and only when the replay's grid isn't its terminal's (an older host).
 - **An invalid grid** is ignored everywhere: the host, the relay and the ticket route.
 - **The replay frame** says which grid it was drawn for, as before.
 
@@ -254,7 +254,7 @@ The grid also goes:
 | Start | Before | Now |
 |---|---|---|
 | A tab's (a ticket or the relay) | 120 × 32 | The tab's grid |
-| `work attach` | Its terminal's | Its terminal's |
+| `dirigent attach` | Its terminal's | Its terminal's |
 | One with no tab (started in the background) | 120 × 32 | The last grid a client set in this host, else 120 × 32 |
 | A restore | 120 × 32 | The grid it had when last used |
 
@@ -320,7 +320,7 @@ Synthetic streams (frames sent from the page itself):
 - **One write per frame**, markers or not: 23 to 38 whole frames/s on DOM, 0 torn. So did 100 KiB and 300 KiB frames on WebGL. Without markers they were also 0 torn, because xterm.js parses a write whole and draws after it.
 - **Without markers, each frame in pieces**: 100 to 230 torn paints in 4 s.
 
-**Frames bigger than `WRITE_PIECE`, in the real app** (work web, the PTY host, a stand-in agent writing one synchronized frame per write at 60 fps, every cell in true colour, Chrome for Testing headless with Metal, M3 Pro; 159 × 49; a scratch check, not in the repo). The tab writes such a frame in 64 KiB pieces, all in the same task, so xterm.js parses them in one go and the frame is whole before the next animation frame:
+**Frames bigger than `WRITE_PIECE`, in the real app** (dirigent web, the PTY host, a stand-in agent writing one synchronized frame per write at 60 fps, every cell in true colour, Chrome for Testing headless with Metal, M3 Pro; 159 × 49; a scratch check, not in the repo). The tab writes such a frame in 64 KiB pieces, all in the same task, so xterm.js parses them in one go and the frame is whole before the next animation frame:
 
 | Frame | Writes per frame | WebGL | Same, written unsplit | DOM |
 |---|---|---|---|---|
@@ -345,7 +345,7 @@ At 30 fps every WebGL run drew 29 to 29.1/s. 12 screenshots taken during each ru
 - **`FRAME_HOLD_MS` = 200** is the time cap. That is 8 times the slowest arrival measured (1.5 MiB in 26 ms), well under xterm.js's own 1 s, and alacritty and zellij use 150 ms. A frame that doesn't end in time is let go, and the rest of it flows as ordinary output. The tab still holds it by its markers.
 - **`FRAME_HOLD_MAX_CHARS` = 1 MiB** is the size cap. It bounds memory per PTY. A full repaint of a large screen in true colour is a few hundred KiB, and 1 MiB parses in about 20 to 35 ms.
 - **Snapshots are taken only between frames.** An attach joins at the frame's end (`pacer.whenNoFrame`), and so does a catch-up that falls due mid-frame. Both are bounded by the caps. Because PtySession cuts there, the settled snapshot is exactly what came before. A client joining mid-frame gets none of it, and the rest of the frame goes to the others first (`add`). When the process ends, restarts or the host stops, a held frame is sent first.
-- **The markers are kept for every client.** The measurements gave no reason to strip them for xterm.js. Once frames arrive whole, kept and stripped both draw at the agent's rate. Kept, they still protect a frame that a cap let go, or one that takes longer than a parse slice. Native terminals (`work attach`) keep them too.
+- **The markers are kept for every client.** The measurements gave no reason to strip them for xterm.js. Once frames arrive whole, kept and stripped both draw at the agent's rate. Kept, they still protect a frame that a cap let go, or one that takes longer than a parse slice. Native terminals (`dirigent attach`) keep them too.
 
 **Scroll after a repaint.** Claude Code reprints its whole transcript after a resize or a toggle: `CSI 2 J`, `CSI 3 J`, then every line, inside one frame. In xterm.js 6 (measured in the same Chromium, with or without 2026, and split into 4 writes), a view at the bottom stays at the bottom and follows. A view scrolled up 50 lines lands at line 0 of the new scrollback and stops following. Before, the top of the view showed "line 221"; after, "line 0".
 
@@ -513,14 +513,14 @@ Neither addon is a dependency. Each is a handler and a page of parsing; the prog
 
 Left open:
 
-- **Not seen live:** Codex and opencode sending these in a work session (their sources were read; the sequences were played through a real PTY into `PtySession`, and the status followed each step). A host started before this build reports no signal until `work pty-host --restart`.
-- **Done, unseen** (Codex's and opencode's `done`) shows as idle, seen: a stream status has no row for "Mark seen" to clear. Keeping "seen" for it in work web would let it reach the Inbox's Done section.
+- **Not seen live:** Codex and opencode sending these in a work session (their sources were read; the sequences were played through a real PTY into `PtySession`, and the status followed each step). A host started before this build reports no signal until `dirigent pty-host --restart`.
+- **Done, unseen** (Codex's and opencode's `done`) shows as idle, seen: a stream status has no row for "Mark seen" to clear. Keeping "seen" for it in dirigent web would let it reach the Inbox's Done section.
 - **The percent** reaches `SessionAttention.progress` and the summary; nothing draws it yet.
 - **`title`**, and `msg` other than a blocked one's (used as the summary), are validated but not shown.
 
 ## Reattach where you left off
 
-A Terminal tab whose connection dropped (Wi-Fi, sleep, work web or the host restarted) wrote "[connection closed — press Enter to reconnect]", and Enter started over: a new terminal and the whole screen sent again (up to 129 KB with a full scrollback, measured below). The tab's own scrollback past `REPLAY_SCROLLBACK` (2 000 of its 5 000 lines), its scroll position and its selection were gone. Now it reconnects in place and is sent only what it missed, when the host can prove that is all it needs. Otherwise it gets a screen, as before.
+A Terminal tab whose connection dropped (Wi-Fi, sleep, dirigent web or the host restarted) wrote "[connection closed — press Enter to reconnect]", and Enter started over: a new terminal and the whole screen sent again (up to 129 KB with a full scrollback, measured below). The tab's own scrollback past `REPLAY_SCROLLBACK` (2 000 of its 5 000 lines), its scroll position and its selection were gone. Now it reconnects in place and is sent only what it missed, when the host can prove that is all it needs. Otherwise it gets a screen, as before.
 
 **Where a client stands.** Every `replay` frame says which output stream it belongs to and the offset it leaves the client at (`stream`, `offset`; `core/pty/resume.ts`).
 
@@ -576,7 +576,7 @@ A longer drop gets a screen, which is what a long absence wants anyway.
 - **A host started again** has another stream, so the tab gets a screen.
 - **An older client** never states `resume` and ignores the new fields.
 
-**`work attach`** stays on screens. It doesn't reconnect (its socket closing ends it), so it has nowhere to resume from. Reconnecting it is a change of its own.
+**`dirigent attach`** stays on screens. It doesn't reconnect (its socket closing ends it), so it has nowhere to resume from. Reconnecting it is a change of its own.
 
 **Measured**: a real PTY through the host, 133 586 characters in about a second, with colours, wide and astral characters and synchronized frames. The numbers are from three scratch runs on macOS, with timings added, of an earlier, timed version of `tests/functional/pty-resume-real.test.ts`: a 30 ms drop, and a frame the stand-in agent held for a fixed time. The test itself now waits only on what was seen: the frame is held until the test says, and each cut waits on the clients' output and the host's screen. Each time includes opening the WebSocket.
 
@@ -611,7 +611,7 @@ Left open:
 
 - **Not seen in a real browser.** The tab is tested in jsdom with a fake xterm, and end to end with @xterm/headless clients over real sockets.
 - **The cover's 500 ms and the four tries** are judgement, not measured on a real outage. A drop that lasts longer than about 7 s gets the old message.
-- **`work attach`** doesn't reconnect.
+- **`dirigent attach`** doesn't reconnect.
 
 ## A key's echo
 

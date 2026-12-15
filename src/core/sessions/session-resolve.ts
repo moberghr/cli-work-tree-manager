@@ -3,9 +3,9 @@ import type { WorkConfig } from '../platform/config.js';
 import type { WorktreeSession } from './session-types.js';
 
 /**
- * `work attach <target>` with no branch = the target's base checkout. Those
+ * `dirigent attach <target>` with no branch = the target's base checkout. Those
  * sessions are stored under whatever branch the base repo had checked out
- * (`work tree api` → branch "main"), so match by path, not by an empty
+ * (`dirigent tree api` → branch "main"), so match by path, not by an empty
  * branch; if it has been used on several branches, the latest wins.
  */
 export function baseCheckoutSession(

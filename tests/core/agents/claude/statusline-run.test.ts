@@ -22,10 +22,10 @@ beforeEach(() => fs.rmSync(savedFile(), { force: true }));
 
 describe('isOurs', () => {
   it("knows work's hook under any path, with the user's line as its fallback too", () => {
-    expect(isOurs({ type: 'command', command: 'work hook statusline' })).toBe(true);
+    expect(isOurs({ type: 'command', command: 'dirigent hook statusline' })).toBe(true);
     expect(isOurs({ type: 'command', command: 'node /x/dist/bin.js hook statusline' })).toBe(true);
-    expect(isOurs({ type: 'command', command: 'work hook statusline || (echo mine)' })).toBe(true);
-    expect(isOurs({ type: 'command', command: 'work hook statusline || (echo # x\n)' })).toBe(true);
+    expect(isOurs({ type: 'command', command: 'dirigent hook statusline || (echo mine)' })).toBe(true);
+    expect(isOurs({ type: 'command', command: 'dirigent hook statusline || (echo # x\n)' })).toBe(true);
     expect(isOurs({ type: 'command', command: 'echo mine' })).toBe(false);
     expect(isOurs(null)).toBe(false);
   });

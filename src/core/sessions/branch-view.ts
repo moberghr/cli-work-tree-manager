@@ -1,7 +1,7 @@
 import type { SessionBranchWire } from '../api-types.js';
 
 /**
- * A session's branches (session-branches.ts) in words, for `work sessions`, `work status` and the Ctrl+K
+ * A session's branches (session-branches.ts) in words, for `dirigent sessions`, `dirigent status` and the Ctrl+K
  * assistant's description. Pure, import-free but for types.
  */
 

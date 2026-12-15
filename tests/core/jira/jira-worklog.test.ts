@@ -63,7 +63,7 @@ describe('logWorkDay', () => {
     expect(await logWorkDay('s1', 'PAY-12', '2026-10-01', 80 * 60_000, post)).toMatchObject({ ok: true, logged: 1800, total: 5400 });
     expect(loggedDays('s1')['2026-10-01']).toMatchObject({ issueKey: 'PAY-12', seconds: 5400, ids: ['w1', 'w1'] });
   });
-  it('two calls at once (another tab, `work time --log`): only one posts; a failed post lets go of the day', async () => {
+  it('two calls at once (another tab, `dirigent time --log`): only one posts; a failed post lets go of the day', async () => {
     let release!: (id: string) => void;
     const post = vi.fn(() => new Promise<string>((r) => (release = r)));
     const first = logWorkDay('s3', 'PAY-12', '2026-10-01', 60 * 60_000, post);

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { flatGroupSessions } from '../../src/commands/list.js';
 import type { WorktreeSession } from '../../src/core/sessions/history.js';
 
-/** `work list <group>`: a group's sessions in a flat session folder are listed too (they aren't under its folder). */
+/** `dirigent list <group>`: a group's sessions in a flat session folder are listed too (they aren't under its folder). */
 
 const row = (over: Partial<WorktreeSession>): WorktreeSession => ({
   target: 'shop',

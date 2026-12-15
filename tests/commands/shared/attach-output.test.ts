@@ -16,7 +16,7 @@ function fakeTerminal() {
   return { screen, writes, acks, drain: () => done.splice(0).forEach((cb) => cb()) };
 }
 
-describe('work attach: what it does with the host’s frames', () => {
+describe('dirigent attach: what it does with the host’s frames', () => {
   it('acks output once your terminal took it (the write callback), counted in the host’s characters', () => {
     const t = fakeTerminal();
     const chunk = Buffer.from('é'.repeat(ACK_EVERY / 2)); // 2 bytes, 1 character each

@@ -6,8 +6,8 @@ import type { WorktreeSession } from '../../../src/core/sessions/session-types.j
 const s: WorktreeSession = { target: 'api', branch: 'feat/parent', isGroup: false, paths: [], createdAt: 'x', lastAccessedAt: 'x' };
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
-describe('afterArchive (what work web does after an archive)', () => {
-  it('the real work web: stacked sessions move onto main, and the blocks waiting on it are swept', async () => {
+describe('afterArchive (what dirigent web does after an archive)', () => {
+  it('the real dirigent web: stacked sessions move onto main, and the blocks waiting on it are swept', async () => {
     const retarget = vi.fn(async () => 2);
     const changed = vi.fn();
     const sweepBlocks = vi.fn(async () => {});

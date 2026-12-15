@@ -4,9 +4,9 @@ import type { TimeTempoWire } from '../../core/api-types.js';
 import { callWorkWeb } from '../../core/platform/web-discovery.js';
 
 /**
- * `work time tempo [connect | disconnect]` — the Time tab's Set up Tempo / Disconnect from a terminal, as thin
+ * `dirigent time tempo [connect | disconnect]` — the Time tab's Set up Tempo / Disconnect from a terminal, as thin
  * front-ends over `GET|POST|DELETE /api/time/tempo` (time-routes.ts, core/time/tempo-connect.ts) through a running
- * work web. The token is a secret: never an argv value (shell history, an agent's transcript), never printed —
+ * dirigent web. The token is a secret: never an argv value (shell history, an agent's transcript), never printed —
  * asked for with echo off on a terminal, or read from stdin (`--token-stdin`). The user runs `connect` themselves;
  * an agent never handles the token.
  */
@@ -19,7 +19,8 @@ function fail(message: string): void {
   process.exitCode = 1;
 }
 
-const notRunning = (r: { status: number; error: string }) => (r.status === 0 ? `${r.error}: Tempo is set up through work web.` : r.error);
+const notRunning = (r: { status: number; error: string }) =>
+  r.status === 0 ? `${r.error}: Tempo is set up through dirigent web.` : r.error;
 
 function statusLine(w: TimeTempoWire): string {
   if (!w.ready) return `Tempo: not connected. ${w.why ?? ''}`.trim();
@@ -38,8 +39,8 @@ async function readToken(fromStdin: boolean): Promise<string | null> {
   if (fromStdin) return (await readStdin()).trim();
   if (!process.stdin.isTTY) {
     fail(
-      'No terminal to ask for the token in. Run `work time tempo connect` yourself in a terminal, ' +
-        'or pipe it in: `pbpaste | work time tempo connect --token-stdin` (never as an argument).',
+      'No terminal to ask for the token in. Run `dirigent time tempo connect` yourself in a terminal, ' +
+        'or pipe it in: `pbpaste | dirigent time tempo connect --token-stdin` (never as an argument).',
     );
     return null;
   }
@@ -50,8 +51,8 @@ async function readToken(fromStdin: boolean): Promise<string | null> {
 const connectCommand: CommandModule = {
   command: 'connect',
   describe:
-    'Set Tempo up: asks for your Tempo API token (echo off; or --token-stdin), tries it on Tempo, keeps it for work web. ' +
-    'The user runs this themselves (in Claude Code: `! work time tempo connect`); an agent never handles the token',
+    'Set Tempo up: asks for your Tempo API token (echo off; or --token-stdin), tries it on Tempo, keeps it for dirigent web. ' +
+    'The user runs this themselves (in Claude Code: `! dirigent time tempo connect`); an agent never handles the token',
   builder: (b) =>
     b
       .option('token-stdin', { type: 'boolean', default: false, describe: 'Read the token from stdin (e.g. pbpaste | …)' })
@@ -87,7 +88,7 @@ const disconnectCommand: CommandModule = {
     const now = await callWorkWeb<TimeTempoWire>('GET', '/api/time/tempo');
     if (argv.json) return void console.log(JSON.stringify(now.ok ? now.body : { ok: true }, null, 2));
     console.log('Forgot the Tempo token set up from work.');
-    if (now.ok && now.body.ready) console.log(chalk.yellow(`Still connected: the token comes from work web's environment.`));
+    if (now.ok && now.body.ready) console.log(chalk.yellow(`Still connected: the token comes from dirigent web's environment.`));
   },
 };
 

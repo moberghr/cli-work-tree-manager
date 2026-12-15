@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /**
- * What keeps a page that isn't ours — another site, or a session's shown HTML in its sandbox — from reading work web's
+ * What keeps a page that isn't ours — another site, or a session's shown HTML in its sandbox — from reading dirigent web's
  * answers is that no answer allows it: the browser hides a cross-origin response unless it carries CORS headers. So none
  * of our servers sends one (§1.5c).
  */

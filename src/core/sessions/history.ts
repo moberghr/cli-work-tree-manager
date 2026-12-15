@@ -29,7 +29,7 @@ import { recordedRepos, sessionRepos } from './session-repos.js';
 /**
  * Worktree sessions, in the `sessions` table of ~/.work/state.db (db.ts):
  * one row per target:branch, the record as JSON. Writes are transactions,
- * so concurrent `work tree` / `remove` / work web can't clobber each other
+ * so concurrent `dirigent tree` / `remove` / dirigent web can't clobber each other
  * (the old history.json needed a file lock for that — and once lost 60+
  * sessions without it).
  */
@@ -201,8 +201,8 @@ export function setOwnRepos(existing: WorktreeSession, paths: string[], repos?: 
 }
 
 /**
- * Coming back to a session without changing what it holds (`work resume`,
- * `work recent`): its last access, and un-archived, in one write over the row
+ * Coming back to a session without changing what it holds (`dirigent resume`,
+ * `dirigent recent`): its last access, and un-archived, in one write over the row
  * as it is now — never a copy of its folders read before a picker waited on you.
  */
 export function touchSession(target: string, branch: string): void {
@@ -274,7 +274,7 @@ export async function upsertSession(
 
 /**
  * Allocate a stable dev-server port AND persist the session, without two
- * concurrent `work tree` runs picking the same port.
+ * concurrent `dirigent tree` runs picking the same port.
  *
  * Allocation probes ports (async) and a transaction can't span an await,
  * so it is optimistic: pick a port against a snapshot, then in one write
@@ -345,7 +345,7 @@ export async function upsertSessionWithPort(
       }
     }
     const done = tx((d) => {
-      // Another `work tree` may have taken this port since the snapshot:
+      // Another `dirigent tree` may have taken this port since the snapshot:
       // only a port no other live session holds may be kept.
       if (port !== undefined && getRow(d, target, branch)?.port === undefined) {
         const taken = rows(d).some((s) => sessionIdFor(s) !== id && s.port === port && s.paths.some((p) => fs.existsSync(p)));
@@ -548,7 +548,7 @@ const samePath = (a: string, b: string) => {
 };
 
 /**
- * A base checkout (`work tree <target>` with no branch) is recorded under the
+ * A base checkout (`dirigent tree <target>` with no branch) is recorded under the
  * branch it had checked out at the time. Run it again after switching that
  * checkout to another branch and a second entry appeared for the SAME folder
  * — then a third… — each showing the folder's activity as its own (three

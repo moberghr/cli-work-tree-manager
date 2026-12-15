@@ -38,12 +38,12 @@ test('dashboard lists the session and the browser terminal drives the PTY', asyn
 
   await typeLine(page, 'hello');
   await work.waitForScreen(id, 'echo:hello');
-  // Straight to the PTY host with a one-time ticket, not through work web's relay (reported: typing lagged through
+  // Straight to the PTY host with a one-time ticket, not through dirigent web's relay (reported: typing lagged through
   // it). The corner says which, once a keystroke came back.
   await expect(page.locator('.wd-pty-latency')).toHaveAttribute('title', /Connected straight to the PTY host/);
 });
 
-test('agents survive a work web restart (same PTY, screen replayed)', async ({ page, work }) => {
+test('agents survive a dirigent web restart (same PTY, screen replayed)', async ({ page, work }) => {
   work.setup(['feat/a']);
   await work.startWeb();
   const id = await openTerminal(page, work, 'feat/a');
@@ -67,7 +67,7 @@ test('agents survive a work web restart (same PTY, screen replayed)', async ({ p
   expect(screen).toContain('echo:hello');
 });
 
-test('after the PTY host dies (reboot), work web restores the session', async ({ page, work }) => {
+test('after the PTY host dies (reboot), dirigent web restores the session', async ({ page, work }) => {
   work.setup(['feat/a']);
   await work.startWeb();
   const id = await openTerminal(page, work, 'feat/a');
@@ -149,7 +149,7 @@ test('attention inbox: blocked and finished sessions surface in order and clear 
   work.hook('status-prompt', { cwd: cwd('feat/c'), prompt: 'Write tests' });
   work.hook('status-stop', { cwd: cwd('feat/c') });
   // Their Claudes run (outside work, as in your own terminals): a session with no
-  // Claude can't stay working or waiting once work web has listed the processes.
+  // Claude can't stay working or waiting once dirigent web has listed the processes.
   work.fakeClaude('feat/a', 'busy');
   work.fakeClaude('feat/b', 'waiting');
 

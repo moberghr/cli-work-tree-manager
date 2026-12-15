@@ -6,7 +6,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { killTree, runAll } from './fixtures/processes.js';
 
 /**
- * Functional test of the built `work attach` binary end to end: it starts a
+ * Functional test of the built `dirigent attach` binary end to end: it starts a
  * detached PTY host on demand, spawns the session's tool, bridges this
  * process's stdin/stdout to it, and Ctrl+] detaches while the session keeps
  * running in the host.
@@ -46,7 +46,7 @@ beforeAll(() => {
   home = fs.mkdtempSync(path.join(os.tmpdir(), 'attach-home-'));
   worktree = path.join(home, 'wt', 'api', 'feat-x');
   fs.mkdirSync(worktree, { recursive: true });
-  // A real git repo for `work tree base` (base checkout, no branch).
+  // A real git repo for `dirigent tree base` (base checkout, no branch).
   baseRepo = path.join(home, 'repos', 'base');
   fs.mkdirSync(baseRepo, { recursive: true });
   const git = (...a: string[]) => spawnSync('git', a, { cwd: baseRepo, encoding: 'utf-8', timeout: 30_000 });
@@ -73,7 +73,7 @@ beforeAll(() => {
   env = { ...process.env, HOME: home, USERPROFILE: home, NO_COLOR: '1' };
 });
 
-/** `work attach` clients the tests started, swept in afterAll. */
+/** `dirigent attach` clients the tests started, swept in afterAll. */
 const children: ChildProcess[] = [];
 function track<T extends ChildProcess>(child: T): T {
   children.push(child);
@@ -109,7 +109,7 @@ afterAll(async () => {
 // Each test spawns real detached processes (PTY host, tool via a .cmd shim);
 // under the full parallel suite on Windows a cold host start alone can take
 // most of the default 20 s.
-describe.skipIf(!hasBuild)('work attach (built binary, isolated HOME)', { timeout: 60_000 }, () => {
+describe.skipIf(!hasBuild)('dirigent attach (built binary, isolated HOME)', { timeout: 60_000 }, () => {
   it('attaches from the worktree dir, round-trips input, and detaches with Ctrl+]', async () => {
     const child: ChildProcess = track(
       spawn(process.execPath, [BIN, 'attach'], {
@@ -193,7 +193,7 @@ describe.skipIf(!hasBuild)('work attach (built binary, isolated HOME)', { timeou
     expect(Object.keys(saved)).toHaveLength(1);
   });
 
-  /** Run a `work` command that attaches, wait for `until`, then Ctrl+]. */
+  /** Run a `dirigent` command that attaches, wait for `until`, then Ctrl+]. */
   async function runAttached(args: string[], until: (out: string) => boolean, extraEnv = {}) {
     const child = track(
       spawn(process.execPath, [BIN, ...args], {
@@ -218,7 +218,7 @@ describe.skipIf(!hasBuild)('work attach (built binary, isolated HOME)', { timeou
   }
   const plain = (s: string) => s.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '');
 
-  it("work tree --host launches in the host with the prompt and this shell's env", async () => {
+  it("dirigent tree --host launches in the host with the prompt and this shell's env", async () => {
     const r = await runAttached(
       ['tree', 'base', '--host', '--no-pull', '--prompt', 'hi & echo INJECTED | more'],
       (o) => o.includes('fake-ai ready'),
@@ -234,7 +234,7 @@ describe.skipIf(!hasBuild)('work attach (built binary, isolated HOME)', { timeou
     expect(work(['pty-host', '--status']).stderr).toMatch(/live\s+base · main/);
   });
 
-  it('work tree --host on a running session attaches and says the prompt was not applied', async () => {
+  it('dirigent tree --host on a running session attaches and says the prompt was not applied', async () => {
     const r = await runAttached(
       ['tree', 'base', '--host', '--no-pull', '--prompt', 'second'],
       (o) => plain(o).includes('fake-ai ready'), // from the replayed screen
@@ -244,7 +244,7 @@ describe.skipIf(!hasBuild)('work attach (built binary, isolated HOME)', { timeou
     expect(plain(r.out)).not.toContain('second');
   });
 
-  it('plain `work tree` goes through the host by default: the terminal and the dashboard show one Claude', async () => {
+  it('plain `dirigent tree` goes through the host by default: the terminal and the dashboard show one Claude', async () => {
     const r = await runAttached(['tree', 'base', '--no-pull'], (o) => plain(o).includes('fake-ai ready'));
     expect(r.code, r.err).toBe(0);
     expect(r.err).toContain('Detached'); // it was an attach, not a direct launch

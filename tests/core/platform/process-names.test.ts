@@ -54,7 +54,7 @@ describe('isZombie (exited, not yet collected: kill(0) still answers)', () => {
   const stat = (text: string | null) => ({ file: (p: string) => (p === '/proc/42/stat' ? text : null) });
   it('reads the state after the command name — which can hold spaces and parentheses', () => {
     expect(isZombie(42, stat('42 (node) Z 1 42 42 0 -1'), 'linux')).toBe(true);
-    expect(isZombie(42, stat('42 (work web (dev)) Z 1 42'), 'linux')).toBe(true);
+    expect(isZombie(42, stat('42 (dirigent web (dev)) Z 1 42'), 'linux')).toBe(true);
     expect(isZombie(42, stat('42 (node) S 1 42 42 0 -1'), 'linux')).toBe(false);
     expect(isZombie(42, stat(null), 'linux')).toBe(false); // gone, or no /proc
     expect(isZombie(42, stat('42 (node) Z 1'), 'win32')).toBe(false); // Linux only
@@ -66,7 +66,7 @@ describe('isZombie (exited, not yet collected: kill(0) still answers)', () => {
   });
 });
 
-describe('spawnDetachedWork (the PTY host, a background work web)', () => {
+describe('spawnDetachedWork (the PTY host, a background dirigent web)', () => {
   it("starts in the home folder, not the caller's: a server working from a folder keeps it in use on Windows", async () => {
     vi.resetModules();
     const spawned: Array<{ cwd?: string }> = [];

@@ -12,7 +12,7 @@ import type { SavedIgnored } from './session-archive.js';
  * (archive-uncommitted.ts) leaves them out; build output, environments and
  * package caches stay out here too (they're made again). Copied as files
  * into the archive folder (`ignored/<repo>/…`), within caps: a stray dump
- * shouldn't land in ~/.work. They can hold secrets: `work move export`
+ * shouldn't land in ~/.work. They can hold secrets: `dirigent move export`
  * leaves them behind, and archive retention deletes them after
  * `compressAfterDays` (archive-retention.ts).
  */
@@ -23,7 +23,7 @@ export type { SavedIgnored };
 export const MAX_IGNORED_FILE_BYTES = 5 * 1024 * 1024;
 /** Nor more than this in all, per repo. */
 export const MAX_IGNORED_TOTAL_BYTES = 50 * 1024 * 1024;
-/** Nor more files than this are looked at: a big ignored tree isn't walked to its end (archiving runs in work web). */
+/** Nor more files than this are looked at: a big ignored tree isn't walked to its end (archiving runs in dirigent web). */
 export const MAX_IGNORED_FILES = 5000;
 
 /** Ignored folders that are neither settings nor editor state: environments and package caches. */

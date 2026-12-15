@@ -2,12 +2,12 @@
  * Atomic read/edit/write helpers for `~/.claude/settings.json` — the user's
  * global Claude Code settings (or another account's `<config dir>/settings.json`).
  *
- * `installCommandHook` mutates this file at `work web` startup/shutdown.
+ * `installCommandHook` mutates this file at `dirigent web` startup/shutdown.
  * (The retired `work dash` also installed http-type hooks here; any it left
  * behind are tagged with a dead PID and pruned as stale on the next
- * install.) Writes used to be a plain `fs.writeFileSync`. If two `work` processes started concurrently —
+ * install.) Writes used to be a plain `fs.writeFileSync`. If two `dirigent` processes started concurrently —
  * or one was killed mid-write — the user's global hooks would be silently
- * truncated. That breaks hooks for every project, not just `work`.
+ * truncated. That breaks hooks for every project, not just `dirigent`.
  *
  * Everything here writes through `editSettings`: a tmp-file + rename atomic
  * write, under an in-process queue and a cross-process file lock (§5.2).
@@ -86,7 +86,7 @@ function backupOnce(file: string): void {
 
 /**
  * The read-modify-write, under a cross-process lock on the real file (the
- * symlink target): Claude Code saving settings, a lean `work web` autostarted
+ * symlink target): Claude Code saving settings, a lean `dirigent web` autostarted
  * by `wd` installing hooks and a full one shutting down can all edit this
  * file at once, and an unlocked rewrite drops one side's edit. Returns
  * false when the file couldn't be read and was left untouched.
@@ -96,7 +96,7 @@ function applyEdit(file: string, mutate: (s: SettingsFile) => void): boolean {
   if (read.kind === 'unreadable') {
     report(
       'error',
-      `[work] ${file} is not valid JSON (${read.error}) — left it alone; work's Claude hooks were not updated. Fix the file and restart work web.`,
+      `[work] ${file} is not valid JSON (${read.error}) — left it alone; work's Claude hooks were not updated. Fix the file and restart dirigent web.`,
     );
     return false;
   }
@@ -106,7 +106,7 @@ function applyEdit(file: string, mutate: (s: SettingsFile) => void): boolean {
   mutate(s);
   if (s.hooks && Object.keys(s.hooks).length === 0) delete s.hooks;
   // Nothing changed (hooks already in, status line already wrapped): no write and no backup — the file is often synced
-  // or in a dotfiles repo, and every work web start would otherwise touch it.
+  // or in a dotfiles repo, and every dirigent web start would otherwise touch it.
   if (JSON.stringify(s) === before) return true;
   backupOnce(file);
   // Trailing newline: this file is commonly symlinked into a dotfiles repo,
@@ -167,7 +167,7 @@ export function isOwnerEntry(h: HookEntry, owner: string): boolean {
   return h[OWNER_TAG] === owner;
 }
 
-/** Common predicate: was this entry tagged by a `work` process that's no
+/** Common predicate: was this entry tagged by a `dirigent` process that's no
  *  longer running? Stale entries get pruned on every install. */
 export function isStaleEntry(h: HookEntry): boolean {
   if (typeof h[OWNER_TAG] !== 'string') return false;

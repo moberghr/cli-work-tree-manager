@@ -1,9 +1,9 @@
 import fs from 'node:fs';
 
 /**
- * Which build this process is running. `work web` is a singleton that
+ * Which build this process is running. `dirigent web` is a singleton that
  * outlives rebuilds and upgrades: a dashboard started at login in
- * September kept being reused by every later `work web`, though it read a
+ * September kept being reused by every later `dirigent web`, though it read a
  * state layout that had since moved and lacked routes the SPA now calls
  * (the Today tab 404'd; no sessions showed). A newer build replaces an
  * older server the way the full server replaces a lean one.

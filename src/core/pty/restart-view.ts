@@ -1,6 +1,6 @@
 /**
  * How a restart of agents is said (agent-restart.ts), the same in the dashboard,
- * the Activity panel and `work restart`. Pure: the SPA imports it.
+ * the Activity panel and `dirigent restart`. Pure: the SPA imports it.
  */
 
 /** What a session waiting for its turn is told it will do. */

@@ -1,16 +1,28 @@
 # Branding: the product is Dirigent
 
 The product is called **Dirigent** (a conductor: many agents play, you give the cue). It was called work until the
-rebrand; the rename is done in layers, and only the first is in.
+rebrand; the rename is done in layers.
 
-- **What is renamed now (the brand)**: the README, the website (`docs/index.html`), `docs/features.md`,
-  `docs/reference.md`, the web UI's page title, favicon and top-bar brand, the desktop window's title and loading
-  page, and the desktop icons.
-- **What is NOT renamed, on purpose**: the commands (`work`, `wd`), the npm package (`@moberg_hr/work-tree`),
-  `~/.work`, the `WORK_*` environment variables, and the desktop app's identity (`PACK_ID`, `PACK_TITLE`, the bundle
-  identifier, `work-desktop` executables, the Homebrew formula and cask). The desktop identity is permanent: changing
-  it orphans every installed copy (`desktop/scripts/velopack.mjs`). Text inside the app and the CLI still says work
-  wherever it names a command; that goes with the command rename.
+- **The brand**: the README, the website (`docs/index.html`), `docs/features.md`, `docs/reference.md`, the web UI's
+  page title, favicon and top-bar brand, the desktop window's title and loading page, and the desktop icons.
+- **The commands**: `dirigent` and `dg`. `work` and `wd` are kept and run the same two scripts, everywhere a name is
+  set up — keep the four together: `package.json`'s `bin`, the desktop app's launchers (`runtime.rs`
+  `write_launchers`), the scripts put first on every agent's PATH (`own-work-path.ts`, `CLI_NAMES` / `DIFF_NAMES`),
+  shell completions (`completion.ts`), and what an agent may run without asking (`SESSION_ALLOW`,
+  `ASSISTANT_ALLOW`: each rule under both names, nothing more). Help, messages and the docs say `dirigent`.
+- **What still says `work`, on purpose**:
+  - What the agents are told: the session intro and the work-sessions skill (`work-intro.ts`,
+    `plugins/work-tree/skills/work-sessions/SKILL.md`). Claude Code shows only a preview of hook output over 10,000
+    characters and the intro is within a few characters of the test's limit; `dirigent` is four letters longer about
+    ninety times. Renaming it there means cutting the text first.
+  - What recognises an older build's hooks in a settings file (`MANAGED_HOOK_COMMANDS`: they were written as
+    `work hook …`).
+  - The npm package (`@moberg_hr/work-tree`), the Homebrew tap, formula and cask, `~/.work`, the `WORK_*` environment
+    variables, the plugin and skill names, and the desktop app's identity (`PACK_ID`, `PACK_TITLE`, the bundle
+    identifier, `work-desktop` executables). The desktop identity is permanent: changing it orphans every installed
+    copy (`desktop/scripts/velopack.mjs`). The npm package can only be renamed together with its Trusted Publisher
+    on npmjs.com and the tap's formula (`release.yml`).
+  - `.claude/rules/` and the dated documents under `docs/specs`, `docs/plans`, `docs/adr`.
 - **The mark**: a lowercase d drawn as a half note, its stem a tapered baton, the cue a coral point at its tip.
   One geometry, in a 120-unit box, in four places — keep them the same: `docs/assets/dirigent-mark.svg` (and
   `-white`, `dirigent-icon.svg` on the tile), `TopNav.tsx` (inline, `currentColor`), and

@@ -43,7 +43,7 @@ let host: HTMLDivElement;
 let root: Root;
 beforeEach(() => {
   m.fetchSettings.mockReset();
-  // As `wd`'s server answers: no settings. A work web test says otherwise.
+  // As `wd`'s server answers: no settings. A dirigent web test says otherwise.
   m.fetchSettings.mockRejectedValue(new Error('404 Not Found for /api/settings'));
   m.saveSetting.mockReset();
   m.saveSetting.mockImplementation(async (path, value) => wire({ [path]: value }));
@@ -124,7 +124,7 @@ describe('ThemeMenu', () => {
     expect(m.saveSetting).not.toHaveBeenCalled();
   });
 
-  it("in work web, the top bar's: every app theme and More in Settings…; a pick saves the setting", async () => {
+  it("in dirigent web, the top bar's: every app theme and More in Settings…; a pick saves the setting", async () => {
     m.fetchSettings.mockResolvedValue(wire({ theme: 'dracula' }));
     const onSettings = vi.fn();
     render(createElement(ThemeMenu, { onSettings }), createElement(WorkWeb));
@@ -145,7 +145,7 @@ describe('ThemeMenu', () => {
     expect(onSettings).toHaveBeenCalledTimes(1);
   });
 
-  it('in work web, a page without the dashboard (a diff or review page): every app theme, saved to config.json; no Settings item', async () => {
+  it('in dirigent web, a page without the dashboard (a diff or review page): every app theme, saved to config.json; no Settings item', async () => {
     m.fetchSettings.mockResolvedValue(wire({ theme: 'midnight' }));
     render(createElement(ThemeMenu));
     await flush();

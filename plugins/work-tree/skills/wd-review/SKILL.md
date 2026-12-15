@@ -111,7 +111,7 @@ Anything on `stderr` is just status logging — ignore it.
 
 | `url:` shape | Mode | Reply endpoint |
 |---|---|---|
-| `http://host:port/review/<hash>` | **work web scope** (the normal case — `wd -c` registered a review scope on the singleton `work web`) | `http://host:port/api/scopes/<hash>/comments` |
+| `http://host:port/review/<hash>` | **dirigent web scope** (the normal case — `wd -c` registered a review scope on the singleton `dirigent web`) | `http://host:port/api/scopes/<hash>/comments` |
 | `http://host:port/` (no `/review/` segment) | **standalone server** (fallback when work-web autostart failed) | `http://host:port/api/comments` |
 
 Do NOT just append `api/comments` to the `url:` value — in scope mode that yields `…/review/<hash>api/comments`, which 404s. Parse the URL: if the path is `/review/<hash>`, the base is everything before `/review/`, and `<hash>` is that last segment.
@@ -124,7 +124,7 @@ URL="<the url: value from the --- review started --- marker>"
 if [[ "$URL" == */review/* ]]; then
   BASE="${URL%/review/*}"
   HASH="${URL##*/review/}"; HASH="${HASH%%/*}"
-  ENDPOINT="$BASE/api/scopes/$HASH/comments"   # work web scope mode
+  ENDPOINT="$BASE/api/scopes/$HASH/comments"   # dirigent web scope mode
 else
   ENDPOINT="${URL%/}/api/comments"             # standalone server mode
 fi
@@ -152,7 +152,7 @@ The reply renders threaded under the original comment in the user's browser. Set
 
 ## Behavior notes
 
-- **Reviews are per-scope, not global.** In the normal (work-web) mode every `wd -c` registers a distinct scope `<hash>` on the one shared `work web` server, so its URL is `…/review/<hash>` — the *hash* is what's unique per worktree, not a per-review port. Two `wd -c` instances in different worktrees coexist as two scopes on the same server. The URL/hash flows only through the stream you spawned, so post replies to the `<hash>` from *your* `--- review started ---` marker and you can't hit someone else's review. (In the standalone-server fallback each `wd -c` binds its own port instead.)
+- **Reviews are per-scope, not global.** In the normal (work-web) mode every `wd -c` registers a distinct scope `<hash>` on the one shared `dirigent web` server, so its URL is `…/review/<hash>` — the *hash* is what's unique per worktree, not a per-review port. Two `wd -c` instances in different worktrees coexist as two scopes on the same server. The URL/hash flows only through the stream you spawned, so post replies to the `<hash>` from *your* `--- review started ---` marker and you can't hit someone else's review. (In the standalone-server fallback each `wd -c` binds its own port instead.)
 - **Don't restart `wd -c` on file edits.** The watcher inside the running session reloads the browser automatically when you edit files.
 - **Live reload is deferred while composing.** If the user is mid-comment when you save a file, their reload is queued and applied as soon as they save/cancel the composer. You don't need to handle this.
 - **Don't open the browser yourself.** `wd -c` opens it. You only start the process.

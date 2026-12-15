@@ -45,7 +45,7 @@ describe('findSessionForCwd — group root (where Claude runs for a group)', () 
   });
 });
 
-describe('work attach <target> with no branch = the base checkout (reviewed bug)', () => {
+describe('dirigent attach <target> with no branch = the base checkout (reviewed bug)', () => {
   it('finds the base-repo session by path, whatever branch it was stored under', async () => {
     const { baseCheckoutSession } = await import('../../../src/commands/attach.js');
     const repo = path.resolve('/repos/api');

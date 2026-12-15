@@ -37,7 +37,7 @@ describe('claudeEntries (pure): every line of a Claude transcript, in work’s o
       { at: '2026-10-02T09:00:02Z', role: 'tool', tool: 'Bash', text: 'npm test' },
       { at: '2026-10-02T09:00:03Z', role: 'tool-result', text: '' },
       { at: '2026-10-02T09:00:04Z', sidechain: true, role: 'agent', text: 'subagent work' },
-      { at: '2026-10-02T09:00:05Z', role: 'agent', text: '' }, // only thinking: still its line (work time)
+      { at: '2026-10-02T09:00:05Z', role: 'agent', text: '' }, // only thinking: still its line (dirigent time)
       { at: '2026-10-02T09:00:06Z', role: 'other', text: '' },
     ]);
   });
@@ -110,7 +110,7 @@ describe('claudeEntries (pure): every line of a Claude transcript, in work’s o
       { at: 't3', role: 'other', text: '' }, // a slash command: no turn
       { at: 't4', meta: true, role: 'other', text: '' }, // compaction: not your prompt (it was one, wrongly, in the digest and search)
       { at: 't5', meta: true, role: 'other', text: '' },
-      { at: 't6', meta: true, role: 'agent', text: '' }, // still Claude's line for work time, no message
+      { at: 't6', meta: true, role: 'agent', text: '' }, // still Claude's line for dirigent time, no message
     ]);
   });
 

@@ -22,7 +22,7 @@ import type { NotifyEvent } from '../../../src/core/api-types.js';
 import type { WorkConfig } from '../../../src/core/platform/config.js';
 import { parseGitDiff } from '../../../src/core/diff/diff-parse.js';
 
-/** A session's plan in work web: read it, comment, answer, send it back or approve it, and the critic's run. */
+/** A session's plan in dirigent web: read it, comment, answer, send it back or approve it, and the critic's run. */
 const NOW = '2026-12-09T10:00:00.000Z';
 
 let home: string;
@@ -623,7 +623,7 @@ describe('the critic', () => {
     expect(held.calls).toHaveLength(2);
   });
 
-  it('at start, a run the last work web lost is said failed (interrupted); none is started', () => {
+  it('at start, a run the last dirigent web lost is said failed (interrupted); none is started', () => {
     submit();
     store((r) => setCritic(r, { rev: 1, status: 'running' }));
     expect(failInterruptedCritics()).toBe(1);
@@ -670,7 +670,7 @@ describe('a plan record this work cannot read (corrupt, or a newer work’s)', (
   });
 });
 
-describe('the critics a stopped work web missed', () => {
+describe('the critics a stopped dirigent web missed', () => {
   const live = (branch: string): WorktreeSession => ({
     target: 'api',
     branch,
@@ -709,7 +709,7 @@ describe('the critics a stopped work web missed', () => {
       return { answer: '{"doubts":[]}' };
     };
     const { startPendingCritics } = app({ critic });
-    expect(failInterruptedCritics()).toBe(1); // as work web does first: the lost run is said failed, not run again
+    expect(failInterruptedCritics()).toBe(1); // as dirigent web does first: the lost run is said failed, not run again
     expect(await startPendingCritics()).toBe(5);
     expect(branches.sort()).toEqual(waiting.map((s) => s.branch));
     expect(most).toBe(3);

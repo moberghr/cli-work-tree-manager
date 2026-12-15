@@ -1,11 +1,11 @@
 import crypto from 'node:crypto';
 
 /**
- * One-time tickets that let a dashboard page connect its Terminal tab straight to the PTY host, not through work web
- * (reported: typing lagged in the app while `work attach` in Windows Terminal — the same host, no work web — was
- * smooth; work web's event loop stalls every minute or so, and each keystroke and echo waited on it).
+ * One-time tickets that let a dashboard page connect its Terminal tab straight to the PTY host, not through dirigent web
+ * (reported: typing lagged in the app while `dirigent attach` in Windows Terminal — the same host, no dirigent web — was
+ * smooth; dirigent web's event loop stalls every minute or so, and each keystroke and echo waited on it).
  *
- * work web asks for one with the host's token (which never leaves work web) after its own checks — the session may
+ * dirigent web asks for one with the host's token (which never leaves dirigent web) after its own checks — the session may
  * run its agent here, it was started — and hands the page an address with the ticket. The host takes a connection
  * with it once: for that one terminal, from the page's own origin, within `TICKET_TTL_MS`. A ticket used for another
  * terminal or from another origin is burnt all the same. Pure but for the random ticket.
@@ -13,7 +13,7 @@ import crypto from 'node:crypto';
 
 export const TICKET_TTL_MS = 30_000;
 
-/** The origins a ticket may be for: a page served on this machine (work web's, the desktop app's window). */
+/** The origins a ticket may be for: a page served on this machine (dirigent web's, the desktop app's window). */
 const LOOPBACK_ORIGIN = /^https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d{1,5})?$/;
 
 export const isLoopbackOrigin = (origin: string): boolean => LOOPBACK_ORIGIN.test(origin);

@@ -4,7 +4,7 @@ import type { ChildRun } from '../../../src/core/worktree/setup-child.js';
 import type { WorktreeSession } from '../../../src/core/sessions/session-types.js';
 import { collectingReporter, withReporter } from '../../../src/core/platform/report.js';
 
-/** Archive's worktree removal, run in a child so its git doesn't hold work web up. */
+/** Archive's worktree removal, run in a child so its git doesn't hold dirigent web up. */
 const session = {
   target: 'api',
   branch: 'feat/x',
@@ -52,7 +52,7 @@ describe('removeWorktreeInChild', () => {
       text: "Couldn't remove the worktree of api feat/x: it took too long and was stopped",
     });
     expect((await said(ran({ spawnError: 'spawn node ENOENT', code: null }))).text).toContain('spawn node ENOENT');
-    expect((await said(ran({ stderr: 'No config: run `work init` first.\n', code: 1 }))).text).toContain('No config');
+    expect((await said(ran({ stderr: 'No config: run `dirigent init` first.\n', code: 1 }))).text).toContain('No config');
     expect((await said(ran({ code: 3 }))).text).toContain('it ended with code 3');
   });
 });

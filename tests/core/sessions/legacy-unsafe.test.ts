@@ -29,10 +29,10 @@ describe('legacyUnsafeCase', () => {
 
   it('says what lifts it, per case (N2)', () => {
     expect(stillUnsafeMessage('old-host')).toBe(
-      'this agent still runs without permission prompts from before --unsafe was retired: run `work pty-host --restart` (the host is from before --unsafe was retired)',
+      'this agent still runs without permission prompts from before --unsafe was retired: run `dirigent pty-host --restart` (the host is from before --unsafe was retired)',
     );
     expect(stillUnsafeMessage('outside')).toBe(
-      'this agent still runs without permission prompts from before --unsafe was retired: quit it in its terminal and start it again with `work tree`',
+      'this agent still runs without permission prompts from before --unsafe was retired: quit it in its terminal and start it again with `dirigent tree`',
     );
     expect(howToLift('both')).toBe(`${howToLift('old-host')}, and ${howToLift('outside')}`);
   });

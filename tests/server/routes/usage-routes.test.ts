@@ -174,7 +174,7 @@ describe('watchUsage', () => {
   });
 });
 
-describe('wireUsage (what work web mounts)', () => {
+describe('wireUsage (what dirigent web mounts)', () => {
   it('asks nothing in the first minute after start, then asks on a GET', async () => {
     home = fs.mkdtempSync(path.join(os.tmpdir(), 'usage-wire-'));
     let clock = 1_000_000;

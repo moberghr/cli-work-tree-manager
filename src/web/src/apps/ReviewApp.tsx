@@ -39,7 +39,7 @@ import { ResizeDivider, useSidebarWidth } from '../components/Layout/ResizeDivid
 interface Props {
   context: ReviewContext;
   /** When set, the SPA is being viewed at /diff/<hash> or /review/<hash>
-   *  served by `work web`. Diff data + review API route through
+   *  served by `dirigent web`. Diff data + review API route through
    *  `/api/scopes/<hash>/...` instead of the legacy `/api/diff` etc.
    *  Empty for the standalone-server case (`wd --server`, `wd -c`). */
   scopeHash?: string;
@@ -75,7 +75,7 @@ export function ReviewApp({ context, scopeHash }: Props) {
   const [diffBase, setDiffBase] = useState<DiffBase>(context.initialBase ?? 'uncommitted');
   const hasBranchTab = context.staticMode ? staticHasBranchScope() : true; // server mode always supports both — server resolves on demand.
 
-  // Checkpoint range — only meaningful in scope-mounted mode (work web).
+  // Checkpoint range — only meaningful in scope-mounted mode (dirigent web).
   // `null` means "no range selected yet, use default base mode" — the
   // initial state until checkpoints load. `userPicked` flips true once
   // the user manually selects a chip; from then on we don't auto-shift

@@ -142,7 +142,7 @@ export async function buildSymbolIndex(repo: string, root: string): Promise<Code
 }
 
 const indexes = new Map<string, { at: number; symbols: Promise<PreparedSymbol[]>; building: boolean }>();
-/** Indexes kept: the repos searched last (one can hold tens of thousands of declarations; work web runs for days). */
+/** Indexes kept: the repos searched last (one can hold tens of thousands of declarations; dirigent web runs for days). */
 export const MAX_INDEXES = 6;
 
 /** Keep `root` as the newest, and forget the oldest beyond `max`. */

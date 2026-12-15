@@ -83,7 +83,7 @@ export interface PtyAiOptions {
   port?: number;
   /** Environment for the process instead of this process's own — the PTY
    *  host passes the launching shell's env so PATH, AWS_PROFILE, venvs,
-   *  WT_SESSION etc. match where the user ran `work tree`. */
+   *  WT_SESSION etc. match where the user ran `dirigent tree`. */
   env?: Record<string, string>;
 }
 
@@ -385,7 +385,7 @@ export class PtySession {
     let typeLater: string | undefined;
 
     if (command) {
-      // Custom command (e.g. work tree)
+      // Custom command (e.g. dirigent tree)
       rawCmd = command.cmd;
       rawArgs = command.args;
     } else if (aiOptions) {

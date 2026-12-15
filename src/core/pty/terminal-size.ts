@@ -1,8 +1,8 @@
 /**
  * A terminal's size, as clients state it and the PTY host takes it (terminal-rendering.md, "Resizing and attaching at
- * a size"). Pure and import-free: the browser's Terminal tab, `work attach`, work web's relay and the host share it.
+ * a size"). Pure and import-free: the browser's Terminal tab, `dirigent attach`, dirigent web's relay and the host share it.
  *
- * - **Attaching at a size.** A client that takes the PTY's size anyway (the terminal shown, `work attach`; never a
+ * - **Attaching at a size.** A client that takes the PTY's size anyway (the terminal shown, `dirigent attach`; never a
  *   hidden one) states its grid on its attach address (`?cols=…&rows=…`, `withGrid`). The host resizes the PTY and its
  *   screen copy to it before it takes the snapshot, so the client draws the snapshot at its own grid: no second reflow,
  *   no repaint after the fact. An older host ignores the parameters, and the client's resize after the replay (sent as

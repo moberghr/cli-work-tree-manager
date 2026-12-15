@@ -30,7 +30,7 @@ export const realBranchCheckDeps: BranchCheckDeps = {
 
 /**
  * Before the New worktree dialog creates: is this branch new for the
- * project? `work tree` checks out a branch that exists (local, then
+ * project? `dirigent tree` checks out a branch that exists (local, then
  * origin) and reuses a session of that name, so a suggested name like
  * `fix/tests` could land new work on old commits, or hand the prompt to an
  * old conversation. Says whether the branch exists in any of the project's

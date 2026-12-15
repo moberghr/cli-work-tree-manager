@@ -12,10 +12,10 @@ import type { SendWire } from '../core/api-types.js';
 import { answerSession } from './shared/answer-session.js';
 
 /**
- * `work child` — a coordinating session's own sessions (session-children.ts): `spawn` one on a new branch with its
+ * `dirigent child` — a coordinating session's own sessions (session-children.ts): `spawn` one on a new branch with its
  * task, `list` them, `send` one a follow-up, `finish` one (archive it: its agent stopped, its work kept). Run from the
- * coordinator's folder; it acts only on the sessions that one started, and only once `work coordinate --on` granted
- * it — so work's session settings can allow `work child` without asking each time.
+ * coordinator's folder; it acts only on the sessions that one started, and only once `dirigent coordinate --on` granted
+ * it — so work's session settings can allow `dirigent child` without asking each time.
  */
 
 const ACTIONS = ['spawn', 'list', 'send', 'answer', 'finish'] as const;
@@ -28,7 +28,7 @@ function fail(message: string): void {
   process.exitCode = 1;
 }
 
-// No --file: `work child` runs without asking, and a file read for it would skip the repo's deny rules (no Read call).
+// No --file: `dirigent child` runs without asking, and a file read for it would skip the repo's deny rules (no Read call).
 function text(argv: Record<string, unknown>): string | null {
   return typeof argv.message === 'string' ? argv.message : null;
 }
@@ -57,7 +57,7 @@ export const childCommand: CommandModule = {
     const action = argv.action as Action;
     const sessions = loadHistory();
     const me = findSessionForCwd(process.cwd(), sessions);
-    if (!me) return fail("This folder is not inside a work session: run `work child` from the coordinating session's folder.");
+    if (!me) return fail("This folder is not inside a work session: run `dirigent child` from the coordinating session's folder.");
     const myId = sessionIdFor(me);
     const coordinates = () => mayCoordinate(myId, me, loadConfig());
     const json = argv.json === true;
@@ -88,7 +88,7 @@ export const childCommand: CommandModule = {
 
     const target = typeof argv.target === 'string' ? argv.target : undefined;
     const branch = typeof argv.branch === 'string' ? argv.branch : undefined;
-    if (!target || !branch) return fail(`work child ${action} needs <target> <branch>.`);
+    if (!target || !branch) return fail(`dirigent child ${action} needs <target> <branch>.`);
 
     if (action === 'spawn') {
       const task = text(argv);
@@ -112,10 +112,10 @@ export const childCommand: CommandModule = {
       for (const w of r.body.warnings ?? []) console.error(chalk.yellow(w));
       if (r.body.startError) return fail(`${target} · ${branch} was made, but its agent did not start: ${r.body.startError}`);
       if (r.body.started === 'after-setup') {
-        console.log(`${target} · ${branch}: made. Its task starts when the setup script ends. It reports back with \`work report\`.`);
+        console.log(`${target} · ${branch}: made. Its task starts when the setup script ends. It reports back with \`dirigent report\`.`);
         return;
       }
-      console.log(`${target} · ${branch}: started with its task. It reports back with \`work report\`.`);
+      console.log(`${target} · ${branch}: started with its task. It reports back with \`dirigent report\`.`);
       return;
     }
 

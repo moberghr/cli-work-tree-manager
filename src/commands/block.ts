@@ -7,7 +7,7 @@ import { sessionIdFor } from '../core/sessions/session-id.js';
 import { sessionFromArgs, sessionPositionals } from './shared/session-arg.js';
 
 /**
- * `work block` — "Blocked by" (session-blocks.ts) from a terminal: the
+ * `dirigent block` — "Blocked by" (session-blocks.ts) from a terminal: the
  * session waits on another session (`--on <alias> --on-branch <branch>`) or
  * a pull request (`--pr <url>`); `--off` stops waiting; no option lists it.
  */

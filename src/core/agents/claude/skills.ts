@@ -146,7 +146,7 @@ export function claudeSkillsWith(
 
 export const claudeSkills: AgentSkills = claudeSkillsWith(runClaude);
 
-/** Work's plugin into ONE account's folder: a new account (`work account add`), which the install at setup didn't reach. */
+/** Work's plugin into ONE account's folder: a new account (`dirigent account add`), which the install at setup didn't reach. */
 export function installClaudeSkillsFor(dir: string, run: ClaudeRun = runClaude): { ok: boolean; message: string } {
   return installFor((args) => run(args, { CLAUDE_CONFIG_DIR: dir }), configuredSpecs());
 }

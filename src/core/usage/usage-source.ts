@@ -11,7 +11,7 @@ import type { AgentUsageSource } from '../agents/types.js';
 import { agedWindow } from './usage.js';
 
 /**
- * What GET /api/usage and `work usage` answer: each agent's plan limits as
+ * What GET /api/usage and `dirigent usage` answer: each agent's plan limits as
  * the last reading says (aged to now) and the tokens its sessions' transcripts
  * show, today and over the last 7 days. The I/O comes in through `deps`.
  */

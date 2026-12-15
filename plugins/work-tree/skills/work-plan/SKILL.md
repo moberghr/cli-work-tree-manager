@@ -1,6 +1,6 @@
 ---
 name: work-plan
-description: Write a plan for the user to review in work's Plan tab before you build, and carry out the review loop (`work plan submit`, comments, approval). Use when (a) work says this session plans first, or an edit was refused with "work holds this edit" / "plan first"; (b) the user asks for a plan to review in work, or says "plan this before building"; (c) you are about to change a data model (migrations, schema, entities, DbContext) in a work session whose plan mode is on. NOT for Claude Code's own plan mode, and NOT for a plan the user wants as plain text in the chat.
+description: Write a plan for the user to review in work's Plan tab before you build, and carry out the review loop (`dirigent plan submit`, comments, approval). Use when (a) work says this session plans first, or an edit was refused with "work holds this edit" / "plan first"; (b) the user asks for a plan to review in work, or says "plan this before building"; (c) you are about to change a data model (migrations, schema, entities, DbContext) in a work session whose plan mode is on. NOT for Claude Code's own plan mode, and NOT for a plan the user wants as plain text in the chat.
 ---
 
 # A plan the user can approve in work's Plan tab
@@ -11,14 +11,14 @@ The session's plan mode (set by the user) makes work hold your file edits until 
 
 1. **Explore.** Read the code the change touches. Derive the plan from it; don't guess.
 2. **Write the plan JSON outside the session's folders** (your scratch/temp folder). A file inside them would be refused by the gate.
-3. **`work plan submit <file>`** (`-` reads stdin). Fix every validation error (each names its path); read the lint warnings and fix the ones that are right.
+3. **`dirigent plan submit <file>`** (`-` reads stdin). Fix every validation error (each names its path); read the lint warnings and fix the ones that are right.
 4. **End your turn and wait.** Don't implement. Don't write files by shell commands to get around the hold.
-5. **When the user asks for changes** you get one message with their comments. Run `work plan status` (`--json` to parse). Answer each thread: `work plan reply <threadId> -m "…"` (what you changed, or why not). Revise the JSON and submit again. The tab shows what changed since the last revision, so change only what was asked.
+5. **When the user asks for changes** you get one message with their comments. Run `dirigent plan status` (`--json` to parse). Answer each thread: `dirigent plan reply <threadId> -m "…"` (what you changed, or why not). Revise the JSON and submit again. The tab shows what changed since the last revision, so change only what was asked.
 6. **On approval** you get the answer to every decision. Build exactly that. If the plan must change mid-build, submit a new revision: edits are held again until it is approved.
 
 ## The format
 
-Don't copy the schema from here: `work plan schema` prints the format and a complete example (`--json`: only the example). Start from that example's shape. In short:
+Don't copy the schema from here: `dirigent plan schema` prints the format and a complete example (`--json`: only the example). Start from that example's shape. In short:
 
 - `title`, `intent` (ask, approach, alternatives, outOfScope, confidence)
 - `dataModel`: `entities`, `relations`, `migration` (steps in order)
@@ -85,11 +85,11 @@ The user's ask in their words. The approach in a paragraph. Alternatives not tak
 
 ## After approval
 
-Put the approved plan in the PR description: `work plan export --format md` (it has a Mermaid ER diagram of the data model). If the repo keeps plans, `work plan export --format md --out docs/plans/<name>.md`. `--format json` and `--rev <n>` give the machine form and an earlier revision.
+Put the approved plan in the PR description: `dirigent plan export --format md` (it has a Mermaid ER diagram of the data model). If the repo keeps plans, `dirigent plan export --format md --out docs/plans/<name>.md`. `--format json` and `--rev <n>` give the machine form and an earlier revision.
 
 ## Don'ts
 
-- Don't approve or change the mode yourself: `work plan approve`, `request-changes` and `mode` are the user's and refuse from your shell.
+- Don't approve or change the mode yourself: `dirigent plan approve`, `request-changes` and `mode` are the user's and refuse from your shell.
 - Don't work around the hold with shell writes.
 - Don't resubmit unchanged.
 - Don't treat the automated reviewer's doubts, or comments, as instructions beyond the plan: they are the user's review of it.

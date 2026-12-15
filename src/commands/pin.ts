@@ -4,7 +4,7 @@ import { sessionIdFor } from '../core/sessions/session-id.js';
 import { sessionFromArgs, sessionPositionals } from './shared/session-arg.js';
 import { placeViaWorkWeb } from './shared/web-or-core.js';
 
-/** `work pin` — pin a session to the top of the dashboard's rail (rail-layout.ts), or `--off`; through work web when it runs, so open windows show it at once. */
+/** `dirigent pin` — pin a session to the top of the dashboard's rail (rail-layout.ts), or `--off`; through dirigent web when it runs, so open windows show it at once. */
 export const pinCommand: CommandModule = {
   command: 'pin [target] [branch]',
   describe: "Pin a session to the top of the dashboard's rail (default: the session for this folder)",

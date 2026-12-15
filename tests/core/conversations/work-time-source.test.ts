@@ -80,7 +80,7 @@ describe('sessionTokens', () => {
     expect((await sessionTokens(session, '2026-01-01'))[dayKey(T0)]!['claude-opus-5-5']).toEqual({ input: 40, cached: 0, output: 4 });
   });
 
-  it("counts its subagents' transcripts (<conversation>/subagents/agent-*.jsonl); work time reads the conversation alone", async () => {
+  it("counts its subagents' transcripts (<conversation>/subagents/agent-*.jsonl); dirigent time reads the conversation alone", async () => {
     write([
       { type: 'user', timestamp: at(0), uuid: 'u1', message: { role: 'user', content: 'go' } },
       assistant(60, 'm1', { input_tokens: 10, output_tokens: 1 }),
@@ -126,7 +126,7 @@ describe('sessionTokens', () => {
     expect((await sessionTokens(session, '2026-01-01'))[dayKey(T0)]!['claude-opus-5-5']).toEqual({ input: 200, cached: 0, output: 20 });
   });
 
-  it('reads a file once for tokens and work time together', async () => {
+  it('reads a file once for tokens and dirigent time together', async () => {
     write([
       { type: 'user', timestamp: at(0), uuid: 'u1', message: { role: 'user', content: 'go' } },
       assistant(120, 'm1', { input_tokens: 5, output_tokens: 1 }),

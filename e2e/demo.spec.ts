@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { test, expect, type Page } from '@playwright/test';
 
 /**
- * `work web --demo` end to end: the built binary, the real SPA, the
+ * `dirigent web --demo` end to end: the built binary, the real SPA, the
  * simulated API. Run under an EMPTY home and assert afterwards that it
  * created no state there — the demo touches no repos, agents or ~/.work.
  */

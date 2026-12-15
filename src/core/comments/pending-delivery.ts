@@ -1,5 +1,5 @@
 /**
- * Bridge between `work web` review comments and any live Claude session
+ * Bridge between `dirigent web` review comments and any live Claude session
  * running in the same worktree. Storage (state.db, see db.ts):
  *
  *   comments            the comment stores (comment-file-store.ts)
@@ -60,7 +60,7 @@ function owns(candidate: WorktreeSession, current: WorktreeSession, root: string
 
 export function findSessionForCwd(cwd: string, sessions: WorktreeSession[] = loadHistory()): WorktreeSession | null {
   // As written first (this runs on every hook); then by real paths, links followed on both sides: a session recorded
-  // through a link isn't found from its real folder otherwise (reported: `work attach` in a worktree under macOS's
+  // through a link isn't found from its real folder otherwise (reported: `dirigent attach` in a worktree under macOS's
   // /var — really /private/var, which the process's cwd says — answered "not inside a work session").
   return sessionAt(cwd, sessions, (p) => p) ?? sessionAt(cwd, sessions, realOrSame);
 }
@@ -96,7 +96,7 @@ function sessionAt(cwd: string, sessions: WorktreeSession[], as: (p: string) => 
   const here = normalize(as(cwd));
   // Deepest root containing cwd wins, so nested worktrees disambiguate. A
   // group's roots include the group root (the sub-repos' parent) — that's
-  // where `work tree` launches Claude for a group, so hooks fire from there.
+  // where `dirigent tree` launches Claude for a group, so hooks fire from there.
   let best: { session: WorktreeSession; root: string; len: number } | null = null;
   for (const s of sessions) {
     for (const root of sessionRoots(s)) {
@@ -149,7 +149,7 @@ export function readPendingForSession(sessionId: string): Comment[] {
 /** Comment-store ids for every `wd` scope that could cover this worktree.
  *  A scope is keyed by `sha1` of its sorted repo roots (see
  *  `repo-spec.scopeHashFor`), so from a session's paths we can rebuild the
- *  exact ids without consulting `work web`'s in-memory scope registry:
+ *  exact ids without consulting `dirigent web`'s in-memory scope registry:
  *    - the whole-set hash → a group `wd` opened at the group root, or the
  *      single-repo `wd` (one path);
  *    - each individual path's hash → a `wd` opened inside one sub-repo of a
@@ -271,7 +271,7 @@ const MAX_TOTAL_BYTES = 4 * MAX_NOTE_BYTES;
 /**
  * Format pending comments as a system-reminder block suitable for stdout.
  * Returns empty string when there's nothing pending — the caller (the
- * `work hook` CLI) just exits silently in that case.
+ * `dirigent hook` CLI) just exits silently in that case.
  *
  * Truncates pathologically long bodies and caps the overall payload so
  * one runaway comment can't displace the rest of Claude's context.
@@ -287,13 +287,13 @@ export function formatPendingForPrompt(pending: Comment[]): string {
 
   const lines: string[] = [];
   lines.push('<system-reminder>');
-  lines.push(`New review comments from \`work web\` (${pending.length} item${pending.length === 1 ? '' : 's'}):`);
+  lines.push(`New review comments from \`dirigent web\` (${pending.length} item${pending.length === 1 ? '' : 's'}):`);
   lines.push('');
 
   if (general.length > 0) {
     lines.push('## General notes');
     for (const c of general) {
-      // General notes (this is where `work broadcast` lands) may be multi-line
+      // General notes (this is where `dirigent broadcast` lands) may be multi-line
       // prompts — deliver the whole body, not just line 1. Only the byte cap
       // applies. Inline/reply comments still use the one-line `formatBody`.
       lines.push(formatFullBody('-', c));
@@ -328,7 +328,7 @@ export function formatPendingForPrompt(pending: Comment[]): string {
   return (
     trimmed +
     '\n\n(…review payload truncated for context-window safety; ' +
-    `${pending.length} comment(s) total — open work web for the full list.)\n` +
+    `${pending.length} comment(s) total — open dirigent web for the full list.)\n` +
     '</system-reminder>'
   );
 }

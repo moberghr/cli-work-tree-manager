@@ -15,7 +15,7 @@ const EVENTS = typeof EventSource === 'undefined' ? null : '/events';
 
 /**
  * The agent's accounts, read when the page opens, again when one changes (`accounts-changed`: the
- * Accounts page) and when the window gets focus (one added with `work account add` in a terminal).
+ * Accounts page) and when the window gets focus (one added with `dirigent account add` in a terminal).
  * A failed read keeps what was known and says why. `reload` reads them again now.
  */
 export function useAccounts(load: () => Promise<AccountsWire> = fetchAccounts): AccountsState & { reload: () => void } {

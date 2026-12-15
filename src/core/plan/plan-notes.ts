@@ -68,13 +68,13 @@ export function changesNote(record: PlanRecord, threads: readonly Thread[]): str
     }
   }
 
-  const submit = 'revise the plan and submit it again with `work plan submit <file>`.';
+  const submit = 'revise the plan and submit it again with `dirigent plan submit <file>`.';
   lines.push(
     '',
     '## What to do',
     '',
     roots.length > 0
-      ? `Answer each thread with \`work plan reply <threadId> -m "…"\` (each thread's id is given above), then ${submit}`
+      ? `Answer each thread with \`dirigent plan reply <threadId> -m "…"\` (each thread's id is given above), then ${submit}`
       : `${submit[0].toUpperCase()}${submit.slice(1)}`,
     'Do not start implementing: wait until I approve the plan.',
   );
@@ -84,7 +84,7 @@ export function changesNote(record: PlanRecord, threads: readonly Thread[]): str
 /**
  * The note Approve hands the agent (SC7): the revision approved; every decision with the option chosen, marking
  * those that differ from the agent's default, with the user's notes; the threads still open; and that a changed plan
- * goes through `work plan submit` again, and the plan's Markdown into the pull request.
+ * goes through `dirigent plan submit` again, and the plan's Markdown into the pull request.
  */
 export function approvalNote(record: PlanRecord): string {
   const cur = currentRevision(record);
@@ -120,9 +120,9 @@ export function approvalNote(record: PlanRecord): string {
 
   lines.push(
     '',
-    'If the plan has to change while you build it, revise it and submit it again with `work plan submit <file>`: a new ' +
+    'If the plan has to change while you build it, revise it and submit it again with `dirigent plan submit <file>`: a new ' +
       'revision holds your edits until I approve it.',
-    'When you open the pull request, put the plan in its description: `work plan export --format md` prints it.',
+    'When you open the pull request, put the plan in its description: `dirigent plan export --format md` prints it.',
   );
   return lines.join('\n');
 }

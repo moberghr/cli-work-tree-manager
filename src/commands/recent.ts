@@ -76,7 +76,7 @@ export const recentCommand: CommandModule = {
 
       // Resume where Claude actually has a transcript (group root or the
       // sub-repo the user worked in); start fresh when none exists so
-      // `--continue` doesn't error out. Mirrors `work resume`.
+      // `--continue` doesn't error out. Mirrors `dirigent resume`.
       const { launchPath, hasConversation } = agentFor(config, choice).launch.resumeLaunch(choice);
 
       // Only its last access: the list was read before the picker waited on you, and a repo may have been added since.
@@ -116,6 +116,6 @@ export const recentCommand: CommandModule = {
     }
 
     console.log('');
-    console.log(chalk.gray('Use work resume to interactively resume a session.'));
+    console.log(chalk.gray('Use dirigent resume to interactively resume a session.'));
   },
 };

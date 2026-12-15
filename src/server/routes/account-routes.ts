@@ -24,7 +24,7 @@ import type {
 
 /**
  * Accounts (Claude Code logins, agents/claude/accounts.ts), managed from the dashboard's Accounts page with the same core
- * as `work account` (account-admin.ts), and moving a session between them (account-switch.ts):
+ * as `dirigent account` (account-admin.ts), and moving a session between them (account-switch.ts):
  *
  *   GET  /api/accounts                   → AccountsWire (a read: nothing started or changed)
  *   POST /api/accounts {name, folder?}   → AccountAddWire (400: a name or folder that can't be one)

@@ -366,7 +366,7 @@ describe('choosing the theme', () => {
     return null;
   }
 
-  it('in work web, it is a setting: saved, the page changed at once, the cache once the save is answered', async () => {
+  it('in dirigent web, it is a setting: saved, the page changed at once, the cache once the save is answered', async () => {
     m.fetchSettings.mockResolvedValue(wire({ theme: 'light' }));
     act(() => root.render(createElement(WorkWeb)));
     await flush();
@@ -392,7 +392,7 @@ describe('choosing the theme', () => {
     await flush();
   });
 
-  it('in work web, a failed save reads the settings again, so the page shows what is kept', async () => {
+  it('in dirigent web, a failed save reads the settings again, so the page shows what is kept', async () => {
     m.fetchSettings.mockResolvedValue(wire({ theme: 'light' }));
     act(() => root.render(createElement(WorkWeb)));
     await flush();
@@ -434,7 +434,7 @@ describe('choosing the theme', () => {
     expect(cache()).toBe('dracula');
   });
 
-  it('a page without the dashboard (a diff or review page in work web) keeps its theme in config.json once its settings answer', async () => {
+  it('a page without the dashboard (a diff or review page in dirigent web) keeps its theme in config.json once its settings answer', async () => {
     expect(getAppTheme().setting).toBe(false);
     m.fetchSettings.mockResolvedValueOnce(wire({ theme: 'dark' }));
     await loadAppearance();

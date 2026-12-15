@@ -6,9 +6,9 @@ import type { AgentControlWire } from '../core/api-types.js';
 import { sessionFromArgs, sessionPositionals } from './shared/session-arg.js';
 
 /**
- * `work start` — start a session's agent in the PTY host, resuming its conversation (work web's POST …/agent/start).
- * An archived session is restored first (asked for: an agent told "restore it first" tried commands until `work tree`
- * worked): work web's Restore (POST …/archive {archived: false}) — the worktree, its uncommitted work and the
+ * `dirigent start` — start a session's agent in the PTY host, resuming its conversation (dirigent web's POST …/agent/start).
+ * An archived session is restored first (asked for: an agent told "restore it first" tried commands until `dirigent tree`
+ * worked): dirigent web's Restore (POST …/archive {archived: false}) — the worktree, its uncommitted work and the
  * conversation as they were — then started, in the background as ever.
  */
 export const startCommand: CommandModule = {
@@ -48,7 +48,7 @@ export const startCommand: CommandModule = {
     console.log(
       r.body.how === 'running'
         ? `${s.target} · ${s.branch}: already running`
-        : `${s.target} · ${s.branch}: ${restored ? 'restored and started' : 'started'} (\`work attach\` to watch it)`,
+        : `${s.target} · ${s.branch}: ${restored ? 'restored and started' : 'started'} (\`dirigent attach\` to watch it)`,
     );
   },
 };

@@ -11,7 +11,7 @@ const date = (iso: string) => {
 
 /**
  * What's new: every release's notes, newest first (GitHub Releases, read by
- * work web), opened on `focus` when given — the version just installed.
+ * dirigent web), opened on `focus` when given — the version just installed.
  * Links open outside the dashboard.
  */
 export function WhatsNew({

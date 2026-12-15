@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { lastSkillsRefresh, noteSkillsRefresh, SKILLS_REFRESH_MS, skillsDue, skillsKey } from '../../../src/core/agents/skills-refresh.js';
 
 /** Found while shipping the Moberg toolkit: Homebrew runs none of work's install scripts, so no account had work's plugin. */
-describe('work web makes sure the skills and plugins are installed', () => {
+describe('dirigent web makes sure the skills and plugins are installed', () => {
   it('when work’s version or the plugin list changed, else once a day; never yet: now', () => {
     const key = skillsKey('2.23.4', { claudePlugins: ['mtk'] });
     const now = 1_000_000_000;

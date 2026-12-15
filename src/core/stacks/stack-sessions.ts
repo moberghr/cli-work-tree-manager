@@ -45,7 +45,7 @@ const norm = (p: string) => path.resolve(p).replace(/\\/g, '/').toLowerCase();
 
 /**
  * The stacks among these sessions (stack.ts). A repo's own checkout is never
- * a parent: a session opened on the base checkout (`work tree <repo>`) sits
+ * a parent: a session opened on the base checkout (`dirigent tree <repo>`) sits
  * on whatever branch that is, and everything made from it isn't stacked.
  */
 export function sessionStacks(history: readonly WorktreeSession[], config: WorkConfig | null): Stacks {

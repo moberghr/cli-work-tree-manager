@@ -42,7 +42,7 @@ describe('suggestFolders', () => {
 });
 
 describe('saveFolders', () => {
-  it('first run: config.json made with the folders and work init’s defaults, the worktrees folder created', async () => {
+  it('first run: config.json made with the folders and dirigent init’s defaults, the worktrees folder created', async () => {
     const repos = path.join(home, 'src');
     fs.mkdirSync(repos);
     await saveFolders({ worktreesRoot: path.join(home, 'wt'), reposFolder: repos });

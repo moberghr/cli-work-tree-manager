@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /**
- * What a hook process loads. Claude runs `work hook <edge>` on every turn edge and `work hook statusline` on every
+ * What a hook process loads. Claude runs `dirigent hook <edge>` on every turn edge and `dirigent hook statusline` on every
  * status-line refresh, of every Claude on the machine: each module they load at start is paid for each time. A heavy
  * module they need now and then is loaded with `import()` on first use (claude/hooks.ts's installer, claude/usage.ts's
  * status-line installer), which this graph leaves out on purpose — only what loads at start counts.
@@ -42,14 +42,14 @@ const SETTINGS_EDITOR = 'src/core/platform/settings-editor.ts';
 const STATUSLINE_INSTALLER = 'src/core/agents/claude/statusline.ts';
 
 describe('hook processes load little', () => {
-  it('`work hook <edge>` loads neither the settings editor nor the status-line installer (the registry no longer re-exports them)', () => {
+  it('`dirigent hook <edge>` loads neither the settings editor nor the status-line installer (the registry no longer re-exports them)', () => {
     const { files } = loadedBy('src/commands/hook.ts');
     expect(files.has('src/core/agents/index.ts')).toBe(true); // the walk does reach the registry
     expect(files.has(SETTINGS_EDITOR)).toBe(false);
     expect(files.has(STATUSLINE_INSTALLER)).toBe(false);
   });
 
-  it('`work hook statusline` loads neither the registry, the settings editor, the CLI nor the database', () => {
+  it('`dirigent hook statusline` loads neither the registry, the settings editor, the CLI nor the database', () => {
     const { files, packages } = loadedBy('src/core/agents/claude/statusline-hook.ts');
     expect(files.has('src/core/agents/claude/statusline-run.ts')).toBe(true);
     // Not config.ts either (its validators, saved prompts, the Time tab's rules): the hook needs only ~/.work (config-dir.ts).

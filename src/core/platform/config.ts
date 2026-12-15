@@ -50,10 +50,10 @@ export interface WorkConfig {
   claudePlugins?: string[];
   /** Claude Code kept up to date by work (agents/claude/tool-update.ts): `autoUpdate: false` turns it off (default on). */
   claudeCode?: { autoUpdate?: boolean };
-  /** A repo's own checkout may coordinate sessions of its own without `work coordinate --on` (session-children.ts `mayCoordinate`). */
+  /** A repo's own checkout may coordinate sessions of its own without `dirigent coordinate --on` (session-children.ts `mayCoordinate`). */
   coordinateOwnCheckout?: boolean;
   /**
-   * A coordinator answers its sessions' question menus and permission prompts (`work child answer`): they never come to
+   * A coordinator answers its sessions' question menus and permission prompts (`dirigent child answer`): they never come to
    * you, and its sessions are kept from opening question menus (they report the question instead). Default off.
    */
   childPromptsToCoordinator?: boolean;
@@ -65,7 +65,7 @@ export interface WorkConfig {
   claudeAccounts?: Record<string, string>;
   /** The account new sessions and work's own Claude runs use: `default` or a key of `claudeAccounts`. */
   claudeAccount?: string;
-  /** The status line under the Claudes work starts: `work`'s own (work-line.ts) or the user's (`own`); unset: never asked, the user's. */
+  /** The status line under the Claudes work starts: `dirigent`'s own (work-line.ts) or the user's (`own`); unset: never asked, the user's. */
   claudeStatusLine?: 'work' | 'own';
   /** The agent that writes work's own summaries — checkpoint names, catch-up, archive summaries, the Jira watch's choice (default `claude`; one without one-shot runs writes none). */
   internalAgent?: string;
@@ -121,8 +121,8 @@ export interface WorkConfig {
    */
   aiCommand?: string;
   /**
-   * Launch `work tree`'s AI session inside the PTY host and attach this
-   * terminal to it (like `work attach`), so it survives closing the tab and
+   * Launch `dirigent tree`'s AI session inside the PTY host and attach this
+   * terminal to it (like `dirigent attach`), so it survives closing the tab and
    * the dashboard shows the same screen. Default on; `false` launches
    * directly in the terminal. Per call: `--host` / `--no-host`.
    */
@@ -198,7 +198,7 @@ export interface WorkConfig {
    */
   archive?: { compressAfterDays?: number; dropTranscriptsAfterDays?: number };
   /**
-   * Background PR watch in `work web` (both default on): archive a session
+   * Background PR watch in `dirigent web` (both default on): archive a session
    * once all its PRs merged, and tell its Claude when CI fails or reviewers
    * leave feedback.
    */
@@ -382,7 +382,7 @@ export function loadConfig(): WorkConfig | null {
     const parsed = JSON.parse(raw);
     return {
       // What this doesn't model (the Settings page's `theme` and `terminal`, a key written by hand or by a newer work)
-      // rides along as written, so a command that saves config.json (`work config remove-repo`) keeps it.
+      // rides along as written, so a command that saves config.json (`dirigent config remove-repo`) keeps it.
       ...(parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}),
       worktreesRoot: parsed.worktreesRoot ?? '',
       repos: parsed.repos ?? {},
@@ -569,7 +569,7 @@ export function saveConfig(config: WorkConfig): void {
 export function ensureConfig(): WorkConfig {
   const config = loadConfig();
   if (!config) {
-    throw new Error('Configuration not found. Run "work init" to set up.');
+    throw new Error('Configuration not found. Run "dirigent init" to set up.');
   }
   return config;
 }

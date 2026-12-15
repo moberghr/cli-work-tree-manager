@@ -7,7 +7,7 @@ import { commandName, timedSync } from './sync-work.js';
 
 /**
  * cross-spawn, loaded on first use. core's modules all spawn through it, and
- * importing it up front put it (and its dependencies) on every `work hook`
+ * importing it up front put it (and its dependencies) on every `dirigent hook`
  * — which runs twice per turn of every Claude — whether the hook spawned
  * anything or not. Same function, same `.sync`.
  *
@@ -21,7 +21,7 @@ import { commandName, timedSync } from './sync-work.js';
  *
  * `keepCwdLookup: true` (work's own option, taken off before cross-spawn sees the call) leaves `shellEnv` out: for
  * long-lived interactive programs the user works in — an editor, a terminal, the browser — whose own terminals and
- * tasks would otherwise inherit the switch (shell-env.ts). Tool runs (the CommandRunner, agents, hooks, `work run`,
+ * tasks would otherwise inherit the switch (shell-env.ts). Tool runs (the CommandRunner, agents, hooks, `dirigent run`,
  * a dev server) never pass it.
  */
 type CrossSpawn = typeof CrossSpawnModule;

@@ -103,7 +103,7 @@ export function DeleteSessionModal({ session, onDeleted, onClose }: Props) {
           <code>
             {session.target}/{session.branch}
           </code>{' '}
-          and forget the session. The branch itself is kept. Any Claude terminal <code>work web</code> opened for it is stopped.
+          and forget the session. The branch itself is kept. Any Claude terminal <code>dirigent web</code> opened for it is stopped.
         </p>
       )}
       {session.paths.length > 0 && (

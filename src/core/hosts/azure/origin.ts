@@ -135,7 +135,7 @@ export function parseAzureThreadId(
     const v: unknown = JSON.parse(unb64url(m[1]));
     if (!Array.isArray(v) || v.length !== 3 || !v.every((x) => typeof x === 'string')) return null;
     const [orgUrl, project, repo] = v as [string, string, string];
-    // Only an org URL Azure DevOps has, and names it would have: the id is text anyone can hand `work pr reply`,
+    // Only an org URL Azure DevOps has, and names it would have: the id is text anyone can hand `dirigent pr reply`,
     // and its org URL is where `az` would connect, signed in as you. It must read back as the same repo.
     const back = parseAzureOrigin(azureWebUrl({ orgUrl, project, repo }));
     if (!back || back.orgUrl !== orgUrl || back.project !== project || back.repo !== repo) return null;

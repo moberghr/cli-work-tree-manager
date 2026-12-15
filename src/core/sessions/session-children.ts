@@ -2,17 +2,17 @@ import { json, tx, withDb } from '../platform/db.js';
 import { isOwnCheckout } from '../worktree/own-checkout.js';
 
 /**
- * A coordinating session and the sessions it starts (`work child …`, `work report`, `work coordinate`).
+ * A coordinating session and the sessions it starts (`dirigent child …`, `dirigent report`, `dirigent coordinate`).
  *
  * One session — often a repo's own checkout on main — splits a task: it starts child sessions on branches of their
- * own (`work child spawn`), each with its part as its first prompt; each child says what it did with `work report`,
+ * own (`dirigent child spawn`), each with its part as its first prompt; each child says what it did with `dirigent report`,
  * which reaches the coordinator as a message (typed in when it is idle, like any note); the coordinator follows up
- * (`work child send`) and in the end archives them (`work child finish`: nothing is discarded).
+ * (`dirigent child send`) and in the end archives them (`dirigent child finish`: nothing is discarded).
  *
- * The say-so: `work send / stop` each ask you (Claude Code's permission prompt). A coordinator would ask you for every
- * step, so you grant it once instead: `work coordinate --on` (never pre-allowed, so Claude running it asks you, once).
- * After that `work child …` runs without asking (work's session settings allow it), but only on the sessions THIS one
- * started, and only while the grant stands; without it each is refused, saying how to grant it. `work answer` — a
+ * The say-so: `dirigent send / stop` each ask you (Claude Code's permission prompt). A coordinator would ask you for every
+ * step, so you grant it once instead: `dirigent coordinate --on` (never pre-allowed, so Claude running it asks you, once).
+ * After that `dirigent child …` runs without asking (work's session settings allow it), but only on the sessions THIS one
+ * started, and only while the grant stands; without it each is refused, saying how to grant it. `dirigent answer` — a
  * child's permission prompt — stays with you: never part of the grant.
  *
  * state.db `session_parents` (child → its coordinator) and `session_coordinators` (the grant), schema v15, gone
@@ -85,7 +85,7 @@ function grantRow(id: string): GrantRow | null {
   return null;
 }
 
-/** Since when `id` was granted it itself (`work coordinate --on`, or Coordinate when you started it); null: not. */
+/** Since when `id` was granted it itself (`dirigent coordinate --on`, or Coordinate when you started it); null: not. */
 export function coordinatorSince(id: string): string | null {
   const g = grantRow(id);
   return g && 'since' in g ? g.since : null;
@@ -110,7 +110,7 @@ export function setCoordinator(id: string, on: boolean, now = new Date()): void 
 /**
  * May `session` coordinate (start, message and finish sessions of its own without asking)? Its own grant, or —
  * with the setting `coordinateOwnCheckout` (your say-so once, for all of them) — being a repo's own checkout, where a
- * coordinator usually lives; a `work coordinate --off` on it wins over the setting. Pure but for the grant's row.
+ * coordinator usually lives; a `dirigent coordinate --off` on it wins over the setting. Pure but for the grant's row.
  */
 export function mayCoordinate(
   id: string,
@@ -131,7 +131,7 @@ export function grantedBySetting(
 }
 
 /**
- * Make an existing session `parentId`'s child (`work coordinate --adopt`): for a session you already have — another
+ * Make an existing session `parentId`'s child (`dirigent coordinate --adopt`): for a session you already have — another
  * coordinator's helper, a perf runner — that this one should drive. Never done by spawning (that only makes new ones);
  * only by the grant's own command, which asks you. Refused for itself, for one that this one's parent chain already
  * includes (they would drive each other), and for one another session already coordinates.
@@ -156,7 +156,7 @@ export function adoptChild(parentId: string, childId: string, now = new Date()):
   });
 }
 
-/** Let go of a child (`work coordinate --release`): it is nobody's again. Only its own coordinator's. */
+/** Let go of a child (`dirigent coordinate --release`): it is nobody's again. Only its own coordinator's. */
 export function releaseChild(parentId: string, childId: string): boolean {
   return tx((d) => {
     const row = d.prepare('SELECT data FROM session_parents WHERE session_id = ?').get(childId) as { data: string } | undefined;
@@ -169,7 +169,7 @@ export function releaseChild(parentId: string, childId: string): boolean {
 // -- The checks (pure) ---------------------------------------------------------------------------------------------
 
 export const GRANT_HINT =
-  'run `work coordinate --on` in it first (it asks you once; for a repo\'s own checkout, the setting "A repo\'s own checkout may coordinate" does it for all of them)';
+  'run `dirigent coordinate --on` in it first (it asks you once; for a repo\'s own checkout, the setting "A repo\'s own checkout may coordinate" does it for all of them)';
 
 export type Check = { ok: true } | { ok: false; error: string };
 
@@ -189,7 +189,7 @@ export function spawnCheck(callerId: string, deps: { coordinator: (id: string) =
   if (!deps.coordinator(callerId)) return { ok: false, error: `this session may not start sessions yet: ${GRANT_HINT}` };
   const n = deps.liveChildren(callerId);
   if (n >= MAX_CHILDREN)
-    return { ok: false, error: `it already has ${n} sessions (at most ${MAX_CHILDREN}): finish one first (\`work child finish\`)` };
+    return { ok: false, error: `it already has ${n} sessions (at most ${MAX_CHILDREN}): finish one first (\`dirigent child finish\`)` };
   return { ok: true };
 }
 
@@ -230,7 +230,7 @@ export function childBrief(parentLabel: string, task: string, shared: readonly s
         ]
       : []),
     'Work in this folder and commit on this branch. When your part is done, or you are stuck and need a decision, say so with',
-    '`work report -m "<what you did, what is left, anything it must decide>"` (it reaches that session as a message), then',
+    '`dirigent report -m "<what you did, what is left, anything it must decide>"` (it reaches that session as a message), then',
     'stop. Its follow-ups come to you as messages.',
   ].join('\n');
 }
@@ -248,10 +248,10 @@ export function reportMessage(childLabel: string, text: string): string {
 }
 
 /**
- * What `work send` sends: from the session that started the one it reaches (reported: a coordinator used plain
- * `work send` for its children's tasks, which arrived as bare notes, and the children answered in the review UI, so
- * the coordinator never heard back), the same as `work child send` — who it is from and to answer with `work report`;
- * from anyone else, as written. `caller`: the session `work send` runs in, if any.
+ * What `dirigent send` sends: from the session that started the one it reaches (reported: a coordinator used plain
+ * `dirigent send` for its children's tasks, which arrived as bare notes, and the children answered in the review UI, so
+ * the coordinator never heard back), the same as `dirigent child send` — who it is from and to answer with `dirigent report`;
+ * from anyone else, as written. `caller`: the session `dirigent send` runs in, if any.
  */
 export function asCoordinatorSend(
   caller: { id: string; label: string } | null,
@@ -262,9 +262,9 @@ export function asCoordinatorSend(
   return caller && linkOf(targetId)?.parentId === caller.id ? coordinatorMessage(caller.label, text) : text;
 }
 
-/** A coordinator's message to its child (`work child send`): from whom, and how to answer — an adopted child never got the brief. */
+/** A coordinator's message to its child (`dirigent child send`): from whom, and how to answer — an adopted child never got the brief. */
 export function coordinatorMessage(parentLabel: string, text: string): string {
-  return `From the work session "${parentLabel}", which coordinates this one (answer it with \`work report -m "…"\`, not by your own session messaging):
+  return `From the work session "${parentLabel}", which coordinates this one (answer it with \`dirigent report -m "…"\`, not by your own session messaging):
 
 ${text.trim()}`;
 }
@@ -289,7 +289,7 @@ export function turnFailedText(error: unknown, details?: unknown): string {
  */
 export const CHILD_ASKS_BY_REPORT =
   'Not asked here: you were started by a coordinating session, which answers for the user. Send the question to it instead — ' +
-  '`work report -m "<the question, each option with what it means, and which you recommend>"` — then end your turn: ' +
+  '`dirigent report -m "<the question, each option with what it means, and which you recommend>"` — then end your turn: ' +
   'its answer comes as a message.';
 
 /**
@@ -305,12 +305,12 @@ export function childPromptMessage(
   if ('request' in prompt)
     return (
       `work: the session "${childLabel}" you started waits on a permission prompt — ${prompt.request.tool}: ${prompt.request.detail}\n` +
-      `You answer it for the user: \`work child answer ${target} ${branch} --allow\` or \`--deny\` (it then waits for a message). ` +
+      `You answer it for the user: \`dirigent child answer ${target} ${branch} --allow\` or \`--deny\` (it then waits for a message). ` +
       `Ask the user first when it's theirs to decide.`
     );
   return (
     `work: the session "${childLabel}" you started asks:\n${prompt.questions}\n` +
-    `You answer it for the user: \`work child answer ${target} ${branch} --choose <option number or your words>\` (one --choose per question, in order). ` +
+    `You answer it for the user: \`dirigent child answer ${target} ${branch} --choose <option number or your words>\` (one --choose per question, in order). ` +
     `Ask the user first when it's theirs to decide.`
   );
 }
@@ -318,6 +318,6 @@ export function childPromptMessage(
 export function childStoppedMessage(childLabel: string, target: string, branch: string, failed: string): string {
   return (
     `work: the session "${childLabel}" you started stopped before finishing its turn. ${failed}\n` +
-    `It is idle now; a message sent to it while it was working may not have reached it. To carry on: \`work child send ${target} ${branch} -m "…"\`.`
+    `It is idle now; a message sent to it while it was working may not have reached it. To carry on: \`dirigent child send ${target} ${branch} -m "…"\`.`
   );
 }

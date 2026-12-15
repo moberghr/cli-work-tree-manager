@@ -7,8 +7,8 @@ import type { Comment } from './comment-types.js';
  * over state.db's `comments` table, one "store" per session id (or
  * `scope-<hash>` for a `wd` review). Every mutation runs in a write
  * transaction that first reloads the store from the database, so
- * concurrent writers in other processes (`work broadcast`, the hook, a
- * second work web tab) are never lost.
+ * concurrent writers in other processes (`dirigent broadcast`, the hook, a
+ * second dirigent web tab) are never lost.
  *
  * (The name is historical: this used to be one JSON file per store.)
  */
@@ -78,7 +78,7 @@ export function getCommentFileStore(sessionId: string): CommentFileStore {
 
   /** Replace the in-memory contents with the current on-disk contents.
    *  Used to reconcile before a mutation so concurrent writers (e.g. a
-   *  `work broadcast` process appending under the same lock) aren't lost. */
+   *  `dirigent broadcast` process appending under the same lock) aren't lost. */
   function reloadFrom(rows: Comment[]): void {
     const list = inner.list() as Comment[];
     list.length = 0;
@@ -107,7 +107,7 @@ export function getCommentFileStore(sessionId: string): CommentFileStore {
   }
 
   const store: CommentFileStore = {
-    // Reads reload first (one indexed query): `work broadcast` and the
+    // Reads reload first (one indexed query): `dirigent broadcast` and the
     // hooks write to the same store from other processes, and a list
     // served from this process's memory didn't show them until something
     // here mutated. The in-memory model is for mutations, not a cache.

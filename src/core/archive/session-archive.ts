@@ -37,7 +37,7 @@ import type { ConversationEntry } from '../agents/types.js';
  *      is cleared to give the disk back anyway;
  *   5. the session is marked archived.
  *
- * Restoring (`work tree` into it, or Restore in the dashboard) recreates the
+ * Restoring (`dirigent tree` into it, or Restore in the dashboard) recreates the
  * branch if archiving deleted it, the worktree from the branch, and puts the
  * transcripts back where Claude looks for them, so it continues the
  * conversation. Old archives are compressed (archive-retention.ts).
@@ -238,7 +238,7 @@ const SUMMARY_PROMPTS = 40;
 export const archiveRoot = (): string => path.join(getConfigDir(), 'archive');
 export const archiveDirFor = (id: string, root = archiveRoot()): string => path.join(root, id);
 
-/** Told after each archive that went through (work web: stacked sessions move onto main). */
+/** Told after each archive that went through (dirigent web: stacked sessions move onto main). */
 const afterArchive = new Set<(s: WorktreeSession) => void | Promise<unknown>>();
 
 /** Listen for archives (every path: the button, Ship, the PR watch, cleanup); returns the unsubscribe. A listener may be async: its failure is logged, never the archive's. */

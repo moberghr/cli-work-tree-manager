@@ -58,7 +58,7 @@ const run = async (argv: Record<string, unknown>) => {
   await (forkCommand.handler as (argv: unknown) => unknown)({ _: ['fork'], attach: true, ...argv });
 };
 
-describe('work fork', () => {
+describe('dirigent fork', () => {
   it('forks the session for this folder from its tip, and attaches this terminal to the new Claude with the fork prompt', async () => {
     vi.spyOn(process, 'cwd').mockReturnValue(wt);
     await run({ branch: 'feat/x-2', prompt: 'try it with a queue', name: 'Queue idea' });

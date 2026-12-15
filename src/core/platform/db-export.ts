@@ -3,7 +3,7 @@ import path from 'node:path';
 import { dbPath, withDb } from './db.js';
 
 /**
- * Read-only views of state.db for `work state`: a summary, and an export
+ * Read-only views of state.db for `dirigent state`: a summary, and an export
  * in the pre-SQLite JSON layout — so a downgrade (or a curious human) can
  * go back to plain files without losing anything:
  *

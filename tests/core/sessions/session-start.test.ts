@@ -193,7 +193,7 @@ describe('startSessionWithPrompt', () => {
     expect(await startSessionWithPrompt(id, 'again')).toBe('started');
     expect(ensurePty).toHaveBeenLastCalledWith(id, { initialPrompt: 'again' });
 
-    // A new run clears it; a prompt that already says it (`work fork` adds it itself) is not told twice.
+    // A new run clears it; a prompt that already says it (`dirigent fork` adds it itself) is not told twice.
     const second = await setup(s, exitScript(100, 3));
     const prompt = `fork\n\n${setupFailureNote(second)!}`;
     expect(await startSessionWithPrompt(id, prompt)).toBe('started');

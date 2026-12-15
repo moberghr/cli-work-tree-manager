@@ -35,7 +35,7 @@ function commit(cwd: string, file: string, content = 'x\n'): void {
   git(cwd, 'commit', '-q', '-m', `edit ${file}`);
 }
 /** origin (bare) + clone on main, then a feature branch tracking origin/main
- *  — exactly how `work tree` leaves a new branch. */
+ *  — exactly how `dirigent tree` leaves a new branch. */
 function makeRepo(name: string, branch = 'feat/x'): string {
   const origin = path.join(dir, `${name}.git`);
   const wt = path.join(dir, 'wt', name);

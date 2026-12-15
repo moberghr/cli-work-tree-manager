@@ -54,7 +54,7 @@ export function createPresence(now: () => number = Date.now): Presence {
 }
 
 /**
- * A dev dashboard's presence (`work web --dev`), as the real work web is told
+ * A dev dashboard's presence (`dirigent web --dev`), as the real dirigent web is told
  * it: only the real one notifies, and it must know you're already looking at
  * a session in the dev app. Its tabs are named apart, and never the place to
  * raise a notification (they're not on the real one's event stream). Pure.

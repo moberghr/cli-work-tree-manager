@@ -2,7 +2,7 @@ import type { SessionSummary } from '../api/client.js';
 import type { PrInfo } from '../api/panes.js';
 
 // The status vocabulary (Needs your input / Working / Idle / Stale, the age
-// sections) lives in core, shared with `work sessions`.
+// sections) lives in core, shared with `dirigent sessions`.
 export * from '../../../core/sessions/session-view.js';
 import { applyManualOrder } from '../../../core/rail/session-order.js';
 import { groupRail, type RailGroup, type RailLayout } from '../../../core/rail/rail-layout.js';

@@ -30,7 +30,7 @@ afterEach(() => {
 
 const run = (argv: Record<string, unknown>) => (usageCommand.handler as (a: unknown) => Promise<void>)({ _: [], ...argv });
 
-describe('work usage', () => {
+describe('dirigent usage', () => {
   it('--json prints the wire: the recorded reading and no tokens without sessions', async () => {
     recordReading('claude', 'default', [{ id: 'seven_day', label: 'Weekly limit', usedPercent: 18, resetsAt: '2999-01-01T09:00:00.000Z' }]);
     await run({ json: true });
@@ -130,7 +130,7 @@ describe('formatting', () => {
   });
 });
 
-describe('work usage --restore', () => {
+describe('dirigent usage --restore', () => {
   afterEach(() => {
     fake.agents = null;
     process.exitCode = undefined;
@@ -170,7 +170,7 @@ describe('work usage --restore', () => {
   it("with the real registry, gives Claude's status line back (an isolated HOME)", async () => {
     const settings = path.join(home, '.claude', 'settings.json');
     fs.mkdirSync(path.dirname(settings), { recursive: true });
-    fs.writeFileSync(settings, JSON.stringify({ statusLine: { type: 'command', command: 'work hook statusline || (echo mine)' } }));
+    fs.writeFileSync(settings, JSON.stringify({ statusLine: { type: 'command', command: 'dirigent hook statusline || (echo mine)' } }));
     fs.mkdirSync(path.join(home, '.work'), { recursive: true });
     fs.writeFileSync(path.join(home, '.work', 'statusline.json'), JSON.stringify({ original: { type: 'command', command: 'echo mine' } }));
     await run({ restore: true });

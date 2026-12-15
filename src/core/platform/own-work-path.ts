@@ -7,22 +7,22 @@ import { debugLog } from './logger.js';
 import { shQuote, workInvocation, type WorkInvocationDeps } from './work-command.js';
 
 /**
- * The folder whose `work` and `wd` are THIS work, put first on the PATH of every agent work starts, so a plain
- * `work …` the agent types (the work-sessions skill, the session intro) runs this work, not whatever PATH finds first.
+ * The folder whose `dirigent`, `dg`, `dirigent` and `wd` are THIS work, put first on the PATH of every agent work starts,
+ * so a plain `dirigent …` or `work …` (the name before the rename, kept) the agent types (the work-sessions skill, the session intro) runs this work, not whatever PATH finds first.
  *
- * Reported (macOS): a session's agent ran `work review session prepare` and got "Unknown argument". Its PATH had
- * /opt/homebrew/bin first, where Homebrew's `work` was 2.20.2; the desktop app's launcher (~/.work/bin/work, 2.28)
+ * Reported (macOS): a session's agent ran `dirigent review session prepare` and got "Unknown argument". Its PATH had
+ * /opt/homebrew/bin first, where Homebrew's `dirigent` was 2.20.2; the desktop app's launcher (~/.work/bin/work, 2.28)
  * came later — the app APPENDS ~/.work/bin to the user's PATH (desktop-app.md). work's hooks were fine (they name
  * work by its full path, `workCommand`); what the agent typed itself was not.
  *
  * Which folder:
  * - The desktop app's runtime copy on macOS/Linux (the launcher `workInvocation` names): `~/.work/bin`, which holds
- *   `work` and `wd`, each running `runtime/current` — so an agent restored after an update runs the new version.
- * - Anything else (npm global, `npm link`, Homebrew, a checkout, Windows): a folder of two small scripts of our own,
+ *   all four, each running `runtime/current` — so an agent restored after an update runs the new version.
+ * - Anything else (npm global, `npm link`, Homebrew, a checkout, Windows): a folder of four small scripts of our own,
  *   `~/.work/agent-bin/<hash>/`, each running node on this work's script (`bin.js` / `wd-bin.js`), with a `.cmd` of
  *   each beside it on Windows (cmd.exe and PowerShell start the `.cmd`; Git Bash, which Claude Code's Bash tool runs,
  *   starts only the extensionless one). The PTY host runs from the real `dist/bin.js` (`spawnDetachedWork`), so the
- *   folder of a `work` link on PATH can't be found from inside it; the scripts need no lookup. The hash is of node and
+ *   folder of a `dirigent` link on PATH can't be found from inside it; the scripts need no lookup. The hash is of node and
  *   the script, so two works on one machine (a checkout and the app) never write over each other's.
  * - Run from TypeScript (`npm run dev`, tsx): none — node alone can't run `bin.ts`. PATH is left as it is.
  */
@@ -60,7 +60,11 @@ export function shimScripts(node: string, script: string, platform: NodeJS.Platf
   return out;
 }
 
-/** The folder whose `work` / `wd` run this work (writing the scripts when they are ours), or null when there is none. */
+/** The command names (`bin.js`) and the diff viewer's (`wd-bin.js`): the new ones, and the ones before the rename. */
+export const CLI_NAMES = ['dirigent', 'work'] as const;
+export const DIFF_NAMES = ['dg', 'wd'] as const;
+
+/** The folder whose `dirigent` / `dg` / `dirigent` / `wd` run this work (writing the scripts when they are ours), or null when there is none. */
 export function ownWorkDir(d: OwnWorkDeps = {}): string | null {
   const platform = d.platform ?? process.platform;
   const pathMod = platform === 'win32' ? path.win32 : path.posix;
@@ -76,10 +80,8 @@ export function ownWorkDir(d: OwnWorkDeps = {}): string | null {
   );
   const read = d.read ?? readText;
   const write = d.write ?? writeScript;
-  for (const [name, script] of [
-    ['work', bin],
-    ['wd', pathMod.join(pathMod.dirname(bin), 'wd-bin.js')],
-  ] as const) {
+  const diffBin = pathMod.join(pathMod.dirname(bin), 'wd-bin.js');
+  for (const [name, script] of [...CLI_NAMES.map((n) => [n, bin] as const), ...DIFF_NAMES.map((n) => [n, diffBin] as const)]) {
     for (const [ext, text] of Object.entries(shimScripts(node, script, platform))) {
       const file = pathMod.join(dir, name + ext);
       if (read(file) !== text) write(file, text);

@@ -67,12 +67,12 @@ function denial(out: string | null): string {
 }
 
 describe('the edit gate hook (SC2)', () => {
-  it('a mode that asks for a plan and none handed in: the edit is refused, the agent told to `work plan submit` one', async () => {
+  it('a mode that asks for a plan and none handed in: the edit is refused, the agent told to `dirigent plan submit` one', async () => {
     const { wt } = await session('feat/gate-none');
     config({ mode: 'always' });
     const reason = denial(await gate(edit(path.join(wt, 'src', 'orders.ts')), wt));
-    expect(reason).toContain('`work plan submit <file>`');
-    expect(reason).toContain('`work plan schema`');
+    expect(reason).toContain('`dirigent plan submit <file>`');
+    expect(reason).toContain('`dirigent plan schema`');
     // Write and NotebookEdit too (the notebook's path is `notebook_path`).
     denial(await gate({ tool_name: 'Write', tool_input: { file_path: path.join(wt, 'new.ts'), content: 'x' } }, wt));
     denial(await gate({ tool_name: 'NotebookEdit', tool_input: { notebook_path: path.join(wt, 'a.ipynb'), new_source: 'x' } }, wt));

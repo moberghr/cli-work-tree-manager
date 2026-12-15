@@ -29,11 +29,11 @@ describe('the worktrees folder, made or refused in words (reported: /Users/workt
     );
     expect(m).toContain("Can't create the worktree folder /Users/worktrees/Arctic: permission denied.");
     expect(m).toContain('worktreesRoot (now /Users/worktrees)');
-    expect(m).toContain('work config edit');
+    expect(m).toContain('dirigent config edit');
     expect(m).not.toContain('EACCES');
   });
 
-  it('a typed folder (work init): ~ expanded, a relative one refused, one that cannot be made refused, else made', () => {
+  it('a typed folder (dirigent init): ~ expanded, a relative one refused, one that cannot be made refused, else made', () => {
     expect(expandHome('~/wt', '/home/m')).toBe(path.join('/home/m', 'wt'));
     expect(expandHome('~', '/home/m')).toBe('/home/m');
     expect(chooseWorktreesRoot('worktrees', { mkdir: () => {} })).toEqual({ problem: expect.stringContaining("isn't a full path") });

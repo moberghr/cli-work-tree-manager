@@ -12,7 +12,7 @@ export interface TourApi {
   /** This page is a demo world started for the tour: the banner, and where its Leave goes. */
   returnTo: string | null;
   stops: ReturnType<typeof tourStops>;
-  /** Start the tour: here when this is a demo, else on a fresh demo world work web starts (the page goes there). */
+  /** Start the tour: here when this is a demo, else on a fresh demo world dirigent web starts (the page goes there). */
   begin: () => Promise<void>;
   /** Not now: remembered, not asked again. */
   later: () => void;

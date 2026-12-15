@@ -2,7 +2,7 @@ import type { Restarter } from '../pty/agent-restart.js';
 import type { AccountSwitcher } from './account-switch.js';
 
 /**
- * How work web ties the switch of account (account-switch.ts) to the agent restarter, so the two never restart one agent
+ * How dirigent web ties the switch of account (account-switch.ts) to the agent restarter, so the two never restart one agent
  * twice: a switch drops an agent restart waiting for the same turn, and an agent restart asked for while a switch runs is
  * folded into it. Made before either exists (each needs the other's half at construction), then `connect`ed.
  */

@@ -15,7 +15,7 @@ export function jiraPrompt(issue: JiraIssue): string {
 
 /**
  * The New worktree dialog for a PR's Start or Review: its repo, its branch,
- * and `prPrompt`. A fork's branch isn't on origin — `work tree` would make an
+ * and `prPrompt`. A fork's branch isn't on origin — `dirigent tree` would make an
  * empty one of that name — so its review gets a branch of its own
  * (`review/pr-N`) and checks the PR's code out there.
  */

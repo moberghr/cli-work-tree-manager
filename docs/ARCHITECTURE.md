@@ -1,6 +1,6 @@
 # Architecture
 
-How `work` is put together: the processes that run, where the code lives,
+How `dirigent` is put together: the processes that run, where the code lives,
 where state is kept, and how a session's agent and the dashboard talk. The
 decisions behind it are in [`docs/adr/`](adr/README.md); the full reference
 (every module, rule and invariant) is [`CLAUDE.md`](../CLAUDE.md), which is
@@ -11,10 +11,10 @@ also what an AI agent working on this repository reads.
 An app for working with coding agents on many branches at once: every task
 gets its own git worktree (one per branch, or one per *group* of repos) and
 its own agent session (Claude Code today; others through the agent
-interface). The dashboard (`work web`, shown in the desktop app's window or a
+interface). The dashboard (`dirigent web`, shown in the desktop app's window or a
 browser tab) shows every session, its terminal, its diff, its pull request
-and what it needs from you. Every action is also a command of the `work` CLI
-(plus `wd` for diffs), which scripts, your terminal and the agents themselves
+and what it needs from you. Every action is also a command of the `dirigent` CLI
+(plus `dg` for diffs), which scripts, your terminal and the agents themselves
 use; both front-ends call the same core.
 
 ## The processes
@@ -22,7 +22,7 @@ use; both front-ends call the same core.
 ```
  you ──► work <command> ─────────────┐            (CLI: short-lived)
                                      ▼
- browser / desktop app ──► work web (HTTP + SSE + WS, 127.0.0.1)   one per user
+ browser / desktop app ──► dirigent web (HTTP + SSE + WS, 127.0.0.1)   one per user
                               │  ▲
               spawn / attach  │  │ hook nudge (POST /api/status-changed)
                               ▼  │
@@ -31,25 +31,25 @@ use; both front-ends call the same core.
                               ▼
                   agent processes (claude …) in each worktree
                               │
-              turn edges ──►  work hook <edge>  (short-lived, run by the agent)
+              turn edges ──►  dirigent hook <edge>  (short-lived, run by the agent)
 ```
 
-- **`work` (CLI)** — every command is a thin front-end over `src/core`.
-  `work tree` creates or re-enters a worktree and attaches your terminal to
+- **`dirigent` (CLI)** — every command is a thin front-end over `src/core`.
+  `dirigent tree` creates or re-enters a worktree and attaches your terminal to
   its agent.
-- **`work web`** — the dashboard server. A singleton: a second `work web`
-  reuses the running one, and `wd` registers its diff scopes on it
+- **`dirigent web`** — the dashboard server. A singleton: a second `dirigent web`
+  reuses the running one, and `dg` registers its diff scopes on it
   ([ADR 0003](adr/0003-singleton-work-web.md)). Stopping it stops nothing
   else.
 - **The PTY host** — a detached process that owns every agent terminal, so
-  agents survive `work web` restarts, rebuilds and reboots (they're restored
+  agents survive `dirigent web` restarts, rebuilds and reboots (they're restored
   with their conversation) and several clients can attach to one
   ([ADR 0002](adr/0002-pty-host.md)).
-- **`work hook <edge>`** — installed into the agent's own settings; the agent
+- **`dirigent hook <edge>`** — installed into the agent's own settings; the agent
   runs it at the start and end of every turn and on notifications. It
   records the session's status, delivers pending review notes, and nudges
-  `work web`.
-- **The desktop app** — a Tauri window over `work web`, shipped through
+  `dirigent web`.
+- **The desktop app** — a Tauri window over `dirigent web`, shipped through
   Velopack with the CLI inside it ([ADR 0006](adr/0006-desktop-velopack.md)).
 
 ## Where the code lives
@@ -83,13 +83,13 @@ All under `~/.work/`:
 | Discovery of the running servers | `web.url` / `web.pid`, `pty-host.json` |
 | Logs | `debug.log`, `dev/<id>.log` |
 
-Every `work` process (CLI, hooks, `work web`, PTY host) shares `state.db`;
-read-then-write happens in one transaction. `work state --export` writes it
+Every `dirigent` process (CLI, hooks, `dirigent web`, PTY host) shares `state.db`;
+read-then-write happens in one transaction. `dirigent state --export` writes it
 back in the older JSON layout.
 
 ## Agents
 
-`work` talks to a coding agent through an adapter (`core/agents/types.ts`):
+`dirigent` talks to a coding agent through an adapter (`core/agents/types.ts`):
 how to launch and resume it, read its conversation, hear its turns (hooks),
 see its running processes, type into it and answer its permission dialog,
 run it for one-shot summaries, set up a folder
@@ -100,13 +100,13 @@ runs a made-up second one through the real modules.
 
 ## One turn, end to end
 
-1. You send a prompt (in a terminal, the dashboard's terminal, or `work send`).
-2. The agent runs `work hook turn-start`: pending review notes are handed
-   over, the session is marked *working*, `work web` is nudged and pushes
+1. You send a prompt (in a terminal, the dashboard's terminal, or `dirigent send`).
+2. The agent runs `dirigent hook turn-start`: pending review notes are handed
+   over, the session is marked *working*, `dirigent web` is nudged and pushes
    `sessions-changed` over SSE; the dashboard refetches.
-3. The agent works. Its transcript and process files change; `work web`
+3. The agent works. Its transcript and process files change; `dirigent web`
    watches them, so the dashboard keeps up even without hooks.
-4. The agent runs `work hook turn-end`: a checkpoint (a snapshot of the
+4. The agent runs `dirigent hook turn-end`: a checkpoint (a snapshot of the
    worktree) is taken for the **Last turn** diff, the session is marked
    *done*, and you're notified — in the focused tab, a browser notification,
    or a desktop toast, depending on where you're looking.

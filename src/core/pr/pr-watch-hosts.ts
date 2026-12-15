@@ -27,7 +27,7 @@ import type { WorktreeSession } from '../sessions/session-types.js';
 /**
  * What the PR watch asks a git host, each repo of its own (pr-watch.ts is pure
  * policy and imports no host: the demo uses its notes). `prWatchHostDeps` is
- * what work web wires (ci-routes.ts), so the tests that drive the watch over
+ * what dirigent web wires (ci-routes.ts), so the tests that drive the watch over
  * two hosts drive the wiring itself.
  */
 
@@ -75,7 +75,7 @@ export function hostRateLimited(hostId: string | undefined, text: string): boole
   return hostOf(hostId).rateLimited(text);
 }
 
-/** The PR watch's host-facing deps, each repo asked of its own host: what work web wires. */
+/** The PR watch's host-facing deps, each repo asked of its own host: what dirigent web wires. */
 export function prWatchHostDeps(run: CommandRunner): Required<Pick<PrWatchDeps, 'viewer' | 'reviewFeedback' | 'rateLimited'>> {
   return {
     viewer: viewerLogin(run),
@@ -227,7 +227,7 @@ export function listedPrsIo(run: CommandRunner, opts: Pick<ListedPrsIo, 'resting
  * The PR watch's preflight of a session: Ship's (each repo's checked-out branch and recent other branches), what it
  * found of those branches kept (session-branches.ts), then the session's PR list (session-prs.ts) — the PRs the
  * branches found put on it, the ones they didn't looked up by their link (`withListedPrs`), and what the host said of
- * them kept. What work web wires (ci-routes.ts).
+ * them kept. What dirigent web wires (ci-routes.ts).
  */
 /**
  * Ship's preflight with the session's listed PRs (session-prs.ts) the branches didn't find, and those in repos it

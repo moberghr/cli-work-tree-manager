@@ -5,7 +5,7 @@ import { exportBundle, importBundle, MoveError, runningHere, unsavedWork } from 
 import { loadHistory } from '../core/sessions/history.js';
 
 /**
- * `work move export <dir>` / `work move import <dir>` — take your sessions,
+ * `dirigent move export <dir>` / `dirigent move import <dir>` — take your sessions,
  * conversations and setup to another computer (core/move/move.ts).
  */
 export const moveCommand: CommandModule = {
@@ -35,7 +35,9 @@ export const moveCommand: CommandModule = {
         }
         const r = exportBundle(dir);
         console.log(chalk.green(`Exported ${r.sessions} session(s) and ${r.transcripts} conversation file(s) to ${r.dir}`));
-        console.log(chalk.gray('Copy the folder to the other computer and run `work move import <folder>` there (with work web stopped).'));
+        console.log(
+          chalk.gray('Copy the folder to the other computer and run `dirigent move import <folder>` there (with dirigent web stopped).'),
+        );
         return;
       }
       const running = await runningHere();
@@ -64,7 +66,7 @@ export const moveCommand: CommandModule = {
         );
         for (const a of r.accounts) console.log(chalk.yellow(`  ${a.name}: CLAUDE_CONFIG_DIR=${a.dir} claude`));
       }
-      console.log(chalk.gray('Start `work web`: sessions resume their conversations when you open them.'));
+      console.log(chalk.gray('Start `dirigent web`: sessions resume their conversations when you open them.'));
     } catch (err) {
       if (!(err instanceof MoveError)) throw err;
       console.error(chalk.red(err.message));

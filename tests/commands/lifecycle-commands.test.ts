@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CommandModule } from 'yargs';
 import type { RepoShipState, ShipPreflight } from '../../src/core/api-types.js';
 
-/** `work archive | ship | ci | title`: a session's lifecycle from a terminal (or its agent). work web is faked. */
+/** `dirigent archive | ship | ci | title`: a session's lifecycle from a terminal (or its agent). dirigent web is faked. */
 
 const calls: Array<{ method: string; route: string; body: unknown }> = [];
 let answer: (method: string, route: string, body: unknown) => unknown = () => ({ ok: true, body: {} });
@@ -28,7 +28,7 @@ let home: string;
 const out: string[] = [];
 const errors: string[] = [];
 const id = sessionIdFor({ target: 'api', branch: 'feat/x' });
-const NO_WEB = { ok: false, status: 0, error: 'work web is not running (start it with `work web`, or open the desktop app)' };
+const NO_WEB = { ok: false, status: 0, error: 'dirigent web is not running (start it with `dirigent web`, or open the desktop app)' };
 
 beforeEach(async () => {
   home = fs.mkdtempSync(path.join(os.tmpdir(), 'lifecycle-cmds-'));
@@ -78,8 +78,8 @@ const repo = (over: Partial<RepoShipState> = {}): RepoShipState => ({
   ...over,
 });
 
-describe('work archive', () => {
-  it("archives this folder's session through work web", async () => {
+describe('dirigent archive', () => {
+  it("archives this folder's session through dirigent web", async () => {
     await run(archiveCommand);
     expect(calls).toEqual([{ method: 'POST', route: `/api/sessions/${id}/archive`, body: { archived: true } }]);
     expect(out.join('\n')).toContain('api · feat/x: archived');
@@ -90,7 +90,7 @@ describe('work archive', () => {
     answer = () => ({ ok: false, status: 409, error: 'Not archived: 2 replies to post on review threads.' });
     await run(archiveCommand, { target: 'api', branch: 'feat/x' });
     expect(errors.join('\n')).toContain('2 replies to post on review threads');
-    expect(errors.join('\n')).toContain('work archive --force api feat/x');
+    expect(errors.join('\n')).toContain('dirigent archive --force api feat/x');
     expect(process.exitCode).toBe(1);
     answer = () => ({ ok: true, body: { ok: true } });
     await run(archiveCommand, { force: true });
@@ -103,7 +103,7 @@ describe('work archive', () => {
     await run(archiveCommand, { off: true });
     expect(calls.at(-1)?.body).toEqual({ archived: false });
     expect(errors.join('\n')).toContain('node (4242)');
-    expect(errors.join('\n')).toContain('work archive --off --stop-holders');
+    expect(errors.join('\n')).toContain('dirigent archive --off --stop-holders');
     process.exitCode = 0;
     answer = () => ({ ok: true, body: { ok: true, warnings: ['setup skipped'] } });
     await run(archiveCommand, { off: true, 'stop-holders': true });
@@ -112,7 +112,7 @@ describe('work archive', () => {
     expect(errors.join('\n')).toContain('setup skipped');
   });
 
-  it('archiving an archived one, or restoring one that is not, is refused before work web is asked', async () => {
+  it('archiving an archived one, or restoring one that is not, is refused before dirigent web is asked', async () => {
     await run(archiveCommand, { off: true });
     expect(errors.at(-1)).toContain('is not archived');
     await setSessionArchived('api', 'feat/x', true);
@@ -122,15 +122,15 @@ describe('work archive', () => {
     expect(process.exitCode).toBe(1);
   });
 
-  it('no work web: says so (exit 1)', async () => {
+  it('no dirigent web: says so (exit 1)', async () => {
     answer = () => NO_WEB;
     await run(archiveCommand);
-    expect(errors.at(-1)).toContain('work web is not running');
+    expect(errors.at(-1)).toContain('dirigent web is not running');
     expect(process.exitCode).toBe(1);
   });
 });
 
-describe('work ship', () => {
+describe('dirigent ship', () => {
   const pre: ShipPreflight = {
     repos: [
       repo(),
@@ -193,16 +193,16 @@ describe('work ship', () => {
     expect(errors.join('\n')).toContain('archive script failed: api');
   });
 
-  it('--merge without --head is refused, pointing at `work ship`: nothing is asked or merged', async () => {
+  it('--merge without --head is refused, pointing at `dirigent ship`: nothing is asked or merged', async () => {
     answer = () => ({ ok: true, body: pre });
     await run(shipCommand, { merge: true, method: 'squash' });
     expect(calls).toEqual([]);
     expect(errors.at(-1)).toContain('--merge needs --head');
-    expect(errors.at(-1)).toContain('work ship');
+    expect(errors.at(-1)).toContain('dirigent ship');
     expect(process.exitCode).toBe(1);
   });
 
-  it('a bad --head, or --head without --merge, is refused before work web is asked', async () => {
+  it('a bad --head, or --head without --merge, is refused before dirigent web is asked', async () => {
     await run(shipCommand, { merge: true, head: ['api'] });
     expect(errors.at(-1)).toContain('<repo>=<sha>');
     await run(shipCommand, { head: ['api=abc1234'] });
@@ -221,7 +221,7 @@ describe('work ship', () => {
   });
 });
 
-describe('work ci', () => {
+describe('dirigent ci', () => {
   const ci = {
     checkedAt: '2026-12-03T10:00:00Z',
     repos: [
@@ -262,18 +262,18 @@ describe('work ci', () => {
     expect(process.exitCode).toBe(1);
   });
 
-  it('no work web: says so; --pr without fix is refused', async () => {
+  it('no dirigent web: says so; --pr without fix is refused', async () => {
     answer = () => NO_WEB;
     await run(ciCommand);
-    expect(errors.at(-1)).toContain('work web is not running');
+    expect(errors.at(-1)).toContain('dirigent web is not running');
     await run(ciCommand, { pr: 'https://x' });
     expect(errors.at(-1)).toContain('--pr goes with');
     expect(process.exitCode).toBe(1);
   });
 });
 
-describe('work title', () => {
-  it('sets, prints and clears the name, in state.db (no work web needed)', async () => {
+describe('dirigent title', () => {
+  it('sets, prints and clears the name, in state.db (no dirigent web needed)', async () => {
     await run(titleCommand, { set: '  Export to CSV  ' });
     expect(loadHistory()[0]!.title).toBe('Export to CSV');
     out.length = 0;

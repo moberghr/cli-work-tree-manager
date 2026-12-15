@@ -79,7 +79,7 @@ export const configCommand: CommandModule = {
 async function handleAdd(args: string[]): Promise<void> {
   const [alias, repoPath] = args;
   if (!alias || !repoPath) {
-    console.error('Usage: work config add <alias> <path>');
+    console.error('Usage: dirigent config add <alias> <path>');
     process.exitCode = 1;
     return;
   }
@@ -103,7 +103,7 @@ async function handleAdd(args: string[]): Promise<void> {
 }
 
 /**
- * `work config scan [folder] [--json]`: the git repos in your scanned
+ * `dirigent config scan [folder] [--json]`: the git repos in your scanned
  * folders (or in `folder`), enrolled or not — what the Repos page lists.
  */
 function handleScan(args: string[], json: boolean): void {
@@ -120,7 +120,7 @@ function handleScan(args: string[], json: boolean): void {
   const fresh = inv.repos.filter((r) => r.status === 'new');
   console.log(chalk.bold(`\nNot enrolled (${fresh.length})`));
   for (const r of fresh) {
-    const how = r.problem ? chalk.yellow(r.problem) : chalk.dim(`work config add ${r.suggestedAlias} "${r.path}"`);
+    const how = r.problem ? chalk.yellow(r.problem) : chalk.dim(`dirigent config add ${r.suggestedAlias} "${r.path}"`);
     console.log(`  ${r.folder.padEnd(28)} ${(r.origin ?? '').padEnd(32)} ${how}`);
   }
   const odd = inv.repos.filter((r) => r.status === 'missing' || r.sharedWith?.length);
@@ -139,7 +139,7 @@ function handleScan(args: string[], json: boolean): void {
 function handleRemove(args: string[]): void {
   const [alias] = args;
   if (!alias) {
-    console.error('Usage: work config remove <alias>');
+    console.error('Usage: dirigent config remove <alias>');
     process.exitCode = 1;
     return;
   }
@@ -160,7 +160,7 @@ function handleRemove(args: string[]): void {
 function handleList(): void {
   const config = loadConfig();
   if (!config) {
-    console.log(chalk.yellow('No configuration found. Run "work init" to set up.'));
+    console.log(chalk.yellow('No configuration found. Run "dirigent init" to set up.'));
     return;
   }
 
@@ -214,14 +214,14 @@ function handleGroup(args: string[]): void {
 function handleAddGroup(args: string[]): void {
   const [groupName, ...repoAliases] = args;
   if (!groupName) {
-    console.error('Usage: work config group add <name> <alias1> <alias2> [alias3...]');
+    console.error('Usage: dirigent config group add <name> <alias1> <alias2> [alias3...]');
     process.exitCode = 1;
     return;
   }
 
   if (repoAliases.length < 2) {
     console.error('A group must contain at least 2 repository aliases.');
-    console.log(chalk.yellow('Usage: work config group add <name> <alias1> <alias2> [alias3...]'));
+    console.log(chalk.yellow('Usage: dirigent config group add <name> <alias1> <alias2> [alias3...]'));
     process.exitCode = 1;
     return;
   }
@@ -264,7 +264,7 @@ function handleAddGroup(args: string[]): void {
 function handleRemoveGroup(args: string[]): void {
   const [groupName] = args;
   if (!groupName) {
-    console.error('Usage: work config group remove <name>');
+    console.error('Usage: dirigent config group remove <name>');
     process.exitCode = 1;
     return;
   }
@@ -293,7 +293,7 @@ function handleRemoveGroup(args: string[]): void {
 function handleRegenGroup(args: string[]): void {
   const [groupName] = args;
   if (!groupName) {
-    console.error('Usage: work config group regen <name>');
+    console.error('Usage: dirigent config group regen <name>');
     process.exitCode = 1;
     return;
   }
@@ -318,14 +318,14 @@ function handleShow(): void {
     const content = fs.readFileSync(configPath, 'utf-8');
     console.log(content);
   } else {
-    console.log(chalk.yellow('No configuration file found. Run "work init" to set up.'));
+    console.log(chalk.yellow('No configuration file found. Run "dirigent init" to set up.'));
   }
 }
 
 function handleEdit(): void {
   const configPath = getConfigPath();
   if (!fs.existsSync(configPath)) {
-    console.error('No configuration file found. Run "work init" first.');
+    console.error('No configuration file found. Run "dirigent init" first.');
     process.exitCode = 1;
     return;
   }
@@ -333,7 +333,7 @@ function handleEdit(): void {
 }
 
 function showConfigHelp(): void {
-  console.log(chalk.yellow('Usage: work config <action>'));
+  console.log(chalk.yellow('Usage: dirigent config <action>'));
   console.log('');
   console.log(chalk.green('Actions:'));
   console.log('  add <alias> <path>                    - Add a repository');
@@ -350,7 +350,7 @@ function showConfigHelp(): void {
 }
 
 function showGroupHelp(): void {
-  console.log(chalk.yellow('Usage: work config group <action>'));
+  console.log(chalk.yellow('Usage: dirigent config group <action>'));
   console.log('');
   console.log(chalk.green('Actions:'));
   console.log('  add <name> <alias1> <alias2> [...]    - Create a repository group');

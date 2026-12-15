@@ -14,9 +14,9 @@ import { runSetup, scriptsFor, type ScriptRun } from './repo-scripts.js';
 
 /**
  * Creating a worktree runs git synchronously (fetch, pull, worktree add):
- * done inside work web, that held up every request — the dashboard, the
+ * done inside dirigent web, that held up every request — the dashboard, the
  * terminals' relays, the status hooks — for as long as the network took.
- * So work web runs it as `work tree … --setup-only` in a child process and
+ * So dirigent web runs it as `dirigent tree … --setup-only` in a child process and
  * reads the result back from the history it wrote. The CLI and tests use
  * the in-process `createInProcess`; both answer the same way.
  *
@@ -27,14 +27,14 @@ import { runSetup, scriptsFor, type ScriptRun } from './repo-scripts.js';
 
 /**
  * How the setup scripts of the worktrees a call makes run, in the calling process: `background` (the default: started,
- * not waited on — work web, whose agent start waits on the run), `await` (waited on: a CLI whose process ends, `work
- * fork`), `none` (not run: `work move import`, many sessions at once).
+ * not waited on — dirigent web, whose agent start waits on the run), `await` (waited on: a CLI whose process ends, `work
+ * fork`), `none` (not run: `dirigent move import`, many sessions at once).
  */
 export type SetupMode = 'background' | 'await' | 'none';
 
 export interface CreateRequest {
   target: string;
-  /** Empty: the repo's own checkout, on the branch it has (`work tree <repo>`). */
+  /** Empty: the repo's own checkout, on the branch it has (`dirigent tree <repo>`). */
   branch?: string;
   base?: BaseSpec;
   issueKey?: string;
@@ -61,7 +61,7 @@ export type CreateResult =
     }
   | { ok: false; error: string };
 
-/** The line `work tree --setup-only` ends with on success: what it warned about (the parent reads only this). */
+/** The line `dirigent tree --setup-only` ends with on success: what it warned about (the parent reads only this). */
 export const SETUP_WARNINGS = 'work-setup-warnings ';
 /** Its sibling line: the repos whose worktree the child made (their setup scripts run in the parent). */
 export const SETUP_CREATED = 'work-setup-created ';
@@ -101,7 +101,7 @@ export function setupCreatedKnown(stdout: string): string[] | null {
 
 /** The create result's warning when it can't be told whether a worktree was made: no setup script runs then. */
 export const SETUP_UNKNOWN_WARNING =
-  'Could not tell whether a worktree was made: the setup script was not run. Run it from the session (Run again) or `work script --run`.';
+  'Could not tell whether a worktree was made: the setup script was not run. Run it from the session (Run again) or `dirigent script --run`.';
 export type CreateWorktree = (req: CreateRequest, config: WorkConfig) => Promise<CreateResult>;
 
 /**
@@ -130,7 +130,7 @@ export function baseArgs(spec: BaseSpec | undefined): string[] {
 }
 
 /**
- * The argv of the child `work tree` run (after node and the bin). Values go
+ * The argv of the child `dirigent tree` run (after node and the bin). Values go
  * as `--flag=value`: a name like `--fresh` given as `--name --fresh` would
  * be read as a flag of its own (and the name lost). Pure.
  */
@@ -187,7 +187,7 @@ export function keyedQueue(): KeyedQueue {
   };
 }
 
-/** What a child `work` run gave back. */
+/** What a child `dirigent` run gave back. */
 export interface ChildRun {
   stdout: string;
   stderr: string;
@@ -271,7 +271,7 @@ function resultFromHistory(req: CreateRequest, config: WorkConfig): CreateResult
   return { ok: true, branch: s.branch, launchDir: repo, paths: [repo] };
 }
 
-/** Out of process (work web): `node <work> tree … --setup-only`, then the history. */
+/** Out of process (dirigent web): `node <work> tree … --setup-only`, then the history. */
 export function createInChild(workBin: string, opts: { node?: string; execArgv?: string[]; timeoutMs?: number } = {}): CreateWorktree {
   return async (req, config) => {
     const invalid = invalidRequest(req);
@@ -282,7 +282,7 @@ export function createInChild(workBin: string, opts: { node?: string; execArgv?:
       // Killed from outside, its own rollback never ran: drop what a
       // half-made `git worktree add` registered, so a retry can make it.
       await pruneWorktrees(req.target, req.branch, config, req.repos);
-      return { ok: false, error: 'setting it up took too long (stopped; run it again, or `work tree` it from a terminal to see why)' };
+      return { ok: false, error: 'setting it up took too long (stopped; run it again, or `dirigent tree` it from a terminal to see why)' };
     }
     if (r.code === 0) {
       const made = resultFromHistory(req, config);
@@ -302,7 +302,7 @@ export function createInChild(workBin: string, opts: { node?: string; execArgv?:
     }
     // Its errors, as the CLI printed them (the reporter sends errors to stderr).
     const why = childText(r.stderr || r.stdout);
-    return { ok: false, error: why || (r.code === null ? 'setting it up took too long' : `work tree exited ${r.code}`) };
+    return { ok: false, error: why || (r.code === null ? 'setting it up took too long' : `dirigent tree exited ${r.code}`) };
   };
 }
 
@@ -326,7 +326,7 @@ export async function pruneWorktrees(
   }
 }
 
-/** In process (the CLI, tests): the same core calls `work tree` makes. */
+/** In process (the CLI, tests): the same core calls `dirigent tree` makes. */
 export const createInProcess: CreateWorktree = async (req, config) => {
   const invalid = invalidRequest(req);
   if (invalid) return { ok: false, error: invalid };

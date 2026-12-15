@@ -28,7 +28,7 @@ interface Props {
   tasks?: React.ReactNode;
   /** Help: version, updates, what's new, shortcuts (HelpMenu). */
   help?: React.ReactNode;
-  /** Served by the dev server (`work web --dev`): DEV next to the brand. */
+  /** Served by the dev server (`dirigent web --dev`): DEV next to the brand. */
   dev?: boolean;
 }
 
@@ -103,7 +103,7 @@ export function TopNav({
         dirigent
       </button>
       {dev && (
-        <span className="wd-dash-dev" title="This checkout's build on your real sessions (work web --dev), beside the installed work">
+        <span className="wd-dash-dev" title="This checkout's build on your real sessions (dirigent web --dev), beside the installed work">
           DEV
         </span>
       )}

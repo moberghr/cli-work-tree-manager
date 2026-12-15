@@ -129,7 +129,7 @@ export function defaultCleanupDeps(opts: CleanupDepsOptions = {}): CleanupDeps {
   const run = opts.run ?? defaultRunner;
   const config = () => {
     const c = loadConfig();
-    if (!c) throw new Error('No config: run `work init` first.');
+    if (!c) throw new Error('No config: run `dirigent init` first.');
     return c;
   };
   return {

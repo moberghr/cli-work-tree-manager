@@ -7,7 +7,7 @@ import { saveHistory, type WorktreeSession } from '../../../src/core/sessions/hi
 import { sessionIdFor } from '../../../src/core/sessions/session-id.js';
 import { addRepoChildArgs, addRepoInChild, afterTimeout, parseChildOutcome } from '../../../src/core/worktree/add-repo-child.js';
 
-/** work web's child `work add-repo … --in-process --json`: its arguments, its answer, and a run that takes too long. */
+/** dirigent web's child `dirigent add-repo … --in-process --json`: its arguments, its answer, and a run that takes too long. */
 
 let tmp: string;
 let folder: string;
@@ -63,7 +63,7 @@ describe('the child', () => {
 
   it('else what it printed on stderr', () => {
     expect(parseChildOutcome('', '\x1b[31mboom\x1b[0m\n  more\n', 1)).toEqual({ ok: false, error: 'boom more', status: 500 });
-    expect(parseChildOutcome('', '', null)).toEqual({ ok: false, error: 'work add-repo exited (killed)', status: 500 });
+    expect(parseChildOutcome('', '', null)).toEqual({ ok: false, error: 'dirigent add-repo exited (killed)', status: 500 });
   });
 });
 
@@ -81,7 +81,7 @@ describe('after a child that took too long', () => {
   });
 
   it('nothing left: just that it was stopped', () => {
-    expect(afterTimeout(id(), 'web')).toMatch(/took too long \(stopped; run `work add-repo`/);
+    expect(afterTimeout(id(), 'web')).toMatch(/took too long \(stopped; run `dirigent add-repo`/);
   });
 
   it('a real run is killed at its time and answered with that', async () => {

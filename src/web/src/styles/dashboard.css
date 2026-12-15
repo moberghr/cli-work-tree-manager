@@ -1,7 +1,7 @@
 /* ===========================================================================
  * Dashboard chrome — top nav + session rail + main canvas.
  *
- * Scoped to `work web` direct-load (DashboardApp). The bare `wd` review
+ * Scoped to `dirigent web` direct-load (DashboardApp). The bare `wd` review
  * view (ReviewApp) lives in diff.css + review.css and is untouched.
  * =========================================================================*/
 
@@ -42,7 +42,7 @@
   padding: 4px 8px;
   border-radius: 4px;
 }
-/* The dev server's dashboard (work web --dev): told apart from the real one at a glance. */
+/* The dev server's dashboard (dirigent web --dev): told apart from the real one at a glance. */
 .wd-dash-dev {
   margin: 0 8px 0 -4px;
   padding: 1px 6px;
@@ -1748,7 +1748,7 @@
   background: var(--hover);
   color: var(--fg);
 }
-/* The app and its window's work web are different versions: a warning sign in the pill, and the why in its menu. */
+/* The app and its window's dirigent web are different versions: a warning sign in the pill, and the why in its menu. */
 .wd-help-mismatch {
   margin-right: 4px;
   color: var(--warn-fg);

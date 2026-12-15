@@ -5,7 +5,7 @@ import { sessionIdFor } from '../core/sessions/session-id.js';
 import type { AgentControlWire } from '../core/api-types.js';
 import { sessionFromArgs, sessionPositionals } from './shared/session-arg.js';
 
-/** `work stop` — stop a session's agent in the PTY host; its conversation is kept, and opening the session resumes it (POST …/agent/stop). */
+/** `dirigent stop` — stop a session's agent in the PTY host; its conversation is kept, and opening the session resumes it (POST …/agent/stop). */
 export const stopCommand: CommandModule = {
   command: 'stop [target] [branch]',
   describe: "Stop a session's agent (its conversation is kept; opening the session resumes it)",

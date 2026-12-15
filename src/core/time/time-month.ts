@@ -173,7 +173,7 @@ export function describeTimeMonth(w: TimeMonthWire): string {
       : []),
     ...(w.missing ? [`  ${w.missing} past days not gathered yet.`] : []),
     '>>>',
-    `  To change a day: \`work timesheet set <day> KEY=HOURS …\` (all its rows), \`reset <day>\`, \`off <day>\`; to look at a day again: \`work timesheet gather <day>\` (or \`gather ${w.month}\` for every day not gathered). Posting is the user's: \`work timesheet post <day>\` only when they ask.`,
+    `  To change a day: \`dirigent timesheet set <day> KEY=HOURS …\` (all its rows), \`reset <day>\`, \`off <day>\`; to look at a day again: \`dirigent timesheet gather <day>\` (or \`gather ${w.month}\` for every day not gathered). Posting is the user's: \`dirigent timesheet post <day>\` only when they ask.`,
   ];
   return lines.join('\n');
 }

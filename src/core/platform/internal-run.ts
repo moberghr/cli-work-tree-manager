@@ -2,7 +2,7 @@
  * The marker on work's OWN internal agent runs (an agent's oneShot:
  * checkpoint names, catch-up, archive summaries, a group's instructions
  * file). `runInternal` sets it on every one, whatever the agent; the hooks
- * those runs fire (they inherit the env) see it, and `work hook` bails at
+ * those runs fire (they inherit the env) see it, and `dirigent hook` bails at
  * once — so a run doesn't trip work's own turn hooks.
  *
  * Without it, naming a checkpoint starts an agent whose turn-start hook

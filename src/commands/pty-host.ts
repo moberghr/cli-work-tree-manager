@@ -46,7 +46,7 @@ async function printStatus(): Promise<void> {
 
 export const ptyHostCommand: CommandModule = {
   command: 'pty-host',
-  describe: false, // internal — started on demand by `work web` / `work attach`
+  describe: false, // internal — started on demand by `dirigent web` / `dirigent attach`
   builder: (yargs) =>
     yargs
       .option('stop', { type: 'boolean', default: false, describe: 'Stop the PTY host (sessions restore on next start).' })
@@ -118,7 +118,7 @@ export const ptyHostCommand: CommandModule = {
       // the discovery file and reads the saved list in the same tick,
       // before any request is served — so a client spawning a session
       // can't overwrite the list first (which lost every other saved
-      // session), and a racing `work remove` waits for the restore.
+      // session), and a racing `dirigent remove` waits for the restore.
       return startPtyHost();
     });
     if (!handle) {

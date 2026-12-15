@@ -410,7 +410,7 @@ describe('notifyKindForTransition', () => {
     expect(notifyKindForTransition({ state: 'needs_input' }, { state: 'idle' })).toBe('idle');
   });
 
-  it('markAgentStopped: work stopped its Claude (idle sleep, `work stop`) is kept on the record, and nothing else moves', async () => {
+  it('markAgentStopped: work stopped its Claude (idle sleep, `dirigent stop`) is kept on the record, and nothing else moves', async () => {
     await recordStatusEvent('p9', { kind: 'stop', lastMessage: 'done' }, T0);
     const before = readStatus('p9')!;
     await markAgentStopped('p9', at(600));

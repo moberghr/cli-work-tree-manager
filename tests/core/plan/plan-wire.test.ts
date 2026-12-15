@@ -253,7 +253,7 @@ describe('planRevisionWire', () => {
   });
 });
 
-describe('planAgentView: what the agent reads (work plan status)', () => {
+describe('planAgentView: what the agent reads (dirigent plan status)', () => {
   const mode = { effective: 'always' as const, own: null, source: 'global' as const };
 
   it("its own messages, and the user's and the critic's only once they were sent", () => {

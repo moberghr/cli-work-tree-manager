@@ -58,7 +58,7 @@ describe('BranchFactsCache', () => {
   });
 });
 
-describe('createSessionBranches (what work web wires into the sessions list)', () => {
+describe('createSessionBranches (what dirigent web wires into the sessions list)', () => {
   const s: WorktreeSession = {
     target: 'api',
     branch: 'feat/x',

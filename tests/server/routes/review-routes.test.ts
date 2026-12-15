@@ -175,7 +175,7 @@ describe('review routes', () => {
     expect(submit).toHaveBeenCalledTimes(1);
   });
 
-  it('the claim is in the row: a second work web on the same state.db (the dev server) is refused while one submits', async () => {
+  it('the claim is in the row: a second dirigent web on the same state.db (the dev server) is refused while one submits', async () => {
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));
     const submit = vi.fn(async () => {
@@ -196,7 +196,7 @@ describe('review routes', () => {
     expect(one.rows.get('api#231')!.submitting).toBeUndefined();
   });
 
-  it('a claim left by a work web that stopped is taken as in doubt (it may have gone out), never just dropped', async () => {
+  it('a claim left by a dirigent web that stopped is taken as in doubt (it may have gone out), never just dropped', async () => {
     const { req, rows, submit } = setup({ alive: () => false });
     rows.set('api#231', {
       ...rows.get('api#231')!,

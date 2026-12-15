@@ -174,7 +174,7 @@ export type RouteStorage = Pick<Storage, 'getItem' | 'setItem'>;
 
 /**
  * The hash the dashboard should open on. An explicit hash always wins; a
- * bare URL (work web reopened the browser, a PC restart) resumes the last
+ * bare URL (dirigent web reopened the browser, a PC restart) resumes the last
  * route this browser saved, if it still parses to something. Storage that
  * throws (private window, blocked site data) just means "no resume".
  */

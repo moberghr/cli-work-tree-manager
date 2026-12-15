@@ -3,7 +3,7 @@
  * to the session history, stack-sync.ts acts on it).
  *
  * Stacked sessions: one whose branch was made from another live session's
- * branch (a fork, or `work tree … --base feat/x`) is stacked on it — its
+ * branch (a fork, or `dirigent tree … --base feat/x`) is stacked on it — its
  * "main" is that branch until it merges. Nothing new is stored: the base a
  * session was made from is already recorded (`baseBranch` / `baseBranches`).
  * Behind and Update from (behind-main.ts) then measure against the parent,

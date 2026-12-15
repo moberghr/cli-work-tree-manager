@@ -2,7 +2,7 @@ import { Readable } from 'node:stream';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import yargs from 'yargs';
 
-/** `work time tempo [connect | disconnect]`: thin front-ends over /api/time/tempo; the token never in argv or output. */
+/** `dirigent time tempo [connect | disconnect]`: thin front-ends over /api/time/tempo; the token never in argv or output. */
 const calls: Array<{ method: string; route: string; body: unknown }> = [];
 let answer: (method: string, route: string) => unknown = () => ({ ok: true, body: {} });
 vi.mock('../../src/core/platform/web-discovery.js', async (orig) => ({
@@ -41,9 +41,9 @@ const run = (args: string[]) =>
     .strict()
     .fail(false)
     .parseAsync();
-const notRunning = () => ({ ok: false, status: 0, error: 'work web is not running' });
+const notRunning = () => ({ ok: false, status: 0, error: 'dirigent web is not running' });
 
-describe('work time tempo', () => {
+describe('dirigent time tempo', () => {
   it('says whether it is connected and as which account (--json: the wire); never a token', async () => {
     answer = () => ({ ok: true, body: { ready: true, why: null, accountId: '557058:me', fromApp: true } });
     await run([]);
@@ -54,14 +54,14 @@ describe('work time tempo', () => {
     expect(JSON.parse(out.join('\n'))).toEqual({ ready: true, why: null, accountId: '557058:me', fromApp: true });
   });
 
-  it('work web not running: says so plainly, exit 1', async () => {
+  it('dirigent web not running: says so plainly, exit 1', async () => {
     answer = notRunning;
     await run([]);
-    expect(err.join('\n')).toContain('work web is not running: Tempo is set up through work web.');
+    expect(err.join('\n')).toContain('dirigent web is not running: Tempo is set up through dirigent web.');
     expect(process.exitCode).toBe(1);
   });
 
-  it('connect asks with echo off on a terminal and sends the token to work web; prints only the account', async () => {
+  it('connect asks with echo off on a terminal and sends the token to dirigent web; prints only the account', async () => {
     Object.defineProperty(process.stdin, 'isTTY', { value: true, configurable: true });
     answer = () => ({ ok: true, body: { ok: true, accountId: '557058:me' } });
     await run(['connect']);
@@ -102,6 +102,6 @@ describe('work time tempo', () => {
       m === 'DELETE' ? { ok: true, body: { ok: true } } : { ok: true, body: { ready: true, why: null, accountId: 'a', fromApp: false } };
     await run(['disconnect']);
     expect(calls.map((c) => `${c.method} ${c.route}`)).toEqual(['DELETE /api/time/tempo', 'GET /api/time/tempo']);
-    expect(out.join('\n')).toContain("Still connected: the token comes from work web's environment.");
+    expect(out.join('\n')).toContain("Still connected: the token comes from dirigent web's environment.");
   });
 });

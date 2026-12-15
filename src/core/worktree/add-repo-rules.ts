@@ -5,7 +5,7 @@ import type { WorktreeSession } from '../sessions/session-types.js';
 
 /**
  * Add a repo's rules, pure (no git, no state): which adds are refused, and
- * the note its Claude gets. Shared by add-repo.ts, its route, `work add-repo`
+ * the note its Claude gets. Shared by add-repo.ts, its route, `dirigent add-repo`
  * and the demo, so they answer the same.
  */
 

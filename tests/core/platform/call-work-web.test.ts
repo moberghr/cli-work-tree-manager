@@ -6,7 +6,7 @@ import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { callWorkWeb } from '../../../src/core/platform/web-discovery.js';
 
-/** callWorkWeb: a CLI command's call to the running work web — the answer, a refusal with its reason, or "none running". */
+/** callWorkWeb: a CLI command's call to the running dirigent web — the answer, a refusal with its reason, or "none running". */
 
 let home: string;
 let server: http.Server | null = null;
@@ -29,8 +29,8 @@ async function serve(handler: http.RequestListener): Promise<void> {
 }
 
 describe('callWorkWeb', () => {
-  it('no work web: status 0 and how to start one', async () => {
-    expect(await callWorkWeb('GET', '/api/x')).toMatchObject({ ok: false, status: 0, error: expect.stringContaining('work web') });
+  it('no dirigent web: status 0 and how to start one', async () => {
+    expect(await callWorkWeb('GET', '/api/x')).toMatchObject({ ok: false, status: 0, error: expect.stringContaining('dirigent web') });
   });
 
   it('sends the method and JSON body; returns the answer, or the refusal’s own reason', async () => {
@@ -49,7 +49,7 @@ describe('callWorkWeb', () => {
     expect(await callWorkWeb('POST', '/api/refuse', {})).toEqual({ ok: false, status: 409, error: 'it is archived: restore it first' });
   });
 
-  it('a work web that doesn’t answer in time: not a hang, and NOT "none running" (-1) — it may still be at it', async () => {
+  it('a dirigent web that doesn’t answer in time: not a hang, and NOT "none running" (-1) — it may still be at it', async () => {
     await serve(() => {}); // never answers
     expect(await callWorkWeb('GET', '/api/x', undefined, 300)).toMatchObject({
       ok: false,
@@ -58,7 +58,7 @@ describe('callWorkWeb', () => {
     });
   });
 
-  it('a recorded address nothing listens on (a work web that ended): none running (0)', async () => {
+  it('a recorded address nothing listens on (a dirigent web that ended): none running (0)', async () => {
     await serve(() => {});
     await new Promise<void>((r) => server!.close(() => r()));
     server = null;

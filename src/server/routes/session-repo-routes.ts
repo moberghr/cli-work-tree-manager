@@ -122,7 +122,7 @@ export function mountSessionRepoRoutes(app: Hono, opts: SessionRepoRouteOptions)
       // The repo is in whatever happens to the note: one that fails is said in the answer.
       const warnings = [...(r.wire.warnings ?? [])];
       // Its setup script, for that repo alone: the add made its worktree (it refuses a folder that is there). Here, in
-      // work web, never in the child (on a 5-minute clock); started, not waited on. One that fails tells its Claude.
+      // dirigent web, never in the child (on a 5-minute clock); started, not waited on. One that fails tells its Claude.
       startAddedRepoSetup(id, after, alias, config, warnings);
       await opts.note(id, body).catch((err: Error) => warnings.push(`couldn't tell its Claude: ${err.message}`));
       return c.json({ ...r.wire, warnings } satisfies AddRepoWire);

@@ -7,7 +7,7 @@ import path from 'node:path';
  *
  * Reported: a Mac's `worktreesRoot` was `/Users/worktrees` — beside the home folder, where only an
  * admin may create one — and creating a worktree failed with Node's `EACCES` stack as its message.
- * `work init` accepted the path without trying it, so the first worktree was where it surfaced.
+ * `dirigent init` accepted the path without trying it, so the first worktree was where it surfaced.
  */
 
 /** Why a folder can't be made, in words: `permission denied`, `a file is in the way`, … */
@@ -32,12 +32,12 @@ export function makeFolder(dir: string, mkdir: (p: string) => void = (p) => fs.m
 
 /** What to tell someone whose worktree folder couldn't be made: what, why, and where the setting is. */
 export function worktreeFolderMessage(dir: string, worktreesRoot: string, why: string): string {
-  const fix = `Set worktreesRoot (now ${worktreesRoot}) to a folder you own, e.g. ${path.join(os.homedir(), 'worktrees')}: \`work config edit\`, or ~/.work/config.json.`;
+  const fix = `Set worktreesRoot (now ${worktreesRoot}) to a folder you own, e.g. ${path.join(os.homedir(), 'worktrees')}: \`dirigent config edit\`, or ~/.work/config.json.`;
   return `Can't create the worktree folder ${dir}: ${why.replace(/^can't create .*?: /, '')}. ${fix}`;
 }
 
 /**
- * A typed worktrees folder (`work init`), checked by making it: the full path to save, or why it
+ * A typed worktrees folder (`dirigent init`), checked by making it: the full path to save, or why it
  * can't be used — so a folder nobody may create is refused when it's typed, not at the first worktree.
  */
 export function chooseWorktreesRoot(

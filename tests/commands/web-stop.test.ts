@@ -6,7 +6,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { stopExisting } from '../../src/commands/web.js';
 
 /**
- * `work web --stop` must only kill a server that proves it is work web with
+ * `dirigent web --stop` must only kill a server that proves it is dirigent web with
  * the recorded pid (reviewed: it killed whatever PID web.pid named — after a
  * reboot that can be any process).
  */
@@ -41,7 +41,7 @@ const context =
     res.end(JSON.stringify({ mode: 'dashboard', pid }));
   };
 
-describe('work web --stop', () => {
+describe('dirigent web --stop', () => {
   it('stops the server that answers with the recorded pid', async () => {
     const kill = vi.fn();
     record(await fakeWeb(context(process.pid)), process.pid);
@@ -51,7 +51,7 @@ describe('work web --stop', () => {
   });
 
   it("keeps a NEW server's discovery files written while it was stopping the old one", async () => {
-    // The desktop app starts a new work web the moment the old one stops
+    // The desktop app starts a new dirigent web the moment the old one stops
     // answering; deleting its files afterwards hid it from wd, the CLI and hooks.
     const url = await fakeWeb(context(process.pid));
     record(url, process.pid);

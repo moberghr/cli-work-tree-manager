@@ -57,7 +57,7 @@ export function collectingReporter(): Reporter & { entries: Array<{ level: Repor
 
 /**
  * Run `fn` with its reports going where they went before, and its warnings
- * also kept: for a run whose caller can only be told in its answer (work web's
+ * also kept: for a run whose caller can only be told in its answer (dirigent web's
  * child, a route).
  */
 export async function keepingWarnings<T>(fn: () => Promise<T>): Promise<{ value: T; warnings: string[] }> {

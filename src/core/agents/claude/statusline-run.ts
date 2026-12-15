@@ -9,7 +9,7 @@ import { accountOf } from './rate-limits.js';
 // The status-line hook's half: what runs on every refresh of every Claude work started. Light on purpose — no
 // settings editor, no locks, no registry; giving back the wrapper older builds put in the user's settings is statusline.ts.
 
-/** Set on the user's own command: a status line that runs work's hook again (it called `work hook statusline` itself) records, and runs nothing more. */
+/** Set on the user's own command: a status line that runs work's hook again (it called `dirigent hook statusline` itself) records, and runs nothing more. */
 export const NESTED_ENV = 'WORK_STATUSLINE_NESTED';
 
 export type StatusLine = Record<string, unknown>;
@@ -84,7 +84,7 @@ function statusLineIn(file: string): StatusLine | null {
  * The status line the Claude running work's hook would show without it. work gives its Claudes its own line with
  * `--settings` (session-settings.ts), which takes the place of the user's; the user's is what Claude Code would read
  * otherwise — the project's local settings, the project's, then the account's own (`configDir`: its
- * `CLAUDE_CONFIG_DIR`, else ~/.claude). One that is work's (an older work web wrapped the user's settings and it is
+ * `CLAUDE_CONFIG_DIR`, else ~/.claude). One that is work's (an older dirigent web wrapped the user's settings and it is
  * not yet given back) is the saved original's (originalStatusLine). `onDamage` hears why a saved file couldn't be read.
  */
 export function userStatusLine(

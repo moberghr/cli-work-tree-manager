@@ -5,9 +5,9 @@ import { sessionIdFor } from '../core/sessions/session-id.js';
 import { sessionFromArgs, sessionPositionals } from './shared/session-arg.js';
 
 /**
- * `work archive` — the dashboard's Archive (work web's POST …/archive, ship-routes.ts): its agent stopped, its
+ * `dirigent archive` — the dashboard's Archive (dirigent web's POST …/archive, ship-routes.ts): its agent stopped, its
  * conversation and a summary kept, the worktree removed when nothing would be lost, the branch kept. `--off` is
- * Restore: the worktree made again and the conversation put back, without starting its agent (`work start` restores
+ * Restore: the worktree made again and the conversation put back, without starting its agent (`dirigent start` restores
  * and starts it). Refused while work still waits in it (409: drafts, notes, a turn) or, restoring, while something
  * still runs from its old folder: it says what, and how to go ahead (`--force`, `--stop-holders`).
  */
@@ -44,7 +44,7 @@ export const archiveCommand: CommandModule = {
       process.exitCode = 1;
     };
     if (restore && !s.archivedAt) return fail(`${name} is not archived.`);
-    if (!restore && s.archivedAt) return fail(`${name} is already archived (\`work archive --off\` restores it).`);
+    if (!restore && s.archivedAt) return fail(`${name} is already archived (\`dirigent archive --off\` restores it).`);
 
     const r = await callWorkWeb<{ ok: true; warnings?: string[] }>(
       'POST',
@@ -62,8 +62,8 @@ export const archiveCommand: CommandModule = {
         return fail(
           `${name}: ${r.error}\n${
             restore
-              ? 'To stop those and restore it: work archive --off --stop-holders'
-              : 'To archive it anyway (its agent is stopped, even mid-turn): work archive --force'
+              ? 'To stop those and restore it: dirigent archive --off --stop-holders'
+              : 'To archive it anyway (its agent is stopped, even mid-turn): dirigent archive --force'
           }${argv.target ? ` ${s.target} ${s.branch}` : ''}`,
           { blocked: true },
         );
@@ -74,8 +74,8 @@ export const archiveCommand: CommandModule = {
     for (const w of warnings) console.error(chalk.yellow(w));
     console.log(
       restore
-        ? `${name}: restored (its agent isn't started: \`work start\` does that).`
-        : `${name}: archived (its branch and work are kept; \`work archive --off\` restores it).`,
+        ? `${name}: restored (its agent isn't started: \`dirigent start\` does that).`
+        : `${name}: archived (its branch and work are kept; \`dirigent archive --off\` restores it).`,
     );
   },
 };

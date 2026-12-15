@@ -18,7 +18,7 @@ import { sessionIdFor } from '../sessions/session-id.js';
  * Its instruction (`fixMyselfPrompt`): make the changes, build, test, commit saying what and why, ask before pushing,
  * post nothing on the host.
  *
- * The pure rules and the flow, with its I/O passed in: work web's route and the demo run the same.
+ * The pure rules and the flow, with its I/O passed in: dirigent web's route and the demo run the same.
  */
 
 export { fixRefusal } from './review-fix-rules.js';
@@ -119,7 +119,7 @@ export interface FixMyselfDeps {
   lookUp: (r: PrReviewWire) => Promise<{ ok: true; pr: PrToStart } | { ok: false; error: string }>;
   /** A live (not archived) session with this repo checked out on this branch: its id and how to name it. */
   liveSessionOn: (alias: string, branch: string) => { id: string; label: string } | null;
-  /** Make a session on the PR's branch (work web: `makeWorktree`, in a child). */
+  /** Make a session on the PR's branch (dirigent web: `makeWorktree`, in a child). */
   create: (
     alias: string,
     branch: string,

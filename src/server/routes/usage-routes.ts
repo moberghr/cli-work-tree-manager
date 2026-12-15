@@ -10,7 +10,7 @@ import type { UsageWire } from '../../core/api-types.js';
  * recorded them, and the tokens its sessions used. It may start the agents'
  * own usage ask (`refresh`: Claude's `get_usage`, throttled to one per account
  * every 5 minutes, which records a reading and changes nothing else). The readings change in ~/.work/usage (the status-line
- * hook writes them from any `work` process), so watchUsage turns a change
+ * hook writes them from any `dirigent` process), so watchUsage turns a change
  * there into a `usage-changed` event.
  */
 /** How long an answer is reused: every window asks on each usage-changed, and an answer reads every live session's transcripts. */
@@ -112,10 +112,10 @@ export function watchUsage(opts: {
 }
 
 /**
- * What work web wires: GET /api/usage over one shared build, and the readings folder's watch, which drops that build
+ * What dirigent web wires: GET /api/usage over one shared build, and the readings folder's watch, which drops that build
  * (a new reading is never hidden behind the cache) and broadcasts `usage-changed`. The watcher's stop is the caller's.
  */
-/** How long after work web's start the agents are first asked (see `refreshAfterMs`). */
+/** How long after dirigent web's start the agents are first asked (see `refreshAfterMs`). */
 export const REFRESH_AFTER_START_MS = 60_000;
 
 export function wireUsage(

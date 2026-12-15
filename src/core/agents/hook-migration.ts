@@ -20,11 +20,11 @@ export interface HookMigrationInput {
   commandOf: (pid: number) => string | undefined;
   /** A folder is a work session's (or in one). */
   inSession: (cwd: string) => boolean;
-  /** When this work web started: an agent started after it, outside the PTY host, was started by hand (no hooks either way). */
+  /** When this dirigent web started: an agent started after it, outside the PTY host, was started by hand (no hooks either way). */
   since: number;
   /**
    * A process the PTY host runs. One started since `since` without work's hooks is still old: a host from before this
-   * build restarting an entry it kept (`work restart`, an account switch) starts it again with no `--settings`.
+   * build restarting an entry it kept (`dirigent restart`, an account switch) starts it again with no `--settings`.
    */
   fromHost?: (pid: number) => boolean;
   startedWithSessionHooks: (commandLine: string) => boolean;

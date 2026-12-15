@@ -9,7 +9,7 @@ export const TEMPO_TOKEN_WHERE = 'In Tempo: Settings → API Integration → New
 /**
  * Posting's setup on the Time tab (asked for: "we need to be able to onboard this through app"): why posting is off,
  * with **Set up Tempo** — paste a token; your Jira account id is found by itself (asked for only when it can't be);
- * work web tries it on Tempo before keeping it (tempo-connect.ts) — and, set up here, **Disconnect**. The token never
+ * dirigent web tries it on Tempo before keeping it (tempo-connect.ts) — and, set up here, **Disconnect**. The token never
  * comes back to the page.
  */
 export function TempoSetup({ posting }: { posting: { ready: boolean; why: string | null; fromApp?: true } | undefined }) {

@@ -396,7 +396,7 @@ export function dispatchKey(e: KeyboardEvent): void {
 
 let mounted = 0;
 
-/** Whether the dispatcher runs on this page (work web's dashboard; not `wd`, whose diff keeps its own keys). */
+/** Whether the dispatcher runs on this page (dirigent web's dashboard; not `wd`, whose diff keeps its own keys). */
 export function dispatcherMounted(): boolean {
   return mounted > 0;
 }

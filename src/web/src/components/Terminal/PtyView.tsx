@@ -60,7 +60,7 @@ import '@xterm/xterm/css/xterm.css';
 
 interface Props {
   sessionId: string;
-  /** For the `work tree … --host` hint when its Claude runs elsewhere. */
+  /** For the `dirigent tree … --host` hint when its Claude runs elsewhere. */
   target?: string;
   branch?: string;
   /** False while kept alive but not shown (the terminal deck): it stays
@@ -189,7 +189,7 @@ export const WRITE_PIECE = 64 * 1024;
 
 /**
  * A connection that dropped is reconnected in place this long after the drop, then after each try that fails (a
- * Wi-Fi blip or a laptop waking is back at once or within seconds; work web restarting takes a few). After the last,
+ * Wi-Fi blip or a laptop waking is back at once or within seconds; dirigent web restarting takes a few). After the last,
  * the connection's end is said, and Enter starts over with a new terminal.
  */
 export const RECONNECT_DELAYS_MS = [0, 1000, 2000, 4000];
@@ -363,7 +363,7 @@ export function PtyView({ sessionId, target, branch, active = true, dictation = 
   const force = useRef(false);
   // How long a keystroke takes to come back (median), once measured.
   const [latency, setLatency] = useState<LatencyReading | null>(null);
-  // Straight to the PTY host, or through work web's relay (terminal-socket.ts): said in the corner's tooltip.
+  // Straight to the PTY host, or through dirigent web's relay (terminal-socket.ts): said in the corner's tooltip.
   const [route, setRoute] = useState<'direct' | 'relay' | null>(null);
   // Which renderer draws it: shown in the corner when it's the slow one.
   // 'retrying': on DOM after a lost context, WebGL to be tried again; 'dom': for good.
@@ -885,7 +885,7 @@ export function PtyView({ sessionId, target, branch, active = true, dictation = 
         exited = true;
         return;
       }
-      // It dropped (Wi-Fi, sleep, work web or its relay restarted, the host restarted): reconnected in place, its screen
+      // It dropped (Wi-Fi, sleep, dirigent web or its relay restarted, the host restarted): reconnected in place, its screen
       // kept. Nothing is written on it meanwhile — the missed output continues exactly where it stopped — and input waits.
       ready = false;
       if (!position.point(term.cols, term.rows)) {
@@ -991,7 +991,7 @@ export function PtyView({ sessionId, target, branch, active = true, dictation = 
     // Only while shown (hidden in the deck it keeps its grid and sends nothing: the PTY's size is the terminal in use's)
     // and once the first screen is drawn (until then the grid is stated on the attach address). A pane with no size
     // changes nothing. `force`: send even if OUR size didn't change — another window on this session (your terminal
-    // tab, attached by `work tree`) may have resized the PTY since, and the last resize wins: Claude then wrapped its
+    // tab, attached by `dirigent tree`) may have resized the PTY since, and the last resize wins: Claude then wrapped its
     // input at that window's width and text ran off the edge here.
     const applyGrid = (force = false) => {
       if (!activeRef.current || !ready) return;
@@ -1125,7 +1125,7 @@ export function PtyView({ sessionId, target, branch, active = true, dictation = 
     setElsewhere(null);
     setGeneration((g) => g + 1);
   };
-  const hostHint = target ? `work tree ${target}${branch ? ` ${branch}` : ''}` : 'work tree <target> <branch>';
+  const hostHint = target ? `dirigent tree ${target}${branch ? ` ${branch}` : ''}` : 'dirigent tree <target> <branch>';
   const badge = cornerBadge(latency, renderer, route);
   return (
     <>

@@ -197,7 +197,8 @@ export function tempoSetup(
   const fromEnv = env[tokenEnv]?.trim();
   const token = fromEnv || stored?.trim();
   const accountId = cfg?.accountId?.trim() || env.JIRA_ACCOUNT_ID?.trim();
-  if (!token) return { ready: false, why: `Tempo isn't set up: add your Tempo API token (Set up Tempo), or set ${tokenEnv} for work web.` };
+  if (!token)
+    return { ready: false, why: `Tempo isn't set up: add your Tempo API token (Set up Tempo), or set ${tokenEnv} for dirigent web.` };
   if (!accountId) return { ready: false, why: 'No Jira account id: set up Tempo again, or set time.tempo.accountId in Settings.' };
   return { ready: true, token, accountId, fromApp: !fromEnv };
 }

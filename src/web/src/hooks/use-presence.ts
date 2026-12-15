@@ -5,7 +5,7 @@ import type { NotifyEvent, PresenceReport } from '../api/client.js';
 /**
  * Notification discipline, browser side.
  *
- * usePresence tells work web what this tab shows (session, visible,
+ * usePresence tells dirigent web what this tab shows (session, visible,
  * focused, may notify) on every change plus a heartbeat, so the server
  * notifies only when nobody is looking at that session — and routes it
  * here as a click-to-jump browser notification instead of a desktop toast

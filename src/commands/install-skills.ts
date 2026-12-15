@@ -8,7 +8,7 @@ export async function runInstallSkills(): Promise<void> {
 }
 
 /**
- * `work install-skills` (hidden) — the same by hand. npm's postinstall and
+ * `dirigent install-skills` (hidden) — the same by hand. npm's postinstall and
  * the desktop app's first start run dist/install-skills-bin.js, which is
  * only this: not the whole CLI (no logger, nothing written to ~/.work).
  */

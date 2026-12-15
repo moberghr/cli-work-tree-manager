@@ -15,7 +15,7 @@ export function mountAppUpdateRoutes(
   opts: {
     updates: ReturnType<typeof createUpdates>;
     broadcast: (event: string, data: unknown) => void;
-    /** The dev server (`work web --dev`): it runs a checkout, not the installed app — it reports no update
+    /** The dev server (`dirigent web --dev`): it runs a checkout, not the installed app — it reports no update
      *  and never asks the app for one (its Restart would close the installed app). */
     dev?: boolean;
     /** Test seams. */
@@ -42,7 +42,7 @@ export function mountAppUpdateRoutes(
   });
 
   // Restart into the update the desktop app downloaded. The app exits and comes back on it;
-  // work web and the PTY host run from ~/.work/runtime, so sessions stay.
+  // dirigent web and the PTY host run from ~/.work/runtime, so sessions stay.
   app.post('/api/updates/restart', (c) => {
     if (opts.dev) return c.json(devRefusal, 409);
     const w = updates.wire();

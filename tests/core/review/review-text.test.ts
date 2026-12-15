@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { reviewListLines, reviewNotifyText, reviewText, sessionReviewText } from '../../../src/core/review/review-text.js';
 import { demoReview } from '../../../src/server/demo/demo-reviews.js';
 
-/** `work review`: the Reviews tab's reviews as text. */
+/** `dirigent review`: the Reviews tab's reviews as text. */
 const review = () => demoReview(new Date('2026-11-02T10:00:00Z'));
 
 describe('reviewListLines', () => {

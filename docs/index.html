@@ -523,15 +523,15 @@
         <p>It works because everything in the app is also a command, and every agent is told about it.</p>
       </div>
 <pre class="term" aria-label="Commands an agent runs to coordinate sessions it started"><span class="dim"># what a coordinating agent runs</span>
-<span class="me">$</span> work child spawn api fix/rounding \
+<span class="me">$</span> dirigent child spawn api fix/rounding \
     -m "Round half away from zero in Rounding.cs; add tests"
-<span class="me">$</span> work child spawn web fix/totals \
+<span class="me">$</span> dirigent child spawn web fix/totals \
     -m "Show the rounded total on the invoice page"
 
 <span class="dim"># each child reports back when it is done; then</span>
-<span class="me">$</span> work child list
-<span class="me">$</span> work child send api fix/rounding -m "web is done; keep the field name"
-<span class="me">$</span> work child finish web fix/totals</pre>
+<span class="me">$</span> dirigent child list
+<span class="me">$</span> dirigent child send api fix/rounding -m "web is done; keep the field name"
+<span class="me">$</span> dirigent child finish web fix/totals</pre>
     </div>
   </div>
 </section>
@@ -561,7 +561,7 @@
     </div>
     <div class="tile invite">
       <div class="tile-text"><h3>Look around before you install anything real.</h3><p>The guided tour runs the real app on a made-up day of work: an agent asks you something, you review its change and ship it. Two minutes, and nothing of yours is read or written.</p></div>
-      <div class="cmd"><span id="tour-cmd">work web --demo --tour</span><button type="button" data-copy="tour-cmd">Copy</button></div>
+      <div class="cmd"><span id="tour-cmd">dirigent web --demo --tour</span><button type="button" data-copy="tour-cmd">Copy</button></div>
     </div>
   </div>
 
@@ -573,7 +573,7 @@
     <li><b>Pages the agent shows you.</b> A plan, an image or an HTML page it built opens beside its terminal, rendered.</li>
     <li><b>Dictation.</b> <kbd>⌘</kbd>+<kbd>'</kbd> or <kbd>Ctrl</kbd>+<kbd>'</kbd>: speak the prompt, fix a word, send. The agent is told it was dictated.</li>
     <li><b>Plan against result.</b> Once a plan is built: which planned files were touched, and which changed files it never named.</li>
-    <li><b>Your own terminal too.</b> <code>work attach</code> opens the same session in iTerm or Windows Terminal, at the same time.</li>
+    <li><b>Your own terminal too.</b> <code>dirigent attach</code> opens the same session in iTerm or Windows Terminal, at the same time.</li>
     <li><b>Keys that work from the terminal.</b> <kbd>Alt</kbd>+<kbd>J</kbd> and <kbd>K</kbd> walk the sessions, <kbd>Ctrl</kbd>+<kbd>P</kbd> switches to one, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> lists every command, <kbd>Ctrl</kbd>+<kbd>K</kbd> asks an assistant that sees your screen. Change any of them in Settings.</li>
     <li><b>Clean up.</b> What can go and why: merged worktrees, old build output, branches already in main. Never unpushed work.</li>
     <li><b>Six themes.</b> For the app and the terminal, with your own font.</li>
@@ -617,7 +617,7 @@
   <div class="install">
     <div>
       <h3>The desktop app</h3>
-      <p>The dashboard in its own window, with the <code>work</code> and <code>wd</code> commands. It updates itself, and your agents keep running through the update.</p>
+      <p>The dashboard in its own window, with the <code>dirigent</code> and <code>dg</code> commands. It updates itself, and your agents keep running through the update.</p>
       <ul class="dl">
         <li><a data-os="win" href="https://github.com/moberghr/cli-work-tree-manager/releases/latest/download/WorkDesktop-win-Setup.exe"><b>Windows</b><small>Setup.exe</small></a></li>
         <li><a data-os="mac" href="https://github.com/moberghr/cli-work-tree-manager/releases/latest/download/WorkDesktop-osx-Setup.pkg"><b>macOS</b><small>Apple silicon · .pkg</small></a></li>
@@ -630,10 +630,10 @@
       <p>The same dashboard, in your browser. Needs Node 22.13 or newer.</p>
 <pre class="term"><span class="me">$</span> npm install -g @moberg_hr/work-tree
 <span class="dim"># or: brew install moberghr/work-tree/work</span>
-<span class="me">$</span> work web
+<span class="me">$</span> dirigent web
 
 <span class="dim"># look around first, on a made-up world</span>
-<span class="me">$</span> work web --demo</pre>
+<span class="me">$</span> dirigent web --demo</pre>
       <ul class="needs" aria-label="What Dirigent uses">
         <li><span>Git</span><span>needed</span><span>worktrees</span></li>
         <li><span>Claude Code</span><span>needed</span><span>the agent in each session</span></li>
@@ -674,7 +674,7 @@
     </details>
     <details>
       <summary>Do I have to use the desktop app?</summary>
-      <p>No. <code>work web</code> serves the same dashboard to your browser, and every action is also a <code>work</code> command you can script or run from your own terminal.</p>
+      <p>No. <code>dirigent web</code> serves the same dashboard to your browser, and every action is also a <code>dirigent</code> command you can script or run from your own terminal.</p>
     </details>
   </div>
 </section>
@@ -715,7 +715,7 @@
       <div class="foot-brand">
         <a class="lockup" href="https://www.moberg.hr" aria-label="Moberg"><img src="assets/logo-wordmark.svg" alt="Moberg" width="73" height="22"> <i>/</i> <img class="mark" src="assets/dirigent-mark-white.svg" alt="" width="24" height="24"><span class="wm">dirigent</span></a>
         <p class="tagline">Serious engineering, infinite possibilities.</p>
-        <small>Dirigent is built by <a href="https://www.moberg.hr">Moberg</a>, and built with Dirigent. It was called work until this release; the commands are still <code>work</code> and <code>wd</code>.</small>
+        <small>Dirigent is built by <a href="https://www.moberg.hr">Moberg</a>, and built with Dirigent. It was called work: <code>dirigent</code> and <code>dg</code> still run <code>dirigent</code> and <code>dg</code>.</small>
       </div>
       <nav aria-label="The app">
         <h3>The app</h3>

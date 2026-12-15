@@ -7,7 +7,7 @@ import config from '../../tsup.config.js';
 
 /**
  * Regression: `npm run build:server` used to delete dist/web/ (the SPA), so
- * `work web` failed with "Could not find dist/web/" until a full rebuild.
+ * `dirigent web` failed with "Could not find dist/web/" until a full rebuild.
  * tsup cleans by deleting glob(['**\/*', ...clean]) in outDir — replicate
  * exactly that against the real config.
  */

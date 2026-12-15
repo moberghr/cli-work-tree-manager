@@ -28,9 +28,9 @@ export interface ShipRoutesOptions {
   run?: CommandRunner;
   /** Let go of a session's folders before its worktree is removed (watchers). */
   release?: (sessionId: string) => Promise<void>;
-  /** How an archived session's worktree is removed (work web: in a child process, remove-child.ts). */
+  /** How an archived session's worktree is removed (dirigent web: in a child process, remove-child.ts). */
   removeWorktree?: RemoveWorktree;
-  /** How a removed worktree is made again on Restore (work web: in a child process, setup-child.ts). */
+  /** How a removed worktree is made again on Restore (dirigent web: in a child process, setup-child.ts). */
   create?: CreateWorktree;
   /** What runs from or names a folder, and stopping it (running-from.ts; tests swap them). */
   holders?: (dirs: string[]) => Promise<Holders>;
@@ -96,7 +96,7 @@ export function mountShipRoutes(app: Hono, opts: ShipRoutesOptions): void {
     } else if (session.paths.some((p) => !isWorktreeFolder(p))) {
       // Its worktree was removed on archive (or only in part: a folder with no git left in
       // it, leftover.ts): recreate it from the branch
-      // (`work tree` / setupWorktree also puts the conversation back and un-archives it).
+      // (`dirigent tree` / setupWorktree also puts the conversation back and un-archives it).
       const config = loadConfig();
       if (!config) return { ok: false, error: 'no config' };
       // What's left of a folder git removed only in part has to be moved out of the way, and can't be while

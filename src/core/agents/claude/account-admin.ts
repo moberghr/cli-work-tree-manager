@@ -21,7 +21,7 @@ type RawConfig = Record<string, unknown> & { claudeAccounts?: Record<string, str
 
 async function editConfig<T>(fn: (raw: RawConfig, accounts: Record<string, string>) => T): Promise<T> {
   const file = getConfigPath();
-  if (!fs.existsSync(file)) throw new AccountAdminError('No configuration yet: run `work init` first.');
+  if (!fs.existsSync(file)) throw new AccountAdminError('No configuration yet: run `dirigent init` first.');
   return withFileLock(file, () => {
     const raw = JSON.parse(fs.readFileSync(file, 'utf-8')) as RawConfig;
     const existing = raw.claudeAccounts;

@@ -7,11 +7,11 @@ import type { WindowsPty } from './terminal-size.js';
 import type { StreamSignal } from './stream-status.js';
 
 /**
- * Wire contract between the PTY host (`work pty-host`, the long-lived
- * process that owns every Claude PTY) and its clients (`work web`,
- * `work attach`). Bump PROTOCOL_VERSION on any incompatible change: a
+ * Wire contract between the PTY host (`dirigent pty-host`, the long-lived
+ * process that owns every Claude PTY) and its clients (`dirigent web`,
+ * `dirigent attach`). Bump PROTOCOL_VERSION on any incompatible change: a
  * client that finds an older host running tells the user to restart it
- * (`work pty-host --restart`) instead of silently misbehaving — the host
+ * (`dirigent pty-host --restart`) instead of silently misbehaving — the host
  * outlives rebuilds by design.
  *
  * 2: the restore list moved from pty-sessions.json into state.db. A v1 host
@@ -44,7 +44,7 @@ export interface SpawnSpec {
   tool: AiToolSpec;
   port?: number;
   /**
-   * The grid to start at: the terminal it is started for (a Terminal tab's, `work attach`'s), or the one it was used at
+   * The grid to start at: the terminal it is started for (a Terminal tab's, `dirigent attach`'s), or the one it was used at
    * last (a restore). None: the last grid a client set in this host, else 120 × 32 (pty-registry.ts). Persisted with
    * each restore-list entry (additive: a host from before writes none and starts a restore at 120 × 32).
    */
@@ -72,7 +72,7 @@ export interface SpawnSpec {
    * What the agent's environment differs by for this session (its account's `CLAUDE_CONFIG_DIR`: set, or `null` = taken
    * out), applied over whatever environment the process starts with — the shell's, or the host's own. Persisted (a
    * folder path is no secret), so a restore keeps it. Additive, no PROTOCOL_VERSION bump: a host from before ignores
-   * it and starts the agent on the environment it inherits (`work pty-host --restart` after upgrading).
+   * it and starts the agent on the environment it inherits (`dirigent pty-host --restart` after upgrading).
    */
   agentEnv?: EnvDelta;
 }
@@ -133,7 +133,7 @@ export interface PtyInfo {
   /** Respawned by the host on startup from the persisted session list
    *  (after a crash, `--restart` or reboot), not by a client. */
   restored: boolean;
-  /** Clients attached right now (dashboard Terminal tabs, `work attach`).
+  /** Clients attached right now (dashboard Terminal tabs, `dirigent attach`).
    *  Additive: a host from before it sends none. */
   clients?: number;
   /** When the PTY last printed anything (ISO). Additive, like clients. */
@@ -180,7 +180,7 @@ export type HostControlFrame =
       /**
        * `data` is the output the client missed, to draw on its screen as it is — no reset, no resize — up to `offset`.
        * Its queries were answered when they came: the client doesn't answer them again. Sent to a client that asked to
-       * resume (`?resume=…`), from where it said it stood; and mid-session to a paced client other than `work attach`
+       * resume (`?resume=…`), from where it said it stood; and mid-session to a paced client other than `dirigent attach`
        * (`?flow=1`, no `catchup=screen`) that fell behind and caught up, from where its live output stopped. Also, mid-
        * session, to such a client whose catch-up screen couldn't be taken: `data` '' and `stream` '' — it keeps its
        * screen, and no longer knows where it stands (it never resumes from there).
@@ -196,7 +196,7 @@ export function hostInfoPath(): string {
 
 /** Held by a starting host from "is one running?" through writing its
  *  discovery file AND restoring the saved sessions — so two hosts can't
- *  both start, and a `work remove` racing a start waits for the restore
+ *  both start, and a `dirigent remove` racing a start waits for the restore
  *  instead of slipping between it (see stopSessionPty). */
 export function hostStartLockPath(): string {
   return path.join(getConfigDir(), 'pty-host.start.lock');

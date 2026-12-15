@@ -42,7 +42,7 @@ export const broadcastCommand: CommandModule = {
     }
     prompt = prompt.trim();
     if (!prompt) {
-      console.error(chalk.red('Empty prompt. Usage: work broadcast <prompt>'));
+      console.error(chalk.red('Empty prompt. Usage: dirigent broadcast <prompt>'));
       process.exitCode = 1;
       return;
     }
@@ -57,7 +57,7 @@ export const broadcastCommand: CommandModule = {
     }
     // Guardrail: broadcasting to every session is a wide blast radius, so
     // require an explicit --all (or a narrowing --target) rather than letting
-    // a bare `work broadcast "..."` fan out to the whole fleet by accident.
+    // a bare `dirigent broadcast "..."` fan out to the whole fleet by accident.
     if (!target && !all) {
       console.error(chalk.red('Refusing to broadcast to every session. Pass --all to confirm, or --target <alias> to narrow.'));
       process.exitCode = 1;

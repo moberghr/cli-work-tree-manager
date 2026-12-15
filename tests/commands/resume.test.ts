@@ -79,7 +79,7 @@ afterEach(() => {
 });
 
 describe('the session’s own agent', () => {
-  it('work resume / work recent launch the agent a session was created with; one with no adapter never gets --continue', async () => {
+  it('dirigent resume / dirigent recent launch the agent a session was created with; one with no adapter never gets --continue', async () => {
     vi.mocked(launchAi).mockClear();
     // The default is now opencode; this session was created with Claude.
     saveConfig({ worktreesRoot: '/tmp/wt', repos: { api: '/repos/api' }, groups: {}, copyFiles: [], aiCommand: 'opencode' });
@@ -100,7 +100,7 @@ describe('the session’s own agent', () => {
 });
 
 describe("the session's Claude account", () => {
-  it('work resume / work recent start Claude on the session’s account and look for its conversation in that account’s folder', async () => {
+  it('dirigent resume / dirigent recent start Claude on the session’s account and look for its conversation in that account’s folder', async () => {
     vi.mocked(launchAi).mockClear();
     const dir = path.join(tmpDir, '.claude-work');
     saveConfig({ worktreesRoot: '/tmp/wt', repos: { api: '/repos/api' }, groups: {}, copyFiles: [], claudeAccounts: { work: dir } });
@@ -217,7 +217,7 @@ describe('recent --resume updates lastAccessedAt', () => {
 });
 
 describe('--unsafe, retired', () => {
-  it('work resume / recent still take it, say it is gone, and launch with no skip-permissions flag; an old row read back no longer says launchedUnsafe', async () => {
+  it('dirigent resume / recent still take it, say it is gone, and launch with no skip-permissions flag; an old row read back no longer says launchedUnsafe', async () => {
     vi.mocked(launchAi).mockClear();
     seedConfig();
     const old = Object.assign(makeSession(), { launchedUnsafe: true }); // a row from before

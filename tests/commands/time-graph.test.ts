@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import yargs from 'yargs';
 import type { TimeGraphWire } from '../../src/core/api-types.js';
 
-/** `work time graph [connect [--wait] | disconnect]`: thin front-ends over /api/time/graph…, work web faked. */
+/** `dirigent time graph [connect [--wait] | disconnect]`: thin front-ends over /api/time/graph…, dirigent web faked. */
 const calls: Array<{ method: string; route: string }> = [];
 let answer: (method: string, route: string) => unknown = () => ({ ok: true, body: {} });
 vi.mock('../../src/core/platform/web-discovery.js', async (orig) => ({
@@ -48,7 +48,7 @@ const run = (args: string[]) =>
     .fail(false)
     .parseAsync();
 
-describe('work time graph', () => {
+describe('dirigent time graph', () => {
   it('says who is signed in, or why not; --json is the wire', async () => {
     answer = () => ({ ok: true, body: wire({ account: 'me@corp.hr' }) });
     await run([]);
@@ -57,9 +57,9 @@ describe('work time graph', () => {
     out.length = 0;
     await run(['--json']);
     expect(JSON.parse(out.join('\n'))).toMatchObject({ ready: false, why: 'No app registration' });
-    answer = () => ({ ok: false, status: 0, error: 'work web is not running' });
+    answer = () => ({ ok: false, status: 0, error: 'dirigent web is not running' });
     await run([]);
-    expect(err.join('\n')).toContain('work web is not running: Outlook & Teams are connected through work web.');
+    expect(err.join('\n')).toContain('dirigent web is not running: Outlook & Teams are connected through dirigent web.');
     expect(process.exitCode).toBe(1);
   });
 

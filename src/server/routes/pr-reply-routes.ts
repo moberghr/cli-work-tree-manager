@@ -34,10 +34,10 @@ export function threadsWithoutDraft(open: OpenReviewThread[], replies: PrReply[]
  *   PUT    /api/sessions/:id/replies/:thread          — {body}: your edit of a draft
  *   DELETE /api/sessions/:id/replies/:thread          — discard (nothing is posted)
  *   POST   /api/sessions/:id/replies/:thread/post     — {body, resolve}: post it from your account
- *   POST   /api/replies-changed                       — {sessionId}: `work pr reply` saved a draft, or `work pr post` posted
+ *   POST   /api/replies-changed                       — {sessionId}: `dirigent pr reply` saved a draft, or `dirigent pr post` posted
  *
  * Posting is the only thing that writes to GitHub: here on your click, or
- * `work pr post` from the session's Claude once you said yes to the drafts.
+ * `dirigent pr post` from the session's Claude once you said yes to the drafts.
  */
 export function mountPrReplyRoutes(
   app: Hono,
@@ -115,7 +115,7 @@ export function mountPrReplyRoutes(
     return c.json(r);
   });
 
-  // `work pr reply` (in the session's Claude) saved a draft, or `work pr post` posted: refresh the views.
+  // `dirigent pr reply` (in the session's Claude) saved a draft, or `dirigent pr post` posted: refresh the views.
   app.post('/api/replies-changed', async (c) => {
     const b = await body(c);
     if (typeof b.sessionId !== 'string' || !findSession(b.sessionId)) return c.json({ ok: false }, 404);

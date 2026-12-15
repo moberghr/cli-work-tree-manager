@@ -3,9 +3,9 @@ import type { ReviewQueue } from './review-queue.js';
 import { bestEffort } from '../platform/best-effort.js';
 
 /**
- * When work web sweeps for PR reviews (#64): the first a few minutes after
+ * When dirigent web sweeps for PR reviews (#64): the first a few minutes after
  * start (the dashboard comes up first), then every 10 minutes, each shown
- * as a schedule in the Activity panel. Only a work web that acts (`jobs`):
+ * as a schedule in the Activity panel. Only a dirigent web that acts (`jobs`):
  * the dev server serves the reviews and prepares none — your clicks still
  * do, through the queue's `runNow`.
  */
@@ -20,10 +20,10 @@ export interface ReviewSweeps {
 export function startReviewSweeps(opts: {
   queue: Pick<ReviewQueue, 'sweep'>;
   activity?: ActivityLog;
-  /** This work web acts on things (not the dev server). */
+  /** This dirigent web acts on things (not the dev server). */
   jobs: boolean;
   /**
-   * Before each sweep: what a stopped work web left settled (its submit claims taken as in doubt). Its notes go to the
+   * Before each sweep: what a stopped dirigent web left settled (its submit claims taken as in doubt). Its notes go to the
    * Activity panel; a failure there doesn't stop the sweep.
    */
   tidy?: () => void;
@@ -35,12 +35,12 @@ export function startReviewSweeps(opts: {
   const sweep = () => {
     schedule?.next(now() + REVIEWS_EVERY_MS);
     // The sweep runs anyway and the next one tries again, but a failure is said: in the debug log and in Activity.
-    bestEffort('settle the reviews a stopped work web left', () => {
+    bestEffort('settle the reviews a stopped dirigent web left', () => {
       try {
         opts.tidy?.();
       } catch (err) {
         opts.activity
-          ?.start('reviews', 'Settling what a stopped work web left')
+          ?.start('reviews', 'Settling what a stopped dirigent web left')
           .fail(`${(err as Error).message}: the sweep runs anyway, and the next one tries again`);
         throw err;
       }

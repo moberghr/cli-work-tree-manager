@@ -265,9 +265,9 @@ describe('formatPendingForPrompt', () => {
       side: 'general',
     });
     const out = formatPendingForPrompt(readPendingForSession('sid'));
-    expect(out).toContain('`work pr reply <thread id> "<reply>"`');
-    expect(out).toContain('`work pr post <thread id>…`');
-    expect(out).toContain('`work pr replies` lists every thread');
+    expect(out).toContain('`dirigent pr reply <thread id> "<reply>"`');
+    expect(out).toContain('`dirigent pr post <thread id>…`');
+    expect(out).toContain('`dirigent pr replies` lists every thread');
     for (const n of [1, 2, 3, 4, 5, 6]) expect(out).toContain(`[thread PRRT_${n}]`);
     expect(out).not.toContain('truncated');
   });
@@ -315,7 +315,7 @@ describe('claimForDelivery', () => {
   });
 
   it('racing processes never deliver the same comment twice', async () => {
-    // The real race: the `work hook` process and work web's PTY push both
+    // The real race: the `dirigent hook` process and dirigent web's PTY push both
     // claim for one session at the same moment.
     const mod = pathToFileURL(path.resolve(__dirname, '../../../src/core/comments/pending-delivery.ts')).href;
     const script = path.join(tmpDir, 'claim.mts');
@@ -339,7 +339,7 @@ describe('claimForDelivery', () => {
   }, 90_000);
 });
 
-describe('findSessionForCwd through a link (reported: `work attach` under macOS /var answered "not inside a work session")', () => {
+describe('findSessionForCwd through a link (reported: `dirigent attach` under macOS /var answered "not inside a work session")', () => {
   it.skipIf(process.platform === 'win32')(
     'a session recorded by a path through a link is found from its real folder, and the other way',
     () => {

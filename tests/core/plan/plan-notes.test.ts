@@ -114,8 +114,8 @@ describe('changesNote (SC6)', () => {
   it('ends telling the agent how to answer: reply in threads, revise, submit again, implement nothing yet', () => {
     const r = reviewed();
     const note = changesNote(r, unsentForAgent(r));
-    expect(note).toContain('`work plan reply <threadId> -m "…"`');
-    expect(note).toContain('`work plan submit <file>`');
+    expect(note).toContain('`dirigent plan reply <threadId> -m "…"`');
+    expect(note).toContain('`dirigent plan submit <file>`');
     expect(note).toMatch(/Do not start implementing/);
     expect(note).not.toContain('## Decisions'); // none answered away from the default
   });

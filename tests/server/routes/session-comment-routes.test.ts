@@ -88,7 +88,7 @@ describe('submit-review', () => {
   });
 });
 
-describe('what the route did with a note (`delivery`, which `work send` reports)', () => {
+describe('what the route did with a note (`delivery`, which `dirigent send` reports)', () => {
   it('typed into an idle host Claude; nothing for a draft or a Claude’s own reply', async () => {
     const res = await post('/api/sessions/s1/comments', { side: 'general', body: 'run the tests', status: 'published' });
     expect(((await res.json()) as { delivery: string | null }).delivery).toBe('typed');
@@ -225,7 +225,7 @@ describe("the browser diff page's comments on the Diff tab (one worktree, two st
   });
 });
 
-describe("noteThroughComments (work web's way to tell a session's Claude)", () => {
+describe("noteThroughComments (dirigent web's way to tell a session's Claude)", () => {
   it('posts a published general comment through the real route, and throws when the route refuses', async () => {
     const { noteThroughComments } = await import('../../../src/server/session-note.js');
     const note = noteThroughComments(app);

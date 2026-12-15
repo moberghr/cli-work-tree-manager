@@ -113,7 +113,7 @@ export function terminalLaunch(terminal: string, job: TerminalJob, platform: Nod
   if (!args) return null;
   // Off Windows the command changes into the folder itself: a terminal that is one running app (ptyxis,
   // gnome-terminal, kitty's single instance) opens the window from its own folder, whatever flag or cwd it was given
-  // (reported: ptyxis opened in home, so `work attach` found no session there).
+  // (reported: ptyxis opened in home, so `dirigent attach` found no session there).
   const run = platform === 'win32' ? job : { ...job, argv: inFolder(job.cwd, job.argv) };
   return { cmd: terminal.trim(), args: args(run), detached: detachHere(platform) };
 }
@@ -153,7 +153,7 @@ export async function openTerminal(job: TerminalJob): Promise<string | null> {
   const configured = loadConfig()?.terminalApp;
   const terminal = pickTerminal(configured);
   if (!terminal) {
-    return `no terminal found (tried ${LINUX_TERMINALS.join(', ')}) — set "terminalApp" in work's config, or run \`work attach\` in the worktree`;
+    return `no terminal found (tried ${LINUX_TERMINALS.join(', ')}) — set "terminalApp" in work's config, or run \`dirigent attach\` in the worktree`;
   }
   const launch = terminalLaunch(terminal, job);
   if (!launch) {

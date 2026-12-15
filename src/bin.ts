@@ -39,7 +39,7 @@ function handleFatalError(err: unknown): void {
 process.on('uncaughtException', handleFatalError);
 process.on('unhandledRejection', handleFatalError);
 
-// Claude runs `work hook <event>` several times per turn, each with a 5 s
+// Claude runs `dirigent hook <event>` several times per turn, each with a 5 s
 // timeout. The full CLI statically loads every command — node-pty, the web
 // and PTY-host servers, SQLite — so a hook paid for all of it on every
 // event. Hooks load only their own module.

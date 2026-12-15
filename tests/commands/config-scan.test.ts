@@ -33,12 +33,12 @@ afterEach(() => {
   process.exitCode = undefined;
 });
 
-describe('work config scan', () => {
+describe('dirigent config scan', () => {
   it('lists what is not enrolled, with the command to add it', async () => {
     await run('scan', []);
     const text = out.join('\n');
     expect(text).toContain('Not enrolled (1)');
-    expect(text).toContain(`work config add web "${path.join(tmp, 'src', 'web')}"`);
+    expect(text).toContain(`dirigent config add web "${path.join(tmp, 'src', 'web')}"`);
     expect(text).toContain('1 enrolled · 0 ignored');
   });
 
@@ -49,7 +49,7 @@ describe('work config scan', () => {
   });
 });
 
-describe('work config add, by the same rules', () => {
+describe('dirigent config add, by the same rules', () => {
   it('adds a repo, and refuses an alias that is taken instead of overwriting it', async () => {
     await run('add', ['web', path.join(tmp, 'src', 'web')]);
     expect(loadConfig()!.repos.web).toBe(path.join(tmp, 'src', 'web'));

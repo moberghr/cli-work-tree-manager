@@ -108,7 +108,7 @@ describe('oneAtATime', () => {
   });
 });
 
-describe('createInChild (a real `work tree --setup-only`, under tsx)', () => {
+describe('createInChild (a real `dirigent tree --setup-only`, under tsx)', () => {
   let project: string;
   let config: WorkConfig;
   beforeAll(() => {
@@ -157,7 +157,7 @@ describe('createInChild (a real `work tree --setup-only`, under tsx)', () => {
 
   it('the branch the repo’s own folder is on opens that folder, as no branch does (reported: "main" was refused as already checked out)', async () => {
     const own = config.repos.web;
-    // Through the child (work web), and in process (the CLI): the same answer, no worktree made.
+    // Through the child (dirigent web), and in process (the CLI): the same answer, no worktree made.
     const viaChild = await create({ target: 'web', branch: 'main' }, config);
     expect(viaChild).toMatchObject({ ok: true, branch: 'main', launchDir: own, paths: [own] });
     expect(await createInProcess({ target: 'web', branch: 'main' }, config)).toMatchObject({ ok: true, launchDir: own, paths: [own] });
@@ -217,7 +217,7 @@ describe('createInChild (a real `work tree --setup-only`, under tsx)', () => {
     const withScripts: WorkConfig = { ...config, setupScripts: { api: append, web: append } };
     saveConfig(withScripts);
     try {
-      // Through the child (work web), waited on: the child made api's worktree and said so; the script ran here.
+      // Through the child (dirigent web), waited on: the child made api's worktree and said so; the script ran here.
       const r = await create({ target: 'api', branch: 'feat/setup', setup: 'await' }, withScripts);
       const wt = path.join(config.worktreesRoot, 'api', 'feat-setup');
       expect(r).toMatchObject({ ok: true, created: ['api'], setupRun: { state: 'done', owner: process.pid } });
@@ -242,7 +242,7 @@ describe('createInChild (a real `work tree --setup-only`, under tsx)', () => {
       expect(setupState(bgId)).toMatchObject({ state: 'done', owner: process.pid });
       expect(fs.readFileSync(path.join(bg.ok ? bg.paths[0] : '', 'setup-ran.txt'), 'utf8')).toBe('web\n');
 
-      // `none` (work move import): made, nothing run or recorded.
+      // `none` (dirigent move import): made, nothing run or recorded.
       const none = await createInProcess({ target: 'web', branch: 'feat/setup-none', setup: 'none' }, withScripts);
       expect(none).toMatchObject({ ok: true, created: ['web'] });
       expect(setupState(sessionIdFor({ target: 'web', branch: 'feat/setup-none' }))).toBeNull();

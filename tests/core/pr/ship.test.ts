@@ -196,7 +196,7 @@ describe('preflight', () => {
     expect(r.ghError).toBeUndefined();
   });
 
-  it('measures ahead vs origin/<branch> even when tracking points at the base (work tree default)', async () => {
+  it('measures ahead vs origin/<branch> even when tracking points at the base (dirigent tree default)', async () => {
     // The reviewed bug: tracking origin/main made the branch look
     // unpublished, hid 2 unpushed commits, and merge landed the old head.
     const { run } = fakeRunner({ [P('api')]: ready({ tracking: 'origin/main', counts: '0 2', head: 'ffff000' }) });

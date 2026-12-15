@@ -320,7 +320,7 @@ describe('POST /api/sessions/:id/repos', () => {
   });
 });
 
-describe('a real child (`work add-repo --in-process --json`, under tsx)', () => {
+describe('a real child (`dirigent add-repo --in-process --json`, under tsx)', () => {
   const BIN = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'src', 'bin.ts');
 
   it('checks the repo out off the event loop and answers what it did; a failure says why', async () => {
@@ -375,7 +375,7 @@ describe("the route's real release (web-server wires scopeReleaser)", () => {
     const releaseSessionScope = vi.fn();
     void scopeReleaser({ releaseSessionScope })('s1', ['/a', '/b']);
     expect(releaseSessionScope).toHaveBeenCalledWith(['/a', '/b'], false);
-    // No scope API yet (work web still starting): nothing to let go of.
+    // No scope API yet (dirigent web still starting): nothing to let go of.
     expect(() => scopeReleaser(undefined)('s1', ['/a'])).not.toThrow();
   });
 });

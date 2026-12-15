@@ -23,7 +23,7 @@ const ENTER_ALT = '\x1b[?1049h\x1b[H';
 /**
  * Before the screen: the state the addon's output assumes — the normal screen (ESC 7 first, so the cursor 1049l
  * restores is where it is), cleared, with DECSTR's defaults (character sets, scroll region, origin mode, pen). A
- * fresh terminal is there already; a terminal that was written a snapshot before (or `work attach`'s real one,
+ * fresh terminal is there already; a terminal that was written a snapshot before (or `dirigent attach`'s real one,
  * left in the line-drawing set by something) would draw this one through what the last one left.
  */
 const START = '\x1b7\x1b[?1049l\x1b[H\x1b[2J\x1b[!p\x1b[0m';
@@ -42,7 +42,7 @@ const CONTROL = /[\x00-\x1f\x7f-\x9f]/g;
 /** Which snapshot: with the scrollback (the default), or the screen only (`scrollback: false`). */
 export interface SnapshotOptions {
   /**
-   * False: the screen only, no lines above it — a catch-up screen for a native terminal (`work attach`), whose own
+   * False: the screen only, no lines above it — a catch-up screen for a native terminal (`dirigent attach`), whose own
    * scrollback holds your shell's history and, already, the agent's. The state after it is the same either way.
    */
   scrollback?: boolean;
@@ -351,7 +351,7 @@ export class ScreenMirror {
    * Everything after the addon's output, in an order that matters: the saved cursor first (it needs an absolute
    * position), the modes, then the scroll region and origin mode — both move the cursor — and the cursor last.
    * Each mode is stated whatever the addon wrote, so one it already wrote (or a later addon version writes) is
-   * only said twice; modes with a universal default are stated either way, so a native terminal that `work attach`
+   * only said twice; modes with a universal default are stated either way, so a native terminal that `dirigent attach`
    * writes into ends in them even if something left it otherwise. Never 2026 (synchronized output): a snapshot
    * with it on would hold the client's screen until the app happened to turn it off.
    */

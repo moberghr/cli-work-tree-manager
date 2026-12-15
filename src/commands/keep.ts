@@ -3,7 +3,7 @@ import type { CommandModule } from 'yargs';
 import { setSessionKeep } from '../core/sessions/history.js';
 import { sessionFromArgs, sessionPositionals } from './shared/session-arg.js';
 
-/** `work keep` — keep a session once its PR merges (it isn't archived then), or `--off`: the rail menu's item. */
+/** `dirigent keep` — keep a session once its PR merges (it isn't archived then), or `--off`: the rail menu's item. */
 export const keepCommand: CommandModule = {
   command: 'keep [target] [branch]',
   describe: 'Keep a session once its PR merges, instead of archiving it (default: the session for this folder)',

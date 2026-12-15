@@ -1,10 +1,10 @@
 import type { SessionSummary } from '../api/client.js';
 
 /** One section of the grouped Sessions view — every session sharing a
- *  `work` target (a single repo alias or a multi-repo group name). */
+ *  `dirigent` target (a single repo alias or a multi-repo group name). */
 export interface SessionGroup {
   key: string;
-  /** True when the target is a multi-repo `work config group`. */
+  /** True when the target is a multi-repo `dirigent config group`. */
   isGroup: boolean;
   /** Member repos across the bucket's sessions (see groupRepoNames). */
   repos: string[];

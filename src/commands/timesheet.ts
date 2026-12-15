@@ -15,10 +15,10 @@ import { dayArg, localDay, parseEntries, parseRowArgs } from '../core/time/time-
 import type { TimeEntry } from '../core/time/allocate.js';
 
 /**
- * `work timesheet` — the Time tab from a terminal (and for the Ctrl+K
+ * `dirigent timesheet` — the Time tab from a terminal (and for the Ctrl+K
  * assistant): `show` a day's rows and why, `month` a month's (read only); `set` its rows,
  * `reset` it to the suggestion, mark it `off`, `gather` its evidence again,
- * `post` it to Tempo. A change goes through a running work web (the tab
+ * `post` it to Tempo. A change goes through a running dirigent web (the tab
  * updates at once), else it's made here. Posting is the user's: never
  * pre-allowed for the assistant.
  */
@@ -55,7 +55,7 @@ function theMonth(arg: unknown): string {
   return isMonth(m) && monthRange(m, localDay()) ? m : fail(`Not a month that has started: ${String(arg)} (YYYY-MM)`);
 }
 
-/** A change through work web when it runs; else here. */
+/** A change through dirigent web when it runs; else here. */
 async function change(day: string, body: { entries?: TimeEntry[] | null; dayOff?: boolean }): Promise<TimeDayWire> {
   const r = await callWorkWeb<TimeDayWire>('PUT', `/api/time/${day}`, body);
   if (r.ok) return r.body;
@@ -125,7 +125,7 @@ export const timesheetCommand: CommandModule = {
         async (argv) => {
           if (typeof argv.day === 'string' && isMonth(argv.day)) {
             const month = theMonth(argv.day);
-            // Through work web (its tab follows along), else here; either way, wait until it's done.
+            // Through dirigent web (its tab follows along), else here; either way, wait until it's done.
             const r = await callWorkWeb<TimeMonthWire>('POST', `/api/time/month/${month}/gather`, {}, 30_000);
             if (!r.ok && r.status !== 0) fail(r.error);
             if (r.ok) {

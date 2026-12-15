@@ -80,7 +80,7 @@ afterEach(() => {
   process.exitCode = undefined;
 });
 
-describe('work sync --dry-run', () => {
+describe('dirigent sync --dry-run', () => {
   it('removes nothing in dry-run mode', async () => {
     expect(fs.existsSync(wtPath)).toBe(true);
 
@@ -92,7 +92,7 @@ describe('work sync --dry-run', () => {
   });
 });
 
-describe('work sync', () => {
+describe('dirigent sync', () => {
   it('removes a merged worktree when not in dry-run', async () => {
     expect(fs.existsSync(wtPath)).toBe(true);
 
@@ -102,7 +102,7 @@ describe('work sync', () => {
   });
 });
 
-describe('work sync dirty-tree safety', () => {
+describe('dirigent sync dirty-tree safety', () => {
   it('refuses to remove a merged-but-dirty worktree without --force', async () => {
     // Make the merged worktree dirty.
     fs.writeFileSync(path.join(wtPath, 'feat.txt'), 'local edit');
@@ -124,7 +124,7 @@ describe('work sync dirty-tree safety', () => {
   });
 });
 
-describe('work sync partial failure', () => {
+describe('dirigent sync partial failure', () => {
   it('sets exitCode=1 when a removal returns false (non-throwing)', async () => {
     // The single merged worktree is clean, but its removal is forced to
     // report a non-throwing failure (git refusing).
@@ -137,7 +137,7 @@ describe('work sync partial failure', () => {
   });
 });
 
-describe('work sync group worktrees', () => {
+describe('dirigent sync group worktrees', () => {
   it('removes a fully-merged group worktree', async () => {
     // Second repo for the group.
     const repoBDir = path.join(projectDir, 'repoB');

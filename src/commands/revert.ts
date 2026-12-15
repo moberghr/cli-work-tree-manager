@@ -8,9 +8,9 @@ import { sessionIdFor } from '../core/sessions/session-id.js';
 import { sessionFromArgs } from './shared/session-arg.js';
 
 /**
- * `work revert <repo> <file> [--lines a-b]` — the Diff tab's Revert (POST /api/sessions/:id/revert, revert.ts):
+ * `dirigent revert <repo> <file> [--lines a-b]` — the Diff tab's Revert (POST /api/sessions/:id/revert, revert.ts):
  * discard a session's UNCOMMITTED change to a file, or to the lines a–b of it (new-side line numbers, as the diff
- * shows them), back to HEAD. work web finds the change in the session's Uncommitted diff again itself, and by default
+ * shows them), back to HEAD. dirigent web finds the change in the session's Uncommitted diff again itself, and by default
  * leaves its agent a note not to put it back. It discards work, so it says what it discards; never pre-allowed.
  */
 
@@ -29,7 +29,7 @@ export function parseLines(raw: string): { start: number; end: number } | null {
 }
 
 /**
- * The repo's name as work web's diff names it (its folder's name) from what was typed: that name, the session's
+ * The repo's name as dirigent web's diff names it (its folder's name) from what was typed: that name, the session's
  * repo alias, or a group member's alias. Null when it is none of the session's.
  */
 export function diffRepoName(
@@ -47,7 +47,7 @@ export function diffRepoName(
 export const revertCommand: CommandModule = {
   command: 'revert <repo> <file>',
   describe:
-    "Discard a session's uncommitted change to a file (or --lines a-b of it), back to HEAD: the Diff tab's Revert (through work web; the work is lost)",
+    "Discard a session's uncommitted change to a file (or --lines a-b of it), back to HEAD: the Diff tab's Revert (through dirigent web; the work is lost)",
   builder: (yargs) =>
     yargs
       .positional('repo', { type: 'string', demandOption: true, describe: "The repo: its alias (a group's member) or its folder's name" })

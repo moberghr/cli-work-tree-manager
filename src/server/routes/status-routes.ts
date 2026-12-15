@@ -23,7 +23,7 @@ export interface StatusRoutesOptions {
   onStatusChanged?: (sessionId: string) => void;
   /** Who's watching (tests inject one with a fake clock). */
   presence?: Presence;
-  /** The dev server: each tab's presence also goes to the real work web, which alone notifies (devPresence). */
+  /** The dev server: each tab's presence also goes to the real dirigent web, which alone notifies (devPresence). */
   forwardPresence?: (body: Partial<PresenceReport>) => void;
   /** The session's PTY in the host (tests inject a fake screen). */
   pty?: {
@@ -55,7 +55,7 @@ const DIALOG_REFUSALS = {
 /**
  * Attention inbox routes.
  *
- *   POST /api/status-changed      {cwd} — nudge from `work hook status-*`
+ *   POST /api/status-changed      {cwd} — nudge from `dirigent hook status-*`
  *                                  after it recorded a Claude hook event
  *   POST /api/sessions/:id/seen   — the user opened the session
  *   POST /api/presence            — a dashboard tab reports what it shows

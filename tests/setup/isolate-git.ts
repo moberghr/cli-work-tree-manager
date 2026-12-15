@@ -14,7 +14,7 @@ import path from 'node:path';
  * (vitest can't even time it out). Seen once as a 10-minute stall.
  *
  * Set before any test file loads (vitest setupFiles), so it also reaches
- * child processes: the built `work` binary, the PTY host, fake tools.
+ * child processes: the built `dirigent` binary, the PTY host, fake tools.
  */
 const empty = path.join(os.tmpdir(), 'work-tests-empty.gitconfig');
 if (!fs.existsSync(empty)) fs.writeFileSync(empty, '');

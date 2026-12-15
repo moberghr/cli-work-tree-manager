@@ -10,12 +10,12 @@ import type { SetupWire, ToolCheck } from '../api-types.js';
 import { makeFolder } from '../worktree/worktrees-root.js';
 
 /**
- * First run (the dashboard's Welcome page, `work init`): where your repos
+ * First run (the dashboard's Welcome page, `dirigent init`): where your repos
  * are, where worktrees go, and whether the tools work leans on are there.
  * Nothing here is needed again once the folders are set and a repo is in.
  */
 
-/** Files new worktrees get copied from the repo (local settings git ignores): `work init`'s defaults. */
+/** Files new worktrees get copied from the repo (local settings git ignores): `dirigent init`'s defaults. */
 export const DEFAULT_COPY_FILES = ['*.Development.json', '*.Local.json', '.claude/settings.local.json'];
 
 /** Where repos usually live, most likely first. */
@@ -46,7 +46,7 @@ export function folderProblem(p: unknown, mustExist: boolean): string | null {
 }
 
 /**
- * Set the folders: config.json made when there is none (with `work init`'s
+ * Set the folders: config.json made when there is none (with `dirigent init`'s
  * defaults), else its worktrees root and scanned folder changed in place,
  * every other key as it was.
  */

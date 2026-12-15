@@ -31,7 +31,7 @@ describe('agentsOnOldHooks', () => {
     startedWithSessionHooks: withHooks,
   };
 
-  it('a session’s agent started before this work web, without work’s hooks, is on the old ones', () => {
+  it('a session’s agent started before this dirigent web, without work’s hooks, is on the old ones', () => {
     expect(agentsOnOldHooks({ ...base, running: [live(1, '/wt/a', 500)] }).map((a) => a.pid)).toEqual([1]);
   });
 

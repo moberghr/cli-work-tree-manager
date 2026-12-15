@@ -320,7 +320,7 @@ describe('settings over config.json', () => {
     expect(raw().sleepIdleAfterMinutes).toBeUndefined();
   });
 
-  it('the folders as `work init` takes them: ~ expanded, full paths only, the worktrees folder made', async () => {
+  it('the folders as `dirigent init` takes them: ~ expanded, full paths only, the worktrees folder made', async () => {
     await writeSetting('worktreesRoot', '~/wt-from-settings');
     expect(raw().worktreesRoot).toBe(path.join(os.homedir(), 'wt-from-settings'));
     expect(fs.existsSync(path.join(os.homedir(), 'wt-from-settings'))).toBe(true);

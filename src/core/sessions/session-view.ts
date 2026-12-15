@@ -3,7 +3,7 @@ import { stageWaiting, type PrStageKind } from '../pr/pr-stage.js';
 import { owedToYou, type Owed } from '../status/attention.js';
 
 /** What the status vocabulary reads from a session: a dashboard row or
- *  a `work sessions` row (both are SessionWire-shaped). */
+ *  a `dirigent sessions` row (both are SessionWire-shaped). */
 export interface SessionLike {
   lastAccessedAt: string;
   lastActivity?: number | null;
@@ -27,7 +27,7 @@ export interface SessionLike {
 
 /**
  * ONE status vocabulary for every view — pure, so the dashboard (it imports
- * this) and `work sessions` say the same thing — (rail, Sessions table, inbox, header
+ * this) and `dirigent sessions` say the same thing — (rail, Sessions table, inbox, header
  * strip). Hook-driven attention wins when a session has it; otherwise we fall
  * back to the older transcript-activity signal, so a session never shows two
  * contradicting states in two places.
@@ -42,7 +42,7 @@ export interface SessionLike {
  *   background  — its turn ended, a background agent that turn started is
  *                 still at it: still busy, but its prompt is free; or idle
  *                 with a background command it started still running
- *   asleep      — its Claude was stopped while idle (idle sleep, `work stop`)
+ *   asleep      — its Claude was stopped while idle (idle sleep, `dirigent stop`)
  *                 and hasn't run since: opening it starts it again
  *   gone        — its folder isn't on disk (removed outside work, a drive
  *                 not mounted): its Claude can't start; in place of asleep
@@ -72,7 +72,7 @@ export type DisplayKind =
 export const RECENT_MS = 24 * 3_600_000;
 
 /** When the session last did anything: the newest of its hook update,
- *  Claude's last transcript write and the `work tree` entry. (Reading only
+ *  Claude's last transcript write and the `dirigent tree` entry. (Reading only
  *  the entry time called a session Active and "1d" at once.) */
 export function lastActiveAt(s: SessionLike): string {
   const candidates = [Date.parse(s.lastAccessedAt) || 0, s.lastActivity ?? 0, s.attention ? Date.parse(s.attention.updatedAt) || 0 : 0];
@@ -225,9 +225,9 @@ export function statusBucket(kind: DisplayKind): StatusBucket {
 }
 
 /** Why a session shows Active / Open / Idle(recent) / Stale instead of a
- *  real status: its Claude isn't reporting through work web's hooks. */
+ *  real status: its Claude isn't reporting through dirigent web's hooks. */
 export const NO_HOOKS_HINT =
-  "Its Claude isn't reporting its status (it was started before work web's hooks were installed, or it isn't Claude), so this is from its transcript activity: Active = wrote in the last 30 s, Open = last 5 min. Restart it with `work tree <target> <branch>` (the conversation continues) to get Working / Needs your input / Done.";
+  "Its Claude isn't reporting its status (it was started before dirigent web's hooks were installed, or it isn't Claude), so this is from its transcript activity: Active = wrote in the last 30 s, Open = last 5 min. Restart it with `dirigent tree <target> <branch>` (the conversation continues) to get Working / Needs your input / Done.";
 
 /** The hint for a status that comes from activity only; undefined otherwise. */
 export function statusHint(kind: DisplayKind): string | undefined {

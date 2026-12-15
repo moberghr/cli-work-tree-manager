@@ -12,7 +12,7 @@ import { demoReview } from '../../../src/server/demo/demo-reviews.js';
 import type { PrReviewWire } from '../../../src/core/api-types.js';
 
 /**
- * A submit claim a stopped work web left (#64 final F001): shown stale on read, settled by your word, and taken as in
+ * A submit claim a stopped dirigent web left (#64 final F001): shown stale on read, settled by your word, and taken as in
  * doubt by the keeper's tidy — so the Reviews tab is never stuck on "Submitting…".
  */
 

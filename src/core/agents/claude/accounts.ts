@@ -136,8 +136,8 @@ export function claudeAccounts(given?: AccountConfig): ClaudeAccount[] {
 
 /**
  * The accounts work sets up (hooks, the status line, the plugin): the default always (as it always was), a configured
- * one only once its folder exists — installing into it would make it, before `work account add` (or the user) does;
- * work web's account sync installs it once the folder is there.
+ * one only once its folder exists — installing into it would make it, before `dirigent account add` (or the user) does;
+ * dirigent web's account sync installs it once the folder is there.
  */
 export function setUpAccounts(given?: AccountConfig): ClaudeAccount[] {
   return claudeAccounts(given).filter((a) => a.name === DEFAULT_ACCOUNT || fs.existsSync(a.dir));

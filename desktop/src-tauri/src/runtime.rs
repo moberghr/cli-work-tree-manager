@@ -1,22 +1,22 @@
-//! The `work` CLI the app ships with, and where it runs from.
+//! The `dirigent` CLI the app ships with, and where it runs from.
 //!
 //! The package carries the CLI next to the app as one `cli.zip` (a Node
 //! runtime, `dist/` and the production `node_modules`, staged by
 //! `scripts/stage-cli.mjs`; a `cli/` folder in packages before 2.0.2). It does
 //! not RUN from there: an update replaces the install folder, and on Windows
-//! Velopack stops whatever still runs from it — work web, and the PTY host that
+//! Velopack stops whatever still runs from it — dirigent web, and the PTY host that
 //! owns every Claude. So the app unpacks the CLI to `~/.work/runtime/<version>/`
 //! and starts it from there; an update only adds the next copy beside it.
-//! `~/.work/runtime/current` names the copy `work` / `wd` use: launchers in
+//! `~/.work/runtime/current` names the copy `dirigent` / `wd` use: launchers in
 //! `~/.work/bin`, which the app puts at the END of PATH (path_setup.rs), so an
-//! npm-installed `work` keeps coming first.
+//! npm-installed `dirigent` keeps coming first.
 
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-/// The copy work web is started from.
+/// The copy dirigent web is started from.
 pub struct Runtime {
     pub node: PathBuf,
     pub entry: PathBuf,
@@ -62,7 +62,7 @@ pub fn valid_version(v: &str) -> bool {
 
 /// Make sure the bundled CLI has its copy under `work_dir/runtime`, and that
 /// `current` and the launchers point at it. `Ok(None)`: not a packaged app (a
-/// dev build), or `WORK_DESKTOP_CLI=path` asked for the `work` on PATH.
+/// dev build), or `WORK_DESKTOP_CLI=path` asked for the `dirigent` on PATH.
 pub fn prepare(work_dir: &Path) -> Result<Option<Runtime>, String> {
     if std::env::var("WORK_DESKTOP_CLI").is_ok_and(|v| v == "path") {
         return Ok(None);
@@ -138,10 +138,11 @@ fn write_if_changed(path: &Path, text: &str) -> std::io::Result<()> {
     fs::rename(&tmp, path)
 }
 
-/// `work` and `wd`, each running the copy `runtime/current` names.
+/// `dirigent` and `dg` (and `dirigent` and `wd`, their names before the rename), each running the copy
+/// `runtime/current` names.
 pub fn launcher(script: &str) -> String {
     if cfg!(windows) {
-        // %USERPROFILE% is where `work` keeps ~/.work (os.homedir()).
+        // %USERPROFILE% is where `dirigent` keeps ~/.work (os.homedir()).
         format!(
             "@echo off\r\nsetlocal\r\nset \"RT=%USERPROFILE%\\.work\\runtime\"\r\nset \"V=\"\r\nif exist \"%RT%\\current\" set /p V=<\"%RT%\\current\"\r\nif \"%V%\"==\"\" goto missing\r\nif not exist \"%RT%\\%V%\\dist\\{script}\" goto missing\r\n\"%RT%\\%V%\\node.exe\" \"%RT%\\%V%\\dist\\{script}\" %*\r\nexit /b\r\n:missing\r\necho work: no CLI at %RT%\\%V% - start the work app once to put it there. 1>&2\r\nexit /b 1\r\n"
         )
@@ -154,7 +155,7 @@ pub fn launcher(script: &str) -> String {
 
 fn write_launchers(bin: &Path) -> std::io::Result<()> {
     fs::create_dir_all(bin)?;
-    for (name, script) in [("work", "bin.js"), ("wd", "wd-bin.js")] {
+    for (name, script) in [("dirigent", "bin.js"), ("dg", "wd-bin.js"), ("work", "bin.js"), ("wd", "wd-bin.js")] {
         let file = bin.join(if cfg!(windows) { format!("{name}.cmd") } else { name.to_string() });
         write_if_changed(&file, &launcher(script))?;
         #[cfg(unix)]
@@ -368,7 +369,10 @@ mod tests {
         assert_eq!(fs::read_to_string(dest.join("dist").join("bin.js")).unwrap(), "console.log(\"work\");\n");
         assert_eq!(fs::read_to_string(dest.join("node_modules").join("pkg").join("index.js")).unwrap(), "module.exports = 1;\n");
         assert_eq!(fs::read_to_string(work.join("runtime").join("current")).unwrap(), "9.9.9");
-        assert!(work.join("bin").join(if cfg!(windows) { "work.cmd" } else { "work" }).is_file());
+        for name in ["dirigent", "dg", "work", "wd"] {
+            let file = if cfg!(windows) { format!("{name}.cmd") } else { name.to_string() };
+            assert!(work.join("bin").join(file).is_file(), "{name}");
+        }
         // Once there, a start leaves it as it is (nothing unpacked again).
         fs::write(dest.join("marker"), "kept").unwrap();
         prepare_from(&exe, &work).unwrap().unwrap();

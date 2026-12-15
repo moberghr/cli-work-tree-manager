@@ -19,7 +19,7 @@ const life = (over: Partial<WebLife> = {}): WebLife => ({
   ...over,
 });
 
-describe('how the last work web ended (web-life.ts)', () => {
+describe('how the last dirigent web ended (web-life.ts)', () => {
   it('one that vanished without saying how: stopped from outside, with when it was last seen', () => {
     const said = previousEnd(life(), () => false, 1);
     expect(said).toContain('pid 4242');

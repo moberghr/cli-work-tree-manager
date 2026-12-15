@@ -217,7 +217,7 @@ describe('scriptsFor', () => {
     expect(scriptsFor('setup', single(), null)).toEqual([]);
   });
 
-  it("none, of either kind, for a session on a repo's own checkout (`work tree <repo>` with no branch): your real folder", () => {
+  it("none, of either kind, for a session on a repo's own checkout (`dirigent tree <repo>` with no branch): your real folder", () => {
     const own = single({ target: 'web', branch: 'main', paths: ['/src/web-app'] });
     const cfg = { ...config, setupScripts: { ...config.setupScripts, web: 'pnpm i' }, archiveScripts: { web: 'docker compose down' } };
     expect(scriptsFor('setup', own, cfg)).toEqual([]);
@@ -797,7 +797,7 @@ describe('interruptedSetups (SC8)', () => {
     ).toEqual(['left-running', 'left-start']);
     expect(interruptedSetups().map((r) => r.id)).not.toContain(mine);
 
-    // work web's sweep: each settled with stopSetup, its start made with the note.
+    // dirigent web's sweep: each settled with stopSetup, its start made with the note.
     const starts = vi.fn((..._a: unknown[]) => {});
     setSetupStarter(starts);
     for (const { id } of interruptedSetups()) stopSetup(id);
@@ -835,7 +835,7 @@ describe('a handed-over start stays in the row until its start has settled', () 
     // The process dies here: what it leaves is the row, its run and its hand-over a gone process's.
     const left = rowOf(id) as ScriptRun;
     putRow(id, { ...left, owner: DEAD, handed: left.handed!.map((h) => ({ ...h, by: DEAD })) });
-    // work web's next start sweeps it: the start is made exactly once more (the run passed: no note).
+    // dirigent web's next start sweeps it: the start is made exactly once more (the run passed: no note).
     const again = vi.fn((..._a: unknown[]) => {});
     setSetupStarter(again);
     expect(interruptedSetups().map((r) => r.id)).toEqual([id]);

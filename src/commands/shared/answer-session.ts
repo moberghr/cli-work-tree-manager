@@ -4,8 +4,8 @@ import { readStatus } from '../../core/status/session-status.js';
 import { answersFromChoices, pendingQuestions, pendingRequest, questionsText } from '../../core/sessions/session-control.js';
 
 /**
- * Show, or answer, what session `id` waits on: shared by `work answer` and `work child answer`. Prints as it goes;
- * ok false when there was nothing to answer, the answer didn't fit it, or work web refused.
+ * Show, or answer, what session `id` waits on: shared by `dirigent answer` and `dirigent child answer`. Prints as it goes;
+ * ok false when there was nothing to answer, the answer didn't fit it, or dirigent web refused.
  */
 export async function answerSession(
   id: string,

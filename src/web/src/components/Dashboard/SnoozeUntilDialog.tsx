@@ -14,7 +14,7 @@ export function whenPreview(text: string, now = new Date()): { at: Date | null; 
 }
 
 /**
- * "Snooze until…": a time of your choosing, typed as `work snooze --until`
+ * "Snooze until…": a time of your choosing, typed as `dirigent snooze --until`
  * takes it (snooze.ts parseWhen), with what it understood shown before you
  * confirm. `count` names how many it is for (the bulk bar).
  */

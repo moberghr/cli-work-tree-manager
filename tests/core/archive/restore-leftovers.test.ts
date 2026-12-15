@@ -27,7 +27,7 @@ const vite = (): RunningProcess => ({
 });
 const editor = (): RunningProcess => ({ pid: 8, ppid: 1, name: 'Code', exe: null, command: `code ${left}` });
 
-describe('restoring over what git left (the dashboard and work tree alike)', () => {
+describe('restoring over what git left (the dashboard and dirigent tree alike)', () => {
   it('a leftover is a folder with no git in it; a worktree or nothing is not one', () => {
     expect(leftoversOf([left, worktree, path.join(tmp, 'gone')])).toEqual([left]);
   });

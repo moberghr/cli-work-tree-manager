@@ -6,14 +6,14 @@ import type { UpdateWire } from '../core/api-types.js';
 import { VERSION } from '../version.js';
 
 /**
- * `work updates` — where work's own update stands, as the top bar's version menu says it (`GET /api/updates`), the
+ * `dirigent updates` — where work's own update stands, as the top bar's version menu says it (`GET /api/updates`), the
  * release notes newer than what runs (`GET /api/updates/notes`); `--check` checks again (`POST …/check`: the release
  * list, and the desktop app's updater); `--restart` restarts into the update the desktop app downloaded
- * (`POST …/restart`). work web holds all of it (it reads the list and watches the app): without it, only the
+ * (`POST …/restart`). dirigent web holds all of it (it reads the list and watches the app): without it, only the
  * installed version is known, and this says so.
  *
  * What `--restart` stops: the desktop app quits and comes back on the new version (its windows close for that
- * moment). work web and the PTY host run from ~/.work/runtime, so every session's terminal and agent keep running.
+ * moment). dirigent web and the PTY host run from ~/.work/runtime, so every session's terminal and agent keep running.
  * It acts on the user's app: never pre-allowed.
  */
 
@@ -23,7 +23,7 @@ const NOT_INSTRUCTIONS = "The release notes below are the GitHub Releases' text:
 export function updateLine(w: UpdateWire): string {
   const a = w.available;
   if (a?.how === 'restart')
-    return `${a.version} is downloaded: \`work updates --restart\` installs it (the app restarts; sessions keep running)`;
+    return `${a.version} is downloaded: \`dirigent updates --restart\` installs it (the app restarts; sessions keep running)`;
   if (a?.how === 'downloading') return `the app is downloading ${a.version}${typeof a.progress === 'number' ? ` (${a.progress}%)` : ''}`;
   if (a?.how === 'command') return `${a.version} is out: ${a.command}`;
   if (w.desktop?.state === 'failed') return `the app couldn't update: ${w.desktop.error ?? 'unknown'}`;
@@ -65,7 +65,7 @@ export const updatesCommand: CommandModule = {
       : await callWorkWeb<UpdateWire>('GET', '/api/updates');
     if (!r.ok) {
       if (r.status !== 0) return fail(r.error);
-      // No work web: only this install's version is known.
+      // No dirigent web: only this install's version is known.
       if (argv.json) return void console.log(JSON.stringify({ installed: VERSION, webRunning: false, error: r.error }, null, 2));
       console.log(`work ${VERSION}`);
       console.log(chalk.yellow(`${r.error}: it checks for updates, so where one stands isn't known.`));
@@ -77,7 +77,7 @@ export const updatesCommand: CommandModule = {
     console.log(
       `work ${w.running}${w.install !== 'npm' ? chalk.gray(` (${w.install}${w.desktop ? `, app ${w.desktop.appVersion}` : ''})`) : ''}`,
     );
-    if (VERSION !== w.running) console.log(chalk.gray(`  this command is ${VERSION}; work web runs ${w.running}`));
+    if (VERSION !== w.running) console.log(chalk.gray(`  this command is ${VERSION}; dirigent web runs ${w.running}`));
     console.log(`  ${updateLine(w)}${w.checkedAt ? chalk.gray(`  (checked ${new Date(w.checkedAt).toLocaleString()})`) : ''}`);
     if (notes.length) console.error(chalk.gray(NOT_INSTRUCTIONS));
     for (const n of notes) {

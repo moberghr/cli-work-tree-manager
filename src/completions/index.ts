@@ -158,7 +158,7 @@ function completeRepoBranches(alias: string, current: string, config: NonNullabl
 }
 
 /** A group's sessions' branches as recorded (a flat session folder, `sessionFolders`, isn't under the group's
- *  folder). Loaded here, not at the top: every `work` start loads this module, and only this needs the database.
+ *  folder). Loaded here, not at the top: every `dirigent` start loads this module, and only this needs the database.
  *  None when it can't be read — the folders on disk still answer. */
 async function recordedGroupBranches(groupName: string): Promise<string[]> {
   try {

@@ -10,7 +10,7 @@
  * file watcher and comment store are per-scope, lazily started on first
  * access and reused thereafter.
  *
- * This module is mounted into `work web` so multiple `wd` invocations
+ * This module is mounted into `dirigent web` so multiple `wd` invocations
  * share a single server process. Eventually `wd` itself will become a
  * thin client that registers a scope and opens a URL.
  */
@@ -72,7 +72,7 @@ function normaliseForCompare(p: string): string {
 
 /**
  * Reject paths that aren't inside any configured repo or under the
- * configured `worktreesRoot`. The work web server binds to 127.0.0.1
+ * configured `worktreesRoot`. The dirigent web server binds to 127.0.0.1
  * only, but any local process can still POST `/api/scopes` with an
  * arbitrary filesystem path — without this check a malicious npm
  * package could cause `git` and chokidar to operate on
@@ -84,7 +84,7 @@ function rejectedPaths(normalised: string[]): string[] {
   const config = loadConfig();
   if (!config) {
     // No config means no allowlist to check against. Fall back to
-    // permissive — `work init` hasn't been run yet, and rejecting
+    // permissive — `dirigent init` hasn't been run yet, and rejecting
     // everything would break first-run flows.
     return [];
   }
@@ -152,7 +152,7 @@ export function reviveScope(hash: string): boolean {
 }
 
 /**
- * Which scopes a work web shutdown may sweep (checkpoint refs + manifest):
+ * Which scopes a dirigent web shutdown may sweep (checkpoint refs + manifest):
  * only ones no session owns. A session's scope holds its turn history
  * ("Last turn"), which must survive a restart; sweeping it on every clean
  * shutdown erased every session's turns. What's left are `wd` scopes for
@@ -211,7 +211,7 @@ export function scopeCoversCwd(paths: string[], cwd: string): boolean {
 }
 
 /**
- * Scopes relevant to `cwd` — used by the `work hook checkpoint` bridge to
+ * Scopes relevant to `cwd` — used by the `dirigent hook checkpoint` bridge to
  * snapshot the right scope when a Claude turn ends.
  */
 export function scopesForCwd(cwd: string): Scope[] {

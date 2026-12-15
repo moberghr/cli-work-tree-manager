@@ -28,7 +28,7 @@ describe('what an agent started', () => {
     expect([...ancestorsOf(41, rows)]).toEqual([41, 40, 30, 20, 10, 1]);
   });
 
-  it('never the host itself, nor what the host runs, when an agent started the host (`work pty-host --restart`)', () => {
+  it('never the host itself, nor what the host runs, when an agent started the host (`dirigent pty-host --restart`)', () => {
     // 20 claude → 30 shell → 10' host (pid 70) → 80 another session's claude
     const tree = [row(20, 1), row(30, 20), row(70, 30), row(80, 70), row(90, 20)];
     expect(startedUnder(20, tree, 70).map((r) => r.pid)).toEqual([90]);

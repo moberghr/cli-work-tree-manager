@@ -363,7 +363,7 @@ describe('POST /api/sessions/:id/answer', () => {
   });
 });
 
-describe("the dev server's presence (work web --dev): the real work web, which alone notifies, hears where you look", () => {
+describe("the dev server's presence (dirigent web --dev): the real dirigent web, which alone notifies, hears where you look", () => {
   it('each report is also handed on, as it came', async () => {
     const forwarded: unknown[] = [];
     const app = new Hono();

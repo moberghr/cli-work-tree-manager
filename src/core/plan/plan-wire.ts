@@ -1,7 +1,7 @@
 /**
  * PURE — what is given of a session's plan record: to the page (`planWire`, an earlier revision: `planRevisionWire`),
  * to the session's row (`sessionPlanWire`), the size line (`planSize`, `planSizeLine`), the threads as the user sees
- * them (`planThreads`), and the agent's own view (`planAgentView`, `work plan status`). Built from the record by the
+ * them (`planThreads`), and the agent's own view (`planAgentView`, `dirigent plan status`). Built from the record by the
  * same transitions the routes run (`plan-state.ts`), so what a page or the agent is shown can't disagree with them.
  */
 
@@ -159,9 +159,9 @@ export function sessionPlanWire(record: PlanRecord): SessionPlanWire | undefined
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// What the agent reads (`work plan status`)
+// What the agent reads (`dirigent plan status`)
 
-/** A thread as the agent reads it (`work plan status --json`): the first comment, with its replies in order. */
+/** A thread as the agent reads it (`dirigent plan status --json`): the first comment, with its replies in order. */
 export interface PlanAgentThread {
   id: string;
   anchor: string;
@@ -179,7 +179,7 @@ export interface PlanAgentThread {
   replies: Array<{ id: string; author: ThreadAuthor; body: string; at: string }>;
 }
 
-/** The plan as its agent reads it: `work plan status --json`. */
+/** The plan as its agent reads it: `dirigent plan status --json`. */
 export interface PlanAgentView {
   mode: { effective: PlanMode; own: PlanMode | null; source: PlanModeSource };
   status: PlanStatus;
@@ -199,7 +199,7 @@ export interface PlanAgentView {
 }
 
 /**
- * What the session's agent is given of its plan (`work plan status`): `mode` as it holds, the status, whether it may
+ * What the session's agent is given of its plan (`dirigent plan status`): `mode` as it holds, the status, whether it may
  * implement, the threads it may read — grouped as the page's (`planThreads`), so the two can't drift —, the answers,
  * the decisions still open and the checks.
  */

@@ -6,9 +6,9 @@ import { fileURLToPath } from 'node:url';
 import { test, expect, type Page } from '@playwright/test';
 
 /**
- * The guided tour end to end (guided-tour.md): the real `work web` under an empty HOME, the tour taken from the
+ * The guided tour end to end (guided-tour.md): the real `dirigent web` under an empty HOME, the tour taken from the
  * Welcome page, its demo world on its own port, every stop walked with the keys, and back. Afterwards the real
- * work web knows the tour was done, the demo world is gone, and nothing of the demo reached its state.
+ * dirigent web knows the tour was done, the demo world is gone, and nothing of the demo reached its state.
  *
  * `TOUR_SHOTS=<folder>` saves a screenshot of each stop there.
  */
@@ -24,7 +24,7 @@ test.beforeEach(async () => {
   child = spawn(process.execPath, [BIN, 'web', '--no-open'], { env: env(), stdio: ['ignore', 'pipe', 'pipe'] });
   url = await new Promise<string>((resolve, reject) => {
     let out = '';
-    const timer = setTimeout(() => reject(new Error(`work web did not start: ${out}`)), 30_000);
+    const timer = setTimeout(() => reject(new Error(`dirigent web did not start: ${out}`)), 30_000);
     const onData = (d: Buffer) => {
       out += d.toString();
       const m = out.match(/running at (http:\/\/127\.0\.0\.1:\d+\/)/);
@@ -131,7 +131,7 @@ test('Esc leaves the tour at any stop; the help menu starts it again', async ({ 
   await expect(page).toHaveURL(new RegExp(`^${url.replace(/\/$/, '')}`));
 });
 
-test('work web --demo --tour opens the demo with the tour running, in place', async ({ page }) => {
+test('dirigent web --demo --tour opens the demo with the tour running, in place', async ({ page }) => {
   const demo = spawn(process.execPath, [BIN, 'web', '--demo', '--tour', '--no-open'], { env: env(), stdio: ['ignore', 'pipe', 'pipe'] });
   try {
     const demoUrl = await new Promise<string>((resolve, reject) => {

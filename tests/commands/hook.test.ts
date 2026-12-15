@@ -179,7 +179,7 @@ describe("a repo's own checkout: its Claude stays on its branch", () => {
       { write: write(out), post: async () => {}, ownCheckoutNote: () => ownCheckoutNote(own) },
     );
     expect(out.join('')).toContain("This folder is repo's own checkout, which work keeps on main");
-    expect(out.join('')).toContain('`work tree repo <branch>`');
+    expect(out.join('')).toContain('`dirigent tree repo <branch>`');
     const end: string[] = [];
     await runTurnHook(
       false,

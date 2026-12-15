@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { withOwnStatusLine, type SettingsSource } from '../../../src/core/settings/settings-source.js';
 
-describe('withOwnStatusLine (what work web serves as GET /api/settings)', () => {
+describe('withOwnStatusLine (what dirigent web serves as GET /api/settings)', () => {
   it('adds whether the user has a status line of their own to each read, asked each time; the rest as it was', async () => {
     let own = false;
     const base: SettingsSource = {

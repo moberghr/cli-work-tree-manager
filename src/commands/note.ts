@@ -5,7 +5,7 @@ import { appendNote, readNote, saveNote, MAX_NOTE_CHARS } from '../core/rail/ses
 import { sessionIdFor } from '../core/sessions/session-id.js';
 import { sessionFromArgs, sessionPositionals } from './shared/session-arg.js';
 
-/** `work note` — your notes on a session (session-notes.ts), the dashboard's 📝 Notes: print, set, add a line, clear. */
+/** `dirigent note` — your notes on a session (session-notes.ts), the dashboard's 📝 Notes: print, set, add a line, clear. */
 export const noteCommand: CommandModule = {
   command: 'note [target] [branch]',
   describe: 'Your notes on a session: print them, --set, --append a line, or --clear (default: the session for this folder)',
@@ -55,7 +55,7 @@ export const noteCommand: CommandModule = {
     } else {
       const note = readNote(id);
       if (note) console.log(note.text);
-      else console.error(chalk.gray(`No notes on ${name} (work note --append "…" adds one).`));
+      else console.error(chalk.gray(`No notes on ${name} (dirigent note --append "…" adds one).`));
     }
   },
 };

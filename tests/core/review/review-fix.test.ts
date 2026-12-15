@@ -87,7 +87,7 @@ describe('Fix it myself: what it refuses', () => {
     expect(fixRefusal({ ...r, submitting: stale }, ['d1'], at)?.error).toContain('may have gone out');
     const fixing = { ...r, fixing: { at: at.toISOString(), drafts: ['d2'] } };
     expect(fixRefusal(fixing, ['d1'], at)).toMatchObject({ status: 409, error: expect.stringContaining('making its session') });
-    // One left by a stopped work web stands only so long.
+    // One left by a stopped dirigent web stands only so long.
     expect(fixRefusal(fixing, ['d1'], new Date(at.getTime() + FIX_CLAIM_STALE_MS + 1))).toBeNull();
   });
 

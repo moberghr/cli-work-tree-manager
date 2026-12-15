@@ -7,7 +7,7 @@ import type { WorktreeSession } from '../core/sessions/history.js';
 import { sessionFromArgs, sessionPositionals } from './shared/session-arg.js';
 
 /**
- * `work update` — the dashboard's Update from main / Update from <parent> /
+ * `dirigent update` — the dashboard's Update from main / Update from <parent> /
  * Move onto main (session-update.ts): whichever the session needs.
  * `--pull` is the session header's old Sync instead (session-pull.ts): fetch
  * + fast-forward pull of its own branch. Both are refused while its agent

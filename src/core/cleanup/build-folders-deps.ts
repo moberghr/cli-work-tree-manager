@@ -8,7 +8,7 @@ import type { BuildFoldersDeps } from './build-folders-scan.js';
 
 /** The real inputs for the build-folder scan: cleanup's session list (with
  *  "last active"), and which of them have a Claude running now. The same for
- *  the dashboard and `work cleanup --build-folders`. */
+ *  the dashboard and `dirigent cleanup --build-folders`. */
 export function defaultBuildFoldersDeps(): BuildFoldersDeps {
   const cleanup = defaultCleanupDeps();
   return {

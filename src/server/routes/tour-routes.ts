@@ -23,9 +23,9 @@ export const TOUR_WORLD_MAX_MS = 60 * 60_000;
  *   POST /api/tour/start       a fresh demo world on its own loopback port: {url} of its page, the tour starting there
  *   POST /api/tour/stop        stop it (the dashboard, back from the tour)
  *
- * The demo world is the `work web --demo` server, in this process: the same in-memory scenario, its own port behind
+ * The demo world is the `dirigent web --demo` server, in this process: the same in-memory scenario, its own port behind
  * the same `refuseReason` guard, nothing of yours read or written (demo-separation.test.ts). One at a time: a new start
- * replaces the last; it stops with work web, on stop, or after `TOUR_WORLD_MAX_MS`.
+ * replaces the last; it stops with dirigent web, on stop, or after `TOUR_WORLD_MAX_MS`.
  */
 export function mountTourRoutes(app: Hono, opts: { startWorld: StartTourWorld; maxMs?: number }): { stop: () => Promise<void> } {
   let world: TourWorld | null = null;

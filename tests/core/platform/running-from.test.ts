@@ -144,7 +144,7 @@ describe('reading the process list', () => {
 });
 
 describe("work's own processes are never stopped", () => {
-  it('the PTY host and a work web run from a checkout (npm link, a dev build): spared by command line, by recorded pid, and its terminal helpers', () => {
+  it('the PTY host and a dirigent web run from a checkout (npm link, a dev build): spared by command line, by recorded pid, and its terminal helpers', () => {
     const repo = 'C:\\Users\\me\\source\\repos\\work-tree';
     const host = p(10, 1, 'node.exe', null, `"node" "${repo}\\dist\\bin.js" pty-host`);
     const conpty = p(

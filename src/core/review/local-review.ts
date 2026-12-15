@@ -11,7 +11,7 @@ import { attentionItems, parseAgentPass, VERDICT_LABEL } from './review-plan.js'
  * A session's own changes read as a review, before there is a pull request (reported: the Reviews tab only took open
  * PRs, and never your own): the branch's diff since its base — committed and uncommitted — through the same
  * `buildReview` as a PR's, so it has the same kinds of change, tests breakdown, stories and notes. Prepared when you
- * ask, never in the background (local changes move with every turn), kept in work web's memory, and nothing of it
+ * ask, never in the background (local changes move with every turn), kept in dirigent web's memory, and nothing of it
  * goes to a host: its notes can be handed to the session's agent instead. The AI step reads the diff alone — the
  * read-only checkout run deletes the checkout's settings files, which must never happen to your worktree.
  */

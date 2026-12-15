@@ -18,12 +18,12 @@ export const MAX_DRAFT = 20_000;
 const EVENTS = new Set<ReviewEvent>(['comment', 'approve', 'request-changes']);
 
 /**
- * A `running` review older than this is left over (work web stopped while preparing it): prepared again, and its
+ * A `running` review older than this is left over (dirigent web stopped while preparing it): prepared again, and its
  * button works. Past the AI step's 3 minutes and a fetch.
  */
 export const STALE_RUNNING_MS = 10 * 60_000;
 
-/** A review left `running` by a work web that stopped while preparing it. */
+/** A review left `running` by a dirigent web that stopped while preparing it. */
 export const isStaleRunning = (r: Pick<PrReviewWire, 'status' | 'at'>, now: Date): boolean =>
   r.status === 'running' && now.getTime() - Date.parse(r.at) > STALE_RUNNING_MS;
 
@@ -182,7 +182,7 @@ export function claimStale(
 }
 
 /**
- * A claim left over by a work web that stopped while submitting: what it was sending may have gone out, so it's in
+ * A claim left over by a dirigent web that stopped while submitting: what it was sending may have gone out, so it's in
  * doubt (all of it, perhaps only in part) for you to say — never just dropped (a retry would post it twice).
  */
 export function claimToDoubt(r: PrReviewWire, error: string): PrReviewWire {

@@ -142,7 +142,7 @@ export function mountSessionCommentRoutes(app: Hono, opts: MountOptions): void {
 /**
  * A Claude idle in the PTY host gets pending comments now, without anyone
  * typing: this types ONE short line (NOTE_NUDGE) and presses Enter, and the
- * UserPromptSubmit hook (`work hook prompt-submit`) attaches the pending
+ * UserPromptSubmit hook (`dirigent hook prompt-submit`) attaches the pending
  * comments to that prompt, claiming them as it does.
  *
  * It used to type the whole note into Claude's prompt. Claude Code turns a

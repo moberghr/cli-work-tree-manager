@@ -15,8 +15,8 @@ import { findSession, loadHistory } from '../core/sessions/history.js';
 import { sessionFromArgs, sessionPositionals } from './shared/session-arg.js';
 
 /**
- * `work coordinate` — let a session start, message and finish sessions of its own without asking each time
- * (`work child …`, session-children.ts). It is the grant, so it is never pre-allowed: Claude running it asks you.
+ * `dirigent coordinate` — let a session start, message and finish sessions of its own without asking each time
+ * (`dirigent child …`, session-children.ts). It is the grant, so it is never pre-allowed: Claude running it asks you.
  * `--off` takes it back; no flag says whether it stands.
  */
 export const coordinateCommand: CommandModule = {
@@ -76,7 +76,7 @@ export const coordinateCommand: CommandModule = {
       setCoordinator(id, true);
       console.log(
         chalk.green(
-          `${name} now coordinates ${o.target} · ${o.branch}: \`work child send\` reaches it without asking (typed in when idle, started when asleep), and it reports back with \`work report\`. Its permission prompts still come to you.`,
+          `${name} now coordinates ${o.target} · ${o.branch}: \`dirigent child send\` reaches it without asking (typed in when idle, started when asleep), and it reports back with \`dirigent report\`. Its permission prompts still come to you.`,
         ),
       );
       return;
@@ -85,7 +85,7 @@ export const coordinateCommand: CommandModule = {
       setCoordinator(id, true);
       console.log(
         chalk.green(
-          `${name} may now start up to ${MAX_CHILDREN} sessions of its own, message them and archive them (\`work child …\`) without asking. Their permission prompts still come to you. \`work coordinate --off\` takes it back.`,
+          `${name} may now start up to ${MAX_CHILDREN} sessions of its own, message them and archive them (\`dirigent child …\`) without asking. Their permission prompts still come to you. \`dirigent coordinate --off\` takes it back.`,
         ),
       );
       return;

@@ -13,7 +13,7 @@ import { accountNameProblem } from '../../../src/core/sessions/account-names.js'
 import { createActivityLog } from '../../../src/core/platform/activity.js';
 import type { WorktreeSession } from '../../../src/core/sessions/session-types.js';
 
-/** What `work account` and the Accounts page share (account-admin.ts): the overview, add / default, the login terminals. */
+/** What `dirigent account` and the Accounts page share (account-admin.ts): the overview, add / default, the login terminals. */
 
 const row = (target: string, o: { account?: string; archivedAt?: string } = {}) =>
   ({ target, branch: 'feat/x', isGroup: false, paths: ['/p'], createdAt: '', lastAccessedAt: '', agent: 'echo', ...o }) as WorktreeSession;
@@ -166,13 +166,13 @@ describe('accountSkillsNote', () => {
     const runs = activity.snapshot().recent;
     const failed = runs.find((r) => r.label.includes('spare'))!;
     expect(failed).toMatchObject({ kind: 'accounts', status: 'failed', summary: 'offline' });
-    expect(failed.notes[0]?.text).toContain('work account skills spare');
+    expect(failed.notes[0]?.text).toContain('dirigent account skills spare');
     expect(runs.find((r) => r.label.includes('work'))).toMatchObject({ status: 'done', summary: 'installed' });
   });
 });
 
 describe('accountSkillsInChild', () => {
-  it('runs `work account skills <name>` in a child and reads how it went', async () => {
+  it('runs `dirigent account skills <name>` in a child and reads how it went', async () => {
     const run = vi.fn().mockResolvedValueOnce({ stdout: 'installed the Claude Code plugin\n', stderr: '', code: 0, timedOut: false });
     const install = accountSkillsInChild(() => '/bin/work.js', run);
     expect(await install('work')).toEqual({ ok: true, message: 'installed the Claude Code plugin' });

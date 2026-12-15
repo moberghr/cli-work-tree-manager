@@ -1,9 +1,9 @@
 /**
  * The slowest synchronous command this process ran lately: what a blocked event loop was most likely waiting on.
- * work web's stall report (loop-watch.ts) said how long the loop was blocked and which request was slowest, but most
+ * dirigent web's stall report (loop-watch.ts) said how long the loop was blocked and which request was slowest, but most
  * stalls had no slow request (reported: 105 of a day's 126) — a timer's job ran git or listed processes
  * synchronously, and nothing named it. The sync spawn wrapper and the process listing note what they ran here; the
- * stall report takes it. Imports nothing: every `work hook` loads the spawn wrapper.
+ * stall report takes it. Imports nothing: every `dirigent hook` loads the spawn wrapper.
  */
 
 /** Shorter than this isn't worth naming. */

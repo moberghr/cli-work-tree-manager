@@ -18,9 +18,9 @@ export interface CompletionResult {
   error?: string;
 }
 
-const PS_COMPLETION_LINE = 'work completion --shell powershell | Out-String | Invoke-Expression';
-const BASH_COMPLETION_LINE = 'eval "$(work completion)"';
-const ZSH_COMPLETION_LINE = 'eval "$(work completion --shell zsh)"';
+const PS_COMPLETION_LINE = 'dirigent completion --shell powershell | Out-String | Invoke-Expression';
+const BASH_COMPLETION_LINE = 'eval "$(dirigent completion)"';
+const ZSH_COMPLETION_LINE = 'eval "$(dirigent completion --shell zsh)"';
 const FISH_COMPLETION_SCRIPT = `# work tab completions
 function __work_complete
     set -l cmd (commandline -opc)
@@ -213,5 +213,5 @@ export function printManualInstructions(): void {
   console.log(`    ${BASH_COMPLETION_LINE}`);
   console.log('');
   console.log(chalk.gray('  Fish — run:'));
-  console.log(`    work completion --shell fish > ~/.config/fish/completions/work.fish`);
+  console.log(`    dirigent completion --shell fish > ~/.config/fish/completions/work.fish`);
 }

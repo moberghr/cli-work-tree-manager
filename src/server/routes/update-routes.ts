@@ -5,7 +5,7 @@ import type { CommandRunner } from '../../core/pr/ship.js';
 import type { UpdateFromMainWire } from '../../core/api-types.js';
 
 /**
- * The dashboard's update buttons (session-update.ts, shared with `work update`):
+ * The dashboard's update buttons (session-update.ts, shared with `dirigent update`):
  *
  *   POST /api/sessions/:id/update-from-main  from origin/<main> — or, stacked, from its parent's branch
  *   POST /api/sessions/:id/retarget          stacked on a merged session: onto main

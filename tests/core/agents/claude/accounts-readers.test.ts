@@ -53,7 +53,7 @@ const writeConfig = (extra: Record<string, unknown> = {}) => {
   fs.mkdirSync(path.dirname(getConfigPath()), { recursive: true });
   fs.writeFileSync(getConfigPath(), JSON.stringify({ worktreesRoot: '/wt', repos: {}, groups: {}, copyFiles: [], ...extra }));
 };
-/** Both accounts configured, their folders there (as `work account add` leaves them). */
+/** Both accounts configured, their folders there (as `dirigent account add` leaves them). */
 const withAccounts = (extra: Record<string, unknown> = {}) => {
   for (const dir of [work, alt]) fs.mkdirSync(dir, { recursive: true });
   writeConfig({ claudeAccounts: { work, alt }, ...extra });
@@ -218,7 +218,7 @@ describe('old hooks taken out of every account’s settings', () => {
   const old = (extra: Record<string, unknown> = {}) =>
     JSON.stringify({
       ...extra,
-      hooks: { UserPromptSubmit: [{ _workHookOwner: 'o', hooks: [{ type: 'command', command: 'work hook turn-start' }] }] },
+      hooks: { UserPromptSubmit: [{ _workHookOwner: 'o', hooks: [{ type: 'command', command: 'dirigent hook turn-start' }] }] },
     });
 
   it('from the default and each configured account; what else was there stays', async () => {
@@ -281,10 +281,10 @@ describe('the status line per account', () => {
     return Buffer.concat(chunks).toString('utf-8');
   }
 
-  /** What an older work web left: the account's line wrapped, its original saved for it. */
+  /** What an older dirigent web left: the account's line wrapped, its original saved for it. */
   const oldWrap = (dir: string, original: string | null, configDir?: string) => {
     writeSettings(dir, {
-      statusLine: { type: 'command', command: original ? `work hook statusline || (${original})` : 'work hook statusline' },
+      statusLine: { type: 'command', command: original ? `dirigent hook statusline || (${original})` : 'dirigent hook statusline' },
     });
     fs.mkdirSync(path.dirname(savedPath(configDir)), { recursive: true });
     fs.writeFileSync(savedPath(configDir), JSON.stringify({ original: original ? { type: 'command', command: original } : null }));
@@ -305,7 +305,7 @@ describe('the status line per account', () => {
     expect(userStatusLine({ home })).toEqual({ command: 'echo default-line' });
   });
 
-  it('settings an older work web wrapped: the hook runs the saved original meanwhile; work web’s start gives every account its own back', async () => {
+  it('settings an older dirigent web wrapped: the hook runs the saved original meanwhile; dirigent web’s start gives every account its own back', async () => {
     withAccounts();
     oldWrap(path.join(home, '.claude'), 'echo d');
     oldWrap(work, 'echo w', work);
@@ -334,7 +334,7 @@ describe('the status line per account', () => {
     expect(originalStatusLine(undefined, alt)).toBeNull();
   });
 
-  it('`work usage --restore` gives every account’s line back too', async () => {
+  it('`dirigent usage --restore` gives every account’s line back too', async () => {
     withAccounts();
     oldWrap(work, 'echo w', work);
     const r = await claudeUsage.restore!();

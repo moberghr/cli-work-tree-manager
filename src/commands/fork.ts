@@ -13,10 +13,10 @@ import { setupFailureNote, type ScriptRun } from '../core/worktree/repo-scripts.
 import { attachSession } from './shared/attach-session.js';
 
 /**
- * `work fork <new-branch>` — the dashboard's Fork… (core/fork.ts) from a
+ * `dirigent fork <new-branch>` — the dashboard's Fork… (core/fork.ts) from a
  * terminal: a new branch and worktree from where this session is, its Claude
  * started with a summary of this conversation; then this terminal is
- * attached to it, as `work tree` does (`--no-attach`: start it and leave it).
+ * attached to it, as `dirigent tree` does (`--no-attach`: start it and leave it).
  */
 export const forkCommand: CommandModule = {
   command: 'fork <branch>',
@@ -99,13 +99,13 @@ export const forkCommand: CommandModule = {
     const fork = findSession(loadHistory(), parent.target, branch);
     if (r.startError || !fork) {
       console.error(
-        chalk.yellow(`Its Claude didn't start: ${r.startError ?? 'session not found'}. Run \`work tree ${parent.target} ${branch}\`.`),
+        chalk.yellow(`Its Claude didn't start: ${r.startError ?? 'session not found'}. Run \`dirigent tree ${parent.target} ${branch}\`.`),
       );
       process.exitCode = 1;
       return;
     }
     if (!attach) {
-      console.log(chalk.gray(`Running in the PTY host: \`work attach ${parent.target} ${branch}\` to see it.`));
+      console.log(chalk.gray(`Running in the PTY host: \`dirigent attach ${parent.target} ${branch}\` to see it.`));
       return;
     }
     process.exitCode = await attachSession(fork, { initialPrompt: firstPrompt ?? undefined, forwardEnv: true });

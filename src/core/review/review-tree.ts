@@ -21,7 +21,7 @@ import { reviewRef } from './review-source.js';
  * before it starts (`strip`: the agent's own rule, `oneShot.readOnly.isSettingsFile`); its flags keep them unread too.
  *
  * The tree is always removed afterwards (`withReviewTree`'s finally: `git worktree remove --force`, the folder
- * deleted if that left it, `git worktree prune`); one left by a stopped work web is swept (`sweepReviewTrees`).
+ * deleted if that left it, `git worktree prune`); one left by a stopped dirigent web is swept (`sweepReviewTrees`).
  */
 
 /** Where the temporary checkouts go. */
@@ -178,8 +178,8 @@ function gitDirOf(dir: string): string | null {
 }
 
 /**
- * Remove the temporary checkouts a stopped run left (work web stopped, killed mid-review). One younger than
- * `olderThanMs` is left alone: another work web (the dev server's click) may be reading it now. Each through its
+ * Remove the temporary checkouts a stopped run left (dirigent web stopped, killed mid-review). One younger than
+ * `olderThanMs` is left alone: another dirigent web (the dev server's click) may be reading it now. Each through its
  * repository when its `.git` file names one (git forgets it), else the folder alone. The names swept, and those
  * that wouldn't go.
  */

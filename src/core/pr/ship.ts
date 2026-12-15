@@ -206,7 +206,7 @@ async function inspectRepo(
     status.code === 0 ? undefined : `git couldn't read the working tree (${oneLineErr(status.stderr) || `exit ${status.code}`})`;
 
   // "Published" = origin/<branch> exists — NOT whatever @{u} points at.
-  // `work tree` forks branches tracking origin/main, so @{u} is often the
+  // `dirigent tree` forks branches tracking origin/main, so @{u} is often the
   // base: measuring against it hides unpushed commits, and a plain push
   // fails ("upstream branch ... does not match the name of your current
   // branch").

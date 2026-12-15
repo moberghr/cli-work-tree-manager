@@ -70,7 +70,7 @@ export function mountCiRoutes(
     broadcast: (event: string, data: unknown) => void;
     archive: (id: string) => Promise<{ kept?: string; branches?: string } | void>;
     activity?: ActivityLog;
-    /** The dev server (`work web --dev`): look, never act (pr-watch.ts lookOnly). */
+    /** The dev server (`dirigent web --dev`): look, never act (pr-watch.ts lookOnly). */
     lookOnly?: boolean;
   },
 ): PrWatch {
@@ -78,7 +78,7 @@ export function mountCiRoutes(
     lookOnly: opts.lookOnly,
     sessions: () => {
       const now = Date.now();
-      // Used lately: entered with `work tree`, or its agent wrote (watchable).
+      // Used lately: entered with `dirigent tree`, or its agent wrote (watchable).
       return loadHistory()
         .filter((s) => watchable(s, now, { exists: (p) => fs.existsSync(p), lastWriteMs: lastConversationWriteMs }))
         .map((session) => ({ id: sessionIdFor(session), session }));

@@ -8,9 +8,9 @@ import { readReview } from '../../core/review/review-store.js';
 import { submitComments, submitRefusal, summaryToSend } from '../../core/review/review-submit.js';
 
 /**
- * `work review draft | clear-dropped | in-doubt | fix | submit` — the Reviews tab's actions on a prepared PR review, as
- * thin front-ends over its routes (`review-routes.ts`) through a running work web. Only `submit` writes on the git host,
- * and it follows the `work pr post` rule (security.md §1.7): without `--yes` it prints exactly what would be posted, and a
+ * `dirigent review draft | clear-dropped | in-doubt | fix | submit` — the Reviews tab's actions on a prepared PR review, as
+ * thin front-ends over its routes (`review-routes.ts`) through a running dirigent web. Only `submit` writes on the git host,
+ * and it follows the `dirigent pr post` rule (security.md §1.7): without `--yes` it prints exactly what would be posted, and a
  * token of it, and posts nothing; `--yes <token>` — run only once the user said yes to that, never pre-allowed — posts it
  * in the user's name, and only if what would be posted now has that token (else: the new preview and token, nothing posted). `fix` (Fix it myself) starts a session on the PR's branch. None is pre-allowed.
  */
@@ -29,7 +29,7 @@ function fail(message: string): void {
 }
 
 function failCall(r: { status: number; error: string }): void {
-  fail(r.status === 0 ? `${r.error}: the Reviews tab's actions go through work web.` : r.error);
+  fail(r.status === 0 ? `${r.error}: the Reviews tab's actions go through dirigent web.` : r.error);
 }
 
 /** The PR number from an argument, or null with the reason said. */
@@ -102,7 +102,7 @@ const draftCommand: CommandModule = {
   builder: (b) =>
     pr(b)
       .positional('action', { choices: ['add', 'edit', 'delete'] as const, describe: 'add | edit | delete' })
-      .positional('id', { type: 'string', describe: 'edit, delete: the draft’s id (as [d1] in work review show)' })
+      .positional('id', { type: 'string', describe: 'edit, delete: the draft’s id (as [d1] in dirigent review show)' })
       .option('path', { type: 'string', describe: 'add: the file (as the PR names it)' })
       .option('line', { type: 'number', describe: 'add: a line of its new side the diff shows' })
       .option('message', { alias: 'm', type: 'string', describe: 'add, edit: the comment’s text' }),
@@ -115,7 +115,7 @@ const draftCommand: CommandModule = {
     const id = typeof argv.id === 'string' ? argv.id.replace(/^\[|\]$/g, '') : '';
     if (action === 'add') {
       if (typeof argv.path !== 'string' || typeof argv.line !== 'number' || !text.trim())
-        return fail('work review draft add needs --path <file> --line <n> -m "<comment>".');
+        return fail('dirigent review draft add needs --path <file> --line <n> -m "<comment>".');
       const r = await callWorkWeb<PrReviewWire>('POST', path(repo, n, '/drafts'), { path: argv.path, line: argv.line, body: text });
       if (!r.ok) return failCall(r);
       const added = r.body.drafts[r.body.drafts.length - 1];
@@ -125,7 +125,7 @@ const draftCommand: CommandModule = {
         `Draft ${added?.id ?? ''} added on ${argv.path}:${argv.line}. Nothing is posted until the review is submitted.`,
       );
     }
-    if (!id) return fail(`work review draft ${action} needs the draft's id.`);
+    if (!id) return fail(`dirigent review draft ${action} needs the draft's id.`);
     if (action === 'edit') {
       if (!text.trim()) return fail('Give its new text with -m "…".');
       const r = await callWorkWeb<PrReviewWire>('PUT', path(repo, n, `/drafts/${encodeURIComponent(id)}`), { body: text });
@@ -166,7 +166,7 @@ const inDoubtCommand: CommandModule = {
     done(
       argv,
       r.body,
-      argv.went ? 'Recorded as posted.' : 'Recorded as not posted: its drafts can be submitted again (work review submit).',
+      argv.went ? 'Recorded as posted.' : 'Recorded as not posted: its drafts can be submitted again (dirigent review submit).',
     );
   },
 };
@@ -185,7 +185,7 @@ const fixCommand: CommandModule = {
     let drafts = ((argv.draft as string[] | undefined) ?? []).map((d) => String(d).replace(/^\[|\]$/g, ''));
     if (argv.all) {
       const r = readReview(repo, n);
-      if (!r) return fail(`No review of ${repo} PR #${n} (work review list).`);
+      if (!r) return fail(`No review of ${repo} PR #${n} (dirigent review list).`);
       drafts = r.drafts.filter((d) => d.state === 'draft').map((d) => d.id);
     }
     if (!drafts.length) return fail('Name the drafts with --draft <id>…, or --all.');
@@ -218,7 +218,7 @@ const submitCommand: CommandModule = {
     const n = theNumber(argv.number);
     if (n === null) return;
     const r = readReview(repo, n);
-    if (!r) return fail(`No review of ${repo} PR #${n} (work review list).`);
+    if (!r) return fail(`No review of ${repo} PR #${n} (dirigent review list).`);
     const input = submitInput(r, argv.event as ReviewEvent, String(argv.message ?? ''));
     const refused = submitRefusal(r, input);
     if (refused) return fail(`${repo} PR #${n}: ${refused}`);
@@ -231,7 +231,7 @@ const submitCommand: CommandModule = {
       console.error(chalk.gray(AS_DATA));
       console.log(preview);
       console.log(`Token: ${token}`);
-      const how = `work review submit ${repo} ${n} --event ${input.event}${input.body ? ' -m "<the same summary>"' : ''} --yes ${token}`;
+      const how = `dirigent review submit ${repo} ${n} --event ${input.event}${input.body ? ' -m "<the same summary>"' : ''} --yes ${token}`;
       if (argv.yes !== undefined) {
         // --yes given, with a token that isn't this one: what would be posted changed since (or no token was given).
         console.error(
@@ -252,11 +252,11 @@ const submitCommand: CommandModule = {
     if (!sent.ok)
       return failCall({
         status: sent.status,
-        error: `${sent.error} (what went out, if anything, is in work review show ${repo} ${n})`,
+        error: `${sent.error} (what went out, if anything, is in dirigent review show ${repo} ${n})`,
       });
     done(argv, sent.body, `Submitted${sent.body.submitted?.url ? `: ${sent.body.submitted.url}` : '.'}`);
   },
 };
 
-/** The actions, as subcommands of `work review`. */
+/** The actions, as subcommands of `dirigent review`. */
 export const reviewActionCommands: CommandModule[] = [draftCommand, clearDroppedCommand, inDoubtCommand, fixCommand, submitCommand];

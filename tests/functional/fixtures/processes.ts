@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 
 /**
  * Last-resort cleanup for functional tests that start real processes (PTY
- * host, echo-ai sessions, `work attach` clients). The polite path
+ * host, echo-ai sessions, `dirigent attach` clients). The polite path
  * (`pty-host --stop`, `registry.kill`) is tried first; this sweeps whatever
  * it left behind when a test failed half-way, so a red run doesn't leave
  * node processes holding temp dirs open. Same approach as e2e/fixtures.ts.

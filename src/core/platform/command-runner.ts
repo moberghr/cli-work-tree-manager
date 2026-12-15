@@ -21,7 +21,7 @@ export const RUN_TIMED_OUT = 124;
 /**
  * Real runner: cross-spawn, not execFile — on Windows execFile only finds
  * .exe files, so a `gh` installed as a .cmd shim (scoop, wrappers) would
- * look "not installed"; cross-spawn resolves shims like `work tree` does,
+ * look "not installed"; cross-spawn resolves shims like `dirigent tree` does,
  * with cmd-escaped args. Exit code 127 = the binary itself is missing.
  * On Windows it starts what `launchFor` (batch-launch.ts) resolved — the
  * absolute file on PATH, never the bare name (cross-spawn would look that up

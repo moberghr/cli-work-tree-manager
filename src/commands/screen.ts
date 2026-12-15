@@ -6,7 +6,7 @@ import type { ScreenWire } from '../core/api-types.js';
 import { sessionFromArgs, sessionPositionals } from './shared/session-arg.js';
 import { READ_AS_DATA } from './shared/conversation-format.js';
 
-/** `work screen` — a session's terminal as plain text, as it is now (work web's GET …/screen; starts nothing). */
+/** `dirigent screen` — a session's terminal as plain text, as it is now (dirigent web's GET …/screen; starts nothing). */
 export const screenCommand: CommandModule = {
   command: 'screen [target] [branch]',
   describe: "A session's terminal as it is now, as plain text (its Claude must run in the PTY host)",
@@ -23,7 +23,7 @@ export const screenCommand: CommandModule = {
     if (r.body.text === null) {
       console.error(
         chalk.yellow(
-          `${s.target} · ${s.branch} has no terminal in the PTY host (not running, or started outside work). \`work read\` shows its conversation.`,
+          `${s.target} · ${s.branch} has no terminal in the PTY host (not running, or started outside work). \`dirigent read\` shows its conversation.`,
         ),
       );
       process.exitCode = 1;

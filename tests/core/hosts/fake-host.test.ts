@@ -338,7 +338,7 @@ describe('the PR watch, its stage and its notes', () => {
       tell: async (_id, body) => void told.push(body),
       broadcast: () => undefined,
       options: () => ({ autoArchive: false, fixCi: true, reviewComments: true }),
-      // work web's own wiring (ci-routes.ts): who you are, feedback and API-limit words, each asked of the repo's host.
+      // dirigent web's own wiring (ci-routes.ts): who you are, feedback and API-limit words, each asked of the repo's host.
       ...prWatchHostDeps(defaultRunner),
       told: () => {
         const seen = new Set<string>();
@@ -595,7 +595,7 @@ describe('the PR watch, its stage and its notes', () => {
     const told: string[] = [];
     let t = Date.now();
     const activity = createActivityLog({ now: () => t });
-    // The preflight as work web wires it (ci-routes.ts): a resting host isn't asked.
+    // The preflight as dirigent web wires it (ci-routes.ts): a resting host isn't asked.
     const w: ReturnType<typeof createPrWatch> = watch(told, {
       activity,
       now: () => t,

@@ -30,9 +30,9 @@ export function switchRefusal(to: string, f: SwitchFacts): SwitchRefusal | null 
   if (f.archived) return { status: 409, error: 'it is archived: restore it first' };
   if (!f.accounts) return { status: 409, error: "its agent doesn't have accounts" };
   const target = f.accounts.list.find((a) => a.name === to);
-  if (!target) return { status: 400, error: `no account “${to}” (see \`work account list\`)` };
+  if (!target) return { status: 400, error: `no account “${to}” (see \`dirigent account list\`)` };
   if (target.loggedIn === false)
-    return { status: 409, error: `nobody is logged in on “${to}”: run \`work account add ${to}\` again to log in, or /login on it` };
+    return { status: 409, error: `nobody is logged in on “${to}”: run \`dirigent account add ${to}\` again to log in, or /login on it` };
   if (f.pendingTo !== null) return { status: 409, error: `a switch is already being done (to ${f.pendingTo || 'another account'})` };
   if (f.accounts.current === to) return { status: 409, error: `it already runs on “${to}”` };
   if (!f.inHost && f.runningOutside)

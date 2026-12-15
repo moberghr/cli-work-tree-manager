@@ -49,7 +49,7 @@ describe('sendToSession', () => {
   it('an agent still running as started --unsafe before the retirement is refused, nothing posted (remove next release)', async () => {
     const d = deps({ stillUnsafe: (id) => (id === 's' ? 'old-host' : null), hostRuns: () => true });
     expect(await sendToSession('s', 'Run the tests', d)).toEqual({ ok: false, status: 409, error: stillUnsafeMessage('old-host') });
-    expect(stillUnsafeMessage('old-host')).toContain('run `work pty-host --restart`');
+    expect(stillUnsafeMessage('old-host')).toContain('run `dirigent pty-host --restart`');
     expect(d.posted).toEqual([]);
     expect(d.start).not.toHaveBeenCalled();
     expect(await sendToSession('t', 'x', d)).toMatchObject({ ok: true });
@@ -75,13 +75,13 @@ describe('sendToSession', () => {
   it('refused: empty, too long, archived', async () => {
     expect(await sendToSession('s', '   ', deps())).toMatchObject({ ok: false, status: 400 });
     expect(await sendToSession('s', 'x'.repeat(MAX_SEND_CHARS + 1), deps())).toMatchObject({ ok: false, status: 400 });
-    // Saying how to bring it back: there is no `work restore` (an agent tried commands until `work tree` worked; `work start` restores it).
+    // Saying how to bring it back: there is no `work restore` (an agent tried commands until `dirigent tree` worked; `dirigent start` restores it).
     expect(
       await sendToSession('s', 'x', deps({ archived: () => ({ target: 'straumur-backend', branch: 'deploy-monitor' }) })),
     ).toMatchObject({
       ok: false,
       status: 409,
-      error: expect.stringContaining('`work start straumur-backend deploy-monitor`'),
+      error: expect.stringContaining('`dirigent start straumur-backend deploy-monitor`'),
     });
   });
 

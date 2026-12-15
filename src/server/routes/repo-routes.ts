@@ -18,7 +18,7 @@ import type { ReposWire } from '../../core/api-types.js';
 export interface RepoRoutesOptions {
   broadcast: (event: string, data: unknown) => void;
   activity?: ActivityLog;
-  /** The `work` binary: a group's combined instructions are written by `work config group regen <name>` in a child. */
+  /** The `dirigent` binary: a group's combined instructions are written by `dirigent config group regen <name>` in a child. */
   workBin?: () => string;
 }
 
@@ -40,7 +40,7 @@ export interface RepoRoutesOptions {
 export function mountRepoRoutes(app: Hono, opts: RepoRoutesOptions): void {
   const config = () => {
     const c = loadConfig();
-    if (!c) throw new RepoAdminError('No configuration yet: run `work init` first.');
+    if (!c) throw new RepoAdminError('No configuration yet: run `dirigent init` first.');
     return c;
   };
   const answer = async (c: Context, fn: () => Promise<void>) => {
@@ -68,7 +68,7 @@ export function mountRepoRoutes(app: Hono, opts: RepoRoutesOptions): void {
       },
     );
     child.on('error', (e) => run?.fail(e.message));
-    child.on('close', (code) => (code === 0 ? run?.done('written') : run?.fail(`work config group regen exited ${code}`)));
+    child.on('close', (code) => (code === 0 ? run?.done('written') : run?.fail(`dirigent config group regen exited ${code}`)));
   };
 
   app.get('/api/repos', (c) => {

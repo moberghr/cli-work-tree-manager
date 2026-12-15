@@ -8,7 +8,7 @@ export { CLEANUP_ARCHIVE_AFTER_MS, CLEANUP_MIN_IDLE_MS, cleanupVerdict, type Ver
 
 /**
  * Which worktrees can go, and why — the one implementation behind the Clean
- * up view, `work prune`, `work sync` and `work cleanup`.
+ * up view, `dirigent prune`, `dirigent sync` and `dirigent cleanup`.
  *
  * Facts per repo come from a few git calls (bounded concurrency), the
  * verdict is pure (cleanup-verdict.ts). "Safe to remove" means every repo of
@@ -52,7 +52,7 @@ async function squashMerged(cwd: string, base: string, run: CommandRunner): Prom
   if (mb.code !== 0) return false;
   const tree = await run('git', ['rev-parse', 'HEAD^{tree}'], cwd);
   if (tree.code !== 0) return false;
-  const dangling = await run('git', ['commit-tree', tree.stdout.trim(), '-p', mb.stdout.trim(), '-m', 'work cleanup check'], cwd);
+  const dangling = await run('git', ['commit-tree', tree.stdout.trim(), '-p', mb.stdout.trim(), '-m', 'dirigent cleanup check'], cwd);
   if (dangling.code !== 0) return false;
   const cherry = await run('git', ['cherry', base, dangling.stdout.trim()], cwd);
   return cherry.code === 0 && cherry.stdout.trim().startsWith('-');

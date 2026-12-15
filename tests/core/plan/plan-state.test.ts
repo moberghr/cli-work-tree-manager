@@ -313,8 +313,8 @@ describe('requestChanges', () => {
     expect(out.note).toContain('d2: How far ahead may a message be scheduled? → "One year" (your default: "30 days")');
     expect(out.note).toContain('My note: Teams plan a year ahead.');
     expect(out.note).not.toContain('## My comments');
-    expect(out.note).not.toContain('work plan reply'); // no thread to answer
-    expect(out.note).toContain('Revise the plan and submit it again with `work plan submit <file>`.');
+    expect(out.note).not.toContain('dirigent plan reply'); // no thread to answer
+    expect(out.note).toContain('Revise the plan and submit it again with `dirigent plan submit <file>`.');
   });
 
   it('after approval it reopens the plan: changes, approval lifted', () => {
@@ -373,8 +373,8 @@ describe('approve (SC7)', () => {
     expect(note).toContain('## Left open');
     expect(note).toContain('- Entity Message (`entity:Message`) — thread `o1` (mine)');
     expect(note).not.toContain('`o2`');
-    expect(note).toContain('`work plan submit <file>`');
-    expect(note).toContain('`work plan export --format md`');
+    expect(note).toContain('`dirigent plan submit <file>`');
+    expect(note).toContain('`dirigent plan export --format md`');
     expect(approvalNote(ok(approve(r, NOW)).record)).toBe(note);
   });
 });

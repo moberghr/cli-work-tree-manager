@@ -70,7 +70,7 @@ export function snoozeUntil(until: string | Date, now = new Date()): Snooze | nu
 const WEEKDAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 
 /**
- * A time typed for `work snooze --until`, local: "14:00" (today, or
+ * A time typed for `dirigent snooze --until`, local: "14:00" (today, or
  * tomorrow when that has passed), "fri" / "fri 14:00" (the coming one, 9:00
  * by default), "+3h" / "+2d", or a date ("2026-10-03", "2026-10-03 14:00").
  * Null when it isn't one.

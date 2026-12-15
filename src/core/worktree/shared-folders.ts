@@ -5,7 +5,7 @@ import { sessionIdFor } from '../sessions/session-id.js';
 
 /**
  * History can hold several sessions for ONE folder: branches you had checked
- * out in a base repo before `work tree` kept one entry per base checkout.
+ * out in a base repo before `dirigent tree` kept one entry per base checkout.
  * Everything read from the folder — Claude's transcripts, its running
  * Claudes — belongs to one of them, not all: otherwise every old entry of a
  * busy checkout shows as Active. The owner is the entry for the branch

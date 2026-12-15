@@ -114,13 +114,13 @@ describe('HelpMenu (the top bar)', () => {
     expect(updateStatus(null)).toBeNull();
   });
 
-  it("the app and its window's work web on different versions: a warning sign in the pill, and in the menu why and what to do", () => {
+  it("the app and its window's dirigent web on different versions: a warning sign in the pill, and in the menu why and what to do", () => {
     const mismatch = versionMismatch('2.0.10', '2.0.9-dev.17+9913d67');
     act(() => root.render(createElement(HelpMenu, { updates: wire({ running: '2.0.10' }), mismatch })));
     expect(helpButton().querySelector('.wd-help-mismatch')!.textContent).toBe('⚠');
     expect(helpButton().textContent).toBe('⚠v2.0.10');
-    expect(helpButton().title).toContain('this window shows work web v2.0.9-dev.17+9913d67');
-    expect(helpButton().getAttribute('aria-label')).toBe('Help: work v2.0.10, work web is v2.0.9-dev.17+9913d67');
+    expect(helpButton().title).toContain('this window shows dirigent web v2.0.9-dev.17+9913d67');
+    expect(helpButton().getAttribute('aria-label')).toBe('Help: work v2.0.10, dirigent web is v2.0.9-dev.17+9913d67');
     act(() => helpButton().click());
     expect(container.querySelector('.wd-help-mismatch-note')!.textContent).toContain('Quit and reopen the app');
   });

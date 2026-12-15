@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CommandModule } from 'yargs';
 
-/** `work coordinate | child | report`: a coordinating session and the sessions it starts. work web is faked. */
+/** `dirigent coordinate | child | report`: a coordinating session and the sessions it starts. dirigent web is faked. */
 
 const calls: Array<{ method: string; route: string; body: unknown }> = [];
 let answer: (route: string) => unknown = () => ({ ok: true, body: {} });
@@ -59,7 +59,7 @@ afterEach(() => {
 
 const run = (cmd: CommandModule, argv: Record<string, unknown> = {}) => (cmd.handler as (argv: unknown) => unknown)({ _: [], ...argv });
 
-describe('work coordinate', () => {
+describe('dirigent coordinate', () => {
   it('grants and takes back the say-so of the session for this folder', async () => {
     await run(coordinateCommand, { on: true });
     expect(coordinatorSince(bossId)).not.toBeNull();
@@ -69,8 +69,8 @@ describe('work coordinate', () => {
   });
 });
 
-describe('work coordinate --adopt / --release', () => {
-  it('adopts a session you already have (and grants), so `work child send` reaches it; release lets it go', async () => {
+describe('dirigent coordinate --adopt / --release', () => {
+  it('adopts a session you already have (and grants), so `dirigent child send` reaches it; release lets it go', async () => {
     await run(coordinateCommand, { adopt: ['api', 'feat/yours'] });
     const yoursId = sessionIdFor({ target: 'api', branch: 'feat/yours' });
     expect(parentOf(yoursId)?.parentId).toBe(bossId);
@@ -95,8 +95,8 @@ describe('work coordinate --adopt / --release', () => {
   });
 });
 
-describe('work child', () => {
-  it('spawn: asks work web for a new session linked to this one, with its task', async () => {
+describe('dirigent child', () => {
+  it('spawn: asks dirigent web for a new session linked to this one, with its task', async () => {
     answer = () => ({ ok: true, body: { sessionId: kidId, started: 'started' } });
     await run(childCommand, { action: 'spawn', target: 'api', branch: 'feat/new', message: 'Add the export', base: 'main' });
     expect(calls).toEqual([
@@ -109,7 +109,7 @@ describe('work child', () => {
     expect(process.exitCode).toBe(0);
   });
 
-  it('spawn: work web’s refusal (no grant, too many) is said, exit 1', async () => {
+  it('spawn: dirigent web’s refusal (no grant, too many) is said, exit 1', async () => {
     answer = () => ({ ok: false, status: 403, error: 'this session may not start sessions yet' });
     await run(childCommand, { action: 'spawn', target: 'api', branch: 'feat/new', message: 'x' });
     expect(errors.join('\n')).toContain('may not start sessions yet');
@@ -119,7 +119,7 @@ describe('work child', () => {
   it('send and finish: refused for a session it did not start, and without the grant', async () => {
     setParent(kidId, bossId);
     await run(childCommand, { action: 'send', target: 'api', branch: 'feat/kid', message: 'and the tests' });
-    expect(errors.join('\n')).toContain('work coordinate --on');
+    expect(errors.join('\n')).toContain('dirigent coordinate --on');
     setCoordinator(bossId, true);
     await run(childCommand, { action: 'finish', target: 'api', branch: 'feat/yours' });
     expect(errors.join('\n')).toContain('not started by this one');
@@ -153,7 +153,7 @@ describe('work child', () => {
   });
 });
 
-describe('work report', () => {
+describe('dirigent report', () => {
   it('a child reports to the session that started it, marked as its words', async () => {
     setParent(kidId, bossId);
     vi.spyOn(process, 'cwd').mockReturnValue(kid);

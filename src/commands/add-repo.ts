@@ -13,11 +13,11 @@ import { runSetup, scriptsFor, setupFailureNote, stopSetup, type ScriptRun } fro
 import { sessionFromArgs } from './shared/session-arg.js';
 
 /**
- * `work add-repo <alias>` — check a repo out into a session folder on the
- * session's branch (add-repo.ts). Through a running work web (which runs it
+ * `dirigent add-repo <alias>` — check a repo out into a session folder on the
+ * session's branch (add-repo.ts). Through a running dirigent web (which runs it
  * off its event loop and tells the session's Claude); with none, here, the
  * note to Claude left in its comments for its next turn. The repo's setup
- * script (config `setupScripts`) runs where the add did: in work web, or here,
+ * script (config `setupScripts`) runs where the add did: in dirigent web, or here,
  * waited on before the note.
  */
 
@@ -93,8 +93,13 @@ export const addRepoCommand: CommandModule = {
         type: 'string',
         describe: "Branch to make the session's branch from when the repo hasn't got it (default: its checkout's)",
       })
-      .option('session-id', { type: 'string', hidden: true, describe: 'The session, by id (work web)' })
-      .option('in-process', { type: 'boolean', hidden: true, default: false, describe: 'Run it here, without telling Claude (work web)' })
+      .option('session-id', { type: 'string', hidden: true, describe: 'The session, by id (dirigent web)' })
+      .option('in-process', {
+        type: 'boolean',
+        hidden: true,
+        default: false,
+        describe: 'Run it here, without telling Claude (dirigent web)',
+      })
       .option('json', { type: 'boolean', hidden: true, default: false, describe: 'The outcome as JSON on stdout' }),
   handler: async (argv) => {
     const alias = String(argv.alias);
@@ -112,7 +117,7 @@ export const addRepoCommand: CommandModule = {
     if (!s) return byId ? fail('unknown session', 404) : undefined;
     const id = sessionIdFor(s);
 
-    // work web's child: the add alone; the route tells Claude and the dashboard, and runs the setup script (this
+    // dirigent web's child: the add alone; the route tells Claude and the dashboard, and runs the setup script (this
     // child is on a 5-minute clock).
     if (argv['in-process'] === true) {
       let r: AddRepoResult;
@@ -136,14 +141,14 @@ export const addRepoCommand: CommandModule = {
       if (asJson) console.log(JSON.stringify(viaWeb.body));
       else {
         printDone(s, viaWeb.body, alias);
-        // work web runs its setup script (never this process: the add's answer doesn't wait on it).
-        if (hasSetupScript(id, alias)) console.log(chalk.gray('Its setup script runs in work web: `work script` shows it.'));
+        // dirigent web runs its setup script (never this process: the add's answer doesn't wait on it).
+        if (hasSetupScript(id, alias)) console.log(chalk.gray('Its setup script runs in dirigent web: `dirigent script` shows it.'));
       }
       return;
     }
     if (viaWeb.status !== 0) return fail(viaWeb.error, viaWeb.status > 0 ? viaWeb.status : undefined);
 
-    // No work web: here, and the note waits in its comments for its next turn.
+    // No dirigent web: here, and the note waits in its comments for its next turn.
     let r: AddRepoResult;
     try {
       r = await addRepoToSession(id, alias, { base });
@@ -167,7 +172,7 @@ export const addRepoCommand: CommandModule = {
     if (asJson) console.log(JSON.stringify(addRepoWireOf(r)));
     else {
       printDone(s, addRepoWireOf(r), alias);
-      if (told) console.log(chalk.gray("Its Claude is told on its next turn (work web isn't running)."));
+      if (told) console.log(chalk.gray("Its Claude is told on its next turn (dirigent web isn't running)."));
     }
   },
 };

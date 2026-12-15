@@ -23,7 +23,7 @@ beforeEach(() => {
   );
 });
 
-describe('the settings routes: work web’s over config.json, the demo’s in memory, the same answers', () => {
+describe('the settings routes: dirigent web’s over config.json, the demo’s in memory, the same answers', () => {
   const apps = () => {
     const events: string[] = [];
     const web = new Hono();

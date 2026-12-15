@@ -89,7 +89,7 @@ describe('findHost', () => {
     writeInfo({ pid: 1, port, token: 'tok', version: PROTOCOL_VERSION - 1 });
     const err = await findHost().catch((e) => e);
     expect(err).toBeInstanceOf(PtyHostVersionError);
-    expect(String(err.message)).toContain('work pty-host --restart');
+    expect(String(err.message)).toContain('dirigent pty-host --restart');
   });
 });
 

@@ -5,7 +5,7 @@ import { pathKey } from './repo-rules.js';
 export { aliasFromFolder, enrollProblem, groupProblem, suggestAlias } from './repo-rules.js';
 
 /**
- * Finding the git repos in a folder (the Repos page, `work config scan`):
+ * Finding the git repos in a folder (the Repos page, `dirigent config scan`):
  * a breadth-first walk, a few levels deep, that stops at each repo it finds
  * (a repo inside a repo is that repo's business), and skips what is never a
  * project of its own — build output, dot-folders, work's worktrees, a

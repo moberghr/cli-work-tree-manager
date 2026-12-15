@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-/** `work tree --pr`: the PR's repo and branch, and a first prompt saying whose branch it is. */
+/** `dirigent tree --pr`: the PR's repo and branch, and a first prompt saying whose branch it is. */
 
 vi.mock('../../src/core/platform/launch.js', async (orig) => ({
   ...(await orig<typeof import('../../src/core/platform/launch.js')>()),
@@ -55,7 +55,7 @@ afterEach(() => {
 const tree = (over: Record<string, unknown>) =>
   (treeCommand.handler as (argv: unknown) => unknown)({ _: [], host: false, pull: false, fresh: false, ...over });
 
-describe('work tree --pr', () => {
+describe('dirigent tree --pr', () => {
   it("opens a session on the PR's branch in its repo, its Claude told whose branch it is", async () => {
     await tree({ pr: 'https://github.com/acme/api/pull/12' });
     expect(lookup.resolvePrToStart).toHaveBeenCalledWith('https://github.com/acme/api/pull/12', expect.anything(), undefined);

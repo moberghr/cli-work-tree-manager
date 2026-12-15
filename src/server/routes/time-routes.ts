@@ -96,7 +96,7 @@ export function mountTimeRoutes(
     connect?: TempoConnectDeps;
     forget?: () => void;
     graph?: GraphAccess;
-    /** Signed in or out of Outlook and Teams: the days' evidence changes (work web rebuilds today). */
+    /** Signed in or out of Outlook and Teams: the days' evidence changes (dirigent web rebuilds today). */
     onGraphChanged?: () => void;
   },
 ): void {
