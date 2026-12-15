@@ -47,7 +47,7 @@ export async function unwrapStatusLine(configDir?: string): Promise<UnwrapOutcom
   if (outcome === 'kept')
     report(
       'warn',
-      `[work] ${savedPath(configDir)} (your own status line, saved by work) is missing or damaged: Claude's status line left as it is.`,
+      `[dirigent] ${savedPath(configDir)} (your own status line, saved by work) is missing or damaged: Claude's status line left as it is.`,
     );
   // The saved original goes only once the settings no longer point at work: a failed write must not lose it.
   const now = readStatusLineSetting(configDir);

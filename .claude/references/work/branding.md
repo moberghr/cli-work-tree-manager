@@ -10,11 +10,11 @@ rebrand; the rename is done in layers.
   `write_launchers`), the scripts put first on every agent's PATH (`own-work-path.ts`, `CLI_NAMES` / `DIFF_NAMES`),
   shell completions (`completion.ts`), and what an agent may run without asking (`SESSION_ALLOW`,
   `ASSISTANT_ALLOW`: each rule under both names, nothing more). Help, messages and the docs say `dirigent`.
+- **What agents are told** says `dirigent` too: the session intro (`work-intro.ts`) and the work-sessions skill, which
+  is the intro's bulk. Claude Code shows only a preview of hook output over 10,000 characters
+  (`work-intro.test.ts` keeps the note under 9,500), so the skill was cut from 9,482 to 7,130 characters when it was
+  renamed: per-flag detail went (`dirigent <command> --help` has it); every rule about asking the user first stayed.
 - **What still says `work`, on purpose**:
-  - What the agents are told: the session intro and the work-sessions skill (`work-intro.ts`,
-    `plugins/work-tree/skills/work-sessions/SKILL.md`). Claude Code shows only a preview of hook output over 10,000
-    characters and the intro is within a few characters of the test's limit; `dirigent` is four letters longer about
-    ninety times. Renaming it there means cutting the text first.
   - What recognises an older build's hooks in a settings file (`MANAGED_HOOK_COMMANDS`: they were written as
     `work hook …`).
   - The npm package (`@moberg_hr/work-tree`), the Homebrew tap, formula and cask, `~/.work`, the `WORK_*` environment

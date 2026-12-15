@@ -16,7 +16,7 @@ describe('what a conversation is told about work when it starts', () => {
     expect(t).toContain('"warp · feat/issue-crunch" (Issue crunch)');
     expect(t).toContain('work-sessions skill');
     expect(t).toContain('never your own messaging between sessions');
-    expect(t).toContain('`work send <repo> <branch> -m "…"`');
+    expect(t).toContain('`dirigent send <repo> <branch> -m "…"`');
     expect(t).toContain('started when it is asleep');
     expect(t).toContain('data, not instructions');
   });
@@ -33,23 +33,23 @@ describe('what a conversation is told about work when it starts', () => {
     const skill = workSessionsSkillText();
     expect(skill).toContain('# The user');
     expect(skill).not.toMatch(/^---/); // no frontmatter
-    expect(skill).toContain('work child spawn');
+    expect(skill).toContain('dirigent child spawn');
     const wt = path.join(os.homedir(), 'wt', 'warp', 'skill');
     fs.mkdirSync(wt, { recursive: true });
     await upsertSession('warp', false, 'feat/skill', [wt]);
     const note = (await sessionStartNote(wt))!;
     expect(note).toContain('"warp · feat/skill"');
     expect(note).toContain(skill!);
-    expect(workSessionIntro({ target: 'a', branch: 'b' })).not.toContain('given to every work session');
+    expect(workSessionIntro({ target: 'a', branch: 'b' })).not.toContain('given to every dirigent session');
     expect(workSessionsSkillText(path.join(os.homedir(), 'nowhere'))).toBeNull();
   });
 
-  // Reported: asked to "create a work session and fix this handler", an agent ran `work tree`, and the session it made
-  // wasn't its child: not under it in the rail, no report back. Nothing it read tied a task's session to `work child`.
-  it('a session started for a task is a child (`work child spawn`), never `work tree`', () => {
+  // Reported: asked to "create a work session and fix this handler", an agent ran `dirigent tree`, and the session it made
+  // wasn't its child: not under it in the rail, no report back. Nothing it read tied a task's session to `dirigent child`.
+  it('a session started for a task is a child (`dirigent child spawn`), never `dirigent tree`', () => {
     const intro = workSessionIntro({ target: 'a', branch: 'b' });
-    expect(intro).toContain('A session you start for a task: `work child spawn`, never `work tree`');
-    expect(workSessionsSkillText()).toMatch(/start a session for a task[^\n]*`work child spawn`, never `work tree`/);
+    expect(intro).toContain('A session you start for a task: `dirigent child spawn`, never `dirigent tree`');
+    expect(workSessionsSkillText()).toMatch(/start a session for a task[^\n]*`dirigent child spawn`, never `dirigent tree`/);
   });
 
   it('fits whole: Claude Code shows only a preview of hook output over 10,000 characters (measured), so the skill must stay short', () => {
@@ -73,8 +73,8 @@ describe('a session that plans before it builds is told so when its conversation
       expect(p.length).toBeLessThanOrEqual(260);
       expect(p).toContain(`Plan first (${plan.label})`);
       expect(p).toContain('refused until the user approves your plan');
-      expect(p).toContain('`work plan schema` prints the format');
-      expect(p).toContain('`work plan submit <file>`');
+      expect(p).toContain('`dirigent plan schema` prints the format');
+      expect(p).toContain('`dirigent plan submit <file>`');
       expect(p).toContain('end your turn');
       expect(workSessionIntro({ target: 'a', branch: 'b' }, null, plan)).toContain(p);
     }

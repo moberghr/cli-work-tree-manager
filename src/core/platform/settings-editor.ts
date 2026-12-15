@@ -96,7 +96,7 @@ function applyEdit(file: string, mutate: (s: SettingsFile) => void): boolean {
   if (read.kind === 'unreadable') {
     report(
       'error',
-      `[work] ${file} is not valid JSON (${read.error}) — left it alone; work's Claude hooks were not updated. Fix the file and restart dirigent web.`,
+      `[dirigent] ${file} is not valid JSON (${read.error}) — left it alone; work's Claude hooks were not updated. Fix the file and restart dirigent web.`,
     );
     return false;
   }
@@ -134,7 +134,7 @@ export function editSettings(mutate: (s: SettingsFile) => void, settingsFile?: s
       if (!fs.existsSync(file)) ensureFile(file, '{}\n');
       await withFileLock(file, () => applyEdit(file, mutate));
     } catch (err) {
-      report('error', `[work] could not update Claude settings: ${(err as Error).message}`);
+      report('error', `[dirigent] could not update Claude settings: ${(err as Error).message}`);
     }
   });
   editQueue = run;
@@ -149,7 +149,7 @@ export function editSettingsSync(mutate: (s: SettingsFile) => void, settingsFile
     if (!fs.existsSync(file)) ensureFile(file, '{}\n');
     withFileLockSync(file, () => applyEdit(file, mutate));
   } catch (err) {
-    report('error', `[work] could not update Claude settings: ${(err as Error).message}`);
+    report('error', `[dirigent] could not update Claude settings: ${(err as Error).message}`);
   }
 }
 

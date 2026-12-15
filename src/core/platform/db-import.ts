@@ -28,7 +28,7 @@ function readJson(file: string): unknown {
     return JSON.parse(fs.readFileSync(file, 'utf-8'));
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code !== 'ENOENT') {
-      report('error', `[work] skipped unreadable ${file} while importing into state.db: ${(err as Error).message}`);
+      report('error', `[dirigent] skipped unreadable ${file} while importing into state.db: ${(err as Error).message}`);
     }
     return undefined;
   }
