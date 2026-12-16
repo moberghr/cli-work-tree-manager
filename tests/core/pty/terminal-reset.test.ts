@@ -10,7 +10,7 @@ afterEach(() => {
   for (const m of open.splice(0)) m.dispose();
 });
 
-/** Your own terminal, as `work attach` leaves it: xterm.js, with the mirror's tracking for what xterm.js doesn't report. */
+/** Your own terminal, as `dirigent attach` leaves it: xterm.js, with the mirror's tracking for what xterm.js doesn't report. */
 function terminal(): ScreenMirror {
   const m = new ScreenMirror(40, 10);
   open.push(m);
@@ -44,10 +44,10 @@ async function expectPlain(m: ScreenMirror) {
 
 const MODES = `${CSI}?1h${ESC}=${CSI}?1003h${CSI}?1006h${CSI}?1004h${CSI}?2004h${CSI}?25l${CSI}5 q${CSI}>4;2m${CSI}>1u${CSI}>3u${CSI}4m${ESC}(0`;
 
-describe('TERMINAL_RESET (work attach letting go)', () => {
+describe('TERMINAL_RESET (dirigent attach letting go)', () => {
   it('turns off what an agent on the main screen left on, and leaves the cursor where it was', async () => {
     const m = terminal();
-    await write(m, `$ work attach\r\n${MODES}${CSI}2;8r${CSI}6;12H`);
+    await write(m, `$ dirigent attach\r\n${MODES}${CSI}2;8r${CSI}6;12H`);
     const [x, y] = [m.terminal.buffer.active.cursorX, m.terminal.buffer.active.cursorY];
     await write(m, TERMINAL_RESET);
     expect([m.terminal.buffer.active.cursorX, m.terminal.buffer.active.cursorY]).toEqual([x, y]);
@@ -56,7 +56,7 @@ describe('TERMINAL_RESET (work attach letting go)', () => {
 
   it('leaves the alternate screen, back where the cursor was before it, with both screens’ keyboard flags gone', async () => {
     const m = terminal();
-    await write(m, `$ work attach\r\nagent started${CSI}>1u`);
+    await write(m, `$ dirigent attach\r\nagent started${CSI}>1u`);
     const [x, y] = [m.terminal.buffer.active.cursorX, m.terminal.buffer.active.cursorY];
     await write(m, `${CSI}?1049h${MODES}${CSI}3;7r${CSI}5;5H`);
     await write(m, TERMINAL_RESET);

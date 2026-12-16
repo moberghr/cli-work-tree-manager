@@ -35,7 +35,7 @@ import { DEFAULT_ACCOUNT, getConfigPath, loadConfig, type WorkConfig } from '../
 
 /**
  * One session as every client sees it — the dashboard's /api/sessions rows
- * and `work sessions --json` alike: identity, status, activity, comments,
+ * and `dirigent sessions --json` alike: identity, status, activity, comments,
  * context, archive state. Built in one place so the two can't drift.
  */
 export interface SessionWireOptions {
@@ -202,7 +202,7 @@ export function sessionWire(s: WorktreeSession, opts: SessionWireOptions = {}): 
 }
 
 /**
- * Asleep: work stopped its Claude (idle sleep, `work stop`: `stoppedAt`), it
+ * Asleep: work stopped its Claude (idle sleep, `dirigent stop`: `stoppedAt`), it
  * isn't running now, and its conversation wasn't written since — one started
  * again (opened, sent a note, started in a terminal) is awake. Pure.
  */
@@ -231,7 +231,7 @@ export function wireRepos(
 }
 
 /**
- * A repo's own checkout (`work tree api` with no branch), not a worktree work made: its path is the configured repo's
+ * A repo's own checkout (`dirigent tree api` with no branch), not a worktree work made: its path is the configured repo's
  * (as `baseCheckoutSession`). The Project view puts it first in its project's card. Config read once per change.
  */
 export function isBaseCheckout(
@@ -345,7 +345,7 @@ function archiveInfo(id: string): { archive?: SessionArchiveInfo } {
 }
 
 /** Newest sign of life (ms): the hook update, Claude's last write, the
- *  `work tree` entry — the same rule as the dashboard's "Last active". */
+ *  `dirigent tree` entry — the same rule as the dashboard's "Last active". */
 export function lastActiveMs(w: Pick<SessionWire, 'lastAccessedAt' | 'lastActivity' | 'attention'>): number {
   return Math.max(Date.parse(w.lastAccessedAt) || 0, w.lastActivity ?? 0, w.attention ? Date.parse(w.attention.updatedAt) || 0 : 0);
 }

@@ -26,7 +26,7 @@ describe('PR watch seen-stores', () => {
     expect(stores('aaa').has('rv:aaa:api:7:t:C1')).toBe(true);
     expect(stores('aaa').has('bbb:api:deadbeef')).toBe(false);
 
-    const again = createSeenStores(); // a new work web
+    const again = createSeenStores(); // a new dirigent web
     expect(again('bbb').has('bbb:api:deadbeef')).toBe(true);
     expect(again('aaa').has('rv:aaa:api:7:t:C1')).toBe(true);
   });
@@ -38,12 +38,12 @@ describe('PR watch seen-stores', () => {
     expect(createSeenStores()(id).has(`rv:${id}:api:7:baseline`)).toBe(false);
   });
 
-  it('a running work web sees the removal too (a re-created session starts clean)', async () => {
+  it('a running dirigent web sees the removal too (a re-created session starts clean)', async () => {
     const id = sessionIdFor({ target: 'api', branch: 'feat/x' });
-    const stores = createSeenStores(); // the one work web holds for its lifetime
+    const stores = createSeenStores(); // the one dirigent web holds for its lifetime
     stores(id).add(`${id}:api:sha1`);
     expect(stores(id).has(`${id}:api:sha1`)).toBe(true);
-    await purgeSessionState('api', 'feat/x'); // `work remove`, from any process
+    await purgeSessionState('api', 'feat/x'); // `dirigent remove`, from any process
     expect(stores(id).has(`${id}:api:sha1`)).toBe(false);
   });
 });
@@ -70,7 +70,7 @@ const check = (number = 3565): SessionCi => ({
 });
 
 describe("PR watch's last check", () => {
-  it('a new work web reads back what the last one saved', () => {
+  it('a new dirigent web reads back what the last one saved', () => {
     createCiStore().save('aaa', check());
     createCiStore().save('bbb', { checkedAt: '2026-10-16T08:00:00.000Z', repos: [{ name: 'web', pr: null, done: true }] });
     createCiStore().save('aaa', check(3566)); // a later check replaces it
@@ -128,7 +128,7 @@ describe("PR watch's last check", () => {
     expect(isSessionCi({ checkedAt: 'x', repos: [], elsewhere: 'docs' })).toBe(false);
   });
 
-  it("a database it can't read gives none, rather than stopping work web from starting", () => {
+  it("a database it can't read gives none, rather than stopping dirigent web from starting", () => {
     createCiStore().save('aaa', check());
     withDb((d) => d.exec('DROP TABLE pr_watch_state'));
     expect(createCiStore().load()).toEqual([]);

@@ -4,13 +4,13 @@ import { childText, runWorkChild, type ChildRun } from './setup-child.js';
 
 /**
  * Removing a worktree runs git synchronously (`git worktree remove` deletes every file, and waits on any the antivirus
- * or an editor holds): done inside work web on Archive, it held up every request — the terminals' tickets, the status
- * hooks — for as long as the delete took (reported: 24 s, the PTY host read as not answering). So work web runs it as
- * `work remove … --worktree-only` in a child process, as it does creation (setup-child.ts). The CLI removes in
+ * or an editor holds): done inside dirigent web on Archive, it held up every request — the terminals' tickets, the status
+ * hooks — for as long as the delete took (reported: 24 s, the PTY host read as not answering). So dirigent web runs it as
+ * `dirigent remove … --worktree-only` in a child process, as it does creation (setup-child.ts). The CLI removes in
  * process, as before.
  */
 
-/** The line `work remove --worktree-only` ends with: whether every folder went (the parent reads only this). */
+/** The line `dirigent remove --worktree-only` ends with: whether every folder went (the parent reads only this). */
 export const WORKTREE_REMOVED = 'work-worktree-removed ';
 
 /** What the child said of the removal; null when it never got to say (it crashed, or was killed). Pure. */

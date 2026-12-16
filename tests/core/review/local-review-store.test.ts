@@ -70,7 +70,7 @@ describe('createLocalReviews with a store', () => {
     expect(first.dismiss('s2', 'd2')).toBe(true);
     expect(first.dismiss('s2', 'nope')).toBe(false);
 
-    // work web restarted: another instance, nothing in its memory.
+    // dirigent web restarted: another instance, nothing in its memory.
     const second = createLocalReviews({ prepare: prepared, onChange: () => {}, store });
     const back = second.state('s2');
     expect(back).toMatchObject({ status: 'ready', repo: 'api', sent: ['d1'], dismissed: ['d2'] });

@@ -5,7 +5,7 @@ import type { WorktreeSession } from './session-types.js';
 /**
  * How recently a session's agent wrote: the newest of its conversation files
  * (agents/: `conversation.files`). Works however the agent was started — by
- * `work tree`, `work attach`, a plain terminal or the PTY host — since they
+ * `dirigent tree`, `dirigent attach`, a plain terminal or the PTY host — since they
  * all write the same files. An agent work can't read gives no activity (the
  * other signals — hooks, the PTY host's output — still do).
  */

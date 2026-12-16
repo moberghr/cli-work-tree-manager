@@ -1,6 +1,6 @@
 /**
  * Flow control between the PTY host and a client that draws its output (terminal-rendering.md, "Flow control and
- * coalescing"). Pure and import-free: the browser's Terminal tab, `work attach` and the host share it.
+ * coalescing"). Pure and import-free: the browser's Terminal tab, `dirigent attach` and the host share it.
  *
  * A client that acks says so on its attach address (`?flow=1`), then tells the host every `ACK_EVERY` characters
  * it has finished drawing (`{ type: 'ack', chars }`). The unit is the host's: the output's characters as JavaScript
@@ -18,7 +18,7 @@ export const ACK_EVERY = 5_000;
 export const FLOW_PARAM = 'flow';
 /**
  * `catchup=screen`: the client's catch-up screens (it fell behind) are the screen only, without the scrollback.
- * `work attach` asks for it: its native terminal keeps your history, which a catch-up must not clear or fill again.
+ * `dirigent attach` asks for it: its native terminal keeps your history, which a catch-up must not clear or fill again.
  * An older host ignores it and sends the scrollback too (drawn again into your history, never cleared).
  */
 export const CATCH_UP_PARAM = 'catchup';

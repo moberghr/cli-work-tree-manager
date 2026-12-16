@@ -10,9 +10,9 @@
  *
  * SECURITY NOTE: the `command` we register is resolved against the user's
  * PATH at hook-fire time (not install time). If an attacker can shadow
- * `work` earlier in PATH between install and fire, they intercept review
+ * `dirigent` earlier in PATH between install and fire, they intercept review
  * comments. We accept this for V1 — the tool is local-only — but a future
- * hardening pass should resolve the absolute path of the running `work`
+ * hardening pass should resolve the absolute path of the running `dirigent`
  * binary at install time and embed that instead.
  */
 
@@ -53,7 +53,7 @@ export function installCommandHook(opts: CommandHookOptions): Promise<void> {
   });
 }
 
-/** The hook commands work web installs in ~/.claude/settings.json. */
+/** The hook commands dirigent web installs in ~/.claude/settings.json. */
 export const MANAGED_HOOK_COMMANDS: ReadonlySet<string> = new Set(
   ['prompt-submit', 'stop', 'checkpoint', 'checkpoint-seal', 'status-prompt', 'status-stop', 'status-notify', 'turn-start', 'turn-end'].map(
     (e) => `work hook ${e}`,

@@ -16,7 +16,7 @@ const { defaultAccountLogins } = await import('../../../src/core/sessions/accoun
 const { createActivityLog } = await import('../../../src/core/platform/activity.js');
 
 describe('defaultAccountLogins', () => {
-  it("starts and stops the account's terminal in the PTY host, then installs work's skills in a `work account skills` child, noted in Activity", async () => {
+  it("starts and stops the account's terminal in the PTY host, then installs work's skills in a `dirigent account skills` child, noted in Activity", async () => {
     child.mockResolvedValue({ stdout: 'installed the Claude Code plugin\n', stderr: '', code: 0, timedOut: false });
     const activity = createActivityLog();
     const logins = defaultAccountLogins({ activity, workBin: () => '/w/dist/bin.js' });

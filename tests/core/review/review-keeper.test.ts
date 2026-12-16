@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { REVIEWS_EVERY_MS, REVIEWS_FIRST_MS, startReviewSweeps } from '../../../src/core/review/review-keeper.js';
 import { createActivityLog } from '../../../src/core/platform/activity.js';
 
-describe('when work web sweeps', () => {
+describe('when dirigent web sweeps', () => {
   afterEach(() => vi.useRealTimers());
 
   it('the first a few minutes after start, then every 10 from it — each next one when Activity says; stop ends it', () => {
@@ -30,7 +30,7 @@ describe('when work web sweeps', () => {
     expect(sweep).toHaveBeenCalledTimes(2);
   });
 
-  it('what a stopped work web left is tidied before each sweep (its submit claims); a tidy that throws stops no sweep (#64 F001)', () => {
+  it('what a stopped dirigent web left is tidied before each sweep (its submit claims); a tidy that throws stops no sweep (#64 F001)', () => {
     vi.useFakeTimers();
     const order: string[] = [];
     const sweep = vi.fn(async () => void order.push('sweep'));
@@ -48,7 +48,7 @@ describe('when work web sweeps', () => {
     const failed = activity.snapshot().recent.filter((r) => r.kind === 'reviews' && r.status === 'failed');
     expect(failed).toHaveLength(1);
     expect(failed[0]).toMatchObject({
-      label: 'Settling what a stopped work web left',
+      label: 'Settling what a stopped dirigent web left',
       summary: 'state.db busy: the sweep runs anyway, and the next one tries again',
     });
     sweeps.stop();
@@ -62,7 +62,7 @@ describe('when work web sweeps', () => {
     expect(sweep).not.toHaveBeenCalled();
   });
 
-  it('a work web that acts on nothing (the dev server) never sweeps, and shows no schedule', () => {
+  it('a dirigent web that acts on nothing (the dev server) never sweeps, and shows no schedule', () => {
     vi.useFakeTimers();
     const sweep = vi.fn(async () => undefined);
     const activity = createActivityLog();

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { askTerminalTicket, openTerminalSocket } from '../../src/web/src/api/terminal-socket.js';
 import type { TerminalTicketWire } from '../../src/core/api-types.js';
 
-/** The Terminal tab's connection: straight to the PTY host with a ticket, else work web's relay. */
+/** The Terminal tab's connection: straight to the PTY host with a ticket, else dirigent web's relay. */
 
 class FakeWs extends EventTarget {
   static OPEN = 1;
@@ -158,7 +158,7 @@ describe('openTerminalSocket', () => {
     expect(t.closes()).toBe(1);
   });
 
-  it('the relay when there is no ticket: an older work web or host, the demo, a failed request', async () => {
+  it('the relay when there is no ticket: an older dirigent web or host, the demo, a failed request', async () => {
     for (const answer of [{ fallback: true } as const, null]) {
       const t = open(answer);
       await flush();

@@ -1,6 +1,6 @@
 /**
  * Where a session's pull request stands, in one word and one line — the
- * session header, the rail's tooltip, the Inbox and `work sessions` say
+ * session header, the rail's tooltip, the Inbox and `dirigent sessions` say
  * the same. Pure and import-free: the SPA and the demo import it.
  *
  * A PR waiting on others (reviewers, checks) keeps the session out of the

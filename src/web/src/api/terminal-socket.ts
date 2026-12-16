@@ -4,13 +4,13 @@ import { withGrid, type Grid } from '../../../core/pty/terminal-size.js';
 import { withResume, type ResumePoint } from '../../../core/pty/resume.js';
 
 /**
- * The Terminal tab's connection: straight to the PTY host when it can, else through work web's relay as before.
+ * The Terminal tab's connection: straight to the PTY host when it can, else through dirigent web's relay as before.
  *
- * It asks work web where to connect (`POST /api/terminals/:id/ticket`, terminal-routes.ts): work web does its checks
+ * It asks dirigent web where to connect (`POST /api/terminals/:id/ticket`, terminal-routes.ts): dirigent web does its checks
  * — a Claude running in another terminal, starting the agent — and answers the host's address with a one-time ticket,
- * so keystrokes and echoes never wait on work web's event loop (reported: typing lagged in the app while `work attach`
+ * so keystrokes and echoes never wait on dirigent web's event loop (reported: typing lagged in the app while `dirigent attach`
  * on the same host was smooth). The answer may also be the other terminal ("elsewhere") or why it couldn't start,
- * which reach the tab as the relay would have sent them. Anything else — an older work web or host, the demo, a
+ * which reach the tab as the relay would have sent them. Anything else — an older dirigent web or host, the demo, a
  * failed request, a direct connection that never opened — goes through the relay. The tab sees one socket either way:
  * the members of a WebSocket it uses.
  */
@@ -21,14 +21,14 @@ export interface TerminalSocket {
   addEventListener(type: 'close', listener: (e: Event) => void): void;
   send(data: string): void;
   close(): void;
-  /** Where it ended up: straight to the PTY host, or through work web; null while it's being worked out. */
+  /** Where it ended up: straight to the PTY host, or through dirigent web; null while it's being worked out. */
   readonly route: 'direct' | 'relay' | null;
 }
 
 export interface TerminalSocketOptions {
   /** Start it even though its Claude seems to run in another terminal (the tab's "start it here"). */
   force: boolean;
-  /** work web's relay (`/ws/sessions/:id/terminal`), for when there's no direct way. */
+  /** dirigent web's relay (`/ws/sessions/:id/terminal`), for when there's no direct way. */
   relayUrl: string;
   /** It acks what it draws (flow-control.ts): `?flow=1` on whichever address it connects to (the relay passes it on). */
   flow?: boolean;
@@ -61,7 +61,7 @@ export async function askTerminalTicket(
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ force, ...(grid ? { cols: grid.cols, rows: grid.rows } : {}), ...(attachOnly ? { attachOnly: true } : {}) }),
     });
-    // An older work web (404) or anything unexpected: the relay.
+    // An older dirigent web (404) or anything unexpected: the relay.
     if (res.status === 404 && !(res.headers.get('content-type') ?? '').includes('json')) return null;
     return (await res.json()) as TerminalTicketWire;
   } catch {

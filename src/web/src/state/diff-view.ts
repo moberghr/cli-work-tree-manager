@@ -174,7 +174,7 @@ export function emptyDiffMessage(shown: DiffSelection, resolvedBase: string | un
   if (!resolvedBase || resolvedBase === 'HEAD') {
     return (
       "Couldn't find this branch's parent. Tried main, master, dev, develop (and their origin/* mirrors). " +
-      'Record one with `work tree --base <ref>`.'
+      'Record one with `dirigent tree --base <ref>`.'
     );
   }
   return `No commits since \`${resolvedBase}\` — this branch is up to date or already merged.`;

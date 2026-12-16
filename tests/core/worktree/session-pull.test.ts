@@ -6,8 +6,8 @@ import { git } from '../../../src/core/git/git.js';
 import { fetchAndPull, rebaseOnParent } from '../../../src/core/worktree/session-pull.js';
 
 /**
- * The session header's Sync (fetch + fast-forward pull) and Rebase (onto its parent), shared by work web's routes and
- * `work update --pull / --rebase`. An upstream with main, and a clone on feat/x tracking it; built once (§4.7).
+ * The session header's Sync (fetch + fast-forward pull) and Rebase (onto its parent), shared by dirigent web's routes and
+ * `dirigent update --pull / --rebase`. An upstream with main, and a clone on feat/x tracking it; built once (§4.7).
  */
 let fixture: string;
 let dir: string;

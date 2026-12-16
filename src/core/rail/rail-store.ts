@@ -19,7 +19,7 @@ import {
  * The rail's pins, sections and colors in state.db (rail-layout.ts has the rules):
  * the sections in `meta` (one list, yours), each session's place in
  * `rail_place` (one row per session, gone with it: purgeSessionRows).
- * And the view picked last, in `meta`: work web's address changes with every
+ * And the view picked last, in `meta`: dirigent web's address changes with every
  * start (its port), so the browser's own storage does not keep it.
  */
 const SECTIONS_KEY = 'ui:rail-sections';

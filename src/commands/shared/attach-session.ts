@@ -12,14 +12,14 @@ import { noClaudeBecause } from '../../core/archive/archiving.js';
 import { attachOutput } from './attach-output.js';
 
 // Bridges this terminal to a session in the PTY host. Shared by
-// `work attach` and `work tree --host`; it lives here rather than in either
+// `dirigent attach` and `dirigent tree --host`; it lives here rather than in either
 // command so commands never import each other (architecture rule).
 
 /** Ctrl+] — detaches, leaving Claude running in the PTY host. Same key
  *  telnet uses; Claude Code doesn't bind it. */
 const DETACH = '\x1d';
 
-/** One-shot launch options `work tree --host` forwards on first spawn. */
+/** One-shot launch options `dirigent tree --host` forwards on first spawn. */
 export interface AttachSpawnOptions {
   fresh?: boolean;
   initialPrompt?: string;
@@ -31,7 +31,7 @@ export interface AttachSpawnOptions {
 /**
  * Spawn the session's tool in the PTY host if it isn't running, then bridge
  * this terminal to it until the tool exits or the user detaches (Ctrl+]).
- * Shared by `work attach` and `work tree --host`. Resolves to the exit code
+ * Shared by `dirigent attach` and `dirigent tree --host`. Resolves to the exit code
  * the caller should report; never calls process.exit (see the end).
  */
 export async function attachSession(session: WorktreeSession, launch: AttachSpawnOptions = {}): Promise<number> {
@@ -109,7 +109,7 @@ export async function attachSession(session: WorktreeSession, launch: AttachSpaw
     stdin.on('data', (buf: Buffer) => {
       const data = buf.toString('utf-8');
       if (data === DETACH) {
-        message = 'Detached — Claude keeps running. `work attach` to come back.';
+        message = 'Detached — Claude keeps running. `dirigent attach` to come back.';
         ws.close(1000);
         return;
       }

@@ -6,7 +6,7 @@ import { findSessionForCwd } from '../../core/comments/pending-delivery.js';
 import { baseCheckoutSession } from '../../core/sessions/session-resolve.js';
 
 /**
- * Which session a command acts on, as `work attach` reads it: `<target>
+ * Which session a command acts on, as `dirigent attach` reads it: `<target>
  * <branch>`; `<target>` alone, its base checkout; nothing, the session for
  * this folder.
  */

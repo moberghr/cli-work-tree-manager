@@ -16,7 +16,7 @@ export interface AttachOutput {
 }
 
 /**
- * What `work attach` does with what the PTY host sends it: output written to your terminal and acked once written
+ * What `dirigent attach` does with what the PTY host sends it: output written to your terminal and acked once written
  * (`process.stdout.write`'s callback: flow-control.ts), and each replay drawn over a cleared screen (a later one: it
  * fell behind). `ack` sends the ack frame.
  */

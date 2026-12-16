@@ -27,7 +27,7 @@ import { listProcessUsage } from '../platform/process-usage.js';
 const REPLAY_MAX = 256 * 1024;
 
 /**
- * A halted agent that no `resume` reaches in this long is started again on its old spec (work web died between the two).
+ * A halted agent that no `resume` reaches in this long is started again on its old spec (dirigent web died between the two).
  * Minutes, not seconds: a switch of account moves its conversation folders in between, and a big one across volumes takes
  * a while; the switch then restarts it in place on the new account (`not-halted` → restart, pty-pool.ts).
  */
@@ -94,13 +94,13 @@ export interface AttachOptions {
    */
   onReplay?: (replay: ReplaySnapshot) => void;
   /**
-   * Its catch-up screens are the screen only, without the scrollback (`?catchup=screen`: `work attach`, whose native
+   * Its catch-up screens are the screen only, without the scrollback (`?catchup=screen`: `dirigent attach`, whose native
    * terminal keeps its own history). Its first screen still has the scrollback.
    */
   screenOnlyCatchUp?: boolean;
   /**
    * Its grid, stated as it attaches (`?cols=…&rows=…`, terminal-size.ts): it takes the PTY's size, as its first resize
-   * would have — the terminal shown or `work attach`, never a hidden one. The PTY and its screen are resized to it
+   * would have — the terminal shown or `dirigent attach`, never a hidden one. The PTY and its screen are resized to it
    * BEFORE the snapshot is taken, so the snapshot is drawn for its grid and it needs no second reflow; the agent's
    * repaint for it follows as live output.
    */
@@ -224,7 +224,7 @@ export interface RegistryDeps {
   cwdExists?: (cwd: string) => boolean;
   /** The tool as it is started (default: its agent's `sessionTool`, which gives a Claude work's hooks). */
   sessionTool?: (tool: AiToolSpec) => AiToolSpec;
-  /** The folder whose `work` / `wd` are this work, first on every agent's PATH (default: platform/own-work-path.ts). */
+  /** The folder whose `dirigent` / `wd` are this work, first on every agent's PATH (default: platform/own-work-path.ts). */
   ownWorkDir?: () => string | null;
   /** The output pacer's clock (tests). */
   timers?: PacerTimers;
@@ -383,7 +383,7 @@ export class PtyRegistry {
     const env = this.launchEnv({ env: spec.env, keptEnv: kept, agentEnv });
     if (env) spec = { ...spec, env };
 
-    // The grid it starts at: the one stated (a tab's, `work attach`'s terminal's, a restore's own), else the last one a
+    // The grid it starts at: the one stated (a tab's, `dirigent attach`'s terminal's, a restore's own), else the last one a
     // client set, else the default. Started at one and resized a moment later, an agent paints twice.
     const stated = validGrid(spec.cols, spec.rows);
     const { cols, rows } = stated ?? this.lastGrid ?? DEFAULT_GRID;
@@ -447,7 +447,7 @@ export class PtyRegistry {
   }): Record<string, string> | undefined {
     const base = spec.env ?? (spec.keptEnv ? { ...(process.env as Record<string, string>), ...spec.keptEnv } : undefined);
     const env = hasEnvDelta(spec.agentEnv) ? definedEnv(applyEnvDelta(base ?? process.env, spec.agentEnv)) : base;
-    // This work's own `work` first on PATH, so the plain `work …` an agent types is this work (own-work-path.ts).
+    // This work's own `dirigent` first on PATH, so the plain `work …` an agent types is this work (own-work-path.ts).
     const dir = this.ownWorkDir();
     return dir ? withOwnWorkFirst(env ?? definedEnv(process.env), dir) : env;
   }
@@ -660,7 +660,7 @@ export class PtyRegistry {
     // A catch-up's screen, sent. One that couldn't be taken (null) is not sent as an empty screen, which the client would
     // draw over the one it has, blank: it keeps its screen, said in the debug log. It missed what came meanwhile, so a
     // client that resumes (a tab) is told it no longer knows where it stands — no stream (it never resumes from here),
-    // nothing to draw, drawn as missed output is (`resumed`: never over a reset terminal); `work attach`, which draws
+    // nothing to draw, drawn as missed output is (`resumed`: never over a reset terminal); `dirigent attach`, which draws
     // every screen over a cleared one and never resumes, is sent nothing.
     const sendCatchUp = (data: string | null, at: number) => {
       if (data !== null) return opts.onReplay?.(snapshot(data, at));
@@ -673,7 +673,7 @@ export class PtyRegistry {
     // stand there: what it missed since, from the tail, when that is provably all it needs (`continueFrom`, the checks a
     // reconnect's resume makes but the grid: it draws it where it would have drawn it live) — a `replay` marked resumed,
     // drawn on the screen it has (its scrollback kept), not counted or acked, as a screen isn't. Else (`from` null: the
-    // pacer wants a screen; `work attach`, which draws every screen over a cleared one; output held for it) the screen as
+    // pacer wants a screen; `dirigent attach`, which draws every screen over a cleared one; output held for it) the screen as
     // it stands now, the output from now on held until it is sent.
     const resync = (from: number | null): boolean => {
       // Before its first screen nothing could have been acked; after it left, nobody to send it to.
@@ -923,7 +923,7 @@ export class PtyRegistry {
    * Its agent stopped, and kept stopped until `resume` (a switch of account moves its conversation files in between,
    * which a running — or just exiting — agent would write into again). The entry, its restore-list record and the
    * attached clients stay, and none is told it ended. Refused while it is being restarted or already halted; an agent that
-   * doesn't stop within `timeoutMs` ends the session as `restart` does. A `resume` that never comes (work web died)
+   * doesn't stop within `timeoutMs` ends the session as `restart` does. A `resume` that never comes (dirigent web died)
    * can't leave the session dead: after `resumeAfterMs` it is started again on its old spec. Null: nothing runs.
    */
   halt(id: string, timeoutMs = 3000, resumeAfterMs = HALT_RESUME_MS): Promise<PtyInfo | null> {

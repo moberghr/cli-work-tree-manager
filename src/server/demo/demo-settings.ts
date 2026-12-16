@@ -13,7 +13,7 @@ import { checkKeys, keysToWrite } from '../../core/settings/keymap.js';
 
 /**
  * The demo's settings: a pretend config.json in memory, changed by the real rules (settings-schema.ts), so the
- * Settings page and a repo's settings work there as in work web, and nothing is written.
+ * Settings page and a repo's settings work there as in dirigent web, and nothing is written.
  */
 export function createDemoSettings(repoPathOf: (alias: string) => string | null): SettingsSource {
   const values: Record<string, unknown> = {
@@ -121,7 +121,7 @@ export function createDemoSettings(repoPathOf: (alias: string) => string | null)
   };
 }
 
-/** The settings routes, as work web's (routes/settings-routes.ts), over the demo's settings. */
+/** The settings routes, as dirigent web's (routes/settings-routes.ts), over the demo's settings. */
 export function mountDemoSettings(app: Hono, broadcast: (event: string, data: unknown) => void, src: SettingsSource): void {
   const refused = (c: Context, err: unknown) => {
     if (err instanceof SettingsError) return c.json({ error: err.message }, err.status);

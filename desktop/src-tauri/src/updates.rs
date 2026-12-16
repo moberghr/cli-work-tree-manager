@@ -2,19 +2,19 @@
 //! hours the app looks for a newer release and downloads it; Velopack applies
 //! it the next time the app starts — or now, when you click Restart in the
 //! dashboard. The CLI in the new package gets its own runtime copy then
-//! (runtime.rs), and work web moves to it (a full work web replaces a running
+//! (runtime.rs), and dirigent web moves to it (a full dirigent web replaces a running
 //! one from another build).
 //!
 //! Where an update stands — `unmanaged` (a dev build: Velopack won't run),
 //! `checking`, `current`, `downloading` (with how far), `ready`, `installing`,
 //! `failed` — goes straight to the app's own window (`on_change`: main.rs
 //! sends it as a `work-desktop` event, so the card shows the app's version
-//! and a progress bar, whatever work web the window shows), and the window
+//! and a progress bar, whatever dirigent web the window shows), and the window
 //! asks for Check and Restart straight back (the sender `spawn` returns,
 //! through main.rs's navigation hook). The same also goes through two files
 //! in ~/.work, for a dashboard in a browser tab:
 //! - `desktop-update.json` (written here);
-//! - `desktop-request.json` (written by work web, read and removed here,
+//! - `desktop-request.json` (written by dirigent web, read and removed here,
 //!   every two seconds): `check` or `restart`.
 
 use std::fs;
@@ -230,7 +230,7 @@ impl Reporter {
             f(&json);
         }
         let Some(file) = &self.file else { return };
-        // Temp then rename: work web never reads half a file.
+        // Temp then rename: dirigent web never reads half a file.
         let tmp = file.with_extension("json.tmp");
         if fs::write(&tmp, &json).is_ok() {
             let _ = fs::rename(&tmp, file);
@@ -287,7 +287,7 @@ pub fn spawn(log: fn(&str), work_dir: Option<PathBuf>) -> Sender<Request> {
                         log(&format!("updates: restarting into {}", asset.Version));
                         reporter.set(&State::Installing(asset.Version.clone()));
                         // Exits this app; Velopack applies the update and starts it again.
-                        // work web and the PTY host run from ~/.work/runtime, so they stay.
+                        // dirigent web and the PTY host run from ~/.work/runtime, so they stay.
                         if let Err(e) = um.apply_updates_and_restart(&asset) {
                             log(&format!("updates: applying {} failed: {e}", asset.Version));
                             reporter.set(&State::Failed(format!("applying {}: {e}", asset.Version)));
@@ -454,7 +454,7 @@ mod tests {
             assert_eq!(ask(&format!("/{k}{bad}")), None, "{bad}");
         }
         assert_eq!(page_ask(Some("127.0.0.1"), &format!("/{k}/badge/3"), k), None);
-        // work web's own pages navigate as usual.
+        // dirigent web's own pages navigate as usual.
         assert_eq!(page_ask(Some("127.0.0.1"), &format!("/{k}/restart"), k), None);
         assert_eq!(page_ask(None, &format!("/{k}/restart"), k), None);
     }

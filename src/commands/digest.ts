@@ -22,7 +22,7 @@ export const digestCommand: CommandModule = {
       .option('json', { type: 'boolean', default: false, describe: 'The digest as JSON (the /api/digest shape)' }),
   handler: async (argv) => {
     const { since, title } = parseSince(argv.since as string);
-    // A running work web knows more (PR states, diff stats): ask it; else
+    // A running dirigent web knows more (PR states, diff stats): ask it; else
     // build it here from disk, without those.
     const d =
       (await askWorkWeb<DigestResponse>(`api/digest?since=${encodeURIComponent(since.toISOString())}`, 10_000)) ??

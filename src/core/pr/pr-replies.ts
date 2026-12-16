@@ -16,10 +16,10 @@ import { checkedOutBranch } from '../git/git-head.js';
 /**
  * Replies to PR review threads, drafted by the session's Claude and posted
  * with your yes. The PR watch records each thread it hands over
- * (`rememberSent`); Claude drafts an answer with `work pr reply <thread id>
+ * (`rememberSent`); Claude drafts an answer with `dirigent pr reply <thread id>
  * "<text>"` (`saveDraft`) and shows you; the dashboard shows the drafts too,
  * editable. What appears on GitHub is in your name, so a draft goes out
- * only once you've said yes: your Post click, or Claude running `work pr
+ * only once you've said yes: your Post click, or Claude running `dirigent pr
  * post` after you agreed in the conversation (`postDrafts`; never on the
  * assistant's allow list, so Claude Code asks you as well).
  *
@@ -209,7 +209,7 @@ export type PostResult = { ok: true; url: string; resolved: boolean } | { ok: fa
 /**
  * Post the reply from your GitHub account (gh), then resolve the thread if
  * asked. Run on your yes: the Post route (a POST behind the local-origin
- * guard) or `work pr post`. It re-reads the row first.
+ * guard) or `dirigent pr post`. It re-reads the row first.
  */
 export async function postReply(
   sessionId: string,
@@ -270,7 +270,7 @@ export function replyFolderOnDisk(
 
 /**
  * Post saved drafts as they stand (your edits in the dashboard included):
- * `work pr post`, which a session's Claude runs once you've said yes to
+ * `dirigent pr post`, which a session's Claude runs once you've said yes to
  * them in the conversation. One at a time, each re-checked by postReply.
  */
 export async function postDrafts(
@@ -301,7 +301,7 @@ export function postedSince(replies: PrReply[], checkedAt: string | null | undef
 }
 
 /**
- * A reply went out (your Post, or `work pr post` from the session's
+ * A reply went out (your Post, or `dirigent pr post` from the session's
  * Claude): take the threads it answered out of the PR watch's last check,
  * so the session stops saying a thread waits on you before the watch reads
  * GitHub again. Read from what was posted, not from the request.
@@ -342,7 +342,7 @@ export interface SessionRepoRef {
  * The thread read from GitHub now, accepted as the PR watch would list it:
  * on an open pull request of this session (its repo, from the branch one of
  * the session's checkouts has), not resolved, and its last word not yours.
- * What `work pr reply` falls back to when work's last check hasn't the
+ * What `dirigent pr reply` falls back to when work's last check hasn't the
  * thread — a new one since, or a watch that missed the session — so a
  * reply is never stuck on stale state, and never looser than the watch.
  */
@@ -355,7 +355,7 @@ export async function liveOpenThread(
   if (!isThreadId(threadId)) return { error: `not a review thread id: ${threadId}` };
   const host = threadHost(threadId);
   // An id that names its repo (Azure DevOps'): one of the session's, or the host isn't asked at all — the id is
-  // text anyone can hand `work pr reply`, and asking would connect where it says.
+  // text anyone can hand `dirigent pr reply`, and asking would connect where it says.
   const named = host.threads.repoOf?.(threadId);
   const own = named === undefined ? null : repos.find((x) => (x.host ?? 'github') === host.id && !!x.github && x.github === named);
   if (named !== undefined && !own)
@@ -422,7 +422,7 @@ export function withThreadContext(
 const ASK_GITHUB = /isn't an open review thread of this session|already posted/;
 
 /**
- * Draft a reply — what `work pr reply` and the dashboard's PUT do: from
+ * Draft a reply — what `dirigent pr reply` and the dashboard's PUT do: from
  * what work knows (`saveDraft`), else from the thread as GitHub has it now
  * (`liveOpenThread`).
  */

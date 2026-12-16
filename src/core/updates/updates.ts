@@ -116,7 +116,7 @@ const downloading = (d: DesktopUpdate): AvailableUpdate => ({
  * The update state as the desktop app's own window shows it. The app tells
  * its window its version and where its update stands directly (an event,
  * desktop/src-tauri/src/updates.rs), so inside the app those are the app's —
- * never the version of whatever work web the window happens to show, which
+ * never the version of whatever dirigent web the window happens to show, which
  * once was a dev checkout's. The server adds only what the app doesn't know:
  * the release notes. Pure.
  */
@@ -146,16 +146,16 @@ export function whatsNewFor(i: { running: string; seen: string | null; usedBefor
   return i.notes.some((n) => n.version === i.running) ? i.running : null;
 }
 
-/** The desktop app's version and the work web its window shows, when they differ. */
+/** The desktop app's version and the dirigent web its window shows, when they differ. */
 export interface VersionMismatch {
   app: string;
   server: string;
 }
 
 /**
- * The app runs one version and its window shows a work web of another — a
+ * The app runs one version and its window shows a dirigent web of another — a
  * checkout's (`npm link`), an npm install's, or one from before an update
- * that kept running. The app replaces such a work web when it starts
+ * that kept running. The app replaces such a dirigent web when it starts
  * (`replace_other_version`), so quitting and reopening it puts them together.
  * Null when they agree, or either isn't known (a browser tab has no app).
  * Pure.
@@ -167,7 +167,7 @@ export function versionMismatch(app: string | null | undefined, server: string |
 
 /** The mismatch in words, for the version pill's tooltip and its menu. Pure. */
 export function mismatchText(m: VersionMismatch): string {
-  return `The app is v${m.app}, but this window shows work web v${m.server} — another work on this computer (a checkout's, an npm install's, or one left from before an update). Quit and reopen the app: it starts its own.`;
+  return `The app is v${m.app}, but this window shows dirigent web v${m.server} — another work on this computer (a checkout's, an npm install's, or one left from before an update). Quit and reopen the app: it starts its own.`;
 }
 
 /** How an install kind is told, from where work's package sits. Pure: paths as given. */

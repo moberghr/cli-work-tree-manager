@@ -5,13 +5,13 @@ import { callWorkWeb } from '../../core/platform/web-discovery.js';
 import { parseDuration } from '../../core/sessions/session-control.js';
 
 /**
- * `work time graph [connect | disconnect]` — the Time tab's "Outlook & Teams" line from a terminal, as thin
+ * `dirigent time graph [connect | disconnect]` — the Time tab's "Outlook & Teams" line from a terminal, as thin
  * front-ends over `GET /api/time/graph`, `POST …/graph/connect|disconnect` (time-routes.ts, core/time/graph.ts)
- * through a running work web. `connect` starts Microsoft's device-code sign-in and prints the address and code for
+ * through a running dirigent web. `connect` starts Microsoft's device-code sign-in and prints the address and code for
  * the user to enter (work never sees their password); `--wait` follows it until it's done, or the time is up.
  */
 
-/** How often `--wait` asks work web how the sign-in goes. */
+/** How often `--wait` asks dirigent web how the sign-in goes. */
 const POLL_MS = 3000;
 
 function fail(message: string): void {
@@ -20,13 +20,13 @@ function fail(message: string): void {
 }
 
 const notRunning = (r: { status: number; error: string }) =>
-  r.status === 0 ? `${r.error}: Outlook & Teams are connected through work web.` : r.error;
+  r.status === 0 ? `${r.error}: Outlook & Teams are connected through dirigent web.` : r.error;
 
 function statusLine(w: TimeGraphWire): string {
   if (w.login) return `Outlook & Teams: signing in — open ${w.login.verificationUri} and enter the code ${w.login.userCode}.`;
   if (w.account) return `Outlook & Teams: connected as ${w.account}${w.problem ? chalk.yellow(` — ${w.problem}`) : ''}.`;
   if (!w.ready) return `Outlook & Teams: can't connect. ${w.why ?? ''}`.trim();
-  return `Outlook & Teams: not connected${w.error ? ` (last try: ${w.error})` : ''}. Connect with: work time graph connect`;
+  return `Outlook & Teams: not connected${w.error ? ` (last try: ${w.error})` : ''}. Connect with: dirigent time graph connect`;
 }
 
 const json = (argv: Record<string, unknown>, body: unknown) => (argv.json ? (console.log(JSON.stringify(body, null, 2)), true) : false);
@@ -52,7 +52,7 @@ const connectCommand: CommandModule = {
     if (!argv.wait) {
       if (json(argv, r.body)) return;
       console.log(`Open ${login.verificationUri} and enter the code ${login.userCode} (it expires at ${login.expiresAt}).`);
-      console.log(chalk.gray('work web finishes the sign-in when it is entered: see work time graph.'));
+      console.log(chalk.gray('dirigent web finishes the sign-in when it is entered: see dirigent time graph.'));
       return;
     }
     if (!argv.json) {
@@ -73,7 +73,7 @@ const connectCommand: CommandModule = {
       return;
     }
     if (w.login) {
-      console.error(chalk.yellow('Not signed in yet: the code was not entered in time (work web still waits until it expires).'));
+      console.error(chalk.yellow('Not signed in yet: the code was not entered in time (dirigent web still waits until it expires).'));
       process.exitCode = 2;
       return;
     }

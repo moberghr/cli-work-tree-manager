@@ -6,7 +6,7 @@ import { unwrapStatusLine } from '../../../../src/core/agents/claude/statusline.
 import { originalStatusLine, userStatusLine } from '../../../../src/core/agents/claude/statusline-run.js';
 
 // work no longer wraps the user's status line (its Claudes carry their own, session-settings.ts): what's left is giving
-// back a wrap an older work web left, and the hook finding the user's own line.
+// back a wrap an older dirigent web left, and the hook finding the user's own line.
 
 const settingsFile = () => path.join(os.homedir(), '.claude', 'settings.json');
 const savedFile = () => path.join(os.homedir(), '.work', 'statusline.json');
@@ -16,8 +16,8 @@ const writeSettings = (s: unknown) => {
 };
 const readSettings = () => JSON.parse(fs.readFileSync(settingsFile(), 'utf-8')) as Record<string, unknown>;
 const readSaved = () => JSON.parse(fs.readFileSync(savedFile(), 'utf-8')) as { original: unknown };
-/** What an older work web left: `command` in the settings, `original` saved. */
-const oldWrap = (original: Record<string, unknown> | null, command = 'work hook statusline', extra: Record<string, unknown> = {}) => {
+/** What an older dirigent web left: `command` in the settings, `original` saved. */
+const oldWrap = (original: Record<string, unknown> | null, command = 'dirigent hook statusline', extra: Record<string, unknown> = {}) => {
   writeSettings({ ...extra, statusLine: { type: 'command', command } });
   fs.mkdirSync(path.dirname(savedFile()), { recursive: true });
   fs.writeFileSync(savedFile(), JSON.stringify({ original }));
@@ -26,17 +26,17 @@ const oldWrap = (original: Record<string, unknown> | null, command = 'work hook 
 // One HOME per file: each test starts with nothing saved.
 beforeEach(() => fs.rmSync(savedFile(), { force: true }));
 
-describe('unwrapStatusLine (an older work web’s wrap given back)', () => {
+describe('unwrapStatusLine (an older dirigent web’s wrap given back)', () => {
   it('puts the original back, with its padding, and deletes the saved copy', async () => {
     const original = { type: 'command', command: 'echo hi', padding: 1 };
-    oldWrap(original, 'work hook statusline || (echo hi)');
+    oldWrap(original, 'dirigent hook statusline || (echo hi)');
     expect(await unwrapStatusLine()).toBe('restored');
     expect(readSettings().statusLine).toEqual(original);
     expect(fs.existsSync(savedFile())).toBe(false);
   });
 
   it('with no original saved (null) removes the status line', async () => {
-    oldWrap(null, 'work hook statusline', { model: 'x' });
+    oldWrap(null, 'dirigent hook statusline', { model: 'x' });
     expect(await unwrapStatusLine()).toBe('restored');
     expect(readSettings()).toEqual({ model: 'x' });
   });
@@ -87,7 +87,7 @@ describe('userStatusLine (what the hook runs after recording the limits)', () =>
     expect(userStatusLine()).toBeNull();
   });
 
-  it('still wrapped by an older work web: the saved original (never itself)', () => {
+  it('still wrapped by an older dirigent web: the saved original (never itself)', () => {
     oldWrap({ type: 'command', command: 'echo mine' }, 'work hook statusline || (echo mine)');
     expect(userStatusLine()).toEqual({ command: 'echo mine' });
     expect(originalStatusLine()).toEqual({ command: 'echo mine' });

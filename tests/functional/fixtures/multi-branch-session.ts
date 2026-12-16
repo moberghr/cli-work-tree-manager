@@ -11,7 +11,7 @@ import { sessionIdFor } from '../../../src/core/sessions/session-id.js';
  * A group session that worked on six branches over six turns, in two repos, as Claude does it — the Diff tab's
  * hardest case, built with real git and recorded as work records it (checkpoints, the branch record, the branch
  * facts). Used by tests (tests/core/diff/multi-branch-session.test.ts) and by hand, to look at in a browser
- * (`scripts`-free: a scratch script runs it under a scratch HOME and starts work web there).
+ * (`scripts`-free: a scratch script runs it under a scratch HOME and starts dirigent web there).
  *
  * The story (group `shop`, session `feat/orders`; T = a turn's checkpoint):
  *   T0  Initial.

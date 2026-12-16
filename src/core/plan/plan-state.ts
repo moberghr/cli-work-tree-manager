@@ -195,7 +195,7 @@ export function unsentForAgent(record: PlanRecord): Thread[] {
 }
 
 /**
- * What the agent may read of the threads (`work plan status`, `planAgentView`): its own messages, and the user's and
+ * What the agent may read of the threads (`dirigent plan status`, `planAgentView`): its own messages, and the user's and
  * the critic's once Request changes sent them — until then they are the user's drafts ("nothing reaches the agent
  * yet") — or once the plan is approved.
  */

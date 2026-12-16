@@ -175,7 +175,7 @@ type Busy = PlanBusy;
 type Where = 'header' | 'mode' | 'critic';
 
 /**
- * A session's Plan tab: the plan its agent submitted (`work plan submit`), to read, comment on, answer and approve —
+ * A session's Plan tab: the plan its agent submitted (`dirigent plan submit`), to read, comment on, answer and approve —
  * or send back with Request changes. With none yet, what plan mode is and its select. Plan text is shown as text
  * (the approach through the sanitizing Markdown), never as HTML.
  */
@@ -400,7 +400,7 @@ export function SessionPlanTab({ session }: { session: SessionSummary }) {
             </p>
             {errorAt('mode')}
             <p className="wd-start-note">
-              The agent runs <code>work plan submit</code> when its plan is ready; it shows here.
+              The agent runs <code>dirigent plan submit</code> when its plan is ready; it shows here.
             </p>
           </div>
         </div>

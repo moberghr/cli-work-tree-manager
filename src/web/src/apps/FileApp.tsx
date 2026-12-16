@@ -3,7 +3,7 @@ import { fetchFileLines } from '../api/client.js';
 import { highlightBlock, resolveHighlightLang } from '../utils/highlight.js';
 
 interface Props {
-  /** Scope hash for the `work web` endpoint; undefined → standalone server. */
+  /** Scope hash for the `dirigent web` endpoint; undefined → standalone server. */
   hash?: string;
 }
 

@@ -97,7 +97,7 @@ interface Props {
  * with chips only when they say something; a "Needs you" line for what waits
  * on GitHub (it opens the PR tab); then the sub-tabs:
  *
- *   Terminal  — embedded Claude PTY (work web only — wd doesn't have one)
+ *   Terminal  — embedded Claude PTY (dirigent web only — wd doesn't have one)
  *   Diff      — what `wd` shows, comments included
  *   PR        — its pull requests: stage, checks, review threads and drafts
  *               (there while it has a PR, or anything about one)
@@ -161,7 +161,7 @@ export function SessionDetail({
     window.addEventListener(CODE_SEARCH_EVENT, onSearch);
     return () => window.removeEventListener(CODE_SEARCH_EVENT, onSearch);
   }, [session]);
-  // What it shows beside its terminal (`work show`, the pane's tabs), followed while this session is on screen.
+  // What it shows beside its terminal (`dirigent show`, the pane's tabs), followed while this session is on screen.
   const { shown: shownFile, pane, set: setShown } = useSessionShown(session.id);
   const { size: paneWidth, setSize: setPaneWidth } = useResizableSize(SIDE_PANE_SPEC);
   const splitRef = useRef<HTMLDivElement>(null);

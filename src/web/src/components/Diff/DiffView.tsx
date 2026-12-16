@@ -79,7 +79,7 @@ interface Props {
 }
 
 /**
- * The single-session view inside `work web`: the standalone review page's
+ * The single-session view inside `dirigent web`: the standalone review page's
  * shape (a toolbar over the file tree and the diff) with the session's whole
  * history to pick from — the branch's commits and Claude's turns, any one or
  * any span of them, in either scope.

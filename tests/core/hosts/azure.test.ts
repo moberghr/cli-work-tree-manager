@@ -380,7 +380,7 @@ describe('the adapter, through the same flows as the fake host', () => {
       tell: async (_id, body) => void told.push(body),
       broadcast: () => undefined,
       options: () => ({ autoArchive: false, fixCi: true, reviewComments: true }),
-      // work web's own wiring (ci-routes.ts): who you are asked of Azure DevOps, not of GitHub.
+      // dirigent web's own wiring (ci-routes.ts): who you are asked of Azure DevOps, not of GitHub.
       ...prWatchHostDeps(run),
       told: () => ({ has: (k) => seen.has(k), add: (k) => void seen.add(k) }),
     });
@@ -789,7 +789,7 @@ describe('#65 review: what az answers, and what it fails to', () => {
     let t = Date.parse('2026-11-03T10:00:00Z');
     const watch = createPrWatch({
       sessions: () => [{ id: 's3', session: session() }],
-      // work web's own wiring (ci-routes.ts): a resting host's repos aren't asked.
+      // dirigent web's own wiring (ci-routes.ts): a resting host's repos aren't asked.
       preflight: (s, o) => shipPreflight(s, run, { askGh: watchAskGh(o?.resting, () => false) }),
       archive: async () => undefined,
       tell: async () => undefined,

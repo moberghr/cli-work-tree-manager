@@ -8,9 +8,9 @@ import { loadHistory } from '../core/sessions/history.js';
 import { sessionIdFor } from '../core/sessions/session-id.js';
 
 /**
- * `work show <file>` — show a file of this session beside its terminal in the dashboard (a spec you are asked to
- * approve, a plan, a screenshot, an artifact's HTML from the agent's scratch folder); `work show --diff` / `--review` /
- * `--code [file[:line]]` the session's own views there; `work show --close` closes the pane. Meant for an agent to run
+ * `dirigent show <file>` — show a file of this session beside its terminal in the dashboard (a spec you are asked to
+ * approve, a plan, a screenshot, an artifact's HTML from the agent's scratch folder); `dirigent show --diff` / `--review` /
+ * `--code [file[:line]]` the session's own views there; `dirigent show --close` closes the pane. Meant for an agent to run
  * when it wants you to read something: it reads the file's path only, and changes nothing.
  */
 /** `src/a.ts:12` → the file and the line; a name with no line, or a Windows drive's colon, is the file alone. Pure. */
@@ -20,7 +20,7 @@ export function splitFileLine(arg: string): { file: string; line?: number } {
   return { file: m[1]!, line: Number(m[2]) };
 }
 
-/** What `work show` asks work web for, from its arguments; a string is what's wrong with them. Pure. */
+/** What `dirigent show` asks dirigent web for, from its arguments; a string is what's wrong with them. Pure. */
 export function showBody(
   argv: { file?: unknown; close?: unknown; diff?: unknown; review?: unknown; code?: unknown },
   cwd: string,
@@ -35,7 +35,7 @@ export function showBody(
     return { view: 'code', file: path.resolve(cwd, f), ...(line ? { line } : {}) };
   }
   if (views[0]) return file ? `--${views[0]} takes no file.` : { view: views[0] };
-  if (!file) return 'Usage: work show <file>   (or --diff, --review, --code [file[:line]], --close)';
+  if (!file) return 'Usage: dirigent show <file>   (or --diff, --review, --code [file[:line]], --close)';
   return { file: path.resolve(cwd, file) };
 }
 
@@ -66,7 +66,7 @@ export const showCommand: CommandModule = {
     if (!s) return fail('This folder is not inside a work session.');
     const url = `/api/sessions/${sessionIdFor(s)}/show`;
     const r = await callWorkWeb<SessionShownWire>('POST', url, body, 15_000);
-    if (!r.ok) return fail(r.status === 0 ? 'work web is not running: open the app, then run this again.' : r.error);
+    if (!r.ok) return fail(r.status === 0 ? 'dirigent web is not running: open the app, then run this again.' : r.error);
     const where = `beside the terminal of ${s.target} · ${s.branch}`;
     const pane = r.body.pane;
     if (pane && pane.tab !== 'file') {

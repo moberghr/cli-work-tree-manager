@@ -163,8 +163,8 @@ export const claudeAgent: AgentAdapter = {
 /**
  * Claude with more folders: `--add-dir=<folder>` each. Never `--add-dir <folder>`: Claude's `--add-dir` takes any
  * number of folders, so the session's first prompt, which comes next on the command line, was taken for another
- * folder and Claude started with no task (reported: every `work child spawn` lost its task; the coordinator re-sent
- * each one by hand, as a note, and the children answered in the review UI instead of `work report`). A pair of ours
+ * folder and Claude started with no task (reported: every `dirigent child spawn` lost its task; the coordinator re-sent
+ * each one by hand, as a note, and the children answered in the review UI instead of `dirigent report`). A pair of ours
  * from before (a restored session's stored tool, a folder we add) becomes the one-argument form; never twice. Pure.
  */
 export function claudeWithFolders<T extends { baseArgs: string[] }>(tool: T, folders: readonly string[]): T {

@@ -17,7 +17,7 @@ export const branchFor = (issue: Pick<PromptIssue, 'key'>): string => `feat/${is
 
 /**
  * A session is the issue's when it carries its key, or sits on its branch
- * (`work tree api feat/PAY-12` without --issue-key): the Jira watch skips
+ * (`dirigent tree api feat/PAY-12` without --issue-key): the Jira watch skips
  * such an issue, and Start links to that session instead of offering Start.
  */
 export function sessionIsForIssue(s: { branch: string; issueKey?: string }, issue: Pick<PromptIssue, 'key'>): boolean {

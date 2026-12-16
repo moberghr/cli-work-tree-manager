@@ -2,18 +2,18 @@
 
 ```
 src/
-  bin.ts → cli.ts           the `work` binary: yargs router → commands/<verb>.ts
+  bin.ts → cli.ts           the `dirigent` binary: yargs router → commands/<verb>.ts
   wd-bin.ts                 the `wd` shim: forwards argv to commands/diff.ts
   install-skills-bin.ts     npm's postinstall (core/agents/skills.ts), never the whole CLI
-  commands/                 CLI front-end: one command per file; parse input, call core, print (plan.ts: `work plan`)
-  server/                   HTTP front-end (work web): web-server.ts wires everything
+  commands/                 CLI front-end: one command per file; parse input, call core, print (plan.ts: `dirigent plan`)
+  server/                   HTTP front-end (dirigent web): web-server.ts wires everything
     routes/                 one *-routes.ts per area (Hono sub-apps): parse, call core, answer (session-plan-routes.ts: the Plan tab's)
-    demo/                   `work web --demo`: the same routes over a simulated world
+    demo/                   `dirigent web --demo`: the same routes over a simulated world
     diff-server.ts, comment-server.ts, local-server.ts, local-origin.ts,
     spa-handler.ts, terminal-ws.ts, presence.ts, loop-watch.ts, shared-fetch.ts
   core/                     every piece of logic, by feature — both front-ends call it
     api-types.ts            the wire types every front-end shares (SPA included)
-    tasks.ts                `work todo`
+    tasks.ts                `dirigent todo`
     agents/                 the agent interface (types.ts), the registry (index.ts), the
                             Ctrl+K assistant, skills, group instructions;
       claude/               everything Claude Code's (only index.ts imports it)
@@ -56,5 +56,5 @@ src/
 tests/                      mirrors src/ (tests/core/<feature>/, tests/server/, tests/commands/, …)
 ```
 
-§ Dependency direction: `commands/` and `server/` call `core/`; core never imports either (architecture tests). Among commands, only `web.ts` (starts work web) and `diff.ts` (the foreground `wd -c` server) import `src/server`; logic a command needs from a route lives in core (`*-deps.ts`, `session-start.ts`). Within core, a feature imports another's module directly — the folders group by feature, they are not layers.
+§ Dependency direction: `commands/` and `server/` call `core/`; core never imports either (architecture tests). Among commands, only `web.ts` (starts dirigent web) and `diff.ts` (the foreground `wd -c` server) import `src/server`; logic a command needs from a route lives in core (`*-deps.ts`, `session-start.ts`). Within core, a feature imports another's module directly — the folders group by feature, they are not layers.
 § WHEN adding a module, put it in the feature folder it belongs to (a new folder for a new feature, not core's root); routes go in `src/server/routes/`, and their test in the mirrored `tests/` folder.

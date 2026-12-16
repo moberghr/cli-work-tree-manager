@@ -2,7 +2,7 @@ import { json, withDb } from '../platform/db.js';
 import type { PreparedLocal, StoredLocalReview } from './local-review.js';
 
 /**
- * A session's own review, kept across restarts (reported: it lived in work web's memory, so a restart lost it and
+ * A session's own review, kept across restarts (reported: it lived in dirigent web's memory, so a restart lost it and
  * cost minutes to prepare again): the last one prepared, with which of its notes you sent to the agent and which you
  * dismissed. One per session in state.db `session_reviews` (schema v14, gone with the session: purgeSessionRows).
  */

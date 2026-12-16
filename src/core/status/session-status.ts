@@ -3,7 +3,7 @@ import type { ConversationEntry } from '../agents/types.js';
 
 /**
  * Per-session agent status, driven by Claude Code's own hooks (installed by
- * `work web`): UserPromptSubmit → working, Stop → idle (done, review me),
+ * `dirigent web`): UserPromptSubmit → working, Stop → idle (done, review me),
  * Notification with a permission/approval message → needs_input. Hooks are
  * the source of truth — no screen scraping — the approach Emdash uses.
  *
@@ -42,10 +42,10 @@ export interface SessionStatus {
    *  idle → idle stop, and `updatedAt` moves on seen and on the idle nudge;
    *  this is what transcript activity is compared with (effectiveStatus). */
   turnEndedAt?: string;
-  /** When work itself last stopped its Claude (idle sleep, `work stop`, `markAgentStopped`): signs of a
+  /** When work itself last stopped its Claude (idle sleep, `dirigent stop`, `markAgentStopped`): signs of a
    *  Claude from before then are that one's, and it's gone — not one open in another terminal. */
   stoppedAt?: string;
-  /** A session a coordinator started said what it did (`work report`) in this turn: its end is the coordinator's to
+  /** A session a coordinator started said what it did (`dirigent report`) in this turn: its end is the coordinator's to
    *  look at, not yours — the turn ends seen, with no notification (status-routes checks this, not `seen`: a turn you
    *  interrupted ends seen too, and is notified). Kept until the next prompt starts a turn. */
   reportedAt?: string;
@@ -208,7 +208,7 @@ export function effectiveStatus(
 /**
  * Claude Code's own word on a running Claude (~/.claude/sessions/<pid>.json,
  * via SessionClaudes) over what the hooks recorded, when it is newer: the
- * hooks miss turns (a work web restart, an interrupt, a Stop that handed
+ * hooks miss turns (a dirigent web restart, an interrupt, a Stop that handed
  * Claude more work), Claude Code's file doesn't. Busy → working, waiting →
  * needs input, idle → a working / needs-input record is over.
  *
@@ -362,7 +362,7 @@ export function turnInProgress(s: Pick<SessionStatus, 'state' | 'since' | 'turnE
 }
 
 /**
- * Work stopped the session's Claude itself (idle sleep, `work stop`): the
+ * Work stopped the session's Claude itself (idle sleep, `dirigent stop`): the
  * Terminal tab's "running in another terminal" check (`claudeElsewhere`)
  * then ignores the turn that ended just before, and starts it again. A
  * session with no status yet has nothing that check could misread.
@@ -393,7 +393,7 @@ export function agentEnded(reason: unknown): boolean {
   return reason !== 'clear' && reason !== 'resume';
 }
 
-/** A child session reported to its coordinator (`work report`): the turn it is in ends seen (`reportedAt`). */
+/** A child session reported to its coordinator (`dirigent report`): the turn it is in ends seen (`reportedAt`). */
 export async function markReported(sessionId: string, now: Date = new Date()): Promise<void> {
   await updateStatus(sessionId, (prev) => (prev ? { ...prev, reportedAt: now.toISOString() } : prev));
 }

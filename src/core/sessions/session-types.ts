@@ -30,14 +30,14 @@ export interface WorktreeSession {
    *  it's the representative/default (see `baseBranches` for the per-repo map). */
   baseBranch?: string;
   /** Per-repo fork point, keyed by worktree path (same strings as `paths`).
-   *  Set when `work tree --base alias=branch` gives repos different bases.
+   *  Set when `dirigent tree --base alias=branch` gives repos different bases.
    *  Diff routes prefer this over `baseBranch` for a given repo. */
   baseBranches?: Record<string, string>;
   /** Stable dev-server port allocated to this worktree, exposed as $PORT. */
   port?: number;
   /** Set when archived (session-archive.ts): its conversation and a summary
    *  are kept under ~/.work/archive, its worktree removed when nothing would
-   *  be lost, its branch kept. Re-entering it with `work tree` (or Restore)
+   *  be lost, its branch kept. Re-entering it with `dirigent tree` (or Restore)
    *  recreates the worktree and clears it. */
   archivedAt?: string;
   /** From before `--unsafe` was retired: its agent was last launched directly with the skip-permissions flag.
@@ -54,7 +54,7 @@ export interface WorktreeSession {
   /** The name you gave it (the dashboard's rename); otherwise it is named
    *  after its first prompt (session-title.ts). */
   title?: string;
-  /** You asked to keep it once its PR merges (the rail menu, `work keep`): the PR watch and Ship's merge don't archive it. */
+  /** You asked to keep it once its PR merges (the rail menu, `dirigent keep`): the PR watch and Ship's merge don't archive it. */
   keepAfterMerge?: boolean;
 }
 

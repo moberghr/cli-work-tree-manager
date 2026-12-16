@@ -49,7 +49,7 @@ describe('which agents run a version from before their tool updated', () => {
     expect(outdatedPtys(ptys, (tool) => (tool === 'claude' ? at : null)).map((p) => p.id)).toEqual(['old']);
   });
 
-  it('asked for: after work updates Claude Code, it moves them on itself — working ones after their turn, idle ones only when their terminal is quiet (you may be typing)', () => {
+  it('asked for: after dirigent updates Claude Code, it moves them on itself — working ones after their turn, idle ones only when their terminal is quiet (you may be typing)', () => {
     const at = Date.parse('2026-10-11T11:12:00Z');
     const now = Date.parse('2026-10-11T12:00:00Z');
     const ptys = [
@@ -152,7 +152,7 @@ describe('restarting', () => {
         if (id === 'c') throw new Error('host said no');
         restarted.push(id);
       },
-      // Busy as work web reads it: its status, or (not right after its turn) a terminal still printing.
+      // Busy as dirigent web reads it: its status, or (not right after its turn) a terminal still printing.
       busy: (id, opts) => busy.has(id) || (!opts?.turnEnded && printing.has(id)),
       running: (id) => running.has(id),
       report: (batch) => {

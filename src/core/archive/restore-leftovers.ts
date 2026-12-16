@@ -6,7 +6,7 @@ import { describeProcess, findHolders, normDir, stopRunningFrom, type Holders } 
  * it removed only in part, leftover.ts): that folder has to be moved out of
  * the way, and can't be while something runs from it — a dev server its
  * Claude left running. One place for both front-ends: the dashboard's
- * Restore (which asks "Stop it and restore?") and `work tree` (which says
+ * Restore (which asks "Stop it and restore?") and `dirigent tree` (which says
  * what to stop).
  */
 

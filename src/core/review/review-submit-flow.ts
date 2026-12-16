@@ -19,11 +19,11 @@ import {
 
 /**
  * Submitting a prepared review (#64), the whole of it: checked, claimed, sent to the host, recorded — the one flow
- * work web's route and the demo run, with its I/O passed in. Only on your click.
+ * dirigent web's route and the demo run, with its I/O passed in. Only on your click.
  *
  * - The claim is durable: `submitting` in the review's `pr_reviews` row, set in the same transaction that checked
  *   the submit, so a second one — another window, the dev server on the same state.db — is refused while it stands.
- *   One left by a work web that stopped (its process gone, made before this boot, or older than
+ *   One left by a dirigent web that stopped (its process gone, made before this boot, or older than
  *   `SUBMIT_CLAIM_STALE_MS`) is taken as in doubt: what it sent may have gone out.
  * - The host's call: whatever it throws is a submit whose outcome isn't known — in doubt, never "nothing went out".
  * - Recorded in one transaction with the claim's end: what went out is posted, what may have waits for your word.
@@ -121,7 +121,7 @@ export function shownReview(deps: ClaimDeps, r: PrReviewWire): PrReviewWire {
 }
 
 /**
- * You looked at the PR after a submit that may have gone out, and say whether it did — a claim left over by a work web
+ * You looked at the PR after a submit that may have gone out, and say whether it did — a claim left over by a dirigent web
  * that stopped mid-submit included (taken as in doubt first, in the same transaction).
  */
 export function settlePrReview(
@@ -143,7 +143,7 @@ export function settlePrReview(
 }
 
 /**
- * The submit claims a stopped work web left, taken as in doubt (the keeper's sweep): the Reviews tab then asks whether
+ * The submit claims a stopped dirigent web left, taken as in doubt (the keeper's sweep): the Reviews tab then asks whether
  * each went, rather than "Submitting…" for good. The reviews changed.
  */
 export function settleLeftOverClaims(deps: ClaimDeps & { all: () => PrReviewWire[] }): Array<{ repo: string; number: number }> {
@@ -163,7 +163,7 @@ export function settleLeftOverClaims(deps: ClaimDeps & { all: () => PrReviewWire
 }
 
 /**
- * `settleLeftOverClaims` as work web runs it before each review sweep: each review taken as in doubt said in Activity
+ * `settleLeftOverClaims` as dirigent web runs it before each review sweep: each review taken as in doubt said in Activity
  * at warn (with what to do), and told to the dashboard (`changed`).
  */
 export function tidyLeftOverSubmits(

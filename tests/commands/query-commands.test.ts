@@ -14,7 +14,7 @@ import { overlapsCommand } from '../../src/commands/overlaps.js';
 import type { SessionWire } from '../../src/core/api-types.js';
 
 /**
- * The machine-readable commands Claude (and scripts) use: `work sessions`,
+ * The machine-readable commands Claude (and scripts) use: `dirigent sessions`,
  * `digest`, `overlaps`, `cleanup` — thin front-ends over the same core as
  * the dashboard. Driven through their handlers against real git repos.
  */
@@ -66,7 +66,7 @@ afterEach(() => {
   for (const d of [home, repo, wtRoot]) fs.rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 });
 
-describe('work sessions', () => {
+describe('dirigent sessions', () => {
   it('rows carry the dashboard shape plus what it shows: status label, age section, last active', () => {
     const w = (id: string, lastAccessedAt: string): SessionWire => ({
       id,
@@ -109,7 +109,7 @@ describe('work sessions', () => {
   }, 60_000);
 });
 
-describe('work overlaps', () => {
+describe('dirigent overlaps', () => {
   it('--json maps each session to the others changing its files', async () => {
     await upsertSession('repo', false, 'feat/a', [worktree('feat/a', { 'x.ts': '1\n' })]);
     await upsertSession('repo', false, 'feat/b', [worktree('feat/b', { 'x.ts': '2\n' })]);
@@ -120,7 +120,7 @@ describe('work overlaps', () => {
   }, 60_000);
 });
 
-describe('work digest', () => {
+describe('dirigent digest', () => {
   it('--since: today, yesterday, week, or a date', () => {
     const now = new Date(2026, 8, 29, 15);
     expect(parseSince(undefined, now)).toEqual({ since: new Date(2026, 8, 29), title: 'Today' });
@@ -129,14 +129,14 @@ describe('work digest', () => {
     expect(() => parseSince('soonish', now)).toThrow(/--since/);
   });
 
-  it('with no work web running it builds the digest from disk', async () => {
+  it('with no dirigent web running it builds the digest from disk', async () => {
     const d = await json<{ since: string; sessions: unknown[] }>(digestCommand, { since: 'today' });
     expect(Array.isArray(d.sessions)).toBe(true);
     expect(Date.parse(d.since)).toBeGreaterThan(Date.now() - 2 * DAY);
   });
 });
 
-describe('work cleanup', () => {
+describe('dirigent cleanup', () => {
   it('lists what can go (--json), removes it with --apply, and refuses work of its own', async () => {
     const merged = worktree('feat/merged', { 'm.ts': 'm\n' });
     git(['merge', '-q', '--no-ff', '--no-gpg-sign', '-m', 'merge', 'feat/merged'], repo);

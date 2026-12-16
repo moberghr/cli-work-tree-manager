@@ -38,7 +38,7 @@ export const removeCommand: CommandModule = {
         type: 'boolean',
         default: false,
       })
-      // work web's Archive: only the folders, the session kept, its agent already stopped (remove-child.ts).
+      // dirigent web's Archive: only the folders, the session kept, its agent already stopped (remove-child.ts).
       .option('worktree-only', { type: 'boolean', default: false, hidden: true }),
   handler: async (argv) => {
     const targetName = argv.target as string;
@@ -56,7 +56,7 @@ export const removeCommand: CommandModule = {
       return;
     }
 
-    // work web's Archive, in a child so its git doesn't hold the server up: the folders only. The archive has
+    // dirigent web's Archive, in a child so its git doesn't hold the server up: the folders only. The archive has
     // already checked nothing is lost, saved what's uncommitted and stopped the agent; the session stays.
     if (argv['worktree-only']) {
       const s = findSession(loadHistory(), targetName, branchName);
@@ -74,7 +74,7 @@ export const removeCommand: CommandModule = {
       const waiting = archiveWaiting(sessionIdFor(existing));
       if (waiting.length) {
         console.error(chalk.red(`Not removed: ${waiting.join('; ')}.`));
-        console.log(chalk.yellow(`Use 'work remove ${targetName} ${branchName} --force' to remove it anyway.`));
+        console.log(chalk.yellow(`Use 'dirigent remove ${targetName} ${branchName} --force' to remove it anyway.`));
         process.exitCode = 1;
         return;
       }
@@ -120,7 +120,7 @@ export const removeCommand: CommandModule = {
       if (ranIn.some((p) => fs.existsSync(p))) console.error(chalk.yellow(keptAfterArchiveScript('git refused to remove it')));
       console.log('');
       console.log(chalk.yellow('Some worktrees could not be removed due to uncommitted/unpushed changes.'));
-      console.log(chalk.yellow(`Use 'work remove ${targetName} ${branchName} --force' to force remove.`));
+      console.log(chalk.yellow(`Use 'dirigent remove ${targetName} ${branchName} --force' to force remove.`));
     }
   },
 };

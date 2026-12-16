@@ -91,7 +91,7 @@ export function mountJiraWatchRoutes(
   /** Create the issue's worktree and start its Claude with the issue's prompt; the session id. */
   const start = async (target: string, branch: string, issue: JiraIssue, automatic: boolean): Promise<string> => {
     const config = loadConfig();
-    if (!config) throw new Error('no work config');
+    if (!config) throw new Error('no dirigent config');
     const made = await (opts.create ?? createInProcess)(
       { target, branch, issueKey: issue.key, name: `${issue.key} ${issue.summary}`.slice(0, 120) },
       config,

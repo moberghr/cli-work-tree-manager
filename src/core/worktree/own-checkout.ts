@@ -3,7 +3,7 @@ import type { WorktreeSession } from '../sessions/session-types.js';
 import { checkedOutBranch } from '../git/git-head.js';
 
 /**
- * A session on a repo's own checkout (`work tree <repo>` with no branch):
+ * A session on a repo's own checkout (`dirigent tree <repo>` with no branch):
  * the repo's folder itself, not a worktree work made. Branches are work's to
  * manage — a new piece of work gets its own worktree — so that checkout stays
  * on its branch: its Claude is told so on every prompt (the turn-start hook),
@@ -22,15 +22,15 @@ export function isOwnCheckout(s: Pick<WorktreeSession, 'paths'>, repos: Record<s
 export function ownCheckoutNote(s: Pick<WorktreeSession, 'target' | 'branch'>): string {
   const branch = s.branch || 'its branch';
   return (
-    `[work] This folder is ${s.target}'s own checkout, which work keeps on ${branch}. ` +
+    `[dirigent] This folder is ${s.target}'s own checkout, which work keeps on ${branch}. ` +
     `Don't create, switch or check out branches here, and don't open pull requests from it — work manages branches. ` +
-    `If the task needs a branch of its own, say so and ask the user to start a worktree for it (\`work tree ${s.target} <branch>\`).`
+    `If the task needs a branch of its own, say so and ask the user to start a worktree for it (\`dirigent tree ${s.target} <branch>\`).`
   );
 }
 
 /**
  * `branch` is the one a repo's own folder is on (reported: New worktree with "main" said the branch is already
- * checked out, while `work tree <repo>` opened it). A branch can be checked out in one place, so asking for that one
+ * checked out, while `dirigent tree <repo>` opened it). A branch can be checked out in one place, so asking for that one
  * means the repo's own checkout: the same as naming no branch. Never for a group (it has no one checkout). The
  * branch is read from the HEAD file: no git.
  */

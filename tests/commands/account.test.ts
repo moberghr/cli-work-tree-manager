@@ -64,7 +64,7 @@ afterEach(() => {
   process.exitCode = undefined;
 });
 
-describe('work account', () => {
+describe('dirigent account', () => {
   it('add records the account, then starts claude on its folder in this terminal', async () => {
     await run({ action: 'add', name: 'work' });
     const dir = path.join(home, '.claude-work');
@@ -107,7 +107,7 @@ describe('work account', () => {
     expect(text()).toContain('no account “nope”');
     process.exitCode = undefined;
     await run({ action: 'skills' });
-    expect(text()).toContain('Usage: work account skills <name>');
+    expect(text()).toContain('Usage: dirigent account skills <name>');
   });
 
   it('add --no-login records without starting claude to log in (the skills still go in), and takes a folder', async () => {
@@ -318,12 +318,12 @@ describe('work account', () => {
   });
 });
 
-describe('work account switch', () => {
+describe('dirigent account switch', () => {
   const wt = () => path.join(home, 'wt', 'api');
   const row = () => ({ ...session('api'), paths: [wt()] }) as WorktreeSession;
   const projects = (account: string) => path.join(home, account, 'projects', encodeProjectDir(wt()));
 
-  it('asks work web (it drives the PTY), by the session id and the account', async () => {
+  it('asks dirigent web (it drives the PTY), by the session id and the account', async () => {
     saveHistory([row()]);
     callWeb.mockResolvedValue({ ok: true, body: { ok: true, outcome: 'switched', moved: 3 } });
     await run({ action: 'switch', name: 'api', folder: 'feat/x', to: 'work' });
@@ -345,7 +345,7 @@ describe('work account switch', () => {
     expect(text()).toContain('next start uses it');
   });
 
-  it("prints work web's refusal and exits 1", async () => {
+  it("prints dirigent web's refusal and exits 1", async () => {
     saveHistory([row()]);
     callWeb.mockResolvedValue({ ok: false, status: 409, error: 'it already runs on “work”' });
     await run({ action: 'switch', name: 'api', folder: 'feat/x', to: 'work' });
@@ -353,9 +353,9 @@ describe('work account switch', () => {
     expect(text()).toContain('already runs on');
   });
 
-  it('a work web that did not answer in time is not "none": nothing is done here', async () => {
+  it('a dirigent web that did not answer in time is not "none": nothing is done here', async () => {
     saveHistory([row()]);
-    callWeb.mockResolvedValue({ ok: false, status: -1, error: 'work web did not answer in time' });
+    callWeb.mockResolvedValue({ ok: false, status: -1, error: 'dirigent web did not answer in time' });
     await run({ action: 'switch', name: 'api', folder: 'feat/x', to: 'work' });
     expect(process.exitCode).toBe(1);
     expect(loadHistory()[0].account).toBeUndefined();
@@ -365,7 +365,7 @@ describe('work account switch', () => {
     saveHistory([row()]);
     await run({ action: 'switch', name: 'api', folder: 'feat/x' });
     expect(process.exitCode).toBe(1);
-    expect(text()).toContain('Usage: work account switch');
+    expect(text()).toContain('Usage: dirigent account switch');
     expect(callWeb).not.toHaveBeenCalled();
     process.exitCode = undefined;
     out = [];
@@ -374,12 +374,12 @@ describe('work account switch', () => {
     expect(callWeb).not.toHaveBeenCalled();
   });
 
-  describe('with no work web', () => {
+  describe('with no dirigent web', () => {
     beforeEach(async () => {
       await run({ action: 'add', name: 'work', login: false });
       fs.writeFileSync(path.join(home, '.claude-work', '.credentials.json'), '{}');
       out = [];
-      callWeb.mockResolvedValue({ ok: false, status: 0, error: 'work web is not running' });
+      callWeb.mockResolvedValue({ ok: false, status: 0, error: 'dirigent web is not running' });
     });
 
     it('a session whose Claude is not running: the conversations move and the account is recorded, and it says the next start uses it', async () => {
@@ -392,15 +392,15 @@ describe('work account switch', () => {
       expect(fs.existsSync(projects('.claude'))).toBe(false);
       expect(loadHistory()[0].account).toBe('work');
       expect(text()).toContain('next start uses it');
-      expect(text()).toContain('work web is not running');
+      expect(text()).toContain('dirigent web is not running');
     });
 
-    it('its Claude running in the PTY host: nothing is moved (only work web can restart it)', async () => {
+    it('its Claude running in the PTY host: nothing is moved (only dirigent web can restart it)', async () => {
       saveHistory([row()]);
       hostPtys.list = [{ id: sessionIdFor(row()), exited: false }];
       await run({ action: 'switch', name: 'api', folder: 'feat/x', to: 'work' });
       expect(process.exitCode).toBe(1);
-      expect(text()).toContain('start work web');
+      expect(text()).toContain('start dirigent web');
       expect(loadHistory()[0].account).toBeUndefined();
     });
 
@@ -417,15 +417,15 @@ describe('work account switch', () => {
   });
 });
 
-describe('work account login', () => {
-  it('opens the login terminal in work web and says how the user finishes it', async () => {
+describe('dirigent account login', () => {
+  it('opens the login terminal in dirigent web and says how the user finishes it', async () => {
     callWeb.mockResolvedValue({ ok: true, body: { ok: true, id: 'account-login:work' } });
     await run({ action: 'login', name: 'work' });
     expect(callWeb).toHaveBeenCalledWith('POST', '/api/accounts/work/login', {}, expect.any(Number));
     expect(text()).toContain('account-login:work');
     expect(text()).toContain('Accounts page');
     expect(text()).toContain('/login');
-    expect(text()).toContain('work account login work --stop');
+    expect(text()).toContain('dirigent account login work --stop');
     expect(process.exitCode).toBeUndefined();
   });
 
@@ -443,10 +443,10 @@ describe('work account login', () => {
     expect(text()).toContain('skills');
   });
 
-  it('says plainly when work web is not running, and prints its refusals; exit 1 either way', async () => {
+  it('says plainly when dirigent web is not running, and prints its refusals; exit 1 either way', async () => {
     callWeb.mockResolvedValue({ ok: false, status: 0, error: 'none' });
     await run({ action: 'login', name: 'work' });
-    expect(text()).toContain('work web is not running');
+    expect(text()).toContain('dirigent web is not running');
     expect(process.exitCode).toBe(1);
     out = [];
     callWeb.mockResolvedValue({ ok: false, status: 400, error: 'no account “work”' });
@@ -472,8 +472,8 @@ describe('work account login', () => {
   });
 });
 
-describe('work account switch --json', () => {
-  it('prints work web’s answer', async () => {
+describe('dirigent account switch --json', () => {
+  it('prints dirigent web’s answer', async () => {
     saveHistory([{ ...session('api'), paths: [path.join(home, 'wt', 'api')] } as WorktreeSession]);
     callWeb.mockResolvedValue({ ok: true, body: { ok: true, outcome: 'switched', moved: 2 } });
     await run({ action: 'switch', name: 'api', folder: 'feat/x', to: 'work', json: true });

@@ -76,7 +76,7 @@ export function debugLog(level: 'INFO' | 'ERROR' | 'DEBUG' | 'WARN', ...args: un
     return; // best effort: logging must never break the host
   }
   logBytes += Buffer.byteLength(line);
-  // Rotate while running too: work web and the PTY host run for days, and
+  // Rotate while running too: dirigent web and the PTY host run for days, and
   // the cap used to be checked only when a process opened the log.
   if (logBytes > maxLogSize && logPath) {
     closeLog();

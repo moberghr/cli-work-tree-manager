@@ -3,7 +3,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import type ProperLockfile from 'proper-lockfile';
 
-/** proper-lockfile, loaded on the first lock: most `work` processes (a hook) never take one. */
+/** proper-lockfile, loaded on the first lock: most `dirigent` processes (a hook) never take one. */
 let lockfileModule: typeof ProperLockfile | null = null;
 const lockfile = () => (lockfileModule ??= createRequire(import.meta.url)('proper-lockfile') as typeof ProperLockfile);
 

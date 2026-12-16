@@ -94,7 +94,7 @@ export function elsewhereStatus(
 }
 
 export async function defaultElsewhere(sessionId: string): Promise<TerminalElsewhere | null> {
-  // Which Claudes the host runs must be current: right after a work web
+  // Which Claudes the host runs must be current: right after a dirigent web
   // restart the pool's list is still empty, and the host's own Claude would
   // count as running "elsewhere".
   await syncPtyPool();
@@ -112,7 +112,7 @@ export async function defaultElsewhere(sessionId: string): Promise<TerminalElsew
     lastActivityMs: activity.lastActivity,
     status: elsewhereStatus(raw, status),
     runningOutside,
-    // Work stopped its Claude (archiving, idle sleep, `work stop`): what that one did before isn't a Claude open somewhere now.
+    // Work stopped its Claude (archiving, idle sleep, `dirigent stop`): what that one did before isn't a Claude open somewhere now.
     stoppedAtMs: lastStop(archivedAt, stoppedAt),
   });
 }
@@ -200,7 +200,7 @@ export function attachTerminalWs(httpServer: UpgradableServer, port: number, opt
 /**
  * Pipe a browser terminal to the session's PTY in the PTY host. The host
  * owns the PTY; this is a dumb relay in both directions, so closing the
- * browser tab (or restarting `work web`) only drops the relay.
+ * browser tab (or restarting `dirigent web`) only drops the relay.
  *
  * Browser frames are already the host's ClientFrame JSON, so they pass
  * through verbatim — acks too. `flow`: the browser acks, so the host is told it does. `grid`: the browser's grid,

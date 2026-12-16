@@ -24,7 +24,7 @@ describe("Claude's usage source", () => {
     expect(claudeUsage.read()).toMatchObject([{ account: 'default', windows: [{ id: 'five_hour', usedPercent: 12 }] }]);
   });
 
-  /** What an older work web left: the line wrapped, the original saved. */
+  /** What an older dirigent web left: the line wrapped, the original saved. */
   const oldWrap = () => {
     writeSettings({ statusLine: { type: 'command', command: 'work hook statusline || (echo mine)' } });
     fs.mkdirSync(path.dirname(savedFile()), { recursive: true });
@@ -51,7 +51,7 @@ describe("Claude's usage source", () => {
     expect(claudeUsage.ownStatusLine!()).toBe(true);
   });
 
-  it('setup gives back a status line an older work web wrapped; settings with none of it are left alone', async () => {
+  it('setup gives back a status line an older dirigent web wrapped; settings with none of it are left alone', async () => {
     writeSettings({ statusLine: { type: 'command', command: 'echo mine' } });
     expect(await claudeUsage.setup!({ enabled: true, lean: false })).toBe("status line: nothing of work's in your settings");
     expect(statusLine()).toEqual({ type: 'command', command: 'echo mine' });

@@ -22,7 +22,7 @@ const ExpandCtx = createContext<ExpandContextValue | null>(null);
 
 interface ExpandProviderProps {
   children: ReactNode;
-  /** Scope hash for the `work web` endpoint; undefined → standalone server. */
+  /** Scope hash for the `dirigent web` endpoint; undefined → standalone server. */
   scopeHash?: string;
   /**
    * The version the diff's newer side is, per repo: undefined = the working

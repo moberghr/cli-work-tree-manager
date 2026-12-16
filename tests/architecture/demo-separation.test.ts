@@ -23,7 +23,7 @@ const RUNTIME_IMPORT = /^\s*import\s+(?!type\b)[^'"]*?from\s*['"]([^'"]+)['"]/gm
 /** Route modules that are not part of the dashboard SPA's contract. */
 const NOT_DASHBOARD = new Map([
   // `wd`'s per-scope review API (/diff/<hash>, /review/<hash>) and the
-  // Stop-hook checkpoint bridge: called by `wd` and `work hook`, not the dashboard.
+  // Stop-hook checkpoint bridge: called by `wd` and `dirigent hook`, not the dashboard.
   ['scope-routes.ts', 'wd scopes + checkpoint hook'],
 ]);
 
@@ -136,8 +136,8 @@ describe('demo mode is separated from the real machinery', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('the guided tour starts the demo world from work web only through tour-routes.ts, loaded on demand (guided-tour.md)', () => {
-    // work web runs a demo world in its own process for the tour: the demo server, as `work web --demo` serves it,
+  it('the guided tour starts the demo world from dirigent web only through tour-routes.ts, loaded on demand (guided-tour.md)', () => {
+    // dirigent web runs a demo world in its own process for the tour: the demo server, as `dirigent web --demo` serves it,
     // on its own port. Nothing of the real server may reach into it — no shared scenario, no real store handed in.
     const server = read('src/server/web-server.ts');
     const routes = read('src/server/routes/tour-routes.ts');
@@ -161,7 +161,7 @@ describe('demo mode is separated from the real machinery', () => {
       .map((f) => `src/server/routes/${f}`);
     const real = routes(['src/server/web-server.ts', ...routeModules]);
     // Not part of the dashboard's contract: the Claude hook nudge (called
-    // by `work hook`, not the SPA) and the SPA fallback itself.
+    // by `dirigent hook`, not the SPA) and the SPA fallback itself.
     for (const r of ['POST /api/status-changed', 'GET *']) real.delete(r);
     // The demo's routes may live in any of its files (demo-replies.ts, …).
     const demo = routes(

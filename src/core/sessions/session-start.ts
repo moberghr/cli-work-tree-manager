@@ -29,12 +29,12 @@ export type StartOutcome =
  *
  * While a setup run of the session that this process drives is running, nothing is started: the prompt (its images
  * kept for then) waits on the run, and this answers 'after-setup' at once. Claude starts with it when the run ends
- * (startAgentsAfterSetup). A run of another work process (a `work tree` in a terminal) refuses the start instead
+ * (startAgentsAfterSetup). A run of another work process (a `dirigent tree` in a terminal) refuses the start instead
  * (ensurePty: noClaudeBecause), which throws.
  *
  * The first start after a failed run — one that arrives after the run ended (a fork that awaited its conversation
  * summary first), by any caller — is told what failed (takeFailureNote), once: not again by a later start, nor when
- * the setup starter already told it, nor when the prompt already says it (`work fork` adds the note itself).
+ * the setup starter already told it, nor when the prompt already says it (`dirigent fork` adds the note itself).
  */
 export async function startSessionWithPrompt(sessionId: string, prompt: string, opts: { images?: string[] } = {}): Promise<StartOutcome> {
   if (peekPty(sessionId)) {
@@ -62,14 +62,14 @@ export function promptAfterSetup(start: PendingStart, run: ScriptRun): string {
 }
 
 /**
- * Make this process start the agents that wait on its setup runs, each when its run ends (work web, at start —
+ * Make this process start the agents that wait on its setup runs, each when its run ends (dirigent web, at start —
  * before it settles the runs an earlier process left, `interruptedSetups`: a pending start leaves its row only in a
  * process that has a starter). The start goes through startSessionWithPrompt, so through the PTY host. One that fails
  * is reported, and its prompt is not lost: it waits as a published note (as a 'queued' prompt does), which the agent
  * gets on its next start; its pasted images are removed once the note is kept (a note is text). The starter's promise
  * is its report to repo-scripts (SetupStarter): it resolves once the start is made or its note posted, and the start
  * then leaves the run's row; when even the note can't be posted it rejects, and the start stays there (images too), to
- * be made once more. `changed` is told after each, made or not (work web broadcasts). Returns the undo.
+ * be made once more. `changed` is told after each, made or not (dirigent web broadcasts). Returns the undo.
  */
 export function startAgentsAfterSetup(changed: (sessionId: string) => void): () => void {
   setSetupStarter(async (id, start, run) => {

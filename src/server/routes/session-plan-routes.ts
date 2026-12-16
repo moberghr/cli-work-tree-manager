@@ -87,12 +87,12 @@ export interface SessionPlanDeps {
 
 export type CriticRun = { answer: string } | { unavailable: string } | { error: string };
 
-const INTERRUPTED = 'Interrupted: work web stopped while it read the plan. Run it again.';
+const INTERRUPTED = 'Interrupted: dirigent web stopped while it read the plan. Run it again.';
 
 const unchanged = (why: string): PlanChange => ({ ok: false, error: why });
 
 /**
- * At start: a critic the record says is running was lost with the work web that ran it — said failed, so the tab
+ * At start: a critic the record says is running was lost with the dirigent web that ran it — said failed, so the tab
  * offers to run it again (none is started here). Returns how many.
  */
 export function failInterruptedCritics(): number {
@@ -221,9 +221,9 @@ export function mountSessionPlanRoutes(
   }
 
   /**
-   * At start: a plan submitted while no work web ran was never read by the critic (the CLI's nudge went nowhere).
+   * At start: a plan submitted while no dirigent web ran was never read by the critic (the CLI's nudge went nowhere).
    * Start it for each live session whose plan waits in review and whose current revision's critic is unset — at most
-   * `CRITICS_AT_START` at once, best effort. One the last work web lost is `failed` for that revision by then
+   * `CRITICS_AT_START` at once, best effort. One the last dirigent web lost is `failed` for that revision by then
    * (`failInterruptedCritics`), so it is not run again here. Returns how many were started.
    */
   async function startPendingCritics(): Promise<number> {
@@ -237,7 +237,7 @@ export function mountSessionPlanRoutes(
         const { sessionId } = item;
         const s = findSession(sessionId);
         if (!s || s.archivedAt) continue;
-        const r = bestEffort('starting the plan critic a stopped work web missed', () => startCritic(sessionId, s));
+        const r = bestEffort('starting the plan critic a stopped dirigent web missed', () => startCritic(sessionId, s));
         if (!r?.ok) continue;
         started++;
         if (r.run) await r.run;

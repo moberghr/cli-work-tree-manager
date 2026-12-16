@@ -6,8 +6,8 @@ import { sessionIdFor } from '../core/sessions/session-id.js';
 import { sessionFromArgs, sessionPositionals } from './shared/session-arg.js';
 
 /**
- * `work dev [start|stop]` — a session's dev server on its own $PORT (dev-server.ts), as the session header's ⋯ menu
- * and DevChip have it, through a running work web (GET …/dev, POST …/dev/start, …/dev/stop). No action: where it
+ * `dirigent dev [start|stop]` — a session's dev server on its own $PORT (dev-server.ts), as the session header's ⋯ menu
+ * and DevChip have it, through a running dirigent web (GET …/dev, POST …/dev/start, …/dev/stop). No action: where it
  * stands, with its URL.
  */
 
@@ -20,27 +20,27 @@ function fail(message: string): void {
 }
 
 function stateLine(d: DevServerState): string {
-  if (d.port === null) return 'no port (made before ports were given: recreate it with work tree)';
+  if (d.port === null) return 'no port (made before ports were given: recreate it with dirigent tree)';
   const who = d.running
     ? `running (pid ${d.running.pid}, since ${d.running.startedAt})`
     : d.listening
       ? 'something else serves it'
       : 'not running';
   return `${d.url}  ${d.listening ? chalk.green('listening') : chalk.gray('not listening')} · ${who}${
-    d.command ? chalk.gray(`  $ ${d.command}`) : chalk.yellow('  no dev command (work config repo <alias> --set devCommand=…)')
+    d.command ? chalk.gray(`  $ ${d.command}`) : chalk.yellow('  no dev command (dirigent config repo <alias> --set devCommand=…)')
   }`;
 }
 
 export const devCommand: CommandModule = {
   command: 'dev [action] [target] [branch]',
-  describe: "A session's dev server on its own port: where it stands and its URL (no action), start or stop it (through work web)",
+  describe: "A session's dev server on its own port: where it stands and its URL (no action), start or stop it (through dirigent web)",
   builder: (yargs) =>
     sessionPositionals(yargs.positional('action', { type: 'string', describe: 'status (default) | start | stop' })).option('json', {
       type: 'boolean',
       describe: 'status: the state as JSON (port, url, listening, command, running)',
     }),
   handler: async (argv) => {
-    // `work dev <alias> <branch>` is a status: no action given, the first word is the session's.
+    // `dirigent dev <alias> <branch>` is a status: no action given, the first word is the session's.
     let action: Action = 'status';
     if (typeof argv.action === 'string') {
       if ((ACTIONS as readonly string[]).includes(argv.action)) action = argv.action as Action;

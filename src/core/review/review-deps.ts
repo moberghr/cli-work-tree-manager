@@ -30,7 +30,7 @@ import { startSessionWithPrompt } from '../sessions/session-start.js';
  * The review queue and its routes' I/O, real: the repos from config, each on
  * its own host, git through the default runner, the summarising agent for
  * the AI step (with the time a big diff takes), state.db for the reviews.
- * work web composes these (web-server.ts); tests use the parts.
+ * dirigent web composes these (web-server.ts); tests use the parts.
  */
 
 /** How long the AI step may take: a large PR's logic is a long prompt. */
@@ -39,7 +39,7 @@ const AGENT_TIMEOUT_MS = 180_000;
 /** How long the AI step may take in a checkout of the PR: it reads files (callers, interfaces, tests) besides the diff. */
 export const CHECKOUT_AGENT_TIMEOUT_MS = 300_000;
 
-/** A temporary checkout younger than this may be another work web's, still read (the dev server's click): not swept. */
+/** A temporary checkout younger than this may be another dirigent web's, still read (the dev server's click): not swept. */
 const TREE_SWEEP_MIN_AGE_MS = CHECKOUT_AGENT_TIMEOUT_MS + 5 * 60_000;
 
 /**
@@ -154,8 +154,8 @@ export function realReviewRouteIo() {
 
 /**
  * Fix it myself's session side, real: the PR looked up as Start's Work on it does, the live session on its branch
- * from the history, a new one made through `create` (work web's `makeWorktree`, in a child) and started in the PTY
- * host, a note through `note` (work web's comment route).
+ * from the history, a new one made through `create` (dirigent web's `makeWorktree`, in a child) and started in the PTY
+ * host, a note through `note` (dirigent web's comment route).
  */
 export function realFixIo(opts: {
   create: CreateWorktree;

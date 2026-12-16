@@ -1,5 +1,5 @@
 /**
- * PURE — a plan as Markdown (`work plan export --format md`, the page's Copy as Markdown): for a PR description or a
+ * PURE — a plan as Markdown (`dirigent plan export --format md`, the page's Copy as Markdown): for a PR description or a
  * `docs/plans` file. The data model is drawn as a Mermaid `erDiagram`, which GitHub renders.
  *
  * Plan text is the session's own agent's and is emitted as written, except where it would break the structure around

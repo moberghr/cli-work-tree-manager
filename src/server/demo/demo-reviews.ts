@@ -229,7 +229,7 @@ const DEMO_ANSWER = JSON.stringify({
 });
 
 const ALL_FILES: ParsedFile[] = parseGitDiff(DIFF);
-/** As work web reads a PR: designer files left out of the review altogether (named apart). */
+/** As dirigent web reads a PR: designer files left out of the review altogether (named apart). */
 const SPLIT = splitIgnored(ALL_FILES);
 const FILES: ParsedFile[] = SPLIT.files;
 
@@ -400,7 +400,7 @@ export function mountDemoReviews(
     shown: { ...shown },
   });
   const key = (repo: string, n: string) => `${repo}#${n}`;
-  // The submit flow's store and claim owner, as work web's (one process that never stops: no claim is left over).
+  // The submit flow's store and claim owner, as dirigent web's (one process that never stops: no claim is left over).
   const store = {
     read: (rp: string, num: number) => reviews.get(key(rp, String(num))) ?? null,
     update: (rp: string, num: number, change: (r: PrReviewWire) => PrReviewWire) => {

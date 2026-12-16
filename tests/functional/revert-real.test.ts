@@ -10,7 +10,7 @@ import { clearCommentStoreCache } from '../../src/core/comments/comment-file-sto
 import { startWebServer, type WebServerHandle } from '../../src/server/web-server.js';
 
 /**
- * Revert against the real work web server and real git: the route finds
+ * Revert against the real dirigent web server and real git: the route finds
  * the change in the session's own Uncommitted diff, undoes it, and leaves
  * Claude a published note (delivered like any review comment).
  */

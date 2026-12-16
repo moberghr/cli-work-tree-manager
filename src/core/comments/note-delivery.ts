@@ -2,7 +2,7 @@ import type { AgentState } from '../status/attention.js';
 import type { LiveAgent } from '../agents/types.js';
 
 /**
- * What happens to a note just posted to a session (a comment, `work send`, a child's `work report`): typed into its
+ * What happens to a note just posted to a session (a comment, `dirigent send`, a child's `dirigent report`): typed into its
  * agent now (`typed`: work types one short line, NOTE_NUDGE, and the prompt hook attaches the note), left for the end
  * of the turn it is in (`next-turn`: the Stop hook hands it over), or null — no terminal of work's runs it, so the
  * prompt hook hands it over whenever its next turn starts.
@@ -10,7 +10,7 @@ import type { LiveAgent } from '../agents/types.js';
  * "Is it mid-turn" is asked of the agent itself first: Claude Code's own state file for the Claude work's PTY host
  * runs. The hooks' record alone was wrong after any turn that ended without a Stop hook — an interrupt (Esc) most
  * often — and stayed "working": a note sent to that idle Claude waited for a turn end that never came (reported:
- * one session's `work send` to an idle one never arrived). The record (as the dashboard shows it, so a stale
+ * one session's `dirigent send` to an idle one never arrived). The record (as the dashboard shows it, so a stale
  * "working" decays) decides only when the agent says nothing.
  *
  * Waiting on you (a permission prompt, a dialog) is not typed into: Enter there would answer it. The turn goes on

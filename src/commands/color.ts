@@ -7,7 +7,7 @@ import { sessionFromArgs, sessionPositionals } from './shared/session-arg.js';
 import { placeViaWorkWeb } from './shared/web-or-core.js';
 
 /**
- * `work color` — mark a session with one of the rail's colors (rail-layout.ts:
+ * `dirigent color` — mark a session with one of the rail's colors (rail-layout.ts:
  * a bar on its rail row, a square in the dashboard's lists), take it off with
  * `--off`, or print it with neither.
  */
@@ -26,7 +26,9 @@ export const colorCommand: CommandModule = {
     const name = `${s.target} · ${s.branch}`;
     if (!argv.set && !argv.off) {
       const color = readRailLayout().places[id]?.color;
-      console.log(color ? RAIL_COLOR_LABEL[color] : chalk.gray(`No color: \`work color --set <${RAIL_COLORS.join('|')}>\` gives it one.`));
+      console.log(
+        color ? RAIL_COLOR_LABEL[color] : chalk.gray(`No color: \`dirigent color --set <${RAIL_COLORS.join('|')}>\` gives it one.`),
+      );
       return;
     }
     const color = argv.off ? null : (argv.set as RailColor);

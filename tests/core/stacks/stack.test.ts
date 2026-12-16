@@ -335,7 +335,7 @@ describe('review fixes', () => {
       await syncStackChild(c, 'feat/p', {
         shownState: () => 'idle',
         tell: async () => {
-          throw new Error('work web gone');
+          throw new Error('dirigent web gone');
         },
       }),
     ).toMatchObject({ updated: true, told: false });

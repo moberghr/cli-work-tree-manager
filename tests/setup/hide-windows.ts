@@ -9,7 +9,7 @@ import { promisify } from 'node:util';
  * no console of its own — the test run started from an agent's shell, an
  * editor, a scheduled task — gets a new console window, which flashes up and
  * is gone a moment later. The suite starts thousands (real git repos, the
- * built `work`, fake tools), so a run blinked windows all over the screen.
+ * built `dirigent`, fake tools), so a run blinked windows all over the screen.
  * The app itself passes `windowsHide` everywhere; the tests' own calls
  * (`execSync('git …')`) didn't. Patched here once, in every worker, rather
  * than in each of the ~140 calls; cross-spawn reads `child_process.spawn` at

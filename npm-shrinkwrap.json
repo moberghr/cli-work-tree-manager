@@ -29,6 +29,8 @@
         "zod": "^4.6.7"
       },
       "bin": {
+        "dg": "dist/wd-bin.js",
+        "dirigent": "dist/bin.js",
         "wd": "dist/wd-bin.js",
         "work": "dist/bin.js"
       },

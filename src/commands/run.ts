@@ -144,7 +144,7 @@ const VALUE_FLAGS = new Set(['--target', '--branch', '--jobs', '-j']);
 /** Drop the leading `run` command token(s). Under our parser config yargs
  *  reports `argv._` as `['run', 'run', ...userArgs]` — the matched command
  *  name plus a halt-at-non-option artifact — so we always strip exactly the
- *  first two. A user-typed literal `run` (`work run run echo`) survives. */
+ *  first two. A user-typed literal `run` (`dirigent run run echo`) survives. */
 export function stripRunToken(raw: string[]): string[] {
   let drop = 0;
   while (drop < 2 && raw[drop] === 'run') drop++;
@@ -166,10 +166,10 @@ export interface ExtractedRun {
 }
 
 /**
- * Split `work run`'s raw arguments into our fleet options and the user's
+ * Split `dirigent run`'s raw arguments into our fleet options and the user's
  * command. yargs cannot do this safely: with the default parser it eats the
- * user command's own flags (`work run git log --oneline` drops `--oneline`;
- * `work run x --parallel` steals our fleet flag). So we parse the leading
+ * user command's own flags (`dirigent run git log --oneline` drops `--oneline`;
+ * `dirigent run x --parallel` steals our fleet flag). So we parse the leading
  * fleet flags ourselves and treat the first bare token (or anything after a
  * literal `--`) as the start of the user command — capturing the rest,
  * including any flags, verbatim.
@@ -265,7 +265,7 @@ export const runCommand: CommandModule = {
     const { options, cmd: cmdParts } = extractRun(stripRunToken(rawAll));
     const cmd = cmdParts.join(' ').trim();
     if (!cmd) {
-      console.error(chalk.red('No command given. Usage: work run <cmd...>'));
+      console.error(chalk.red('No command given. Usage: dirigent run <cmd...>'));
       process.exitCode = 1;
       return;
     }
@@ -283,8 +283,8 @@ export const runCommand: CommandModule = {
       return;
     }
 
-    // Guardrail (mirrors `work broadcast`): running an arbitrary command in
-    // every worktree is a wide blast radius, so a bare unfiltered `work run`
+    // Guardrail (mirrors `dirigent broadcast`): running an arbitrary command in
+    // every worktree is a wide blast radius, so a bare unfiltered `dirigent run`
     // must opt in with --all rather than fanning out by accident.
     if (!target && !all) {
       console.error(chalk.red('Refusing to run in every worktree. Pass --all to confirm, or --target <alias> to narrow.'));

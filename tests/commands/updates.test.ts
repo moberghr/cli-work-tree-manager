@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UpdateWire } from '../../src/core/api-types.js';
 
-/** `work updates`: the version menu's update state, Check for updates and Restart, through work web's routes. */
+/** `dirigent updates`: the version menu's update state, Check for updates and Restart, through dirigent web's routes. */
 
 const calls: Array<{ method: string; route: string }> = [];
-let answer: (method: string, route: string) => unknown = () => ({ ok: false, status: 0, error: 'work web is not running' });
+let answer: (method: string, route: string) => unknown = () => ({ ok: false, status: 0, error: 'dirigent web is not running' });
 vi.mock('../../src/core/platform/web-discovery.js', async (orig) => ({
   ...(await orig<typeof import('../../src/core/platform/web-discovery.js')>()),
   callWorkWeb: vi.fn(async (method: string, route: string) => {
@@ -41,7 +41,7 @@ beforeEach(() => {
   out.length = 0;
   errors.length = 0;
   calls.length = 0;
-  answer = () => ({ ok: false, status: 0, error: 'work web is not running' });
+  answer = () => ({ ok: false, status: 0, error: 'dirigent web is not running' });
   process.exitCode = undefined;
 });
 afterEach(() => {
@@ -61,7 +61,7 @@ describe('updateLine', () => {
   });
 });
 
-describe('work updates', () => {
+describe('dirigent updates', () => {
   it('installed vs available, and the notes newer than what runs', async () => {
     answer = (_m, route) => ({ ok: true, body: route === '/api/updates/notes' ? notes : wire() });
     await run({ json: true });
@@ -90,7 +90,7 @@ describe('work updates', () => {
     expect(errors.join('\n')).toContain('No downloaded update');
   });
 
-  it('no work web: says so plainly, with the installed version (exit 0)', async () => {
+  it('no dirigent web: says so plainly, with the installed version (exit 0)', async () => {
     await run({ json: true });
     expect(JSON.parse(out.join(''))).toMatchObject({ webRunning: false });
     out.length = 0;

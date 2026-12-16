@@ -39,8 +39,8 @@ afterEach(() => {
   process.exitCode = undefined;
 });
 
-describe('work setup', () => {
-  it('--json: not set up yet, with folders to suggest and the tools check; nothing asked of work web', async () => {
+describe('dirigent setup', () => {
+  it('--json: not set up yet, with folders to suggest and the tools check; nothing asked of dirigent web', async () => {
     fs.mkdirSync(path.join(home, 'source', 'repos'), { recursive: true });
     await run({ json: true });
     const s = JSON.parse(text());
@@ -55,12 +55,12 @@ describe('work setup', () => {
     await run({});
     expect(text()).toContain('folders: not set');
     expect(text()).toContain(
-      `work setup --worktrees ${path.join(home, 'source', 'worktrees')} --repos ${path.join(home, 'source', 'repos')}`,
+      `dirigent setup --worktrees ${path.join(home, 'source', 'worktrees')} --repos ${path.join(home, 'source', 'repos')}`,
     );
     expect(text()).toContain('GitHub CLI');
   });
 
-  it('--worktrees --repos saves the folders here when work web is not running', async () => {
+  it('--worktrees --repos saves the folders here when dirigent web is not running', async () => {
     const repos = path.join(home, 'code');
     fs.mkdirSync(repos);
     callWeb.mockResolvedValue({ ok: false, status: 0, error: 'none' });
@@ -71,7 +71,7 @@ describe('work setup', () => {
     expect(JSON.parse(text())).toMatchObject({ configured: true, worktreesRoot: path.join(home, 'wt'), reposFolder: repos });
   });
 
-  it('goes through work web when it runs (the dashboard hears of it), and prints its refusal', async () => {
+  it('goes through dirigent web when it runs (the dashboard hears of it), and prints its refusal', async () => {
     callWeb.mockResolvedValue({ ok: true, body: { ok: true } });
     saveConfig({ worktreesRoot: path.join(home, 'wt'), repos: {}, groups: {}, copyFiles: [] });
     await run({ worktrees: '/w', repos: '/r' });
@@ -95,7 +95,7 @@ describe('work setup', () => {
   it('needs both folders', async () => {
     await run({ worktrees: '/w' });
     expect(process.exitCode).toBe(1);
-    expect(text()).toContain('Usage: work setup');
+    expect(text()).toContain('Usage: dirigent setup');
     expect(callWeb).not.toHaveBeenCalled();
   });
 });

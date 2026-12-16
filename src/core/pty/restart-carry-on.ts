@@ -7,7 +7,7 @@ import { continueWhenReady } from '../sessions/account-switch.js';
  * update, do all sessions continue work automatically?" — they didn't: five sessions sat idle, one of them having lost
  * the permission question it was waiting on). As a switch of account does (account-switch.ts):
  *
- * - **Before** the old host is stopped (`stopHost`, every way: `work pty-host --restart` / `--stop`, the dashboard's
+ * - **Before** the old host is stopped (`stopHost`, every way: `dirigent pty-host --restart` / `--stop`, the dashboard's
  *   Restart it, an update), the sessions it runs whose agent is mid-turn or waiting on you are recorded (`meta`
  *   `pty:interrupted`, with when): the host's own terminals (its session ids and their pids) against Claude Code's
  *   state for each process. A stop that fails takes them out again — those sessions weren't interrupted.

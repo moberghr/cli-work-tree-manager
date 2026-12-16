@@ -84,7 +84,7 @@ describe('session-store purge', () => {
     expect(leftovers(id)).toEqual(ALL(id));
   });
 
-  it('`work status --prune` purges the state of the entries it drops', async () => {
+  it('`dirigent status --prune` purges the state of the entries it drops', async () => {
     const wt = path.join(home, 'gone');
     saveHistory([{ target: 'api', branch: 'feat/x', isGroup: false, paths: [wt], createdAt: '', lastAccessedAt: '' }]);
     const id = seedState('api', 'feat/x');

@@ -1,5 +1,5 @@
 /**
- * Who may talk to our localhost servers (work web / wd / comment server).
+ * Who may talk to our localhost servers (dirigent web / wd / comment server).
  *
  * Binding to 127.0.0.1 keeps the network out, and the Host check stops DNS
  * rebinding — but neither stops a web page you have open from making YOUR

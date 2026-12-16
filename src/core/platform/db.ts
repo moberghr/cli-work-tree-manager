@@ -7,8 +7,8 @@ import { importLegacyState } from './db-import.js';
 /**
  * The session-state database, ~/.work/state.db (SQLite, WAL).
  *
- * Every `work` process shares it — the CLI, one `work hook` process per
- * Claude event, work web, the PTY host — so it replaces the per-file lock +
+ * Every `dirigent` process shares it — the CLI, one `dirigent hook` process per
+ * Claude event, dirigent web, the PTY host — so it replaces the per-file lock +
  * atomic-rewrite dance that each JSON state file needed (§5.2). Writers
  * that must see-then-change use `tx()` (BEGIN IMMEDIATE: one writer at a
  * time across processes, others wait up to `timeout`).
@@ -113,7 +113,7 @@ CREATE TABLE IF NOT EXISTS session_prs (session_id TEXT PRIMARY KEY, data TEXT N
 -- A session's own review, the last one prepared, with the notes sent and dismissed (core/review/local-review-store.ts). (v14)
 CREATE TABLE IF NOT EXISTS session_reviews (session_id TEXT PRIMARY KEY, data TEXT NOT NULL);
 
--- A session started by another (work child spawn): child → its coordinator; and the coordinators' grant (work
+-- A session started by another (dirigent child spawn): child → its coordinator; and the coordinators' grant (work
 -- coordinate --on). core/sessions/session-children.ts. (v15)
 CREATE TABLE IF NOT EXISTS session_parents (session_id TEXT PRIMARY KEY, data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS session_coordinators (session_id TEXT PRIMARY KEY, data TEXT NOT NULL);
@@ -125,7 +125,7 @@ CREATE TABLE IF NOT EXISTS session_plans (session_id TEXT PRIMARY KEY, data TEXT
 -- start that waits on it (core/worktree/repo-scripts.ts). (v17)
 CREATE TABLE IF NOT EXISTS script_runs (session_id TEXT PRIMARY KEY, data TEXT NOT NULL);
 
--- Change counters, so a long-lived reader (work web's sidebar) can notice
+-- Change counters, so a long-lived reader (dirigent web's sidebar) can notice
 -- another process's writes by polling one row instead of watching files.
 INSERT OR IGNORE INTO meta (key, value) VALUES ('rev:sessions', '0'), ('rev:tasks', '0');
 CREATE TRIGGER IF NOT EXISTS sessions_rev_i AFTER INSERT ON sessions BEGIN UPDATE meta SET value = value + 1 WHERE key = 'rev:sessions'; END;
@@ -134,12 +134,12 @@ CREATE TRIGGER IF NOT EXISTS sessions_rev_d AFTER DELETE ON sessions BEGIN UPDAT
 CREATE TRIGGER IF NOT EXISTS tasks_rev_i AFTER INSERT ON tasks BEGIN UPDATE meta SET value = value + 1 WHERE key = 'rev:tasks'; END;
 CREATE TRIGGER IF NOT EXISTS tasks_rev_u AFTER UPDATE ON tasks BEGIN UPDATE meta SET value = value + 1 WHERE key = 'rev:tasks'; END;
 CREATE TRIGGER IF NOT EXISTS tasks_rev_d AFTER DELETE ON tasks BEGIN UPDATE meta SET value = value + 1 WHERE key = 'rev:tasks'; END;
--- A status a hook recorded counts as a sessions change too: work web's poll
+-- A status a hook recorded counts as a sessions change too: dirigent web's poll
 -- sees it within a second even when the hook's nudge (POST) never arrived
--- (work web busy, restarting, or started after the hook ran). (v3)
+-- (dirigent web busy, restarting, or started after the hook ran). (v3)
 CREATE TRIGGER IF NOT EXISTS status_rev_i AFTER INSERT ON session_status BEGIN UPDATE meta SET value = value + 1 WHERE key = 'rev:sessions'; END;
 CREATE TRIGGER IF NOT EXISTS status_rev_u AFTER UPDATE ON session_status BEGIN UPDATE meta SET value = value + 1 WHERE key = 'rev:sessions'; END;
--- What the CLI changes (work snooze / pin / section / note / block) reaches an
+-- What the CLI changes (dirigent snooze / pin / section / note / block) reaches an
 -- open dashboard the same way: snoozes, notes and blocks are on the sessions
 -- list; the rail's pins and sections have a counter of their own. (v7)
 INSERT OR IGNORE INTO meta (key, value) VALUES ('rev:rail', '0');
@@ -164,7 +164,7 @@ CREATE TRIGGER IF NOT EXISTS parents_rev_i AFTER INSERT ON session_parents BEGIN
 CREATE TRIGGER IF NOT EXISTS parents_rev_d AFTER DELETE ON session_parents BEGIN UPDATE meta SET value = value + 1 WHERE key = 'rev:sessions'; END;
 CREATE TRIGGER IF NOT EXISTS coordinators_rev_i AFTER INSERT ON session_coordinators BEGIN UPDATE meta SET value = value + 1 WHERE key = 'rev:sessions'; END;
 CREATE TRIGGER IF NOT EXISTS coordinators_rev_d AFTER DELETE ON session_coordinators BEGIN UPDATE meta SET value = value + 1 WHERE key = 'rev:sessions'; END;
--- A plan submitted (by the CLI, with no work web running), approved or sent back: its status is on the session's row. (v16)
+-- A plan submitted (by the CLI, with no dirigent web running), approved or sent back: its status is on the session's row. (v16)
 CREATE TRIGGER IF NOT EXISTS plans_rev_i AFTER INSERT ON session_plans BEGIN UPDATE meta SET value = value + 1 WHERE key = 'rev:sessions'; END;
 CREATE TRIGGER IF NOT EXISTS plans_rev_u AFTER UPDATE ON session_plans BEGIN UPDATE meta SET value = value + 1 WHERE key = 'rev:sessions'; END;
 CREATE TRIGGER IF NOT EXISTS plans_rev_d AFTER DELETE ON session_plans BEGIN UPDATE meta SET value = value + 1 WHERE key = 'rev:sessions'; END;
@@ -248,7 +248,7 @@ let depth = 0;
 /**
  * Would this build migrate state.db (its schema newer than the database's)?
  * Read without opening it the usual way, which migrates. For the dev server
- * (`work web --dev`): it runs a checkout's build on the real database next
+ * (`dirigent web --dev`): it runs a checkout's build on the real database next
  * to the installed work, and must not move the database past what that one
  * reads. No database yet counts as one to make (`from: 0`): the installed
  * work makes it, importing what it finds — not a checkout. Null when there's

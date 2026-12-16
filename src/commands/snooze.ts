@@ -5,7 +5,7 @@ import { clearSnooze, requestSnooze, type SnoozeRequest } from '../core/rail/sno
 import { sessionIdFor } from '../core/sessions/session-id.js';
 import { sessionFromArgs, sessionPositionals } from './shared/session-arg.js';
 
-/** `work snooze` — the dashboard's Snooze (snooze.ts): out of the Inbox for a while, until a time, or until it changes. */
+/** `dirigent snooze` — the dashboard's Snooze (snooze.ts): out of the Inbox for a while, until a time, or until it changes. */
 export const snoozeCommand: CommandModule = {
   command: 'snooze [target] [branch]',
   describe: 'Snooze a session out of the Inbox (default: the session for this folder)',

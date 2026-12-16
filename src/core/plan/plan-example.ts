@@ -1,5 +1,5 @@
 /**
- * PURE — a complete plan and the format's description, as `work plan schema` prints them (the description, then the
+ * PURE — a complete plan and the format's description, as `dirigent plan schema` prints them (the description, then the
  * example) and the demo shows them. The example uses every part of the format, so an agent that copies its shape
  * misses nothing; `tests/core/plan/plan-example.test.ts` keeps it valid.
  */
@@ -352,7 +352,7 @@ export function examplePlan(): Plan {
   };
 }
 
-/** The format in plain text, for an agent writing a plan: `work plan schema` prints it before the example. */
+/** The format in plain text, for an agent writing a plan: `dirigent plan schema` prints it before the example. */
 export function planFormatHelp(): string {
   const L = PLAN_LIMITS;
   return `The plan format, version 1
@@ -360,7 +360,7 @@ export function planFormatHelp(): string {
 A plan is one JSON document: what you will change, for the user to review before you edit
 anything. Derive it from the code. The data model comes first (as it is, and as it will be),
 then the code you will add, then the decisions you want the user to make. Submit it with
-\`work plan submit <file>\` (write the file outside the session's folders) and wait.
+\`dirigent plan submit <file>\` (write the file outside the session's folders) and wait.
 Unknown keys are dropped. Every key below is required unless marked optional (?); an
 omitted list is an empty one.
 

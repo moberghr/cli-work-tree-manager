@@ -26,7 +26,7 @@ export const MAX_SHOWN_PAGE_BYTES = 5 * 1024 * 1024;
 /**
  * The sandbox a shown HTML page runs in — the response's CSP and the frame's attribute alike: its scripts run (an
  * artifact is often interactive) in an opaque origin of its own (no `allow-same-origin`), so it can't reach the
- * dashboard's page, cookies, storage or terminals; no top navigation. Its requests to work web are cross-origin: it
+ * dashboard's page, cookies, storage or terminals; no top navigation. Its requests to dirigent web are cross-origin: it
  * can never read an answer (no route sends CORS headers, `tests/server/no-cors.test.ts`), and refuseReason refuses them
  * anyway (§1.5: `Sec-Fetch-Site: cross-site`, `Origin: null`). It can reach the internet, as the same file opened in a
  * browser does.
@@ -37,7 +37,7 @@ export const SHOWN_PAGE_SANDBOX = 'allow-scripts allow-popups allow-forms';
  * A file a session shows beside its terminal (core/sessions/shown-file.ts):
  *
  *   GET    /api/sessions/:id/show         SessionShownWire: what it shows, or nothing (a read)
- *   POST   /api/sessions/:id/show         {file} (an absolute path: `work show`, a click in the terminal) or {repo, path}:
+ *   POST   /api/sessions/:id/show         {file} (an absolute path: `dirigent show`, a click in the terminal) or {repo, path}:
  *                                         show it; {view: file|diff|code|review} (+ for code {file} or {repo, path},
  *                                         and {line}): open the pane on that view; {close: true}: close the pane
  *   DELETE /api/sessions/:id/show         stop showing it
@@ -92,12 +92,12 @@ export function mountSessionShowRoutes(app: Hono, deps: SessionShowDeps): { drop
       close?: unknown;
       view?: unknown;
     };
-    // `work show --close`: the command speaks POST only.
+    // `dirigent show --close`: the command speaks POST only.
     if (body.close === true) {
       shown.close(id);
       return c.json(wire(id));
     }
-    // A view of the session's own in the pane: `work show --diff`, a pane tab, Beside the terminal.
+    // A view of the session's own in the pane: `dirigent show --diff`, a pane tab, Beside the terminal.
     if (body.view !== undefined) {
       if (typeof body.view !== 'string' || !PANE_TABS.includes(body.view as PaneTab))
         return c.json({ error: `view is one of ${PANE_TABS.join(', ')}` }, 400);

@@ -6,7 +6,7 @@ import { sessionProcesses } from './session-processes.js';
  * Now and then, look for what sessions left running: something an agent started (a dev server, a watcher) that has
  * run for over a day. Nothing is stopped — it may be the dev server you use — but the Activity panel says which
  * session holds how much, so memory doesn't go quietly (reported: four dev servers left for two days held 3 GB).
- * The policy, with its I/O passed in; work web runs it (one process listing for every session).
+ * The policy, with its I/O passed in; dirigent web runs it (one process listing for every session).
  */
 export interface LeftoverSweepDeps {
   /** The live sessions: id, how the dashboard names it, its folders. */

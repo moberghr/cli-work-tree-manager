@@ -48,19 +48,19 @@ interface RenderContext {
 }
 
 /**
- * `wd --stop`: de-register this scope from the running work web. The
- * work web process itself keeps running — it's a singleton serving
+ * `wd --stop`: de-register this scope from the running dirigent web. The
+ * dirigent web process itself keeps running — it's a singleton serving
  * every scope, so killing the server because one user stopped one
- * review would punish every other open tab. Use `work web --stop`
+ * review would punish every other open tab. Use `dirigent web --stop`
  * to terminate the server.
  */
 async function runStop(repoSpecs: RepoSpec[]): Promise<void> {
   const webUrl = readWebUrl();
   if (!webUrl) {
-    info(chalk.gray('No work web running — nothing to stop.'));
+    info(chalk.gray('No dirigent web running — nothing to stop.'));
     return;
   }
-  // Compute the same scope hash work web does (sha1 of sorted root
+  // Compute the same scope hash dirigent web does (sha1 of sorted root
   // paths) and DELETE it. `scope-routes.ts` clears the auto-snapshot
   // subscriber + manifest as part of that handler.
   const hash = stableDiffPath(repoSpecs.map((r) => r.root))
@@ -71,30 +71,30 @@ async function runStop(repoSpecs: RepoSpec[]): Promise<void> {
       method: 'DELETE',
     });
     if (res.ok) {
-      info(chalk.gray('De-registered this scope from work web.'));
+      info(chalk.gray('De-registered this scope from dirigent web.'));
     } else {
-      info(chalk.yellow(`work web responded ${res.status} — scope may not have been registered.`));
+      info(chalk.yellow(`dirigent web responded ${res.status} — scope may not have been registered.`));
     }
   } catch (err) {
-    console.error(chalk.red('Could not reach work web:'), (err as Error).message);
+    console.error(chalk.red('Could not reach dirigent web:'), (err as Error).message);
   }
 }
 
 export { resolveWorkBinPath } from '../core/platform/work-bin.js';
 
-// Discovery of the running work web lives in core/web-discovery.ts;
+// Discovery of the running dirigent web lives in core/web-discovery.ts;
 // webServerResponds is re-exported for existing callers/tests.
 export { webServerResponds } from '../core/platform/web-discovery.js';
 
 /**
- * Spawn a detached, lean `work web` instance and wait for its url file
- * to appear. Used when `wd` runs with no existing work web — instead of
+ * Spawn a detached, lean `dirigent web` instance and wait for its url file
+ * to appear. Used when `wd` runs with no existing dirigent web — instead of
  * starting a per-scope standalone daemon, we boot a single shared
  * server in "lean" mode (skips the Claude activity watcher + hook
  * installation) and route every subsequent `wd` invocation through it.
  *
  * Returns the discovered URL on success, null on timeout. Safe against
- * a concurrent `wd` racing to do the same thing: the second `work web`
+ * a concurrent `wd` racing to do the same thing: the second `dirigent web`
  * detects the singleton via the pid file and exits cleanly; the first
  * winner's url file is what both invocations end up reading.
  */
@@ -118,9 +118,9 @@ async function ensureWorkWebRunning(): Promise<string | null> {
   }
 
   // Spawn `node <work-bin> web --lean --no-open` detached. We're
-  // running as either `dist/bin.js` (the `work` binary) or
+  // running as either `dist/bin.js` (the `dirigent` binary) or
   // `dist/wd-bin.js` (the `wd` shim). The `web` subcommand only
-  // lives on the `work` binary; `resolveWorkBinPath` does the sibling
+  // lives on the `dirigent` binary; `resolveWorkBinPath` does the sibling
   // swap when we're the shim.
   const workBin = resolveWorkBinPath(process.argv[1]);
   spawnDetachedWork(workBin, ['web', '--lean', '--no-open'], path.join(os.homedir(), '.work', 'web-autostart.log'));
@@ -159,8 +159,8 @@ async function tryRegisterWithWorkWeb(ctx: RenderContext, routeKind: 'diff' | 'r
   }
 }
 
-/** Foreground launcher: opens a diff in the browser via `work web`. When
- *  no work web is running, we auto-start a lean one (`tryRegisterWithWorkWeb`
+/** Foreground launcher: opens a diff in the browser via `dirigent web`. When
+ *  no dirigent web is running, we auto-start a lean one (`tryRegisterWithWorkWeb`
  *  handles the spawn + wait) — a single server backs every `wd` invocation
  *  across all worktrees, no per-scope daemon class. */
 async function runLauncher(ctx: RenderContext): Promise<void> {
@@ -173,9 +173,9 @@ async function runLauncher(ctx: RenderContext): Promise<void> {
   // Reached only on autostart failure (port refused, dist/web missing,
   // 5 s wait elapsed). Surface a clear error rather than silently
   // falling back to a per-scope process the user would then leak.
-  console.error(chalk.red('Could not start or reach work web.'));
+  console.error(chalk.red('Could not start or reach dirigent web.'));
   console.error(
-    chalk.gray(`Tail ~/.work/web-autostart.log for diagnostics, or run \`work web\` in another shell to inspect startup directly.`),
+    chalk.gray(`Tail ~/.work/web-autostart.log for diagnostics, or run \`dirigent web\` in another shell to inspect startup directly.`),
   );
   process.exitCode = 1;
 }
@@ -260,11 +260,11 @@ function waitForUrlFile(filePath: string, timeoutMs: number): Promise<string | n
 }
 
 /**
- * Try to route `wd -c` through a running `work web`. Registers the scope
+ * Try to route `wd -c` through a running `dirigent web`. Registers the scope
  * as a reviewable view, opens the browser at /review/<hash>, then polls
  * the scope's comments and proxies them to stdout as the markers the
  * `wd-review` skill consumes (`--- review started ---`,
- * `--- comment ---`, etc.). Returns true if work web handled the review;
+ * `--- comment ---`, etc.). Returns true if dirigent web handled the review;
  * the caller falls back to a standalone server when this returns false.
  */
 async function tryReviewViaWorkWeb(ctx: RenderContext): Promise<boolean> {
@@ -289,7 +289,7 @@ async function tryReviewViaWorkWeb(ctx: RenderContext): Promise<boolean> {
 
   const initialTotal = ctx.repoSpecs.reduce((s, r) => s + computeDiff({ root: r.root, diffArg: r.diffArg }).length, 0);
   const reviewUrl = `${webUrl}review/${hash}`;
-  info(chalk.gray(`Opening review in work web: ${reviewUrl}`));
+  info(chalk.gray(`Opening review in dirigent web: ${reviewUrl}`));
   info(chalk.gray('Comments stream below. Ctrl+C to detach.'));
   process.stdout.write(
     `--- review started ---\nrepos: ${ctx.repoSpecs.map((r) => r.name).join(', ')}\nfiles: ${initialTotal}\nurl: ${reviewUrl}\n\n`,
@@ -358,7 +358,7 @@ async function tryReviewViaWorkWeb(ctx: RenderContext): Promise<boolean> {
     exiting = true;
     if (interval) clearInterval(interval);
     // Don't deregister — the browser tab and URL should keep working
-    // after the CLI exits. Scopes live in work web's memory until it
+    // after the CLI exits. Scopes live in dirigent web's memory until it
     // restarts or the user removes them from the dashboard.
   }
 
@@ -392,10 +392,10 @@ async function runReview(ctx: RenderContext): Promise<void> {
     return;
   }
 
-  // Prefer work web when it's running — same consolidation pattern as
+  // Prefer dirigent web when it's running — same consolidation pattern as
   // `wd` (read-only). The CLI proxies the marker stream so the
   // wd-review skill flow is unchanged. Falls back to a standalone
-  // comment-server when work web isn't up.
+  // comment-server when dirigent web isn't up.
   if (await tryReviewViaWorkWeb(ctx)) return;
 
   const onComment = (c: import('../server/comment-server.js').Comment) => {
@@ -491,7 +491,7 @@ export const diffCommand: CommandModule = {
         type: 'boolean',
         default: false,
         describe:
-          'De-register this scope from work web. The work web server itself keeps running; use `work web --stop` to terminate the server.',
+          'De-register this scope from dirigent web. The dirigent web server itself keeps running; use `dirigent web --stop` to terminate the server.',
       })
       .option('comments', {
         type: 'boolean',
@@ -539,8 +539,8 @@ export const diffCommand: CommandModule = {
 
     if (argv.comments) return runReview(ctx);
     if (argv.static) return runStatic(ctx, !!argv.branch);
-    // Default: live server via work web. `runLauncher` registers the
-    // scope (auto-spawning a lean work web when one isn't running).
+    // Default: live server via dirigent web. `runLauncher` registers the
+    // scope (auto-spawning a lean dirigent web when one isn't running).
     return runLauncher(ctx);
   },
 };

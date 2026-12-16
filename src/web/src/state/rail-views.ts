@@ -24,7 +24,7 @@ export const RAIL_VIEWS: ReadonlyArray<{ value: RailView; label: string; title: 
 const VIEW_KEY = 'work-web:rail-view';
 
 /**
- * The view this browser last showed: Mine at first or when unreadable. Only what the rail paints first: work web's
+ * The view this browser last showed: Mine at first or when unreadable. Only what the rail paints first: dirigent web's
  * address changes with every start, so the pick that lasts is the server's (`RailLayout.view`, state.db).
  */
 export function readRailView(): RailView {

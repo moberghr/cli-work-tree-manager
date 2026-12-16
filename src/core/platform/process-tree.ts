@@ -40,7 +40,7 @@ export function ancestorsOf(pid: number, rows: readonly Pick<ProcessRow, 'pid' |
 
 /**
  * What runs under `pid`, never `self` (this process: the PTY host), a process above it or one under it — a Claude may
- * have started the host itself (`work pty-host --restart` from its terminal): the host never stops itself, nor the
+ * have started the host itself (`dirigent pty-host --restart` from its terminal): the host never stops itself, nor the
  * other sessions it runs. Pure.
  */
 export function startedUnder<T extends Pick<ProcessRow, 'pid' | 'ppid'>>(pid: number, rows: readonly T[], self: number): T[] {

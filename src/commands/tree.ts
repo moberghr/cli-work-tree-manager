@@ -55,7 +55,7 @@ export const treeCommand: CommandModule = {
       })
       .option('host', {
         describe:
-          'Run the AI session in the PTY host and attach this terminal to it (the default): it survives closing the tab, shows in `work web` — the same screen there and here — and restores after a reboot. Ctrl+] detaches. --no-host (or config `launchViaHost: false`) launches directly in this terminal instead.',
+          'Run the AI session in the PTY host and attach this terminal to it (the default): it survives closing the tab, shows in `dirigent web` — the same screen there and here — and restores after a reboot. Ctrl+] detaches. --no-host (or config `launchViaHost: false`) launches directly in this terminal instead.',
         type: 'boolean',
       })
       .option('fresh', {
@@ -87,7 +87,7 @@ export const treeCommand: CommandModule = {
       })
       .option('account', {
         describe:
-          'The Claude account a new session runs on (a name from `work account list`; default: the configured default). An existing session keeps its own.',
+          'The Claude account a new session runs on (a name from `dirigent account list`; default: the configured default). An existing session keeps its own.',
         type: 'string',
       })
       .option('issue-key', {
@@ -143,7 +143,7 @@ export const treeCommand: CommandModule = {
 
     const config = ensureConfig();
     // Via the host unless told otherwise: one Claude that the terminal and
-    // the dashboard both show. A direct launch is invisible to work web.
+    // the dashboard both show. A direct launch is invisible to dirigent web.
     const viaHost = (argv.host as boolean | undefined) ?? config.launchViaHost ?? true;
 
     /**
@@ -169,7 +169,7 @@ export const treeCommand: CommandModule = {
       }
       // The session's agent: what to run, and whether it can resume here.
       const own = findSession(loadHistory(), sessionKey.target, sessionKey.branch);
-      // The same refusal as the host start (attach-session.ts): its setup script runs (work web's, say), or it is archived.
+      // The same refusal as the host start (attach-session.ts): its setup script runs (dirigent web's, say), or it is archived.
       const refused = own ? noClaudeBecause(own, sessionIdFor(own)) : null;
       if (refused) {
         console.error(chalk.red(refused));
@@ -241,7 +241,7 @@ export const treeCommand: CommandModule = {
     // --base requires a branch name
     if (!isEmptyBaseSpec(baseSpec) && !branchName) {
       console.error('--base requires a branch name');
-      console.log(chalk.yellow(`Usage: work tree ${targetName} <branch> --base <base>`));
+      console.log(chalk.yellow(`Usage: dirigent tree ${targetName} <branch> --base <base>`));
       process.exitCode = 1;
       return;
     }
@@ -252,7 +252,7 @@ export const treeCommand: CommandModule = {
       const allNames = getAllTargetNames(config);
       console.error(`Project or group not found: ${targetName}`);
       console.log(chalk.yellow(`Available: ${allNames.join(', ')}`));
-      console.log(chalk.yellow('Add a new project with: work config add <alias> <path>'));
+      console.log(chalk.yellow('Add a new project with: dirigent config add <alias> <path>'));
       process.exitCode = 1;
       return;
     }
@@ -267,7 +267,7 @@ export const treeCommand: CommandModule = {
     if (!branchName) {
       if (target.isGroup) {
         console.error('Branch is required for group targets.');
-        console.log(chalk.yellow(`Usage: work tree ${targetName} <branch>`));
+        console.log(chalk.yellow(`Usage: dirigent tree ${targetName} <branch>`));
         process.exitCode = 1;
         return;
       }
@@ -310,7 +310,7 @@ export const treeCommand: CommandModule = {
       }),
     );
     if (!result) {
-      // Run by you (not work web's child, whose route says it): what keeps the old folder in use, by name.
+      // Run by you (not dirigent web's child, whose route says it): what keeps the old folder in use, by name.
       const left = setupOnly ? [] : leftoversOf(findSession(loadHistory(), targetName, branchName)?.paths ?? []);
       const open = await openInLeftovers(left);
       if (open.length) console.error(chalk.yellow(`Still open in its old folder: ${open.join(', ')}. Stop it and try again.`));
@@ -325,7 +325,7 @@ export const treeCommand: CommandModule = {
     }
 
     console.log(`Worktree path: ${result.launchDir}`);
-    // work web's child: what it warned about, for the dashboard, and the worktrees it made, whose setup scripts work
+    // dirigent web's child: what it warned about, for the dashboard, and the worktrees it made, whose setup scripts work
     // web runs itself (it reads only these lines). The child runs none: it is killed after 5 minutes.
     if (setupOnly) {
       console.log(`${SETUP_WARNINGS}${JSON.stringify(warnings)}`);

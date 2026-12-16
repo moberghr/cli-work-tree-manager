@@ -8,7 +8,7 @@ import { liveRailSessions } from './shared/rail-sessions.js';
 import { viaWorkWebOrCore } from './shared/web-or-core.js';
 
 /**
- * `work rail` — the dashboard's rail (`GET /api/rail`, `GET /api/session-order`): the view a window opens in, your
+ * `dirigent rail` — the dashboard's rail (`GET /api/rail`, `GET /api/session-order`): the view a window opens in, your
  * sections, and the live sessions in the Mine view's groups and order, each with its pin and colour. `--view` picks
  * the view a window opens in (`PUT /api/rail/view`: an open window keeps its own, as when another window picks).
  * Which headings are folded is each browser's own (localStorage): not here.

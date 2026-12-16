@@ -19,7 +19,7 @@ export type StatusEvent =
       /** A session a coordinator started, whose prompts its coordinator answers (`childPromptsToCoordinator`): not yours. */
       forCoordinator?: boolean;
     }
-  /** Its permission prompt or question menu was answered from outside its terminal (`work answer`, the Inbox). */
+  /** Its permission prompt or question menu was answered from outside its terminal (`dirigent answer`, the Inbox). */
   | { kind: 'answered'; answer: 'allow' | 'deny' | 'question' }
   /** A Stop that handed the agent more to do (pending comments, a PR note): the turn goes on. */
   | { kind: 'continue'; what?: string };

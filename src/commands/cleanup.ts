@@ -30,7 +30,7 @@ function printCandidates(list: CleanupCandidate[]): void {
   }
 }
 
-/** `work cleanup --build-folders [--apply [ids…]] [--json]` */
+/** `dirigent cleanup --build-folders [--apply [ids…]] [--json]` */
 async function buildFoldersCommand(apply: boolean, ids: string[], json: boolean): Promise<void> {
   const deps = defaultBuildFoldersDeps();
   const list = await scanBuildFolders(deps);
@@ -53,7 +53,7 @@ async function buildFoldersCommand(apply: boolean, ids: string[], json: boolean)
         `  ${c.sessionId}  ${(c.bytes / 1e9).toFixed(2).padStart(6)} GB  ${c.target} ${c.branch}${c.baseCheckout ? chalk.cyan(' (repo checkout)') : ''}  ${chalk.gray(top)}`,
       );
     }
-    if (list.length) console.log(chalk.gray('\nClear them: work cleanup --build-folders --apply [<id>…]'));
+    if (list.length) console.log(chalk.gray('\nClear them: dirigent cleanup --build-folders --apply [<id>…]'));
     return;
   }
   const chosen = ids.length ? ids : list.map((c) => c.sessionId);
@@ -108,7 +108,7 @@ export const cleanupCommand: CommandModule = {
             console.log(
               `  ${b.repo.padEnd(18)} ${b.branch}  ${chalk.gray(b.reason === 'merged' ? 'merged' : `squash-merged${b.prNumber ? ` #${b.prNumber}` : ''}`)}${b.archivedSession ? chalk.yellow('  (an archived session uses it)') : ''}`,
             );
-          if (list.length) console.log(chalk.gray('\nDelete them: work cleanup --branches --apply'));
+          if (list.length) console.log(chalk.gray('\nDelete them: dirigent cleanup --branches --apply'));
           else console.log(chalk.gray('No merged local branches.'));
         }
         return;
@@ -133,7 +133,7 @@ export const cleanupCommand: CommandModule = {
     const deps = defaultCleanupDeps();
     if (argv.apply) {
       const ids = (argv.ids as string[] | undefined) ?? [];
-      if (ids.length === 0) throw new Error('--apply needs the ids to act on (see `work cleanup`).');
+      if (ids.length === 0) throw new Error('--apply needs the ids to act on (see `dirigent cleanup`).');
       const byId = new Map((await deps.sessions()).map((s) => [s.id, s]));
       const action = argv.action as CleanupAction;
       const items = ids.map((id) => {
@@ -163,6 +163,6 @@ export const cleanupCommand: CommandModule = {
       return;
     }
     printCandidates(scan.candidates);
-    console.log(chalk.gray('Act on some: work cleanup --apply <id> [<id>…] [--action delete|archive|forget]'));
+    console.log(chalk.gray('Act on some: dirigent cleanup --apply <id> [<id>…] [--action delete|archive|forget]'));
   },
 };

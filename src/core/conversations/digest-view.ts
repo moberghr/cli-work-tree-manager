@@ -2,7 +2,7 @@ import type { DigestResponse, DigestSession } from '../api-types.js';
 import { formatWorked } from './work-time-view.js';
 
 /* Pure (the SPA imports it): the Today digest's windows, totals and Markdown,
- * shared by the Today tab and `work digest`. */
+ * shared by the Today tab and `dirigent digest`. */
 
 /** The windows the Today tab offers. `since` is computed in the browser, so
  *  "today" means the viewer's local midnight. */

@@ -8,7 +8,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
  *
  * The choice is a global, cross-session preference (not per-scope): a
  * reviewer who prefers unified wants it everywhere. It's persisted to
- * localStorage and shared by every view (`wd`, `wd -c`, `work web`) through
+ * localStorage and shared by every view (`wd`, `wd -c`, `dirigent web`) through
  * this context, mounted once at the app root.
  */
 export type DiffMode = 'split' | 'unified';

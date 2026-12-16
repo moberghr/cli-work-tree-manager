@@ -52,7 +52,7 @@ import { accountOfLoginId } from '../../core/pty/account-login-id.js';
  *
  * Pure state + transitions: no git, no files, no processes, no clock
  * reads except through the injected `now`. The demo server exposes it
- * through the same wire types as the real work web (api-types.ts) — if
+ * through the same wire types as the real dirigent web (api-types.ts) — if
  * the dashboard works against this, it depends only on that contract.
  */
 
@@ -865,7 +865,7 @@ export class DemoScenario {
       const reply = [
         '',
         `● (demo) You're on ${this.assistantView}. In the real dashboard I'd run`,
-        '  `work sessions --json` and answer here; anything that changes things',
+        '  `dirigent sessions --json` and answer here; anything that changes things',
         '  asks you first.',
         '',
       ];
@@ -937,7 +937,7 @@ export class DemoScenario {
   list(): SessionWire[] {
     const all = [...this.sessions.values()];
     const wires = all.map((s) => this.wire(s));
-    // Same rule as work web: live sessions changing the same file of a repo.
+    // Same rule as dirigent web: live sessions changing the same file of a repo.
     const overlaps = findOverlaps(
       all
         .filter((s) => !s.archivedAt)
@@ -952,14 +952,14 @@ export class DemoScenario {
           })),
         })),
     );
-    // Same rule as work web: made from another live session's branch = stacked on it.
+    // Same rule as dirigent web: made from another live session's branch = stacked on it.
     const parents = stackParents(wires);
     const children = stackChildCounts(parents);
     for (const w of wires) {
       const p = parents.get(w.id);
       if (p) {
         w.stackedOn = { id: p.id, branch: p.branch };
-        // The parent moved on since the fork: shown as work web would.
+        // The parent moved on since the fork: shown as dirigent web would.
         w.behind = { base: p.branch, commits: 2, conflicts: false, stacked: true };
       }
       if (children.get(w.id)) w.stackedChildren = children.get(w.id);
@@ -1035,7 +1035,7 @@ export class DemoScenario {
   }
 
   /**
-   * Every branch it worked on, as work web says it (session-branches.ts, branch-facts.ts): only when a repo was
+   * Every branch it worked on, as dirigent web says it (session-branches.ts, branch-facts.ts): only when a repo was
    * on more than one; and the repos checked out on another branch than the session's (`onOtherBranch`).
    */
   private branchesOf(s: DemoSession): Pick<SessionWire, 'branches' | 'onOtherBranch'> {
@@ -1089,7 +1089,7 @@ export class DemoScenario {
   /** Where its PR stands, as the PR watch would say (pr-stage.ts), seen once you looked at it there. */
   private stage(s: DemoSession): { prStage?: PrStageWire } {
     if (s.archivedAt) return {};
-    // The newest open PR across the branches it worked on (stageRepos), as work web reads it.
+    // The newest open PR across the branches it worked on (stageRepos), as dirigent web reads it.
     const stage = prStageOf(
       stageRepos(s.repos.map((r) => ({ name: s.isGroup ? r.name : s.target, pr: r.pr, otherPrs: this.otherPrs(r) }))),
     );
@@ -1376,7 +1376,7 @@ export class DemoScenario {
 
   // -- CI (the PR watch, simulated) ------------------------------------------
 
-  /** The Today digest, through the same builder as work web: the demo's
+  /** The Today digest, through the same builder as dirigent web: the demo's
    *  prompts are the `> …` lines of its simulated terminals. */
   digest(sinceMs: number): DigestResponse {
     // The world is seeded up to a few hours back; "since midnight" asked
@@ -1787,7 +1787,7 @@ export class DemoScenario {
       r.pr = { ...r.pr!, state: 'MERGED' };
       return { repo: sel.name, ok: true, merged: true, message: `PR #${r.pr.number} merged (${method})`, url: r.pr.url };
     });
-    // Not while another branch it worked on has work not pushed or a PR open (branch-work.ts), as work web says.
+    // Not while another branch it worked on has work not pushed or a PR open (branch-work.ts), as dirigent web says.
     const allDone = s.repos.every((r) => this.repoState(s, r).done) && workElsewhere(this.preflight(id)!).length === 0;
     if (allDone) {
       s.archivedAt = new Date(this.now()).toISOString();

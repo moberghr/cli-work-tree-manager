@@ -7,7 +7,7 @@ import { sessionFromArgs, sessionPositionals } from './shared/session-arg.js';
 import { placeViaWorkWeb, sectionsViaWorkWeb } from './shared/web-or-core.js';
 
 /**
- * `work section` — put a session under one of the rail's sections (made when
+ * `dirigent section` — put a session under one of the rail's sections (made when
  * it doesn't exist yet), take it out with `--none`, or `--list` them. And the
  * sections themselves, as the rail's header menu changes them
  * (`POST /api/rail/sections`, one op against the list as it is now):
@@ -18,7 +18,7 @@ import { placeViaWorkWeb, sectionsViaWorkWeb } from './shared/web-or-core.js';
 /** A section by its name (any case), or why not. */
 function sectionNamed(name: string): { id: string; name: string } | { error: string } {
   const sec = readRailLayout().sections.find((x) => x.name.toLowerCase() === name.trim().toLowerCase());
-  return sec ?? { error: `No section named “${name}” (work section --list).` };
+  return sec ?? { error: `No section named “${name}” (dirigent section --list).` };
 }
 
 async function changeSection(op: SectionOp): Promise<boolean> {
@@ -89,7 +89,7 @@ export const sectionCommand: CommandModule = {
     if (await sectionOp(argv)) return;
     if (argv.list) {
       const layout = readRailLayout();
-      if (layout.sections.length === 0) console.log(chalk.gray('No sections yet: `work section --to <name>` makes one.'));
+      if (layout.sections.length === 0) console.log(chalk.gray('No sections yet: `dirigent section --to <name>` makes one.'));
       for (const sec of layout.sections) {
         const n = Object.values(layout.places).filter((p) => p.section === sec.id && !p.pinned).length;
         console.log(`${sec.name}  ${chalk.gray(`(${n})`)}`);

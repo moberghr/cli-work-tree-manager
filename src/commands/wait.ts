@@ -5,7 +5,7 @@ import { parseDuration, waitForTurn } from '../core/sessions/session-control.js'
 import { sessionFromArgs, sessionPositionals } from './shared/session-arg.js';
 import { cliWaitDeps } from './shared/turn-wait.js';
 
-/** `work wait` — block until a session's agent isn't working: its turn ended, or it asks you something (session-control.ts). */
+/** `dirigent wait` — block until a session's agent isn't working: its turn ended, or it asks you something (session-control.ts). */
 export const waitCommand: CommandModule = {
   command: 'wait [target] [branch]',
   describe: "Wait until a session's agent finishes its turn or asks you something (default: the session for this folder)",

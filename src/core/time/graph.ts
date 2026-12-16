@@ -67,7 +67,7 @@ function readTokens(): TokenFile | null {
 }
 
 /**
- * Under the file's lock, atomically (work web and a `work timesheet` may
+ * Under the file's lock, atomically (dirigent web and a `dirigent timesheet` may
  * refresh at once). Only you can read it: the file is made 0600 before
  * anything is in it, and the atomic write keeps the mode it finds.
  */
@@ -81,7 +81,7 @@ function writeTokens(t: TokenFile): void {
 
 /**
  * Change the tokens as they are now, under the lock (a read-modify-write: the
- * keeper and a `work timesheet` may refresh at once). `change` gets what's
+ * keeper and a `dirigent timesheet` may refresh at once). `change` gets what's
  * there and returns what to write, or null to leave it. Not signed in (the
  * file gone — Disconnect): nothing is written, so a refresh that was under way
  * can't sign you back in.

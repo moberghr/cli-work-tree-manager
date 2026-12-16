@@ -6,7 +6,7 @@ import type { WorktreeSession } from '../../sessions/session-types.js';
 
 /**
  * Where Claude Code keeps a session's scratch files — an artifact's HTML before it is published, a mockup, a report —
- * so the pane beside the terminal can show them (`work show`, a click on the path): `/tmp/claude-<uid>` on macOS and
+ * so the pane beside the terminal can show them (`dirigent show`, a click on the path): `/tmp/claude-<uid>` on macOS and
  * Linux (that folder, not `$TMPDIR`: measured, macOS's `$TMPDIR` is under /var/folders and Claude doesn't use it), and
  * `%TEMP%\claude` on Windows; then one folder per folder it runs in, named as its projects folders are. Pure.
  */

@@ -17,7 +17,7 @@ type DiffWire = {
 type Comments = { comments: Comment[] };
 
 /**
- * The demo server behaves like work web over HTTP/WS — with no repos,
+ * The demo server behaves like dirigent web over HTTP/WS — with no repos,
  * processes or ~/.work behind it. A controllable clock drives the scripted
  * timeline and simulated turns.
  */
@@ -183,7 +183,7 @@ describe('demo server', () => {
     });
   });
 
-  it('drives a session like work web: send queues a published note, start / stop / screen answer in the same shapes', async () => {
+  it('drives a session like dirigent web: send queues a published note, start / stop / screen answer in the same shapes', async () => {
     const s = await byBranch('fix/login-redirect');
     const sent = await send('POST', `/api/sessions/${s.id}/send`, { text: 'Run the tests' });
     expect(await sent.json()).toMatchObject({ how: 'typed', sentAt: new Date(clock).toISOString() });

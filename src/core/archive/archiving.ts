@@ -9,7 +9,7 @@ import { SETTING_UP } from '../pty/start-refused.js';
  * by the PTY host after every restart. ensurePty refuses them, and archived
  * ones (pty-pool.ts).
  *
- * In memory, per process: archiving runs in work web, which is also what
+ * In memory, per process: archiving runs in dirigent web, which is also what
  * starts session Claudes.
  */
 
@@ -19,7 +19,7 @@ const restoring = new Set<string>();
 type Change = (sessionId: string, what: 'archiving' | 'restoring', on: boolean) => void;
 const listeners = new Set<Change>();
 
-/** Told when a session starts and stops being archived or restored (work web broadcasts it: the rail shows it). Returns the unsubscribe. */
+/** Told when a session starts and stops being archived or restored (dirigent web broadcasts it: the rail shows it). Returns the unsubscribe. */
 export function onArchivingChange(listener: Change): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);

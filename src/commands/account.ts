@@ -15,9 +15,9 @@ import type { AccountLoginWire, AccountSwitchAllWire, AccountSwitchWire } from '
 import { sessionFromArgs } from './shared/session-arg.js';
 
 /**
- * `work account` — the accounts (logins) of the configured agent (Claude Code: each a config folder,
+ * `dirigent account` — the accounts (logins) of the configured agent (Claude Code: each a config folder,
  * `CLAUDE_CONFIG_DIR`), so a second login can take over when the first one's limit runs out. add / list / default /
- * remove, and switch: move a session to another account (`work account switch [target] [branch] --to <name>`). Every
+ * remove, and switch: move a session to another account (`dirigent account switch [target] [branch] --to <name>`). Every
  * piece of it goes through the agent's adapter (its `accounts` part): nothing here knows Claude.
  */
 
@@ -85,7 +85,7 @@ function list(json: boolean): void {
 }
 
 async function add(name: string | undefined, folder: string | undefined, login: boolean): Promise<void> {
-  if (!name) return fail('Usage: work account add <name> [folder]');
+  if (!name) return fail('Usage: dirigent account add <name> [folder]');
   const found = accountsOrFail();
   if (!found) return;
   const dir = await addAgentAccount(found.accounts, name, folder);
@@ -103,7 +103,7 @@ async function add(name: string | undefined, folder: string | undefined, login: 
 
 /** Work's skills into the account's folder (the dashboard's Accounts page runs this in a child after a first login). */
 function skills(name: string | undefined): void {
-  if (!name) return fail('Usage: work account skills <name>');
+  if (!name) return fail('Usage: dirigent account skills <name>');
   const found = accountsOrFail();
   if (!found) return;
   if (!found.accounts.admin) return fail('its accounts are not managed by work');
@@ -113,7 +113,7 @@ function skills(name: string | undefined): void {
 }
 
 async function setDefault(name: string | undefined): Promise<void> {
-  if (!name) return fail('Usage: work account default <name>');
+  if (!name) return fail('Usage: dirigent account default <name>');
   const found = accountsOrFail();
   if (!found) return;
   await setDefaultAgentAccount(found.accounts, name);
@@ -121,7 +121,7 @@ async function setDefault(name: string | undefined): Promise<void> {
 }
 
 async function remove(name: string | undefined, force: boolean): Promise<void> {
-  if (!name) return fail('Usage: work account remove <name> [--force]');
+  if (!name) return fail('Usage: dirigent account remove <name> [--force]');
   const found = accountsOrFail();
   if (!found) return;
   try {
@@ -134,7 +134,7 @@ async function remove(name: string | undefined, force: boolean): Promise<void> {
   console.log(chalk.green(`Removed account ${name} (its folder is left as it is).`));
 }
 
-const NO_WEB = 'work web is not running: start it (or open the app) and run this again';
+const NO_WEB = 'dirigent web is not running: start it (or open the app) and run this again';
 
 /**
  * The account's login terminal in the PTY host (`POST /api/accounts/:name/login`), the one the Accounts page's Log in
@@ -143,14 +143,14 @@ const NO_WEB = 'work web is not running: start it (or open the app) and run this
  * types into it — no password, token or code. `here`: Claude on the account in this terminal instead (needs a real one).
  */
 async function login(name: string | undefined, opts: { stop: boolean; here: boolean; json: boolean }): Promise<void> {
-  if (!name) return fail('Usage: work account login <name> [--stop | --here]');
+  if (!name) return fail('Usage: dirigent account login <name> [--stop | --here]');
   if (opts.here) {
     const found = accountsOrFail();
     if (!found) return;
     if (!found.accounts.admin) return fail('its accounts are not managed by work');
     if (!found.accounts.has(name)) return fail(`no account “${name}”`);
     if (!process.stdin.isTTY || !process.stdout.isTTY)
-      return fail(`--here needs your own terminal: run \`work account login ${name} --here\` in one (not from an agent)`);
+      return fail(`--here needs your own terminal: run \`dirigent account login ${name} --here\` in one (not from an agent)`);
     console.log(chalk.gray(`Starting ${found.name} on ${name} so you can log in: type /login, then exit when done.`));
     found.accounts.admin.login(name);
     const skills = found.accounts.admin.installSkills(name);
@@ -164,7 +164,7 @@ async function login(name: string | undefined, opts: { stop: boolean; here: bool
     if (opts.json) return void console.log(JSON.stringify({ ok: true, installingSkills: r.body.installingSkills }, null, 2));
     console.log(chalk.green(`${name}'s login terminal is closed.`));
     if (r.body.installingSkills) console.log(chalk.gray(`Work's skills are going into its folder (Activity says how it went).`));
-    console.log(chalk.gray(`\`work account list\` says whether it is logged in.`));
+    console.log(chalk.gray(`\`dirigent account list\` says whether it is logged in.`));
     return;
   }
   const r = await callWorkWeb<AccountLoginWire>('POST', route, {}, 30_000);
@@ -172,12 +172,12 @@ async function login(name: string | undefined, opts: { stop: boolean; here: bool
   const web = readWebUrl();
   const page = web ? `${web.replace(/\/?$/, '/')}#/accounts` : null;
   if (opts.json) return void console.log(JSON.stringify({ ok: true, id: r.body.id, page }, null, 2));
-  console.log(chalk.green(`${name}'s login terminal is open in work web (${r.body.id}).`));
+  console.log(chalk.green(`${name}'s login terminal is open in dirigent web (${r.body.id}).`));
   console.log(
     `To log in: the dashboard's Accounts page${page ? ` (${page})` : ''} → ${name} → Log in shows it; type /login there and follow it.`,
   );
-  console.log(chalk.gray(`Or in a terminal of your own: work account login ${name} --here`));
-  console.log(chalk.gray(`When done: Done on the page, or work account login ${name} --stop`));
+  console.log(chalk.gray(`Or in a terminal of your own: dirigent account login ${name} --here`));
+  console.log(chalk.gray(`When done: Done on the page, or dirigent account login ${name} --stop`));
 }
 
 const INTERRUPTED_TEXT = 'It was working or waiting on you, so that turn was interrupted: tell it to continue.';
@@ -188,9 +188,9 @@ const OUTCOME_TEXT: Record<AccountSwitchWire['outcome'], string> = {
   recorded: 'its Claude is not running: the next start uses it',
 };
 
-/** Copy `from`'s setup to `to` (`work account copy-setup <to> --from <from>`); `dryRun`: only say what it would do. */
+/** Copy `from`'s setup to `to` (`dirigent account copy-setup <to> --from <from>`); `dryRun`: only say what it would do. */
 async function copySetup(to: string | undefined, from: string | undefined, dryRun: boolean, json = false): Promise<void> {
-  if (!to || !from) return fail('Usage: work account copy-setup <to> --from <from> [--dry-run]');
+  if (!to || !from) return fail('Usage: dirigent account copy-setup <to> --from <from> [--dry-run]');
   const found = accountsOrFail();
   if (!found) return;
   const admin = found.accounts.admin;
@@ -230,16 +230,16 @@ async function copySetup(to: string | undefined, from: string | undefined, dryRu
   if (failed) process.exitCode = 1;
 }
 
-/** Move every session (or those on `from`) to the account `to`: work web does it, one session after another. */
+/** Move every session (or those on `from`) to the account `to`: dirigent web does it, one session after another. */
 async function switchAll(to: string | undefined, from: string | undefined, json = false): Promise<void> {
-  if (!to) return fail('Usage: work account switch --all --to <name> [--from <name>]');
+  if (!to) return fail('Usage: dirigent account switch --all --to <name> [--from <name>]');
   const r = await callWorkWeb<AccountSwitchAllWire>(
     'POST',
     `/api/accounts/${encodeURIComponent(to)}/sessions`,
     from ? { from } : {},
     900_000,
   );
-  if (!r.ok) return fail(r.status === 0 ? 'work web is not running: start it (or open the app) and run this again' : r.error);
+  if (!r.ok) return fail(r.status === 0 ? 'dirigent web is not running: start it (or open the app) and run this again' : r.error);
   if (json) return void console.log(JSON.stringify(r.body, null, 2));
   console.log(chalk.green(r.body.summary));
   for (const s of r.body.sessions)
@@ -254,12 +254,12 @@ async function switchAll(to: string | undefined, from: string | undefined, json 
 
 /** Move the session for `target` / `branch` (or this folder) to the account `to`. */
 async function switchSession(target: string | undefined, branch: string | undefined, to: string | undefined, json = false): Promise<void> {
-  if (!to) return fail('Usage: work account switch [target] [branch] --to <name>');
+  if (!to) return fail('Usage: dirigent account switch [target] [branch] --to <name>');
   const s = sessionFromArgs({ target, branch });
   if (!s) return;
   const id = sessionIdFor(s);
   const label = `${s.target} · ${s.branch}`;
-  // Only work web can drive its terminal; waits for the old process to stop and the move to finish.
+  // Only dirigent web can drive its terminal; waits for the old process to stop and the move to finish.
   const r = await callWorkWeb<AccountSwitchWire>('POST', `/api/sessions/${id}/account`, { to }, 90_000);
   if (r.ok) {
     if (json) return void console.log(JSON.stringify({ session: label, to, ...r.body }, null, 2));
@@ -270,15 +270,15 @@ async function switchSession(target: string | undefined, branch: string | undefi
     return;
   }
   if (r.status !== 0) return fail(`${label}: ${r.error}`);
-  // No work web: nothing here can stop or start a Claude in the PTY host, so only a session whose Claude isn't running goes.
+  // No dirigent web: nothing here can stop or start a Claude in the PTY host, so only a session whose Claude isn't running goes.
   if ((await listHostPtys().catch(() => [])).some((p) => p.id === id && !p.exited)) {
-    return fail(`${label}: its Claude runs in the PTY host: start work web (or open the app) and run this again`);
+    return fail(`${label}: its Claude runs in the PTY host: start dirigent web (or open the app) and run this again`);
   }
   const local = await createAccountSwitcher(defaultAccountSwitchDeps({ busy: () => false, hostRuns: () => false })).switchAccount(id, to);
   if (!local.ok) return fail(`${label}: ${local.error}`);
   if (json) return void console.log(JSON.stringify({ session: label, to, ...local, web: false }, null, 2));
   console.log(chalk.green(`${label}: moved to the ${to} account${local.moved ? ` (${local.moved} conversation entries moved)` : ''}`));
-  console.log(chalk.gray(`${OUTCOME_TEXT.recorded}. (work web is not running.)`));
+  console.log(chalk.gray(`${OUTCOME_TEXT.recorded}. (dirigent web is not running.)`));
 }
 
 export const accountCommand: CommandModule = {

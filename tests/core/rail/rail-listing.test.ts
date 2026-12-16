@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { orderAfterMove, railListing, railOrder } from '../../../src/core/rail/rail-listing.js';
 import type { RailLayout } from '../../../src/core/rail/rail-layout.js';
 
-/** `work rail` / `work order`: the rail's Mine view and a move in its order, as the dashboard makes them. */
+/** `dirigent rail` / `dirigent order`: the rail's Mine view and a move in its order, as the dashboard makes them. */
 
 const s = (id: string, target: string, lastAccessedAt: string) => ({ id, target, branch: `b-${id}`, lastAccessedAt });
 const live = [s('a', 'web', '2026-12-01'), s('b', 'api', '2026-11-01'), s('c', 'api', '2026-12-02'), s('d', 'web', '2026-10-01')];

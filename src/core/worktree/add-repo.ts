@@ -18,7 +18,7 @@ export { addedRepoNote, addRepoRefusal, type AddRepoRefusal } from './add-repo-r
  * Add a repo to a session folder (a group session, or one made with config
  * `sessionFolders`): the repo is checked out into the folder on the
  * session's branch — its existing branch as it is, else a new one from the
- * base given, else from the repo's own checkout's branch (as `work tree`
+ * base given, else from the repo's own checkout's branch (as `dirigent tree`
  * makes one) —, recorded on the session, the Diff tab's turn history moved
  * to the session's new scope (scope-migrate.ts), and the folder's
  * instructions file given its import. The session's Claude already sees the
@@ -90,7 +90,7 @@ export function checkoutIntoSession(
     const from = exists ? undefined : (useBase ?? created.from);
     return { ok: true as const, created: !exists, ...(from ? { from } : {}), warnings };
   });
-  // What it said: its warnings into the answer (work web's child answers with one JSON line,
+  // What it said: its warnings into the answer (dirigent web's child answers with one JSON line,
   // so a report alone would reach no one), the rest to whoever called; its errors are the failure's reason.
   for (const e of reports.entries) {
     if (e.level === 'warn' && e.text.trim()) warnings.push(e.text.trim());
@@ -150,7 +150,7 @@ export async function addRepoToSession(
 ): Promise<AddRepoResult> {
   const d = { ...defaultAddRepoDeps, ...deps };
   const config = d.config();
-  if (!config) throw new Error('no config: run `work init` first');
+  if (!config) throw new Error('no config: run `dirigent init` first');
   const base = opts.base?.trim() || undefined;
   const s = d.session(sessionId);
   const refusal = addRepoRefusal(s, alias, config, (p) => fs.existsSync(p), base);

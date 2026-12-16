@@ -81,7 +81,7 @@ describe('dynamic import() (#63 re-review N007)', () => {
   });
 
   it('the walks follow it: what a module loads later is still what it reaches', () => {
-    // `work <verb>` loads only that verb, by import() (cli.ts's COMMANDS): the walk reaches the verbs.
+    // `dirigent <verb>` loads only that verb, by import() (cli.ts's COMMANDS): the walk reaches the verbs.
     const { files } = loadedBy(['src/cli.ts']);
     expect(files.has('src/commands/tree.ts')).toBe(true);
   });

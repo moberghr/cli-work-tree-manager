@@ -47,7 +47,7 @@ describe('sessions being archived', () => {
   });
 
   it('nothing starts the agent while its setup script runs — a run another live work process watches included; once it ends, as before (SC5)', async () => {
-    // Another work process that watches the run (a `work tree` in a terminal): its row is all this process sees.
+    // Another work process that watches the run (a `dirigent tree` in a terminal): its row is all this process sees.
     const watcher = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { stdio: 'ignore' });
     try {
       const pid = watcher.pid!;

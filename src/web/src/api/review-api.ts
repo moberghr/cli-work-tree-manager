@@ -66,7 +66,7 @@ export function scopeReviewApi(): ReviewApi {
   };
 }
 
-/** Per-scope api (the work web `/review/<hash>` URL — ad-hoc `wd` scope). */
+/** Per-scope api (the dirigent web `/review/<hash>` URL — ad-hoc `wd` scope). */
 export function scopeHashReviewApi(hash: string): ReviewApi {
   const base = `/api/scopes/${encodeURIComponent(hash)}`;
   return {
@@ -102,7 +102,7 @@ export function scopeHashReviewApi(hash: string): ReviewApi {
   };
 }
 
-/** Per-session api (the work web dashboard). */
+/** Per-session api (the dirigent web dashboard). */
 export function sessionReviewApi(sessionId: string): ReviewApi {
   const base = `/api/sessions/${encodeURIComponent(sessionId)}`;
   return {

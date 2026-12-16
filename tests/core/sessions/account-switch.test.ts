@@ -344,11 +344,11 @@ describe('another Claude in its folders, an older PTY host (review W2, W4)', () 
       },
       hostRefusal: async () => {
         asked.push('host');
-        return 'the PTY host is from before Claude accounts: run `work pty-host --restart`';
+        return 'the PTY host is from before Claude accounts: run `dirigent pty-host --restart`';
       },
     };
     const r = await createAccountSwitcher(deps).switchAccount(ID, 'work');
-    expect(r).toMatchObject({ ok: false, status: 409, error: expect.stringContaining('work pty-host --restart') });
+    expect(r).toMatchObject({ ok: false, status: 409, error: expect.stringContaining('dirigent pty-host --restart') });
     expect(w.log).toEqual([]);
     expect(w.s?.account).toBeUndefined();
     // Not in the host: nothing to start there now, the account is recorded (the next start says it, ensurePty).
@@ -479,7 +479,7 @@ describe('the turn a switch interrupted is continued after it', () => {
     expect(broken.w.notes.at(-1)).toEqual(['warn', "couldn't tell it to continue: queueing it failed (500)"]);
   });
 
-  it('without a carryOn (the CLI with no work web): as before, the answer says to tell it', async () => {
+  it('without a carryOn (the CLI with no dirigent web): as before, the answer says to tell it', async () => {
     const { w, sw } = world({ busy: true });
     expect(await sw.switchAccount(ID, 'work')).toEqual({ ok: true, outcome: 'switched', moved: 2, interrupted: true });
     expect(w.notes).toEqual([['action', expect.stringContaining(INTERRUPTED)]]);

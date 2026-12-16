@@ -23,7 +23,7 @@ export interface CleanupRoutesOptions {
 }
 
 /**
- * The Clean up view's API (the same cleanup as `work prune` / `sync` /
+ * The Clean up view's API (the same cleanup as `dirigent prune` / `sync` /
  * `cleanup`, run as a job the view polls):
  *
  *   GET  /api/cleanup        — the job: phase, progress, candidates, results

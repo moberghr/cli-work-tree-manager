@@ -6,10 +6,10 @@ import type { MergeMethod, MergeSelection, RepoShipState, ShipPreflight, ShipRes
 import { sessionFromArgs, sessionPositionals } from './shared/session-arg.js';
 
 /**
- * `work ship` — the dashboard's Ship (work web's GET/POST …/ship, ship-routes.ts). With no action: the preflight, per
+ * `dirigent ship` — the dashboard's Ship (dirigent web's GET/POST …/ship, ship-routes.ts). With no action: the preflight, per
  * repo (what is uncommitted, what a push sends, its PR, its checks, what keeps a merge back). `--push`, `--open-pr
  * [--draft]` and `--merge [--method]` act. A merge names the PR heads the user saw (the route merges nothing else):
- * `--head <repo>=<sha>` for each, as `work ship` printed them and the user saw them before saying yes — required, so a
+ * `--head <repo>=<sha>` for each, as `dirigent ship` printed them and the user saw them before saying yes — required, so a
  * merge never takes "whatever is there now". Each writes to the git host: run it only once the user said yes in the conversation (security.md §1.7).
  */
 
@@ -58,7 +58,7 @@ export function parseHeads(values: string[]): MergeSelection[] | string {
     const at = v.lastIndexOf('=');
     const name = at > 0 ? v.slice(0, at) : '';
     const headSha = at > 0 ? v.slice(at + 1) : '';
-    if (!name || !SHA.test(headSha)) return `--head ${v}: give it as <repo>=<sha> (the PR head \`work ship\` printed)`;
+    if (!name || !SHA.test(headSha)) return `--head ${v}: give it as <repo>=<sha> (the PR head \`dirigent ship\` printed)`;
     if (out.some((x) => x.name === name)) return `--head ${name} is given twice`;
     out.push({ name, headSha });
   }
@@ -82,7 +82,7 @@ export const shipCommand: CommandModule = {
       .option('merge', {
         type: 'boolean',
         default: false,
-        describe: 'Merge the PRs at the heads the user saw (--head for each, from `work ship`)',
+        describe: 'Merge the PRs at the heads the user saw (--head for each, from `dirigent ship`)',
       })
       .option('method', { type: 'string', choices: METHODS, default: 'squash', describe: '--merge: squash, merge or rebase' })
       .option('head', {
@@ -146,7 +146,7 @@ export const shipCommand: CommandModule = {
     // Merge: only at the heads the user saw before saying yes — never ones this run would fetch and merge at once.
     if (!heads.length)
       return fail(
-        '--merge needs --head <repo>=<sha> for each repo to merge: run `work ship` (it prints each ready PR’s --head), show the user, then merge at those heads.',
+        '--merge needs --head <repo>=<sha> for each repo to merge: run `dirigent ship` (it prints each ready PR’s --head), show the user, then merge at those heads.',
       );
     const selection = parseHeads(heads);
     if (typeof selection === 'string') return fail(selection);
@@ -161,7 +161,9 @@ export const shipCommand: CommandModule = {
     if (json) return void print({ ...r.body, merged: selection });
     for (const x of r.body.results) console.log(resultLine(x));
     if (r.body.archived)
-      console.log(`${name}: archived, as a merged session is (\`work archive --off\` restores it; \`work keep\` keeps the next one).`);
+      console.log(
+        `${name}: archived, as a merged session is (\`dirigent archive --off\` restores it; \`dirigent keep\` keeps the next one).`,
+      );
     else if (r.body.allDone && r.body.results.some((x) => x.merged))
       console.log(chalk.gray(`${name}: kept (it is marked to stay after its merge, or archiving it didn't go through).`));
     else if (r.body.results.some((x) => x.merged)) console.log(chalk.gray(`${name}: not archived — other work in it isn't merged yet.`));

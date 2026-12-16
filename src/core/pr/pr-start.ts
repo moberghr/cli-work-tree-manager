@@ -17,7 +17,7 @@ export interface PrStartDeps {
  * matched by its origin) or its number (in `target`, a repo). Refused: a
  * repo you haven't enrolled, a group as the repo of a bare number, a PR
  * that isn't open, and one from a fork — its branch isn't on origin, so the
- * session couldn't push to it (and `work tree` would make a new, empty
+ * session couldn't push to it (and `dirigent tree` would make a new, empty
  * branch of that name instead).
  */
 export async function resolvePrToStart(
@@ -45,7 +45,8 @@ export async function resolvePrToStart(
       const r = repoOf(a);
       return r.id === ref.repo && (!ref.host || r.host.id === ref.host);
     });
-    if (!matches.length) return { ok: false, error: `${ref.repo} isn't one of your repos: add it first (work config add <alias> <path>).` };
+    if (!matches.length)
+      return { ok: false, error: `${ref.repo} isn't one of your repos: add it first (dirigent config add <alias> <path>).` };
     // A target named beside a link must hold it: the repo itself, or a group with it among its repos.
     const within = target ? (config.groups?.[target] ?? [target]) : matches;
     alias = matches.find((a) => within.includes(a));
@@ -92,7 +93,7 @@ export async function resolvePrToStart(
 }
 
 /**
- * `work tree` takes a local branch of that name over origin's, moving it
+ * `dirigent tree` takes a local branch of that name over origin's, moving it
  * forward when it can. One that has gone another way than the PR (the author
  * force-pushed, or an unrelated branch of the same name) would open on the
  * wrong commits, and what's pushed from it wouldn't go. Ahead (your commits
@@ -108,5 +109,5 @@ async function localGoneOtherWay(run: CommandRunner, repoPath: string, branch: s
   if (contains.code === 0) return null;
   const behind = await run('git', ['merge-base', '--is-ancestor', `refs/heads/${branch}`, headOid], repoPath);
   if (behind.code !== 1 || contains.code !== 1) return null; // 1 = not an ancestor; anything else: git couldn't say
-  return `Your local branch ${branch} and the PR's have gone separate ways (a force-push, or another branch of that name): rename yours (git branch -m ${branch} ${branch}-old) and try again, or go into its session as it is (work tree <repo> ${branch}).`;
+  return `Your local branch ${branch} and the PR's have gone separate ways (a force-push, or another branch of that name): rename yours (git branch -m ${branch} ${branch}-old) and try again, or go into its session as it is (dirigent tree <repo> ${branch}).`;
 }

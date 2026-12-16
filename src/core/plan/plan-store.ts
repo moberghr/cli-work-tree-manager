@@ -6,7 +6,7 @@ import type { PlanRecord } from './plan-types.js';
 /**
  * A session's plan record — its revisions, the threads on them, the answers, approval, the critic and the session's
  * own mode — one row per session in state.db `session_plans` (schema v16, gone with the session: purgeSessionRows).
- * Written by `work plan submit` (no work web needed), work web's routes and the critic; read by the edit-gate hook.
+ * Written by `dirigent plan submit` (no dirigent web needed), dirigent web's routes and the critic; read by the edit-gate hook.
  * The transitions themselves are pure (`plan-state.ts`); this only reads and writes the row.
  *
  * A row that is there but isn't a record this work can read (corrupt, or written by a newer work) is not "no plan":
@@ -55,7 +55,7 @@ export function readPlan(sessionId: string): PlanRecord | null {
 }
 
 /**
- * Read the record, change it with `fn` and write it back, in ONE transaction (§0.2): the CLI, the hook and work web
+ * Read the record, change it with `fn` and write it back, in ONE transaction (§0.2): the CLI, the hook and dirigent web
  * write it from different processes. A session with no record starts from `emptyRecord()`; a row this work can't read
  * throws `UnreadablePlanError` and is left as it is (never replaced). The record `fn` returns is written — unless it
  * is the one it was given (a refusal changes nothing, and writing would bump the sessions counter for nothing) — and
@@ -78,7 +78,7 @@ export function updatePlan<T>(sessionId: string, fn: (record: PlanRecord) => { r
 /**
  * A transition (`plan-state.ts`) in one transaction (§0.2): its new record written; a refusal (or the record given
  * back) writes nothing. A record this work can't read is a refusal too (`UNREADABLE_PLAN`): it is never written over.
- * What the CLI and work web's routes change the record through.
+ * What the CLI and dirigent web's routes change the record through.
  */
 export function changePlan<X extends object = object>(sessionId: string, fn: (record: PlanRecord) => PlanChange<X>): PlanChange<X> {
   try {
@@ -93,7 +93,7 @@ export function changePlan<X extends object = object>(sessionId: string, fn: (re
 }
 
 /**
- * Every session's readable plan record — work web's look at start (critics the last one lost, revisions submitted
+ * Every session's readable plan record — dirigent web's look at start (critics the last one lost, revisions submitted
  * while none ran whose critic never read them). A row this work can't read is skipped, logged.
  */
 export function planRows(): Array<{ sessionId: string; record: PlanRecord }> {

@@ -1,6 +1,6 @@
 /**
  * The rules for an account's NAME (Claude's accounts, agents/claude/accounts.ts), apart from its folder's: pure and
- * import-free, so the dashboard's Add account form checks a name as you type by the same rule `work account add` and
+ * import-free, so the dashboard's Add account form checks a name as you type by the same rule `dirigent account add` and
  * the server apply (the folder's rules need the file system and stay on the server).
  */
 

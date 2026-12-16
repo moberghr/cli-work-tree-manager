@@ -60,7 +60,7 @@ export interface ScopeMountOptions {
 
 /**
  * Hono sub-app exposing the per-scope diff + review surface that lets
- * `wd` and `wd -c` consolidate onto the `work web` server.
+ * `wd` and `wd -c` consolidate onto the `dirigent web` server.
  *
  * Routes:
  *   POST   /api/scopes                       — register a scope; returns
@@ -103,7 +103,7 @@ export function mountScopeRoutes(
   // Scopes that already have an auto-snapshot subscriber wired. The
   // register endpoint is idempotent (same paths → same hash), and we
   // only want one subscriber per scope no matter how many times `wd`
-  // re-registers in the same `work web` lifetime.
+  // re-registers in the same `dirigent web` lifetime.
   const checkpointWatched = new Set<string>();
 
   // Per-scope fingerprint of the last working-tree state we observed.
@@ -154,7 +154,7 @@ export function mountScopeRoutes(
   // forward `checkpoints-changed` to subscribers of a single scope's
   // stream. Server-level `/events` still gets the same event via
   // `opts.broadcast`; both paths are needed because the SPA chooses one
-  // stream or the other depending on whether it's mounted via `work web`
+  // stream or the other depending on whether it's mounted via `dirigent web`
   // or running standalone.
   const scopeBus = new EventEmitter();
   scopeBus.setMaxListeners(0);
@@ -254,7 +254,7 @@ export function mountScopeRoutes(
   /**
    * Register (or refresh) a scope for `paths` and wire its checkpointing:
    * the Initial baseline, re-baselining on a new HEAD, and the fs-watch
-   * fallback. Used by POST /api/scopes (`wd`) and by work web for dashboard
+   * fallback. Used by POST /api/scopes (`wd`) and by dirigent web for dashboard
    * sessions, so a session's Claude turns are checkpointed — and "last turn"
    * diffs exist — without anyone opening `wd`. Throws ScopePathRejectedError.
    */
@@ -400,7 +400,7 @@ export function mountScopeRoutes(
 
   app.get('/api/scopes', (c) => c.json({ scopes: listScopes() }));
 
-  // Stop-hook bridge: `work hook checkpoint` POSTs the Claude cwd here when a
+  // Stop-hook bridge: `dirigent hook checkpoint` POSTs the Claude cwd here when a
   // turn ends. We map cwd → scope(s) and REFRESH the instruction's live step
   // rather than appending one per turn: if the scope has a live checkpoint
   // (an instruction is in progress) we update it in place; otherwise we open a
@@ -456,7 +456,7 @@ export function mountScopeRoutes(
     return c.json({ ok: true, scopes: matched.length, snapshotted });
   });
 
-  // UserPromptSubmit bridge: `work hook checkpoint-seal` POSTs the Claude cwd
+  // UserPromptSubmit bridge: `dirigent hook checkpoint-seal` POSTs the Claude cwd
   // here when the user submits a new prompt. Sealing clears the scope's live
   // step so the work answering THIS prompt opens a fresh checkpoint instead of
   // folding into the previous instruction's step. No snapshot is taken — the
@@ -476,7 +476,7 @@ export function mountScopeRoutes(
    * wiring, fingerprint, live step, pending timers, summaries in flight) and,
    * with `clearRefs`, its checkpoint refs and manifest. Archiving a session
    * releases its scope (Windows won't remove a folder an open watch holds,
-   * and an archived session's watch otherwise stayed open until work web
+   * and an archived session's watch otherwise stayed open until dirigent web
    * restarted); deleting it clears the refs too — git GC can't reclaim the
    * commits behind a named ref.
    */
@@ -584,7 +584,7 @@ export function mountScopeRoutes(
       // Resolve each repo independently — they may have different parent
       // branches in a group worktree. Each entry carries its own
       // `resolvedBase` so the UI can label per-repo if it wants to. The
-      // recorded fork point (`work tree --base`) wins over auto-detection,
+      // recorded fork point (`dirigent tree --base`) wins over auto-detection,
       // per-repo — so a group forked `backend=dev frontend=feat/x` diffs
       // each repo against its own base.
       const resolved = scope.paths.map((p) => resolveRepoDiff(p, base, sessionBaseForPath(p)));

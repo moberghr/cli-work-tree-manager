@@ -5,7 +5,7 @@ import { catchUp } from '../core/conversations/catch-up.js';
 import { sessionIdFor } from '../core/sessions/session-id.js';
 import { sessionFromArgs, sessionPositionals } from './shared/session-arg.js';
 
-/** `work catchup` — the dashboard's Catch me up (catch-up.ts): a few sentences on where a session stands. */
+/** `dirigent catchup` — the dashboard's Catch me up (catch-up.ts): a few sentences on where a session stands. */
 export const catchupCommand: CommandModule = {
   command: 'catchup [target] [branch]',
   describe: 'A few sentences on where a session stands: done, left, anything waiting on you (default: the session for this folder)',

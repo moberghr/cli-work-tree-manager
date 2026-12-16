@@ -7,7 +7,7 @@ import { loadHistory, setSessionAccount } from './history.js';
 import { agentsBySession } from './live-agents.js';
 import { findSession } from './web-state.js';
 
-/** The real inputs of createAccountSwitcher (account-switch.ts); work web gives `busy`, the Activity notes and the broadcast. */
+/** The real inputs of createAccountSwitcher (account-switch.ts); dirigent web gives `busy`, the Activity notes and the broadcast. */
 export function defaultAccountSwitchDeps(opts: Pick<AccountSwitchDeps, 'busy'> & Partial<AccountSwitchDeps>): AccountSwitchDeps {
   return {
     session: findSession,

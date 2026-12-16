@@ -16,7 +16,7 @@ const running = (id: string): boolean => setupState(id)?.state === 'running';
  *   POST /api/sessions/:id/setup/run   run every setup script of the session again (not awaited)
  *   POST /api/sessions/:id/setup/stop  the user's Stop: the run ends failed
  *
- * The mutating ones broadcast `setup-changed` when the state changes. A run's end is broadcast by work web's
+ * The mutating ones broadcast `setup-changed` when the state changes. A run's end is broadcast by dirigent web's
  * onSetupEnded listener (web-server.ts), whoever started the run: not here, so not twice.
  */
 export function wireRun(run: ScriptRun | null): SetupStateWire['run'] {

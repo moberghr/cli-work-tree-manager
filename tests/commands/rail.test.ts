@@ -3,10 +3,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-/** `work rail`, `work order`, `work section --add|--rename|--remove|--move`: the rail, through work web's routes when it runs. */
+/** `dirigent rail`, `dirigent order`, `dirigent section --add|--rename|--remove|--move`: the rail, through dirigent web's routes when it runs. */
 
 const calls: Array<{ method: string; route: string; body: unknown }> = [];
-let answer: (method: string, route: string, body: unknown) => unknown = () => ({ ok: false, status: 0, error: 'work web is not running' });
+let answer: (method: string, route: string, body: unknown) => unknown = () => ({
+  ok: false,
+  status: 0,
+  error: 'dirigent web is not running',
+});
 vi.mock('../../src/core/platform/web-discovery.js', async (orig) => ({
   ...(await orig<typeof import('../../src/core/platform/web-discovery.js')>()),
   callWorkWeb: vi.fn(async (method: string, route: string, body?: unknown) => {
@@ -41,7 +45,7 @@ beforeEach(async () => {
   out.length = 0;
   errors.length = 0;
   calls.length = 0;
-  answer = () => ({ ok: false, status: 0, error: 'work web is not running' });
+  answer = () => ({ ok: false, status: 0, error: 'dirigent web is not running' });
   saveConfig({ worktreesRoot: path.join(home, 'wt'), repos: {}, groups: {}, copyFiles: [] });
   for (const [t, b] of [
     ['api', 'feat/a'],
@@ -60,7 +64,7 @@ afterEach(() => {
 const h = (cmd: { handler: unknown }, argv: Record<string, unknown> = {}) =>
   (cmd.handler as (a: unknown) => Promise<void>)({ _: [], ...argv });
 
-describe('work rail', () => {
+describe('dirigent rail', () => {
   it('the view, sections and sessions in the Mine groups; --json', async () => {
     placeSession(B, { pinned: true, color: 'green' });
     await h(railCommand, { json: true });
@@ -73,7 +77,7 @@ describe('work rail', () => {
     expect(out.join('\n')).toContain('api · feat/b  green');
   });
 
-  it('--view picks the view a window opens in: the route when work web runs, else state.db', async () => {
+  it('--view picks the view a window opens in: the route when dirigent web runs, else state.db', async () => {
     await h(railCommand, { view: 'project' });
     expect(calls[0]).toMatchObject({ method: 'PUT', route: '/api/rail/view', body: { view: 'project' } });
     expect(readRailLayout().view).toBe('project');
@@ -83,7 +87,7 @@ describe('work rail', () => {
   });
 });
 
-describe('work order', () => {
+describe('dirigent order', () => {
   it('moves a session as a drag does', async () => {
     await h(orderCommand, { target: 'web', branch: 'feat/c', top: true });
     expect(readSessionOrder()[0]).toBe(C);
@@ -106,7 +110,7 @@ describe('work order', () => {
   });
 });
 
-describe('work section: the sections themselves', () => {
+describe('dirigent section: the sections themselves', () => {
   it('add, rename, move, remove (its sessions back with the rest)', async () => {
     await h(sectionCommand, { add: 'Today' });
     await h(sectionCommand, { add: 'Later' });
@@ -125,7 +129,7 @@ describe('work section: the sections themselves', () => {
     await h(sectionCommand, { remove: 'Nope' });
     expect(process.exitCode).toBe(1);
   });
-  it('a refusal from work web is printed, nothing done here', async () => {
+  it('a refusal from dirigent web is printed, nothing done here', async () => {
     answer = () => ({ ok: false, status: 409, error: 'at most 30 sections' });
     await h(sectionCommand, { add: 'X' });
     expect(errors.join('\n')).toContain('at most 30 sections');
@@ -133,10 +137,10 @@ describe('work section: the sections themselves', () => {
   });
 });
 
-describe('work pin, color and section --to: through work web when it runs, so open windows show it at once', () => {
+describe('dirigent pin, color and section --to: through dirigent web when it runs, so open windows show it at once', () => {
   const a = { target: 'api', branch: 'feat/a' };
 
-  it('work web running: each is its route (PUT /api/sessions/:id/rail), nothing written here', async () => {
+  it('dirigent web running: each is its route (PUT /api/sessions/:id/rail), nothing written here', async () => {
     answer = () => ({ ok: true, status: 200, body: { sections: [{ id: 's1', name: 'Today' }], places: {} } });
     await h(pinCommand, a);
     await h(colorCommand, { ...a, set: 'green' });
@@ -149,7 +153,7 @@ describe('work pin, color and section --to: through work web when it runs, so op
     expect(readRailLayout().places[A]).toBeUndefined();
   });
 
-  it('section --to a new section: the section made through work web, then the session moved into it', async () => {
+  it('section --to a new section: the section made through dirigent web, then the session moved into it', async () => {
     answer = (method) =>
       method === 'POST'
         ? { ok: true, status: 200, body: { sections: [{ id: 'new', name: 'Today' }], places: {} } }
@@ -163,7 +167,7 @@ describe('work pin, color and section --to: through work web when it runs, so op
     expect(out.join('\n')).toContain('Moved api · feat/a to “Today”.');
   });
 
-  it('work web not running: the same change made here', async () => {
+  it('dirigent web not running: the same change made here', async () => {
     await h(pinCommand, a);
     await h(colorCommand, { ...a, set: 'blue' });
     await h(sectionCommand, { ...a, to: 'Later' });
@@ -173,7 +177,7 @@ describe('work pin, color and section --to: through work web when it runs, so op
     expect(layout.places[A]?.pinned).toBeFalsy();
   });
 
-  it('a refusal from work web is printed and exits 1', async () => {
+  it('a refusal from dirigent web is printed and exits 1', async () => {
     answer = () => ({ ok: false, status: 409, error: 'no such section' });
     await h(pinCommand, a);
     expect(errors.join('\n')).toContain('no such section');

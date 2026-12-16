@@ -104,7 +104,7 @@ describe('desktopWire', () => {
     expect(desktopWire(server, null)).toBe(server);
     const v = desktopWire(server, { appVersion: '2.0.2', state: 'ready', target: '2.0.3' })!;
     expect(v).toMatchObject({ running: '2.0.2', install: 'desktop', available: { version: '2.0.3', how: 'restart' }, whatsNew: '2.0.0' });
-    // Before work web answered: the app alone.
+    // Before dirigent web answered: the app alone.
     expect(desktopWire(null, { appVersion: '2.0.2', state: 'current' })).toMatchObject({ running: '2.0.2', available: null });
   });
 });

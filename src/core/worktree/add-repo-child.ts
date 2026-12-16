@@ -8,14 +8,14 @@ import { sessionRepos } from '../sessions/session-repos.js';
 import { childText, runWorkChild } from './setup-child.js';
 
 /**
- * Adding a repo runs git synchronously (fetch, worktree add), so work web
- * runs it as `work add-repo … --in-process --json` in a child process, like
+ * Adding a repo runs git synchronously (fetch, worktree add), so dirigent web
+ * runs it as `dirigent add-repo … --in-process --json` in a child process, like
  * creating a worktree (setup-child.ts), and reads its answer: one JSON line.
  */
 
 export type AddRepoOutcome = { ok: true; wire: AddRepoWire } | { ok: false; error: string; status: 400 | 404 | 409 | 500 };
 
-/** Runs the add (in a child process, in work web). */
+/** Runs the add (in a child process, in dirigent web). */
 export type AddRepoRunner = (sessionId: string, alias: string, base: string | undefined) => Promise<AddRepoOutcome>;
 
 const statusOf = (v: unknown): 400 | 404 | 409 | 500 => (v === 400 || v === 404 || v === 409 ? v : 500);
@@ -49,7 +49,7 @@ export function parseChildOutcome(stdout: string, stderr: string, code: number |
       /* not the answer */
     }
   }
-  return { ok: false, error: childText(stderr) || `work add-repo exited ${code ?? '(killed)'}`, status: 500 };
+  return { ok: false, error: childText(stderr) || `dirigent add-repo exited ${code ?? '(killed)'}`, status: 500 };
 }
 
 /** `node <work> add-repo <alias> --session-id=<id> --in-process --json [--base=…]` (values as `--flag=value`). Pure. */
@@ -73,10 +73,10 @@ export function afterTimeout(sessionId: string, alias: string): string {
   const left = s.paths[0] ? path.join(path.dirname(s.paths[0]), path.basename(repo)) : '';
   return left && fs.existsSync(left)
     ? `checking it out took too long (stopped): ${left} was left half made — remove it, then try again`
-    : 'checking it out took too long (stopped; run `work add-repo` from a terminal to see why)';
+    : 'checking it out took too long (stopped; run `dirigent add-repo` from a terminal to see why)';
 }
 
-/** The real runner: a child `work add-repo`, killed after `timeoutMs` (what git left half-made is pruned, and said). */
+/** The real runner: a child `dirigent add-repo`, killed after `timeoutMs` (what git left half-made is pruned, and said). */
 export function addRepoInChild(workBin: () => string, opts: { timeoutMs?: number; execArgv?: string[] } = {}): AddRepoRunner {
   return async (sessionId, alias, base) => {
     const r = await runWorkChild(workBin(), addRepoChildArgs(sessionId, alias, base), opts);

@@ -110,7 +110,7 @@ export function workBinPaths(): string[] {
 }
 
 /**
- * One of work's own (the PTY host, a work web, a hook): this work's own `bin.js` running one of those — never
+ * One of work's own (the PTY host, a dirigent web, a hook): this work's own `bin.js` running one of those — never
  * stopped, wherever it's installed (stopping the PTY host stops every session's Claude). Not any `bin.js web`:
  * a project's own would be spared, and keep its worktree in use.
  */
@@ -146,7 +146,7 @@ export interface Holders {
 
 /**
  * What runs from or names `dirs`, in `procs`. Never this process or one it runs under, never one in `spare` (the
- * PTY host and work web by their recorded pids) or under it, and never one of work's own by its command line
+ * PTY host and dirigent web by their recorded pids) or under it, and never one of work's own by its command line
  * (isWorkProcess) — whatever folder they run from.
  */
 export function holdersOf(
@@ -186,7 +186,7 @@ export function holdersOf(
   };
 }
 
-/** The pids work recorded for its PTY host and work web (and the dev server's): spared by every stop. */
+/** The pids work recorded for its PTY host and dirigent web (and the dev server's): spared by every stop. */
 export function workPids(dir = getConfigDir()): Set<number> {
   const out = new Set<number>();
   for (const file of ['pty-host.json', 'web.pid', 'web-dev.pid']) {
@@ -268,7 +268,7 @@ export function parsePsProcesses(stdout: string): RunningProcess[] {
   return out;
 }
 
-/** Read asynchronously: work web's requests wait behind a synchronous walk of /proc. */
+/** Read asynchronously: dirigent web's requests wait behind a synchronous walk of /proc. */
 async function linuxProcesses(): Promise<RunningProcess[]> {
   const out: RunningProcess[] = [];
   let pids: string[];
@@ -375,7 +375,7 @@ export async function stopRunningFrom(
   const kill = io.kill ?? killTreeAsync;
   const alive = io.alive ?? isPidAlive;
   const targets = win ? h.stoppable : (h.running ?? h.stoppable);
-  // All at once, and off the event loop (taskkill takes a few hundred ms each; work web answers meanwhile).
+  // All at once, and off the event loop (taskkill takes a few hundred ms each; dirigent web answers meanwhile).
   const killed = await Promise.all(targets.map((p) => Promise.resolve(kill(p.pid)).catch(() => false)));
   const stopped = targets.filter((_, i) => killed[i]);
   for (const until = Date.now() + (io.waitMs ?? EXIT_WAIT_MS); stopped.some((p) => alive(p.pid)) && Date.now() < until;) {

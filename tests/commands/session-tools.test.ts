@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CommandModule } from 'yargs';
 
-/** `work dev | processes | revert | update --pull`: a session's processes and git from a terminal. work web is faked. */
+/** `dirigent dev | processes | revert | update --pull`: a session's processes and git from a terminal. dirigent web is faked. */
 
 const calls: Array<{ method: string; route: string; body: unknown }> = [];
 let answer: (route: string, body: unknown) => unknown = () => ({ ok: true, body: {} });
@@ -34,7 +34,7 @@ let wt: string;
 const out: string[] = [];
 const errors: string[] = [];
 const id = sessionIdFor({ target: 'api', branch: 'feat/x' });
-const NOT_RUNNING = { ok: false, status: 0, error: 'work web is not running (start it with `work web`, or open the desktop app)' };
+const NOT_RUNNING = { ok: false, status: 0, error: 'dirigent web is not running (start it with `dirigent web`, or open the desktop app)' };
 
 beforeEach(async () => {
   home = fs.mkdtempSync(path.join(os.tmpdir(), 'session-tools-'));
@@ -60,7 +60,7 @@ afterEach(() => {
 
 const run = (cmd: CommandModule, argv: Record<string, unknown> = {}) => (cmd.handler as (argv: unknown) => unknown)({ _: [], ...argv });
 
-describe('work dev', () => {
+describe('dirigent dev', () => {
   const state = {
     port: 4123,
     listening: true,
@@ -98,7 +98,7 @@ describe('work dev', () => {
     expect(out.join('\n')).toContain('dev server stopped');
   });
 
-  it('a refusal, or no work web, is said on stderr with exit 1', async () => {
+  it('a refusal, or no dirigent web, is said on stderr with exit 1', async () => {
     answer = () => ({ ok: false, status: 409, error: 'already running (pid 9)' });
     await run(devCommand, { action: 'start' });
     expect(errors.join('\n')).toContain('already running');
@@ -106,11 +106,11 @@ describe('work dev', () => {
     errors.length = 0;
     answer = () => NOT_RUNNING;
     await run(devCommand, {});
-    expect(errors.join('\n')).toContain('work web is not running');
+    expect(errors.join('\n')).toContain('dirigent web is not running');
   });
 });
 
-describe('work processes', () => {
+describe('dirigent processes', () => {
   const listing = {
     at: 10_000_000,
     totalBytes: 600 * 1024 * 1024,
@@ -167,7 +167,7 @@ describe('work processes', () => {
   });
 });
 
-describe('work revert', () => {
+describe('dirigent revert', () => {
   it('says what it discards, then posts the repo, file and lines', async () => {
     answer = () => ({ ok: true, body: { ok: true, description: 'reverted src/a.ts lines 3–5' } });
     await run(revertCommand, { repo: 'api', file: './src/a.ts', lines: '3-5', tell: true });
@@ -200,7 +200,7 @@ describe('work revert', () => {
   });
 });
 
-describe('work update --pull', () => {
+describe('dirigent update --pull', () => {
   it('--pull fetches and pulls each folder; --json gives the results', async () => {
     pulls.fetchAndPull.mockReturnValue([{ path: wt, fetched: true, pulled: true }]);
     await run(updateCommand, { pull: true, json: true });

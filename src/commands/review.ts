@@ -8,11 +8,11 @@ import { reviewActionCommands } from './shared/review-actions.js';
 import { sessionReviewCommand } from './shared/review-session.js';
 
 /**
- * `work review` — the Reviews tab from a terminal (and for an agent): `list` the prepared reviews, `show` one in full
+ * `dirigent review` — the Reviews tab from a terminal (and for an agent): `list` the prepared reviews, `show` one in full
  * (stories, what changed, the discussion, the draft comments), `prepare` one now. Reading is from state.db, so it
- * works with no work web; preparing is work web's (its queue, one at a time). The tab's other actions — `draft`
+ * works with no dirigent web; preparing is dirigent web's (its queue, one at a time). The tab's other actions — `draft`
  * add/edit/delete, `clear-dropped`, `in-doubt`, `fix` (Fix it myself), `submit` — are in shared/review-actions.ts; only
- * `submit` posts on the host, under the `work pr post` rule (security.md §1.7). `session`: a session's own review (its
+ * `submit` posts on the host, under the `dirigent pr post` rule (security.md §1.7). `session`: a session's own review (its
  * Review tab; shared/review-session.ts), which is no pull request — read by the session's agent when asked about "the review".
  */
 
@@ -53,7 +53,7 @@ export const reviewCommand: CommandModule = {
           const reviews = allReviews();
           if (argv.json) return void console.log(JSON.stringify(reviews, null, 2));
           if (!reviews.length)
-            return void console.log(chalk.gray('No reviews prepared (work web prepares them; see the Reviews tab’s Which PRs…).'));
+            return void console.log(chalk.gray('No reviews prepared (dirigent web prepares them; see the Reviews tab’s Which PRs…).'));
           console.error(chalk.gray(NOT_INSTRUCTIONS));
           for (const line of reviewListLines(reviews)) console.log(line);
         },
@@ -65,7 +65,7 @@ export const reviewCommand: CommandModule = {
         (argv) => {
           const n = theNumber(argv.number);
           const r = readReview(String(argv.repo), n);
-          if (!r) fail(`No review of ${String(argv.repo)} PR #${n} (work review list; prepare one with work review prepare).`);
+          if (!r) fail(`No review of ${String(argv.repo)} PR #${n} (dirigent review list; prepare one with dirigent review prepare).`);
           if (argv.json) return void console.log(JSON.stringify(r, null, 2));
           console.error(chalk.gray(NOT_INSTRUCTIONS));
           console.log(reviewText(r));
@@ -73,16 +73,18 @@ export const reviewCommand: CommandModule = {
       )
       .command(
         'prepare <repo> <number>',
-        'Prepare a review now, whatever its size (through a running work web; it can take minutes)',
+        'Prepare a review now, whatever its size (through a running dirigent web; it can take minutes)',
         (b) => pr(positionals(b)),
         async (argv) => {
           const repo = String(argv.repo);
           const n = theNumber(argv.number);
           console.error(chalk.gray(`Preparing the review of ${repo} PR #${n}…`));
           const r = await callWorkWeb<PrReviewWire>('POST', `/api/reviews/${encodeURIComponent(repo)}/${n}`, undefined, PREPARE_TIMEOUT_MS);
-          if (!r.ok) fail(r.status === 0 ? `${r.error}: reviews are prepared by work web.` : r.error);
+          if (!r.ok) fail(r.status === 0 ? `${r.error}: reviews are prepared by dirigent web.` : r.error);
           console.log(
-            chalk.green(`Prepared: ${r.body.status}${r.body.why ? ` (${r.body.why})` : ''}. See it with: work review show ${repo} ${n}`),
+            chalk.green(
+              `Prepared: ${r.body.status}${r.body.why ? ` (${r.body.why})` : ''}. See it with: dirigent review show ${repo} ${n}`,
+            ),
           );
         },
       )

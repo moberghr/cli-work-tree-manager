@@ -218,7 +218,7 @@ describe('ship routes', () => {
     expect((await post(app(), '/api/sessions/nope/ship', { action: 'push' })).status).toBe(404);
   });
 
-  it('archive / unarchive; re-entering with work tree un-archives', async () => {
+  it('archive / unarchive; re-entering with dirigent tree un-archives', async () => {
     const id = sessionIdFor(session);
     expect((await post(app(), `/api/sessions/${id}/archive`, { archived: true })).status).toBe(200);
     expect(archivedAt()).toBeTruthy();

@@ -19,7 +19,7 @@ function execAsync(cmd: string, args: string[], cwd: string, timeout: number): P
   return new Promise((resolve, reject) => {
     // `windowsHide: true` prevents a console window from flashing on
     // Windows whenever the PRs pane refreshes. Without it, opening
-    // the PRs pane in `work web` triggers a visible terminal popup
+    // the PRs pane in `dirigent web` triggers a visible terminal popup
     // for every configured repo's `gh pr list` invocation.
     execFile(programPath(cmd), args, { cwd, encoding: 'utf-8', timeout, windowsHide: true }, (err, stdout) => {
       if (err) reject(explainNotOnPath(err));

@@ -12,7 +12,7 @@ import { detachHere } from './process.js';
  * gave the same. The desktop app started from the Dock or Finder gets the system's minimal PATH
  * (/usr/bin:/bin:/usr/sbin:/sbin), not the one the user's shell sets up, and passes it on to work
  * web, the PTY host and every Claude: `claude` (in ~/.local/bin, /opt/homebrew/bin, an nvm folder…)
- * isn't found, and node-pty's child exits with 1 when its exec fails. So when work web or the PTY
+ * isn't found, and node-pty's child exits with 1 when its exec fails. So when dirigent web or the PTY
  * host starts on macOS or Linux and the agent's command isn't on its PATH, it asks the login shell
  * for its PATH (`$SHELL -ilc`, as a terminal would set it up) and puts it first. Started from a
  * terminal, the command is found and nothing is asked.
@@ -42,9 +42,9 @@ export const shellPathArgs = (): string[] => ['-ilc', `printf '%s%s%s' '${MARK}'
 
 /**
  * How it's started. `killSignal: SIGKILL`: an interactive bash or zsh ignores SIGTERM (spawnSync's
- * default at the timeout), and Node then waits for it — a stuck profile held work web up for as long as
+ * default at the timeout), and Node then waits for it — a stuck profile held dirigent web up for as long as
  * it hung (reproduced: a 2 s timeout returned after 8 s). `detached` (POSIX): its own session, so it
- * never takes this terminal's foreground group — killed while holding it, it left `work web` in the
+ * never takes this terminal's foreground group — killed while holding it, it left `dirigent web` in the
  * background, where Ctrl+C no longer reached it (reproduced).
  */
 export const shellPathSpawnOptions = (timeoutMs = SHELL_PATH_TIMEOUT_MS): SpawnSyncOptionsWithStringEncoding =>

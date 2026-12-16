@@ -5,7 +5,7 @@ import { createAccountSwitchLink } from '../../../src/core/sessions/account-swit
 import type { WorktreeSession } from '../../../src/core/sessions/session-types.js';
 
 /**
- * The agent restarter and the account switcher as work web ties them (account-switch-link.ts): the real two, over fake
+ * The agent restarter and the account switcher as dirigent web ties them (account-switch-link.ts): the real two, over fake
  * I/O and a clock of our own. One agent is restarted once, whichever was asked first (T6); a turn's end and the sweep
  * reach the restarter through the link (T5). A switch goes at once, so only a restart ever waits for a turn.
  */
@@ -118,7 +118,7 @@ describe('a switch of account and an agent restart on one session (T6)', () => {
   });
 });
 
-describe('the link: what work web wires through it (T5)', () => {
+describe('the link: what dirigent web wires through it (T5)', () => {
   it('turnEnded and retry reach the restarter; retry never rejects, and before connect everything is a no-op', async () => {
     const link = createAccountSwitchLink();
     expect(link.cancelRestart(ID)).toBe(false);

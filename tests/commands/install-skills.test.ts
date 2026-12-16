@@ -7,7 +7,7 @@ import { installSkillsCommand } from '../../src/commands/install-skills.js';
 
 afterEach(() => vi.restoreAllMocks());
 
-describe('work install-skills', () => {
+describe('dirigent install-skills', () => {
   it('prints each agent’s outcome and never fails', async () => {
     skills.installSkills.mockResolvedValue([
       { agent: 'Claude Code', ok: true, message: 'installed the Claude Code plugin work-tree@moberg-plugins' },

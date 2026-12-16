@@ -469,7 +469,7 @@ export function removeSingleWorktree(repoPath: string, worktreePath: string, bra
 export interface WorktreeSetupOptions {
   /**
    * Pull latest changes when switching into a worktree that already exists.
-   * Default true; `work tree --no-pull` turns it off.
+   * Default true; `dirigent tree --no-pull` turns it off.
    */
   pull?: boolean;
   /**
@@ -504,7 +504,7 @@ export interface WorktreeSetupResult {
   paths: string[];
   /**
    * The repos (aliases) whose worktree this call made — never one that was there already: their setup scripts
-   * run (repo-scripts.ts), started by whoever called (setup-child.ts, `work tree`).
+   * run (repo-scripts.ts), started by whoever called (setup-child.ts, `dirigent tree`).
    */
   created: string[];
   /** Whether the target is a group. */
@@ -521,7 +521,7 @@ export function accountRefusal(account: string | undefined, config: WorkConfig):
   if (account === undefined) return null;
   const agent = agentFor(config);
   if (!agent.accounts) return account === DEFAULT_ACCOUNT ? null : `${agent.name} has no accounts: “${account}” can't be used`;
-  return agent.accounts.has(account) ? null : `Unknown ${agent.name} account: ${account} (see \`work account list\`)`;
+  return agent.accounts.has(account) ? null : `Unknown ${agent.name} account: ${account} (see \`dirigent account list\`)`;
 }
 
 /**
@@ -570,7 +570,7 @@ export async function setupWorktree(
     ? groupReposFor(sessionTarget, branchName, explicit?.repos ?? target.repoAliases, config)
     : target.repoAliases;
   if (asFolder && repoAliases.length === 0) {
-    report('error', `none of this session's repos are in your config: add them back (work config add) to open it`);
+    report('error', `none of this session's repos are in your config: add them back (dirigent config add) to open it`);
     return null;
   }
 
@@ -614,7 +614,7 @@ export async function setupWorktree(
 }
 
 /**
- * Whether a repo's session (`work tree <alias> <branch>`) is a session folder:
+ * Whether a repo's session (`dirigent tree <alias> <branch>`) is a session folder:
  * an existing session as it was made (a folder session records its repos and
  * `isGroup`; a single one keeps its layout whatever the switch says); a new one
  * when config `sessionFolders` is on — unless a worktree of the branch is there
@@ -912,7 +912,7 @@ async function setupGroupWorktree(
   } else {
     report('info', '');
     report('warn', `Warning: the group's ${instructionsFile} not found at ${claudeMdSrc}`);
-    report('warn', `Run 'work config group regen ${groupName}' to generate it.`);
+    report('warn', `Run 'dirigent config group regen ${groupName}' to generate it.`);
   }
 
   const allPaths = createdWorktrees.map((wt) => wt.worktreePath);
@@ -1070,7 +1070,7 @@ export function teardownWorktree(
   // A group session that records its repos is torn down over exactly those (its own
   // list, sessionRepos), at its recorded folders; a row from before over the group's config.
   // A repo's session folder (config `sessionFolders`) is one too, though its target is a repo
-  // and a caller that resolved the target (`work remove <alias> <branch>`) says it isn't a group.
+  // and a caller that resolved the target (`dirigent remove <alias> <branch>`) says it isn't a group.
   const own = isGroup || recordedFolderSession(target, branch) ? ownGroupRepos(target, branch, paths, config) : null;
 
   if ((isGroup || own) && (own || config.groups[target])) {
@@ -1179,7 +1179,7 @@ function ownGroupRepos(
 export type BaseCheckoutResult = { ok: true; repoPath: string; branch: string; dropped: string[] } | { ok: false; error: string };
 
 /**
- * Work on a repo's own checkout, on whatever branch it has (`work tree
+ * Work on a repo's own checkout, on whatever branch it has (`dirigent tree
  * <repo>` with no branch, or the New worktree dialog with the branch left
  * empty): no worktree, the session is the checkout itself. Pulls first
  * (unless `pull: false`), and drops the entries recorded for this checkout

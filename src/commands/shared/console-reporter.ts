@@ -4,7 +4,7 @@ import type { ReportLevel, Reporter } from '../../core/platform/report.js';
 /**
  * How the CLI shows core's reports. Colors live here, not in core.
  *
- * `stream`: `work` writes to stdout (as it always has); `wd` writes status
+ * `stream`: `dirigent` writes to stdout (as it always has); `wd` writes status
  * to stderr, since its stdout carries data only (the review markdown). Errors
  * always go to stderr.
  */
@@ -18,9 +18,9 @@ const COLOR: Record<ReportLevel, (s: string) => string> = {
 };
 
 /**
- * Where a `work` invocation shows its reports: stderr when it was asked for
+ * Where a `dirigent` invocation shows its reports: stderr when it was asked for
  * `--json`, whose stdout must be the JSON and nothing else (a script parses
- * it — `work cleanup --apply --json` once mixed "Removed worktree" lines into
+ * it — `dirigent cleanup --apply --json` once mixed "Removed worktree" lines into
  * it); stdout otherwise. Arguments after a bare `--` belong to something else.
  */
 export function reportStreamFor(args: readonly string[]): 'stdout' | 'stderr' {

@@ -9,7 +9,7 @@ import { readLineConfig, workStatusLine } from './work-line.js';
 const INPUT_CAP = 1_000_000;
 
 /**
- * Claude's status line command, `work hook statusline` (bin.ts loads this module and nothing else of the CLI;
+ * Claude's status line command, `dirigent hook statusline` (bin.ts loads this module and nothing else of the CLI;
  * session-settings.ts gives it to the Claudes work starts): keep the rate limits it sends, then show what the user's own status line prints.
  * It is Claude's screen, so nothing else is ever written — not even an error (those go to the debug log).
  */

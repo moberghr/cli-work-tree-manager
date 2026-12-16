@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-/** `work tree --no-host`: the direct launch runs the session's own agent, and asks that agent whether it can resume. */
+/** `dirigent tree --no-host`: the direct launch runs the session's own agent, and asks that agent whether it can resume. */
 
 vi.mock('../../src/core/platform/launch.js', async (orig) => ({
   ...(await orig<typeof import('../../src/core/platform/launch.js')>()),
@@ -60,7 +60,7 @@ const tree = () =>
     fresh: false,
   });
 
-describe('work tree --no-host', () => {
+describe('dirigent tree --no-host', () => {
   it('a new session runs the default agent; coming back after the default changed, it runs the one it was created with', async () => {
     await tree();
     expect(launchAi).toHaveBeenLastCalledWith(
@@ -91,7 +91,7 @@ describe('work tree --no-host', () => {
   });
 });
 
-describe('work tree --account', () => {
+describe('dirigent tree --account', () => {
   const work = () => path.join(home, '.claude-work');
   const withAccounts = () =>
     saveConfig({ worktreesRoot: path.join(home, 'wt'), repos: { api: repo }, groups: {}, copyFiles: [], claudeAccounts: { work: work() } });
@@ -154,7 +154,7 @@ describe('work tree --account', () => {
   });
 });
 
-describe('work tree: the setup script of a worktree it makes', () => {
+describe('dirigent tree: the setup script of a worktree it makes', () => {
   beforeEach(() => vi.mocked(launchAi).mockClear());
   const wt = () => path.join(home, 'wt', 'repo', 'feat-x');
   const withSetup = (script: string) =>
@@ -235,7 +235,7 @@ describe('work tree: the setup script of a worktree it makes', () => {
     ).toMatch(/setup script failed/);
   });
 
-  it("--setup-only (work web's child) runs none, and names what it made for work web to run", async () => {
+  it("--setup-only (dirigent web's child) runs none, and names what it made for dirigent web to run", async () => {
     withSetup('echo x >> ran.txt');
     await treeWith({ 'setup-only': true });
     const lines = vi.mocked(console.log).mock.calls.map((c) => String(c[0]));
@@ -249,7 +249,7 @@ describe('work tree: the setup script of a worktree it makes', () => {
   });
 });
 
-describe('work tree --unsafe, retired (remove next release)', () => {
+describe('dirigent tree --unsafe, retired (remove next release)', () => {
   it("says it is gone, launches with no skip-permissions flag, and clears an old row's launchedUnsafe", async () => {
     await tree();
     saveHistory(loadHistory().map((x) => ({ ...x, launchedUnsafe: true }))); // a row from before

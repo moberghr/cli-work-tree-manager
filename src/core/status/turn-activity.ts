@@ -17,7 +17,7 @@ import { sessionIdFor } from '../sessions/session-id.js';
  * A session's status as the dashboard shows it: the hooks' record
  * (effectiveStatus), plus what its transcript says when the hooks missed a
  * turn — an idle session whose transcript gained a message after its last
- * turn ended is working (a `!` command, or a turn while work web restarted),
+ * turn ended is working (a `!` command, or a turn while dirigent web restarted),
  * and one waiting on you is answered only by a turn's message, not by the
  * lines Claude Code writes on its own (away summaries, exit).
  *

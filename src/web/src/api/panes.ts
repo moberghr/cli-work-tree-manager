@@ -287,7 +287,7 @@ export interface CreateWorktreeRequest {
   name?: string;
   /** The Claude account it runs on (absent: the default one). */
   account?: string;
-  /** It may start and drive sessions of its own without asking (`work child`): your tick is the grant. */
+  /** It may start and drive sessions of its own without asking (`dirigent child`): your tick is the grant. */
   coordinate?: boolean;
 }
 

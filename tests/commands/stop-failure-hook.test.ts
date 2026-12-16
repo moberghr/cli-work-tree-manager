@@ -36,19 +36,19 @@ describe('a turn an API error ended (StopFailure)', () => {
     const tell = vi.fn(async () => ({}));
     const r = await turnFailed({ error: 'rate_limit', error_details: 'You have hit your limit\nmore' }, wt, { post, tell });
     expect(r).toEqual({ sessionId: id, told: parent.id });
-    expect(tell).toHaveBeenCalledWith(parent.id, expect.stringContaining('work child send api feat/child'));
+    expect(tell).toHaveBeenCalledWith(parent.id, expect.stringContaining('dirigent child send api feat/child'));
     const text = (tell.mock.calls[0] as unknown as [string, string])[1];
     expect(text).toContain('an API error (rate limit): You have hit your limit.');
     expect(text).not.toContain('more');
   });
 
-  it('a coordinator that cannot be reached (no work web) changes nothing else; outside a session, nothing', async () => {
+  it('a coordinator that cannot be reached (no dirigent web) changes nothing else; outside a session, nothing', async () => {
     const parent = await session('main-2');
     const { wt, id } = await session('feat/child-2');
     setParent(id, parent.id);
     await recordStatusEvent(id, { kind: 'prompt', prompt: 'x' });
     const tell = vi.fn(async () => {
-      throw new Error('work web is not running');
+      throw new Error('dirigent web is not running');
     });
     expect(await turnFailed({}, wt, { post, tell })).toEqual({ sessionId: id, told: parent.id });
     expect(readStatus(id)?.state).toBe('idle');
@@ -65,7 +65,7 @@ describe('what it says', () => {
     );
     expect(childStoppedMessage('fix it', 'api', 'feat/x', 'Stopped.')).toBe(
       'work: the session "fix it" you started stopped before finishing its turn. Stopped.\n' +
-        'It is idle now; a message sent to it while it was working may not have reached it. To carry on: `work child send api feat/x -m "…"`.',
+        'It is idle now; a message sent to it while it was working may not have reached it. To carry on: `dirigent child send api feat/x -m "…"`.',
     );
   });
 });

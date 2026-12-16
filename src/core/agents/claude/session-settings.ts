@@ -24,7 +24,7 @@ import { CLAUDE_EVENT } from './hooks.js';
 export const SESSION_SETTINGS_NAME = 'claude-settings.json';
 
 /** What the Claudes work starts may run without asking: only what work itself confines (see claudeSessionSettings). */
-export const SESSION_ALLOW: readonly string[] = ['Bash(work child:*)', 'Bash(work report:*)'];
+export const SESSION_ALLOW: readonly string[] = ['work', 'dirigent'].flatMap((cli) => [`Bash(${cli} child:*)`, `Bash(${cli} report:*)`]);
 
 export const sessionSettingsPath = (): string => path.join(getConfigDir(), SESSION_SETTINGS_NAME);
 

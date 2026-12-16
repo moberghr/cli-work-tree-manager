@@ -14,7 +14,7 @@ import { DISCUSSION_OPEN_MIN_MS, discussionDue } from './review-discussion.js';
 
 /**
  * The review queue (#64): which open PRs get a review prepared, and when.
- * Policy with its I/O passed in (work web wires git, the host, the agent,
+ * Policy with its I/O passed in (dirigent web wires git, the host, the agent,
  * state.db).
  *
  * - Per project (a repo or a group, config `reviews.projects`): `all` open
@@ -34,7 +34,7 @@ import { DISCUSSION_OPEN_MIN_MS, discussionDue } from './review-discussion.js';
  *   sweep (your own PRs would be reviewed, or every `asked` one skipped).
  * - Reviews of PRs no longer open go, with their fetched code — only from a
  *   complete list (one at its limit drops nothing).
- * - A review left `running` (work web stopped meanwhile) is prepared again.
+ * - A review left `running` (dirigent web stopped meanwhile) is prepared again.
  * - The PR's existing discussion (its host's threads, reviews, comments) is
  *   read with each preparation — the AI step is given it — and again when the
  *   PR moves on the host (its list's `updatedAt`), when its host can't say and

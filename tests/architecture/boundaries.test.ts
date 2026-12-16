@@ -121,7 +121,7 @@ describe('architecture boundaries', () => {
     ).toEqual([]);
   });
 
-  it('§2.1 the CLI starts servers, it never calls into routes: only `work web` and `wd -c` import src/server', () => {
+  it('§2.1 the CLI starts servers, it never calls into routes: only `dirigent web` and `wd -c` import src/server', () => {
     // A route module holding logic a command needs means that logic belongs in core (catch-up-deps.ts, fork-deps.ts, …).
     const starters = new Set(['src/commands/web.ts', 'src/commands/diff.ts']);
     expect(
@@ -245,7 +245,7 @@ describe('architecture boundaries', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('work web does not own PTYs: nothing in core but the registry touches PtySession', () => {
+  it('dirigent web does not own PTYs: nothing in core but the registry touches PtySession', () => {
     expect(
       violations(
         (f, s) =>
@@ -269,7 +269,7 @@ describe('architecture boundaries', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('only the PTY host imports the registry — node-pty never loads into work web or the CLI', () => {
+  it('only the PTY host imports the registry — node-pty never loads into dirigent web or the CLI', () => {
     expect(
       violations(
         (f, s) => s.startsWith('.') && resolveRel(f.rel, s) === 'src/core/pty/pty-registry.js' && f.rel !== 'src/core/pty/pty-host.ts',

@@ -7,13 +7,13 @@ import { loadHistory } from './history.js';
 import type { WorktreeSession } from './session-types.js';
 
 /**
- * The accounts of an agent as `work account` and the dashboard's Accounts page both manage them: one overview (who is
+ * The accounts of an agent as `dirigent account` and the dashboard's Accounts page both manage them: one overview (who is
  * logged in, its last usage reading, the sessions on it), adding one and choosing the default through the agent's
  * `accounts.admin`, and the login terminals the page opens (start, stop, and work's skills put into a new account's
  * folder once its first login is over). Agent-neutral: everything of the agent's goes through its adapter.
  */
 
-/** One account, with what the page and `work account list` show of it. */
+/** One account, with what the page and `dirigent account list` show of it. */
 export interface AccountOverview {
   name: string;
   dir: string;
@@ -87,7 +87,7 @@ export interface AccountLogins {
   start(name: string): Promise<string>;
   /**
    * Stop the login terminal. The first time for an account in this process, work's skills go into its folder after —
-   * as `work account add` installs them once the login is over (installing while the agent writes its settings would
+   * as `dirigent account add` installs them once the login is over (installing while the agent writes its settings would
    * race it). `skills`: that install, under way (null: none started); nobody need wait for it.
    */
   stop(name: string): Promise<{ skills: Promise<SkillsOutcome> | null }>;
@@ -126,7 +126,7 @@ export function accountSkillsNote(activity: Pick<ActivityLog, 'start'>): NonNull
     const run = activity.start('accounts', `Work's skills for the ${name} account`);
     if (r.ok) run.done(r.message);
     else {
-      run.note(`${r.message} — or run \`work account skills ${name}\``, { level: 'warn' });
+      run.note(`${r.message} — or run \`dirigent account skills ${name}\``, { level: 'warn' });
       run.fail(r.message);
     }
   };

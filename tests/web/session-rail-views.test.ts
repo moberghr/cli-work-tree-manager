@@ -684,7 +684,7 @@ describe('the Project view', () => {
   });
 });
 
-describe("the view picked last is the server's (work web's address changes, so the browser's storage is lost)", () => {
+describe("the view picked last is the server's (dirigent web's address changes, so the browser's storage is lost)", () => {
   const checked = () => container.querySelector('[role="tab"][aria-selected="true"]')?.textContent;
 
   it('opens in the stored view when the layout arrives, with nothing in the browser', () => {

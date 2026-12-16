@@ -30,7 +30,7 @@ export const SIDEBAR_SPEC: ResizeSpec = {
   label: 'Resize sidebar',
 };
 
-/** `work web` dashboard session rail. */
+/** `dirigent web` dashboard session rail. */
 export const RAIL_SPEC: ResizeSpec = {
   storageKey: 'work-web:rail-width',
   cssVar: '--rail-width',

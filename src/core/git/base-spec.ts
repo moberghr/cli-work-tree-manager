@@ -1,5 +1,5 @@
 /**
- * Parsing for `work tree --base`. A base can be specified two ways, and
+ * Parsing for `dirigent tree --base`. A base can be specified two ways, and
  * they compose:
  *
  *   --base dev                         → default base for every repo

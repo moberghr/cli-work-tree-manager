@@ -7,7 +7,7 @@ import { SETTING_UP } from '../../../src/core/pty/start-refused.js';
 import type { WorktreeSession } from '../../../src/core/sessions/history.js';
 
 /**
- * `work attach`'s bridge (attach-session.ts) against a stand-in socket and terminal: the address it attaches at, the
+ * `dirigent attach`'s bridge (attach-session.ts) against a stand-in socket and terminal: the address it attaches at, the
  * resize it sends after the first screen (only when that screen was drawn at another grid), and the terminal reset on
  * the way out (only into a terminal).
  */
@@ -120,7 +120,7 @@ async function attached(): Promise<{ ws: FakeSocket; done: Promise<number> }> {
 
 const resizes = (ws: FakeSocket) => ws.sent.map((f) => JSON.parse(f) as { type: string }).filter((f) => f.type === 'resize');
 
-describe('work attach: the bridge to a session in the PTY host', () => {
+describe('dirigent attach: the bridge to a session in the PTY host', () => {
   it('attaches acking what it drew, with catch-up screens only, at this terminal’s grid', async () => {
     const { ws, done } = await attached();
     const url = new URL(ws.url);

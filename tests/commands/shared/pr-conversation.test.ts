@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import yargs from 'yargs';
 import type { CommandModule } from 'yargs';
 
-/** `work pr comments` / `work pr comment`: thin over core/pr/pr-conversation.ts; posting only with the token of what was shown. */
+/** `dirigent pr comments` / `dirigent pr comment`: thin over core/pr/pr-conversation.ts; posting only with the token of what was shown. */
 
 const h = vi.hoisted(() => ({
   read: vi.fn(),
@@ -57,7 +57,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('work pr comments', () => {
+describe('dirigent pr comments', () => {
   const conversation = {
     repo: 'api',
     number: 7,
@@ -109,7 +109,7 @@ describe('work pr comments', () => {
   });
 });
 
-describe('work pr comment', () => {
+describe('dirigent pr comment', () => {
   const token = commentToken(t as never, 'Fixed in abc.');
 
   it('without --yes: prints exactly what would be posted and its token, posts nothing', async () => {

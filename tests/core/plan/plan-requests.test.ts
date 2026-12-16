@@ -14,7 +14,7 @@ import {
 import { answerDecision, emptyRecord, submitRevision, type PlanChange } from '../../../src/core/plan/plan-state.js';
 import type { PlanRecord } from '../../../src/core/plan/plan-types.js';
 
-/** What the plan routes are asked, read the same way by work web's routes, the demo's and `work plan export`. */
+/** What the plan routes are asked, read the same way by dirigent web's routes, the demo's and `dirigent plan export`. */
 const NOW = '2026-12-09T10:00:00.000Z';
 
 function ok<X extends object>(r: PlanChange<X>): PlanRecord {

@@ -11,7 +11,7 @@ import { getConfigDir } from '../platform/config.js';
  *
  * Only the first two are disposable, and only once they're old: a static
  * page someone opened today must survive. Manifests and locks are never
- * touched here (work web sweeps checkpoints with their git refs).
+ * touched here (dirigent web sweeps checkpoints with their git refs).
  */
 
 export const SWEEP_AFTER_DAYS = 30;

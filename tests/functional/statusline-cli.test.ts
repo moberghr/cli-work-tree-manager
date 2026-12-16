@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { isPidAlive, killTree } from '../../src/core/platform/process.js';
 
 /**
- * `work hook statusline` through the BUILT binary, as Claude Code runs it on every status-line refresh: the JSON on
+ * `dirigent hook statusline` through the BUILT binary, as Claude Code runs it on every status-line refresh: the JSON on
  * stdin, the line read from stdout, the process expected gone. Under a throwaway HOME. Needs `npm run build`.
  */
 
@@ -43,7 +43,7 @@ function hook(payload: unknown): Promise<{ code: number | null; stdout: string; 
   });
 }
 
-describe.skipIf(!hasBuild)('work hook statusline (built binary)', { timeout: 30_000 }, () => {
+describe.skipIf(!hasBuild)('dirigent hook statusline (built binary)', { timeout: 30_000 }, () => {
   it("records the reading, prints the user's line, and exits at once though that line left a child on its stdout", async () => {
     const node = process.execPath.replace(/\\/g, '/');
     const js = 'require("fs").writeFileSync(process.argv[1], String(process.pid)); setTimeout(() => {}, 30000)';

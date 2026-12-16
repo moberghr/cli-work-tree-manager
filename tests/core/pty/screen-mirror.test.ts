@@ -395,11 +395,11 @@ describe('ScreenMirror resize, in order with the output (terminal-rendering.md, 
   });
 });
 
-describe('a screen-only snapshot (scrollback: false): the catch-up screen work attach is sent', () => {
+describe('a screen-only snapshot (scrollback: false): the catch-up screen dirigent attach is sent', () => {
   const history = Array.from({ length: 300 }, (_, i) => `${CSI}38;5;${i % 256}mline ${i}${CSI}0m`).join('\r\n');
   /**
    * Its screen-only snapshot written to a fresh terminal, and over a terminal with your shell's history in it and a
-   * stale screen on the alternate one (as `work attach` writes it: the screen cleared first, never the scrollback).
+   * stale screen on the alternate one (as `dirigent attach` writes it: the screen cleared first, never the scrollback).
    */
   async function screenOnly(input: string | string[], cols = 30, rows = 8) {
     const source = mirror(cols, rows);

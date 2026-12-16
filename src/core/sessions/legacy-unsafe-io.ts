@@ -38,7 +38,7 @@ export function runsUnsafeFromBefore(
   return legacyUnsafeCase(session, entry, () => agentsOf(id, io).some((c) => !hostPids.has(c.pid)));
 }
 
-/** work web's check (the PR watch, `work send`): the session by id, the host's pids as its pool knows them now. */
+/** dirigent web's check (the PR watch, `dirigent send`): the session by id, the host's pids as its pool knows them now. */
 export function legacyUnsafeCheck(
   hostPids: () => ReadonlySet<number>,
   io: LegacyUnsafeIo & { session?: (id: string) => WorktreeSession | null } = {},
@@ -47,7 +47,7 @@ export function legacyUnsafeCheck(
 }
 
 /**
- * A current `work` is about to launch the session's agent directly, in its own permission mode: its row's
+ * A current `dirigent` is about to launch the session's agent directly, in its own permission mode: its row's
  * `launchedUnsafe` no longer describes it — unless an agent of the session still runs anywhere (the one launched
  * `--unsafe` before, in another terminal), in which case the flag stays and the guards with it. Returns whether it
  * was cleared (or there was nothing to clear).

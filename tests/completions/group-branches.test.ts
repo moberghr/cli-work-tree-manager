@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { saveHistory, type WorktreeSession } from '../../src/core/sessions/history.js';
 import { completeGroupBranches } from '../../src/completions/index.js';
 
-/** TAB after `work tree <group>`: its branches on disk and, for a flat session folder (not under the group's folder), as recorded. */
+/** TAB after `dirigent tree <group>`: its branches on disk and, for a flat session folder (not under the group's folder), as recorded. */
 
 let tmp: string;
 beforeEach(() => {

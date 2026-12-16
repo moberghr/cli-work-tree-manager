@@ -24,8 +24,8 @@ const httpReplies: ReplyApi = { list: fetchReplies, edit: editReply, discard: di
  *  reviewer can be wrong, and the user decides (the PR watch's note asks the same). */
 const PLAN_ONLY = [
   "Plan first, change nothing: say what you would change and why, or why you would leave it as it is. Don't edit files, commit or push yet.",
-  'Draft each answer as it will read once that is done, with `work pr reply <thread id> "…"`, and show me the plan and the drafts.',
-  "Once I say yes: make the changes I agreed to, commit and push, then post those replies with `work pr post`. Don't post one I haven't said yes to.",
+  'Draft each answer as it will read once that is done, with `dirigent pr reply <thread id> "…"`, and show me the plan and the drafts.',
+  "Once I say yes: make the changes I agreed to, commit and push, then post those replies with `dirigent pr post`. Don't post one I haven't said yes to.",
 ];
 
 /** A thread as the note quotes it: quoted the PR watch's way (`quoteForAgent`), so a

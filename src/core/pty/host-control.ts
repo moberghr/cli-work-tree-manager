@@ -11,7 +11,7 @@ import type { HostInfo } from './pty-host-protocol.js';
 import { logSwallowed } from '../platform/best-effort.js';
 
 /**
- * Stopping and restarting the PTY host — the CLI's `work pty-host
+ * Stopping and restarting the PTY host — the CLI's `dirigent pty-host
  * --stop/--restart` and the dashboard's Restart share it. The persisted
  * session list stays, so the next host restores them with --continue.
  */
@@ -74,7 +74,7 @@ export async function noteInterrupted(info: HostInfo): Promise<string[]> {
 /**
  * Kill the running host and its PTYs. Only a PID that proves it's our host gets killed: it answers /health with the
  * discovery file's token and that same PID — or, with `force`, it doesn't answer at all (hung: a ConPTY start that
- * blocked its event loop) but its process is alive and runs `work pty-host` (`looksLikeHost`). The file survives
+ * blocked its event loop) but its process is alive and runs `dirigent pty-host` (`looksLikeHost`). The file survives
  * crashes and reboots (TerminateProcess skips cleanup), and Windows reuses PIDs. A stale file is just removed.
  * What it interrupts is noted first (`noteInterrupted`; tests pass null), and taken out again when the kill fails.
  */

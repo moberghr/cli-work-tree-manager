@@ -1,5 +1,5 @@
 /**
- * What `work attach` writes to your own terminal when it lets go of a session (Ctrl+], the agent ended, the PTY
+ * What `dirigent attach` writes to your own terminal when it lets go of a session (Ctrl+], the agent ended, the PTY
  * host went away): the agent's input and screen modes would otherwise stay on in the shell you return to — the
  * mouse reporting escape codes on every click, a paste arriving wrapped in 200~/201~, keys stuck in kitty's CSI-u
  * encoding or modifyOtherKeys, no cursor, a scroll region, the alternate screen. Fixed, not tracked: the client

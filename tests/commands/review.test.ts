@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CommandModule } from 'yargs';
 import type { PrReviewWire, SessionReviewWire } from '../../src/core/api-types.js';
 
-/** `work review session …` and the Reviews tab's actions (`work review draft | in-doubt | fix | submit …`). work web is faked. */
+/** `dirigent review session …` and the Reviews tab's actions (`dirigent review draft | in-doubt | fix | submit …`). dirigent web is faked. */
 
 const calls: Array<{ method: string; route: string; body: unknown }> = [];
 let answer: (method: string, route: string) => unknown = () => ({ ok: true, body: {} });
@@ -90,7 +90,7 @@ const ready = (): SessionReviewWire => ({
   dismissed: ['d1'],
 });
 
-describe('work review session', () => {
+describe('dirigent review session', () => {
   it('no subcommand: reads the review kept for a named session (a coordinator’s child), dismissed notes left out', async () => {
     const w = ready();
     saveLocalReview(kidId, session.storedFromWire(w)!);
@@ -116,15 +116,15 @@ describe('work review session', () => {
     expect(process.exitCode).toBe(0);
   });
 
-  it('prepare: a failure is said (exit 1); no work web is said plainly', async () => {
+  it('prepare: a failure is said (exit 1); no dirigent web is said plainly', async () => {
     answer = (method) =>
       method === 'POST' ? { ok: true, body: { status: 'failed', repo: null, repos: [], error: 'no changes' } } : { ok: false };
     await run(sessionSub('prepare'), { wait: true, timeout: '1m' });
     expect(errors.join('\n')).toContain('failed: no changes');
     expect(process.exitCode).toBe(1);
-    answer = () => ({ ok: false, status: 0, error: 'work web is not running' });
+    answer = () => ({ ok: false, status: 0, error: 'dirigent web is not running' });
     await run(sessionSub('prepare'), { timeout: '1m' });
-    expect(errors.join('\n')).toContain('work web is not running: a session');
+    expect(errors.join('\n')).toContain('dirigent web is not running: a session');
   });
 
   it('send (given ids or all), dismiss (and undo), recommendation with what you decided', async () => {
@@ -146,7 +146,7 @@ describe('work review session', () => {
   });
 });
 
-describe('work review (a PR review’s actions)', () => {
+describe('dirigent review (a PR review’s actions)', () => {
   it('draft add / edit / delete reach their routes; edit needs text', async () => {
     answer = () => ({ ok: true, body: demoReview(at) });
     await run(sub('draft'), { action: 'add', repo: 'api', number: '231', path: 'a.cs', line: 3, message: 'Why?' });

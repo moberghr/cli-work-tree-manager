@@ -26,7 +26,7 @@ import type { DevServerState } from '../api-types.js';
  * (like statusHooks); the worktree path is the spawn cwd, never part of
  * the command string. It runs in the background, its output in
  * ~/.work/dev/<session>.log, its pid in state.db (`dev_runs`) — so a
- * `work web` restart still knows it and can stop it.
+ * `dirigent web` restart still knows it and can stop it.
  */
 
 function devDir(): string {
@@ -144,7 +144,7 @@ export function startDev(
   session: WorktreeSession,
   config: Pick<WorkConfig, 'repos' | 'groups' | 'devCommands'> | null,
 ): DevStartOutcome {
-  if (session.port === undefined) return { ok: false, status: 400, error: 'this worktree has no port — recreate it with work tree' };
+  if (session.port === undefined) return { ok: false, status: 400, error: 'this worktree has no port — recreate it with dirigent tree' };
   const cmd = devCommandFor(session, config);
   if (!cmd) return { ok: false, status: 400, error: 'no dev command — set devCommands in ~/.work/config.json' };
   if (!fs.existsSync(cmd.cwd)) return { ok: false, status: 400, error: `worktree is gone: ${cmd.cwd}` };

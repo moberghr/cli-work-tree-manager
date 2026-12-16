@@ -99,7 +99,7 @@ describe('POST /api/sessions/:id/send', () => {
     saveHistory([s]);
     expect((await post(app().a, '/api/sessions/nope/send', { text: 'x' })).status).toBe(404);
     expect((await post(app().a, `/api/sessions/${id}/send`, {})).status).toBe(400);
-    // A `force` from an older `work send` is taken and changes nothing.
+    // A `force` from an older `dirigent send` is taken and changes nothing.
     expect((await post(app().a, `/api/sessions/${id}/send`, { text: 'x', force: true })).status).toBe(200);
     const broken = await post(
       app({
@@ -126,7 +126,7 @@ describe('POST /api/sessions/:id/agent/start | stop', () => {
     saveHistory([{ ...s, archivedAt: '2026-10-01T00:00:00Z' }]);
     const refused = await post(a, `/api/sessions/${id}/agent/start`);
     expect(refused.status).toBe(409);
-    expect(((await refused.json()) as { error: string }).error).toContain('`work start api feat/x`');
+    expect(((await refused.json()) as { error: string }).error).toContain('`dirigent start api feat/x`');
   });
 
   it('start: never a second Claude on a conversation running outside work, unless forced', async () => {

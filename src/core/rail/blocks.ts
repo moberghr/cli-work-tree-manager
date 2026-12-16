@@ -37,5 +37,5 @@ export function unblockedPrompt(done: BlockRef[]): string {
   const what = done
     .map((b) => (b.kind === 'pr' ? `${b.label} (${b.state === 'CLOSED' ? 'closed, not merged' : 'merged'})` : `${b.label} (done)`))
     .join(', ');
-  return `What this session was waiting on is done: ${what}. Bring the branch up to date if it needs the change (work update), then carry on. If something there changes the plan, start a line with DECISION NEEDED: and ask.`;
+  return `What this session was waiting on is done: ${what}. Bring the branch up to date if it needs the change (dirigent update), then carry on. If something there changes the plan, start a line with DECISION NEEDED: and ask.`;
 }

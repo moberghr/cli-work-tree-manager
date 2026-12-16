@@ -8,16 +8,16 @@ for the dashboard's GitHub and Jira features `gh` and `acli`.
 ```bash
 npm ci
 npm run build      # tsup → dist/ (CLI) and Vite → dist/web (dashboard)
-npm link           # `work` and `wd` on your PATH, running this checkout
+npm link           # `dirigent` and `dg` on your PATH, running this checkout
 ```
 
 Rebuild after source changes (`npm run dev -- <args>` runs the CLI from source
 through tsx). To see your build in the desktop app beside the installed one:
 `npm run app:dev` — "work dev", with DEV on its icon and in the top bar — shows
-your real sessions through the dev server (`work web --dev`: no hooks, no
+your real sessions through the dev server (`dirigent web --dev`: no hooks, no
 background jobs, and it refuses a build that would migrate `state.db`);
-`npm run app:demo` shows the demo. A running `work web` from an older build is replaced by the next
-`work web`; the PTY host outlives rebuilds (`work pty-host --restart` after a
+`npm run app:demo` shows the demo. A running `dirigent web` from an older build is replaced by the next
+`dirigent web`; the PTY host outlives rebuilds (`dirigent pty-host --restart` after a
 protocol change).
 
 ## Checks

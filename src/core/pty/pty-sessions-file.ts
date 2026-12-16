@@ -5,7 +5,7 @@ import { isPersistedPty, ptySessionsPath, type PersistedPtys } from './pty-host-
 /**
  * The PTY host's restore list: which sessions were live, so a host restart
  * (or reboot) brings them back. state.db's `pty_sessions` (session_id →
- * spawn spec JSON). Kept apart from pty-registry.ts so callers (work web,
+ * spawn spec JSON). Kept apart from pty-registry.ts so callers (dirigent web,
  * the CLI) don't load node-pty just to read or edit it.
  */
 
@@ -51,7 +51,7 @@ export const dbPtySessions: PtySessionsStore = {
  * recording sessions there. If it is newer than the database's list, it
  * replaces it — otherwise sessions started after the upgrade would not be
  * restored, and ones it forgot would come back. A file OLDER than the last
- * database write is not the newest list (a `work state --export` copy left
+ * database write is not the newest list (a `dirigent state --export` copy left
  * in ~/.work, say) and is set aside instead. Returns how many entries it
  * adopted (null: no file, or nothing to adopt).
  */

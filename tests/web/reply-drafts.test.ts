@@ -4,7 +4,7 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import type { OpenReviewThread, PrReply } from '../../src/core/api-types.js';
 
-// The event stream: a test fires `replies-changed` as work web would.
+// The event stream: a test fires `replies-changed` as dirigent web would.
 const sse = vi.hoisted(() => ({ handlers: {} as Record<string, (d: unknown) => void> }));
 vi.mock('../../src/web/src/api/events.js', () => ({
   useSse: (_path: string, o: { events: Record<string, (d: unknown) => void> }) => void Object.assign(sse.handlers, o.events),
@@ -144,7 +144,7 @@ describe('ReplyDrafts with nothing to post', () => {
     expect(container.querySelector<HTMLAnchorElement>('.wd-reply-where')!.href).toBe('https://gh/1927#r1');
     await act(async () => button('Ask Claude to reply').click());
     expect(api.calls[0]).toContain('[thread PRRT_kwDOfront1]');
-    expect(api.calls[0]).toContain('`work pr reply <thread id> "…"`');
+    expect(api.calls[0]).toContain('`dirigent pr reply <thread id> "…"`');
     expect(api.calls[0]).toContain("Don't edit files, commit or push yet.");
     expect(api.calls[0]).toContain("Don't post one I haven't said yes to.");
     expect(button('Asked — the draft will show here').disabled).toBe(true);

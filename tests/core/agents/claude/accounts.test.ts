@@ -134,7 +134,7 @@ describe('account admin', () => {
   });
 
   it('needs a config', async () => {
-    await expect(addAccount('work')).rejects.toThrow(/work init/);
+    await expect(addAccount('work')).rejects.toThrow(/dirigent init/);
   });
 
   it('sets the default to `default` or an account, refusing an unknown one', async () => {

@@ -4,8 +4,8 @@ import { setSessionTitle } from '../core/sessions/history.js';
 import { sessionFromArgs, sessionPositionals } from './shared/session-arg.js';
 
 /**
- * `work title` — a session's name, as renaming it in the dashboard sets it (POST …/title, ship-routes.ts, calls the
- * same `setSessionTitle`; written to state.db here, as `work keep` is, so it needs no work web). `--off` goes back to
+ * `dirigent title` — a session's name, as renaming it in the dashboard sets it (POST …/title, ship-routes.ts, calls the
+ * same `setSessionTitle`; written to state.db here, as `dirigent keep` is, so it needs no dirigent web). `--off` goes back to
  * the automatic name; no option prints it.
  */
 export const titleCommand: CommandModule = {
@@ -23,7 +23,7 @@ export const titleCommand: CommandModule = {
     const name = `${s.target} · ${s.branch}`;
     if (argv.set === undefined && !argv.off) {
       if (argv.json === true) return void process.stdout.write(JSON.stringify({ title: s.title ?? null }, null, 2) + '\n');
-      console.log(s.title ?? chalk.gray(`${name} has no name of its own: \`work title --set "…"\` gives it one.`));
+      console.log(s.title ?? chalk.gray(`${name} has no name of its own: \`dirigent title --set "…"\` gives it one.`));
       return;
     }
     const title = argv.off ? '' : String(argv.set);

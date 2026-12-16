@@ -170,7 +170,7 @@ export function openVSCode(dir: string): void {
 export function launchAi(cwd: string, tool: AiToolSpec, opts: AiLaunchOpts = {}, port?: number, agentEnv?: EnvDelta): void {
   const { cmd, args } = buildAiLaunchArgs(tool, opts);
   // This terminal's environment, with the session's account change over it (agent.launch.env) and its port.
-  // And this work's own `work` first on PATH, so the plain `work …` the agent types is this work (own-work-path.ts).
+  // And this work's own `dirigent` first on PATH, so the plain `work …` the agent types is this work (own-work-path.ts).
   const changed =
     hasEnvDelta(agentEnv) || port !== undefined
       ? { ...applyEnvDelta(process.env, agentEnv), ...(port !== undefined ? { PORT: String(port) } : {}) }

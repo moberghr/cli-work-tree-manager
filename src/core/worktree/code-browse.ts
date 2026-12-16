@@ -52,7 +52,7 @@ const nul = (out: string) => out.split('\0').filter(Boolean);
 const fwd = (p: string) => p.replace(/\\/g, '/');
 
 const listCache = new Map<string, { at: number; files: Promise<string[]> }>();
-/** Lists kept: the repos opened last (each up to MAX_CODE_FILES paths; work web runs for days). */
+/** Lists kept: the repos opened last (each up to MAX_CODE_FILES paths; dirigent web runs for days). */
 const MAX_LISTS = 12;
 
 /** A listing as a set, made once per listing (a read checks it: tens of thousands of paths). */

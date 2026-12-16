@@ -6,9 +6,9 @@ import { setUpAccounts } from './accounts.js';
 import { isOurs, readSaved, savedPath } from './statusline-run.js';
 
 // Claude hands its rate limits only to the status line command. work gives the Claudes it starts its own line
-// (session-settings.ts, `--settings`), which records the reading and runs the user's (statusline-hook.ts). Before, work web
+// (session-settings.ts, `--settings`), which records the reading and runs the user's (statusline-hook.ts). Before, dirigent web
 // wrapped the user's own line in `~/.claude/settings.json` (and each account's), so every Claude ran work's hook; this
-// half gives it back (work web's start, `work usage --restore`). Loaded lazily (usage.ts), never by the hook.
+// half gives it back (dirigent web's start, `dirigent usage --restore`). Loaded lazily (usage.ts), never by the hook.
 
 // Each account has its own settings and its own saved original: every function takes the account's config folder
 // (`configDir`; none = the default account, ~/.claude) and works on its `settings.json` and `statusline[-<account>].json`.
@@ -47,7 +47,7 @@ export async function unwrapStatusLine(configDir?: string): Promise<UnwrapOutcom
   if (outcome === 'kept')
     report(
       'warn',
-      `[work] ${savedPath(configDir)} (your own status line, saved by work) is missing or damaged: Claude's status line left as it is.`,
+      `[dirigent] ${savedPath(configDir)} (your own status line, saved by work) is missing or damaged: Claude's status line left as it is.`,
     );
   // The saved original goes only once the settings no longer point at work: a failed write must not lose it.
   const now = readStatusLineSetting(configDir);

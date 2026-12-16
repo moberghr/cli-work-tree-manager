@@ -6,8 +6,8 @@ import type { SessionCi } from '../core/api-types.js';
 import { sessionFromArgs, sessionPositionals } from './shared/session-arg.js';
 
 /**
- * `work ci` — a session's PRs and their checks, as the PR watch last read them (work web's GET …/ci, ci-routes.ts:
- * re-read when older than a minute; looking acts on nothing). `work ci fix [--pr <url>]` is the dashboard's "Ask
+ * `dirigent ci` — a session's PRs and their checks, as the PR watch last read them (dirigent web's GET …/ci, ci-routes.ts:
+ * re-read when older than a minute; looking acts on nothing). `dirigent ci fix [--pr <url>]` is the dashboard's "Ask
  * Claude to fix": the failing checks go to the session's agent as a note (POST …/ci/fix) — your own failing PRs, or the
  * one named.
  */
@@ -39,7 +39,7 @@ export function ciLines(ci: SessionCi): string[] {
 export const ciCommand: CommandModule = {
   command: 'ci [action] [target] [branch]',
   describe:
-    "A session's PRs and checks; `work ci fix [--pr <url>]` sends the failing checks to its agent (default: the session for this folder)",
+    "A session's PRs and checks; `dirigent ci fix [--pr <url>]` sends the failing checks to its agent (default: the session for this folder)",
   builder: (yargs) =>
     sessionPositionals(
       yargs.positional('action', { type: 'string', describe: '`fix`: send its failing checks to its agent (else: a repo alias)' }),
@@ -47,18 +47,18 @@ export const ciCommand: CommandModule = {
       .option('pr', { type: 'string', describe: 'fix: only this PR (its URL; default: your own failing PRs)' })
       .option('json', { type: 'boolean', default: false, describe: 'Print the result as JSON' }),
   handler: async (argv) => {
-    // `work ci api feat/x`: no action, the first word is the session's repo.
+    // `dirigent ci api feat/x`: no action, the first word is the session's repo.
     const fix = argv.action === 'fix';
     const args = fix ? argv : { ...argv, target: argv.action, branch: argv.target };
     if (!fix && argv.branch !== undefined) {
       console.error(
-        chalk.red(`Unknown action ${String(argv.action)}: \`work ci [target] [branch]\` or \`work ci fix [target] [branch]\`.`),
+        chalk.red(`Unknown action ${String(argv.action)}: \`dirigent ci [target] [branch]\` or \`dirigent ci fix [target] [branch]\`.`),
       );
       process.exitCode = 1;
       return;
     }
     if (!fix && argv.pr !== undefined) {
-      console.error(chalk.red('--pr goes with `work ci fix`.'));
+      console.error(chalk.red('--pr goes with `dirigent ci fix`.'));
       process.exitCode = 1;
       return;
     }

@@ -148,7 +148,7 @@ describe('matchTargetByRepoRoot', () => {
   });
 });
 
-describe('resolveFromCwd in a folder session (work tree --here)', () => {
+describe('resolveFromCwd in a folder session (dirigent tree --here)', () => {
   it("a repo added to a session's folder resolves to that session, not to the repo found there", async () => {
     const fs = (await import('node:fs')).default;
     const os = (await import('node:os')).default;

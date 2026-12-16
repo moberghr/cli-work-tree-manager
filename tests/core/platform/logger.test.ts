@@ -39,7 +39,7 @@ describe('debug log', () => {
   });
 });
 
-describe('work hook (built binary)', () => {
+describe('dirigent hook (built binary)', () => {
   const BIN = path.resolve(__dirname, '../../../dist/bin.js');
   it.skipIf(!fs.existsSync(BIN))('does not log a startup banner for every Claude hook', () => {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), 'hook-banner-'));

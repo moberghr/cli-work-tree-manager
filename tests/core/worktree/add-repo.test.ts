@@ -211,7 +211,7 @@ describe('addRepoToSession', () => {
     expect(row('api', 'feat/x')!.instructions).toBe('imports');
   }, 90_000);
 
-  it("what the checkout warned about is in the result (work web's child answers with it alone)", async () => {
+  it("what the checkout warned about is in the result (dirigent web's child answers with it alone)", async () => {
     // The repo's own checkout is on a branch with no upstream: its pull fails, and that's said.
     git(['checkout', '-q', '-b', 'side'], config.repos.web);
     const { id } = await folderSession();

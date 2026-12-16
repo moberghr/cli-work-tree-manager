@@ -244,7 +244,7 @@ describe('the Accounts page: add, default, remove, login', () => {
     expect(((await bad.json()) as { error: string }).error).toContain('not a valid account name');
     const taken = await call('POST', '/api/accounts', { name: 'work' });
     expect(((await taken.json()) as { error: string }).error).toContain('already an account');
-    // A folder inside work's own state is refused by the same rules as `work account add`.
+    // A folder inside work's own state is refused by the same rules as `dirigent account add`.
     const inside = await call('POST', '/api/accounts', { name: 'w2', folder: path.join(home, '.work', 'x') });
     expect(inside.status).toBe(400);
   });

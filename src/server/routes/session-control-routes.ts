@@ -15,7 +15,7 @@ import { lastReplyOf } from '../../core/conversations/last-reply.js';
 
 /**
  * Driving a session from outside its terminal (session-control.ts), for
- * `work send / start / stop / screen` and anything else that asks:
+ * `dirigent send / start / stop / screen` and anything else that asks:
  *
  *   POST /api/sessions/:id/send         {text}         → SendWire
  *   POST /api/sessions/:id/agent/start  {force?}       → AgentControlWire (resumes its conversation)
@@ -64,7 +64,7 @@ function realDeps(app: Hono): ControlDeps {
     },
     // From before --unsafe was retired (legacy-unsafe.ts; remove next release).
     stillUnsafe: legacyUnsafeCheck(ptyPids),
-    // `work stop`: recorded like a sleep, so the Terminal tab starts it again when opened.
+    // `dirigent stop`: recorded like a sleep, so the Terminal tab starts it again when opened.
     stop: async (id) => {
       await disposePty(id);
       await markAgentStopped(id).catch(() => {});

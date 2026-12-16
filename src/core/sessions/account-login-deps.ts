@@ -7,7 +7,7 @@ import { accountSkillsInChild } from './account-skills-child.js';
 
 /**
  * The real I/O behind the Accounts page's login terminals: the configured agent's accounts, the PTY host (pty-pool.ts),
- * and work's skills put into a new account's folder in a child (`work account skills <name>`), noted in Activity.
+ * and work's skills put into a new account's folder in a child (`dirigent account skills <name>`), noted in Activity.
  */
 export function defaultAccountLogins(o: { activity: Pick<ActivityLog, 'start'>; workBin: () => string }): AccountLogins {
   return createAccountLogins({

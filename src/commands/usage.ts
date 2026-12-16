@@ -7,13 +7,13 @@ import { knownAgents } from '../core/agents/index.js';
 import { restoreAgentUsage } from '../core/usage/usage-setup.js';
 
 /**
- * `work usage` — each agent's plan limits (as its status line last reported
+ * `dirigent usage` — each agent's plan limits (as its status line last reported
  * them) and the tokens work saw in the sessions' transcripts (core/usage/).
  */
 
 const totals = (t: TokenTotals) => `${formatTokens(t.input)} in · ${formatTokens(t.cached)} cached · ${formatTokens(t.output)} out`;
 
-/** The wire as the lines `work usage` prints. */
+/** The wire as the lines `dirigent usage` prints. */
 export function usageLines(w: UsageWire, now = Date.now()): string[] {
   const lines: string[] = [];
   for (const a of w.agents) {
@@ -52,7 +52,7 @@ export const usageCommand: CommandModule = {
       .option('restore', {
         type: 'boolean',
         describe:
-          'Give each agent back the setting work reads its limits from (Claude Code: its own status line). work web sets it up again unless config usage.statusLine is false',
+          'Give each agent back the setting work reads its limits from (Claude Code: its own status line). dirigent web sets it up again unless config usage.statusLine is false',
       })
       // Its first name, from before it covered every agent.
       .option('restore-statusline', { type: 'boolean', hidden: true }),

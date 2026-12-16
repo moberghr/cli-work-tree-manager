@@ -37,7 +37,7 @@ import { planRevisionWire, planWire, sessionPlanWire } from '../../core/plan/pla
 
 /**
  * The demo's plans (core/plan/, the Plan tab): two sessions' records in memory, made and changed by the real pure
- * transitions (`plan-state.ts`), so the tab works as in work web and nothing is written, run or read.
+ * transitions (`plan-state.ts`), so the tab works as in dirigent web and nothing is written, run or read.
  *
  *   feat/invoice-pdf — revision 2 in review: the first sent back with a comment the agent answered, the critic's two
  *                      doubts on the second, one decision answered and two not (so Approve waits on them).

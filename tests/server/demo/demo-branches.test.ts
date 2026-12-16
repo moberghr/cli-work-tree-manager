@@ -4,7 +4,7 @@ import { historyItems } from '../../../src/web/src/state/diff-history.js';
 import { workElsewhere } from '../../../src/core/pr/branch-work.js';
 
 /**
- * The demo's session that moved on after its PR merged (session-branches.ts): the same wire as work web — its
+ * The demo's session that moved on after its PR merged (session-branches.ts): the same wire as dirigent web — its
  * branches, the newest open PR as its stage with the merged one folded, the other branch's commit in the picker
  * and diffable, a turn marked as the branch switch, and Ship that doesn't call it done.
  */

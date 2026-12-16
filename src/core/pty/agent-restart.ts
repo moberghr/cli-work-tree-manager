@@ -175,7 +175,7 @@ export function autoRestartIds(
 /** While anything waits, how often it is looked at again: a turn whose end no hook reported, or a terminal that was
  *  only redrawing (the printing check) — never left for the 5-minute sweep, which `--dev` and lean don't run. */
 export const QUEUE_RECHECK_MS = 15_000;
-/** After a turn ends, how long before its agent is restarted: the Stop's own hooks (`work hook turn-end`: the
+/** After a turn ends, how long before its agent is restarted: the Stop's own hooks (`dirigent hook turn-end`: the
  *  checkpoint, the status) run as its children, and stopping it at once would kill them mid-way. */
 export const TURN_END_GRACE_MS = 10_000;
 

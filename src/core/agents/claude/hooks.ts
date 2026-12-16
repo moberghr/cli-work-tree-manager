@@ -9,7 +9,7 @@ import { BRIDGE_OWNER, RETIRED_HOOK_OWNERS, SESSION_HOOKS } from '../session-hoo
 
 /**
  * Claude Code's side of work's hooks (types.ts `AgentEvents`): the JSON Claude Code sends them on stdin, and how notes
- * go back. The hooks themselves come with each Claude work starts (session-settings.ts, `--settings`); what work web
+ * go back. The hooks themselves come with each Claude work starts (session-settings.ts, `--settings`); what dirigent web
  * once wrote into ~/.claude/settings.json and each account's is taken out (`removeInstalled`).
  *
  * The installer (and its file lock) is loaded only to clean up: every hook process imports this adapter, on every turn

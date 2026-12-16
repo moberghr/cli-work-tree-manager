@@ -25,7 +25,7 @@ afterEach(() => {
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
 
-/** Another process (e.g. `work broadcast`) writing to the same store. */
+/** Another process (e.g. `dirigent broadcast`) writing to the same store. */
 function writeFromElsewhere(store: string, id: string, body: string): void {
   const c: Comment = {
     id,
@@ -89,7 +89,7 @@ describe('comment-file-store', () => {
     expect(a).toBe(b);
   });
 
-  it("reads see another process's write at once (work broadcast, the hooks)", () => {
+  it("reads see another process's write at once (dirigent broadcast, the hooks)", () => {
     const s = getCommentFileStore('sid');
     s.post({ body: 'one' });
     writeFromElsewhere('sid', 'manual', 'inserted by another process');
@@ -118,9 +118,9 @@ describe('comment-file-store', () => {
   });
 
   it('does not clobber a concurrent write from another process on the next write', () => {
-    // The cross-process lost update: work web holds a store and posts, then
-    // a SEPARATE process (e.g. `work broadcast`) adds a comment. The next
-    // work web post must reload inside its transaction and keep it, rather
+    // The cross-process lost update: dirigent web holds a store and posts, then
+    // a SEPARATE process (e.g. `dirigent broadcast`) adds a comment. The next
+    // dirigent web post must reload inside its transaction and keep it, rather
     // than persisting its stale in-memory snapshot over it.
     const s = getCommentFileStore('sid');
     const a = s.post({ body: 'from web A' });

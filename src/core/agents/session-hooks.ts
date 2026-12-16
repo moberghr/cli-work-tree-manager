@@ -8,7 +8,7 @@ import type { TurnEdge } from './types.js';
  */
 export interface SessionHook {
   edge: TurnEdge;
-  /** `work hook <event>`. */
+  /** `dirigent hook <event>`. */
   event: string;
   timeoutSec: number;
 }
@@ -23,9 +23,9 @@ export const SESSION_HOOKS: readonly SessionHook[] = [
 export const BRIDGE_OWNER: Record<TurnEdge, string> = { 'turn-start': 'web-turn', 'turn-end': 'web-turn', notify: 'web-status' };
 
 /**
- * The hooks work web once wrote into the user's own settings (every owner it used, at every edge): taken out at its
+ * The hooks dirigent web once wrote into the user's own settings (every owner it used, at every edge): taken out at its
  * start, since the agents it starts carry their own now — left there, every other Claude on the machine ran them, with
- * whatever `work` its PATH found (an old one printed its usage as a hook error on every turn).
+ * whatever `dirigent` its PATH found (an old one printed its usage as a hook error on every turn).
  */
 export const RETIRED_HOOK_OWNERS: ReadonlyArray<{ owner: string; edge: TurnEdge }> = [
   'web',

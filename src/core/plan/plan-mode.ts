@@ -5,9 +5,9 @@ import type { PlanMode } from './plan-types.js';
 /**
  * Which plan mode holds for a session, and which files count as its data model. Pure: the config and the session's
  * own choice are passed in; nothing here reads the disk. `planModeFor` is what every front-end asks (the edit gate, the
- * routes, `work plan`, the SessionStart intro).
+ * routes, `dirigent plan`, the SessionStart intro).
  *
- * Precedence: the session's own choice (its Plan tab, `work plan mode`), else the strictest of its repos' modes (a
+ * Precedence: the session's own choice (its Plan tab, `dirigent plan mode`), else the strictest of its repos' modes (a
  * group session has several), each repo's being its own setting or, unset, the global `plan.mode`; else `off`.
  */
 

@@ -83,8 +83,8 @@ export function isFolderSession(s: Pick<WorktreeSession, 'isGroup'>): boolean {
 
 /**
  * The folders that are a session's own: its worktrees, and for a group its own folder too (the repos' parent, where
- * `work tree` launches its agent, so its hooks run from there). What `findSessionForCwd` matches a folder against, the
- * edit gate holds, and `work plan` looks a plan's files up in.
+ * `dirigent tree` launches its agent, so its hooks run from there). What `findSessionForCwd` matches a folder against, the
+ * edit gate holds, and `dirigent plan` looks a plan's files up in.
  */
 export function sessionRoots(s: Pick<WorktreeSession, 'isGroup' | 'paths'>): string[] {
   return s.isGroup && s.paths[0] ? [...s.paths, path.dirname(s.paths[0])] : s.paths;

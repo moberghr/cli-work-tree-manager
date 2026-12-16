@@ -6,7 +6,7 @@ import { loadConfig, saveConfig } from '../../src/core/platform/config.js';
 import { configCommand } from '../../src/commands/config.js';
 import { parseRepoSetting } from '../../src/commands/shared/config-repo.js';
 
-/** `work config repo | ignore | root`: the Repos page's per-repo Settings, Ignore and folders to scan, on config.json. */
+/** `dirigent config repo | ignore | root`: the Repos page's per-repo Settings, Ignore and folders to scan, on config.json. */
 
 let home: string;
 let repoDir: string;
@@ -45,7 +45,7 @@ type Raw = {
 };
 const raw = () => JSON.parse(fs.readFileSync(path.join(home, '.work', 'config.json'), 'utf8')) as Raw;
 
-describe('work config repo', () => {
+describe('dirigent config repo', () => {
   it('shows its settings; --json gives them', async () => {
     await run('repo', ['api'], { json: true });
     expect(JSON.parse(out.join(''))).toMatchObject({ alias: 'api', path: repoDir, devCommand: null, reviews: null });
@@ -95,7 +95,7 @@ describe('work config repo', () => {
   });
 });
 
-describe('work config ignore / root', () => {
+describe('dirigent config ignore / root', () => {
   it('ignore and --off', async () => {
     const other = path.join(home, 'repos', 'old');
     await run('ignore', [other]);

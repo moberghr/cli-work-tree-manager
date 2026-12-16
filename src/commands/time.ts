@@ -11,9 +11,9 @@ import { timeGraphCommand } from './shared/time-graph.js';
 import { timeTempoCommand } from './shared/time-tempo.js';
 
 /**
- * `work time` — how long a session's Claude worked (work-time.ts), per day;
+ * `dirigent time` — how long a session's Claude worked (work-time.ts), per day;
  * `--all` this week (or `--days N`) across every session; `--log` writes a
- * day of it to the session's Jira issue as a worklog (jira-worklog.ts) — under the `work review submit` rule
+ * day of it to the session's Jira issue as a worklog (jira-worklog.ts) — under the `dirigent review submit` rule
  * (security.md §1.7): without `--yes` it prints what would be written and a token of it, and writes nothing;
  * `--yes <token>` writes it only while that is still what would go. `tempo` and `graph`: connecting the Time tab's
  * Tempo and Outlook & Teams (time-tempo.ts, time-graph.ts).
@@ -70,7 +70,7 @@ export const timeCommand: CommandModule = {
         return;
       }
       if (!s.issueKey) {
-        console.error(chalk.red('This session has no Jira issue (work tree … --issue-key KEY).'));
+        console.error(chalk.red('This session has no Jira issue (dirigent tree … --issue-key KEY).'));
         process.exitCode = 1;
         return;
       }
@@ -92,7 +92,7 @@ export const timeCommand: CommandModule = {
       const given = typeof argv.yes === 'string' ? argv.yes.trim() : '';
       const what = `In Jira (${settings.site}, as ${settings.email}): ${worklogTime(plan.more * 1000)} on ${s.issueKey} for ${day.day}${plan.already ? ` (on top of ${worklogTime(plan.already * 1000)} logged)` : ''}`;
       if (given !== token) {
-        const how = `work time ${s.target} ${s.branch} --log --day ${day.day} --yes ${token}`;
+        const how = `dirigent time ${s.target} ${s.branch} --log --day ${day.day} --yes ${token}`;
         console.log(what);
         console.log(`Token: ${token}`);
         if (argv.yes === undefined) return void console.log(chalk.yellow(`\nNothing logged. Once the user says yes to this: ${how}`));

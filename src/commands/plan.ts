@@ -28,25 +28,25 @@ import { refusedPath } from '../core/worktree/terminal-paths.js';
 import { sessionFromArgs, sessionPositionals } from './shared/session-arg.js';
 
 /**
- * `work plan` — a session's plan before it builds (`core/plan/`; the Plan tab shows it). Every subcommand acts on the
+ * `dirigent plan` — a session's plan before it builds (`core/plan/`; the Plan tab shows it). Every subcommand acts on the
  * session for this folder unless `[target] [branch]` name one.
  *
- * The agent's: `submit` a plan (validated, linted and stored as the next revision in state.db — no work web needed),
+ * The agent's: `submit` a plan (validated, linted and stored as the next revision in state.db — no dirigent web needed),
  * `status` (how the agent reads the user's comments, the answers and whether it may implement), `reply` in a thread,
- * `schema` (the format and an example), `export` (Markdown or JSON). A change to the record nudges a running work web
+ * `schema` (the format and an example), `export` (Markdown or JSON). A change to the record nudges a running dirigent web
  * (`POST …/plan/changed`), best effort and silent when none runs.
  *
  * The user's (security.md §1.8 and the spec's "The user's acts"): `mode`, `approve`, `request-changes` refuse under an
  * agent's shell before reading anything (`runByAgent`), and are never on an allow list. `approve` and `request-changes`
- * hand the agent a note, which only work web delivers, so they go through its routes; `mode` is written here.
+ * hand the agent a note, which only dirigent web delivers, so they go through its routes; `mode` is written here.
  */
 
-/** The nudge is news, not a request: a work web slow to take it shows the change at its next look anyway. */
+/** The nudge is news, not a request: a dirigent web slow to take it shows the change at its next look anyway. */
 const NUDGE_TIMEOUT_MS = 2_000;
 /** Approve / Request changes write the record and hand the agent its note (typed into an idle terminal). */
 const ACT_TIMEOUT_MS = 15_000;
 
-const NOT_RUNNING = 'work web is not running: start it (`work web`) or use the Plan tab';
+const NOT_RUNNING = 'dirigent web is not running: start it (`dirigent web`) or use the Plan tab';
 const WAIT = "The user reviews it in work's Plan tab. End your turn and wait; do not start implementing.";
 
 const MODE_CHOICES = ['off', 'always', 'data-model', 'default'] as const;
@@ -122,10 +122,10 @@ async function readPlanInput(file: string): Promise<{ text: string } | { error: 
   }
 }
 
-/** Tell a running work web the plan changed (it broadcasts, notifies, starts the critic). Silent when none runs. */
+/** Tell a running dirigent web the plan changed (it broadcasts, notifies, starts the critic). Silent when none runs. */
 async function nudge(sessionId: string, kind: 'submit' | 'reply' | 'mode'): Promise<void> {
   const r = await callWorkWeb('POST', `/api/sessions/${sessionId}/plan/changed`, { kind }, NUDGE_TIMEOUT_MS);
-  if (!r.ok && r.status !== 0) console.error(chalk.gray(`work web was not told (${r.error}); the Plan tab shows it at its next look.`));
+  if (!r.ok && r.status !== 0) console.error(chalk.gray(`dirigent web was not told (${r.error}); the Plan tab shows it at its next look.`));
 }
 
 /** The session's record (null: none), or undefined — said, exit 1 — when this work can't read it. */
@@ -187,15 +187,15 @@ function nextStep(st: PlanAgentView): string {
   switch (st.status) {
     case 'none':
       return st.mode.effective === 'off'
-        ? 'Plan mode is off for this session: no plan is asked for. `work plan schema` prints the format if you want to submit one.'
-        : "Write your plan as JSON in a file outside the session's folders (`work plan schema` prints the format), " +
-            'run `work plan submit <file>`, then end your turn and wait.';
+        ? 'Plan mode is off for this session: no plan is asked for. `dirigent plan schema` prints the format if you want to submit one.'
+        : "Write your plan as JSON in a file outside the session's folders (`dirigent plan schema` prints the format), " +
+            'run `dirigent plan submit <file>`, then end your turn and wait.';
     case 'review':
       return `Waiting: the user reviews revision ${st.rev ?? '?'} in work's Plan tab. End your turn and wait; do not start implementing.`;
     case 'changes':
       return (
-        'The user asked for changes: answer their threads with `work plan reply <threadId> -m "…"`, revise the plan ' +
-        'and run `work plan submit <file>` again; then end your turn and wait. Do not start implementing.'
+        'The user asked for changes: answer their threads with `dirigent plan reply <threadId> -m "…"`, revise the plan ' +
+        'and run `dirigent plan submit <file>` again; then end your turn and wait. Do not start implementing.'
       );
     case 'approved':
       return `Approved (revision ${st.rev ?? '?'}): you may implement it.`;
@@ -266,7 +266,9 @@ const submitCommand: CommandModule = {
     if (!parsed.ok) {
       for (const i of parsed.issues) console.error(`${i.path || '(the plan)'}: ${i.message}`);
       const n = parsed.issues.length;
-      return fail(`Nothing was stored: fix ${n === 1 ? 'this' : `these ${n}`} and submit again (\`work plan schema\` prints the format).`);
+      return fail(
+        `Nothing was stored: fix ${n === 1 ? 'this' : `these ${n}`} and submit again (\`dirigent plan schema\` prints the format).`,
+      );
     }
     const plan = parsed.plan;
     const folders = sessionRoots(s);
@@ -321,7 +323,7 @@ const replyCommand: CommandModule = {
   describe: "Reply in a thread on the plan (the agent's answer to a comment)",
   builder: (b) =>
     sessionPositionals(b)
-      .positional('thread', { type: 'string', demandOption: true, describe: "The thread's id (as [t1a2b3] in work plan status)" })
+      .positional('thread', { type: 'string', demandOption: true, describe: "The thread's id (as [t1a2b3] in dirigent plan status)" })
       .option('message', { alias: 'm', type: 'string', demandOption: true, describe: 'The reply' }),
   handler: async (argv) => {
     const s = sessionFromArgs(argv);
@@ -400,7 +402,7 @@ const modeCommand: CommandModule = {
   builder: (b) =>
     sessionPositionals(b).positional('mode', { choices: MODE_CHOICES, demandOption: true, describe: MODE_CHOICES.join(' | ') }),
   handler: async (argv) => {
-    if (refusedForAgent('work plan mode')) return;
+    if (refusedForAgent('dirigent plan mode')) return;
     const s = sessionFromArgs(argv);
     if (!s) return;
     const id = sessionIdFor(s);
@@ -414,7 +416,7 @@ const modeCommand: CommandModule = {
   },
 };
 
-/** What work web answers Approve / Request changes with (`session-plan-routes.ts`). */
+/** What dirigent web answers Approve / Request changes with (`session-plan-routes.ts`). */
 interface PlanActAnswer {
   ok: true;
   /** The revision approved, or sent back. */
@@ -433,11 +435,11 @@ function actCommand(act: 'approve' | 'request-changes', describe: string): Comma
         describe: 'The revision you read (default: the current one). Refused when the plan has moved on from it.',
       }),
     handler: async (argv) => {
-      if (refusedForAgent(`work plan ${act}`)) return;
+      if (refusedForAgent(`dirigent plan ${act}`)) return;
       const s = sessionFromArgs(argv);
       if (!s) return;
       const id = sessionIdFor(s);
-      // The act is on one revision, named to work web: the one given, else the one the record holds now (printed below).
+      // The act is on one revision, named to dirigent web: the one given, else the one the record holds now (printed below).
       let acted: number;
       try {
         if (typeof argv.rev === 'number') acted = argv.rev;
@@ -460,7 +462,7 @@ function actCommand(act: 'approve' | 'request-changes', describe: string): Comma
   };
 }
 
-/** The subcommands of `work plan`. */
+/** The subcommands of `dirigent plan`. */
 export const planSubcommands: CommandModule[] = [
   submitCommand,
   statusCommand,
@@ -468,8 +470,8 @@ export const planSubcommands: CommandModule[] = [
   schemaCommand,
   exportCommand,
   modeCommand,
-  actCommand('approve', "Approve the plan: its agent may implement it (yours: refused from an agent's shell; through work web)"),
-  actCommand('request-changes', "Send the plan back with your comments (yours: refused from an agent's shell; through work web)"),
+  actCommand('approve', "Approve the plan: its agent may implement it (yours: refused from an agent's shell; through dirigent web)"),
+  actCommand('request-changes', "Send the plan back with your comments (yours: refused from an agent's shell; through dirigent web)"),
 ];
 
 export const planCommand: CommandModule = {

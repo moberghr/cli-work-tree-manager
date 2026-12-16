@@ -53,8 +53,8 @@ interface Props {
 
 /**
  * The pane beside a session's terminal (asked for: a diff, the code or the review next to the conversation, not in
- * place of it): the file it shows (`work show <file>`) and the session's own Diff, Code and Review, one at a time
- * under a strip of tabs. Which one is on is the server's (`core/sessions/shown-file.ts`, `PaneView`), so `work show
+ * place of it): the file it shows (`dirigent show <file>`) and the session's own Diff, Code and Review, one at a time
+ * under a strip of tabs. Which one is on is the server's (`core/sessions/shown-file.ts`, `PaneView`), so `dirigent show
  * --diff` from the agent and a tab clicked here move every window alike.
  */
 export function SidePane({ session, pane, shown, onWire, onOpenCode, api = { open: openSessionPane, close: closeSessionShown } }: Props) {

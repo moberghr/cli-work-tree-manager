@@ -26,7 +26,7 @@ afterEach(() => {
   process.exitCode = undefined;
 });
 
-describe('work move', () => {
+describe('dirigent move', () => {
   it('export: work only on this computer stops it (unless --force), naming each', async () => {
     core.unsavedWork.mockResolvedValue([{ session: 'api · feat/x', repo: 'api', path: '/wt/x', what: '2 commits not pushed' }]);
     await run({ action: 'export', dir: 'bundle' });
@@ -38,11 +38,11 @@ describe('work move', () => {
     expect(core.exportBundle).toHaveBeenCalled();
   });
 
-  it('import: refused while work web or the PTY host runs; otherwise passes the options and reports', async () => {
-    core.runningHere.mockResolvedValue(['work web (`work web --stop`)']);
+  it('import: refused while dirigent web or the PTY host runs; otherwise passes the options and reports', async () => {
+    core.runningHere.mockResolvedValue(['dirigent web (`dirigent web --stop`)']);
     await run({ action: 'import', dir: 'bundle' });
     expect(core.importBundle).not.toHaveBeenCalled();
-    expect(out.join('\n')).toContain('Stop work web');
+    expect(out.join('\n')).toContain('Stop dirigent web');
 
     core.runningHere.mockResolvedValue([]);
     core.importBundle.mockResolvedValue({

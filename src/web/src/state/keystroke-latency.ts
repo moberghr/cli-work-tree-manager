@@ -118,7 +118,9 @@ export function cornerBadge(
           ? `; it was on screen in ${ms(latency.shown.median)} (${ms(latency.shown.worst)}) — the frame drawn after it.`
           : '.'),
     latency && route === 'direct' && 'Connected straight to the PTY host.',
-    latency && route === 'relay' && 'Connected through work web (the PTY host gave no ticket: restart it with `work pty-host --restart`).',
+    latency &&
+      route === 'relay' &&
+      'Connected through dirigent web (the PTY host gave no ticket: restart it with `dirigent pty-host --restart`).',
     dom && 'Drawn without the GPU, which is slower while Claude works.',
     renderer === 'retrying' && 'The GPU renderer was lost; it is tried again by itself.',
     renderer === 'dom' && 'WebGL is unavailable here, or kept getting lost; reloading the page tries it again.',

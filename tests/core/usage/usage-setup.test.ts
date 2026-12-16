@@ -23,7 +23,7 @@ function recording(id: string) {
   return { agent, asked };
 }
 
-describe('setupAgentUsage (work web at start)', () => {
+describe('setupAgentUsage (dirigent web at start)', () => {
   it('is enabled by default and when config says nothing else', async () => {
     const a = recording('a');
     expect(await setupAgentUsage([a.agent], null, false)).toEqual([{ agent: 'a', message: 'a set up' }]);

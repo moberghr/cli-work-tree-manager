@@ -4,12 +4,12 @@ import { useThemeControls } from '../state/ThemeProvider.js';
 import { Menu, type MenuItem } from '../ui/Menu.js';
 
 const THEMES: readonly { id: AppThemeId; label: string }[] = [{ id: 'system', label: 'System' }, ...APP_THEMES];
-/** What `wd` offers: it has no settings, so this browser keeps the choice; the named themes are work web's. */
+/** What `wd` offers: it has no settings, so this browser keeps the choice; the named themes are dirigent web's. */
 const WD_THEMES: readonly AppThemeId[] = ['system', 'light', 'dark'];
 
 /**
  * The app's theme, picked from a menu under a palette button (the top bar's, the review page's): every app theme where
- * it is a setting (work web: saved to config.json at once), System / Light / Dark in `wd`. `onSettings` adds "More in
+ * it is a setting (dirigent web: saved to config.json at once), System / Light / Dark in `wd`. `onSettings` adds "More in
  * Settings…" (the dashboard's: the terminal's theme, font and size are there). Renders nothing without a ThemeProvider.
  */
 export function ThemeMenu({ onSettings }: { onSettings?: () => void }) {

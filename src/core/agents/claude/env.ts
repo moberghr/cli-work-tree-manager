@@ -1,8 +1,8 @@
 /**
  * Claude Code marks the processes it runs with its own session: whether
  * it's a child session, its session id, pid, messaging socket and token.
- * A Claude that `work` starts is a session of its own, but it inherits
- * these whenever `work` itself was started from inside a Claude — `work
+ * A Claude that `dirigent` starts is a session of its own, but it inherits
+ * these whenever `dirigent` itself was started from inside a Claude — `work
  * tree` typed in Claude's shell, or the PTY host restarted by one. Then it
  * believes it's a child session and doesn't save its transcript ("Transcript
  * saving is off — inherited CLAUDE_CODE_CHILD_SESSION marker"), and carries

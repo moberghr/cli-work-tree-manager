@@ -230,7 +230,7 @@ describe('first open imports the JSON state', () => {
   });
 });
 
-describe('work state --export', () => {
+describe('dirigent state --export', () => {
   it('also writes what came after the JSON files (newer-state.json): snoozes, the rail, notes, blocks', async () => {
     const { saveSnooze } = await import('../../../src/core/rail/snooze-store.js');
     const { placeSession, saveRailSections } = await import('../../../src/core/rail/rail-store.js');
@@ -281,7 +281,7 @@ describe('work state --export', () => {
     expect(newer.script_runs.s1).toEqual(run);
   });
 
-  it('a session plan is counted (work state), exported with the per-session tables, and purged with its session (SC14)', async () => {
+  it('a session plan is counted (dirigent state), exported with the per-session tables, and purged with its session (SC14)', async () => {
     const { updatePlan } = await import('../../../src/core/plan/plan-store.js');
     const { submitRevision } = await import('../../../src/core/plan/plan-state.js');
     const { examplePlan } = await import('../../../src/core/plan/plan-example.js');
@@ -355,7 +355,7 @@ describe('an old PTY host that outlived the upgrade', () => {
     expect(adoptLegacyRestoreList()).toBeNull();
   });
 
-  it('a pty-sessions.json OLDER than the database list (a `work state --export` copy) is set aside, not adopted', async () => {
+  it('a pty-sessions.json OLDER than the database list (a `dirigent state --export` copy) is set aside, not adopted', async () => {
     legacyTree();
     loadHistory(); // first open: imports (and renames) the legacy files
     const tool = { cmd: 'claude', baseArgs: [], resumeFlag: '', promptFileFlag: '', promptFlag: '' };
@@ -409,7 +409,7 @@ describe('several processes', () => {
     expect(withDb((d) => d.prepare('SELECT COUNT(*) AS n FROM comments').get())).toEqual({ n: 3 });
   }, 90_000);
 
-  it('concurrent `work tree`s never get the same port', async () => {
+  it('concurrent `dirigent tree`s never get the same port', async () => {
     const script = path.join(home, 'port.mts');
     fs.mkdirSync(path.join(home, 'wt'), { recursive: true });
     fs.writeFileSync(

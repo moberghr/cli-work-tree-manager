@@ -147,7 +147,7 @@ const defaultDeps = (): UpdatesDeps => ({
 });
 
 /**
- * One per work web: the release list (asked at most every few hours, or
+ * One per dirigent web: the release list (asked at most every few hours, or
  * when you ask), and the dashboard's view of updates from it, the desktop
  * app and what you've seen.
  */

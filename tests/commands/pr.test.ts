@@ -35,7 +35,7 @@ async function post(...args: string[]) {
   return h.postDrafts.mock.calls[0];
 }
 
-describe('work pr post', () => {
+describe('dirigent pr post', () => {
   it('resolves each thread it answers by default (a reply that leaves it open kept the session "waiting on you")', async () => {
     expect((await post())[2]).toBe(true);
   });
@@ -48,7 +48,7 @@ describe('work pr post', () => {
 });
 
 describe('an agent still running as started --unsafe before the retirement (remove next release)', () => {
-  it('work pr reply and work pr post refuse in it, and nothing is drafted or posted', async () => {
+  it('dirigent pr reply and dirigent pr post refuse in it, and nothing is drafted or posted', async () => {
     h.unsafe = 'outside';
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
     const exit = vi.spyOn(process, 'exit').mockImplementation(((code?: number) => {
@@ -62,8 +62,8 @@ describe('an agent still running as started --unsafe before the retirement (remo
     }
     expect(exit).toHaveBeenCalledTimes(2);
     expect(errors.mock.calls.map((c) => String(c[0]))).toEqual([
-      expect.stringContaining('from before --unsafe was retired: quit it in its terminal and start it again with `work tree`'),
-      expect.stringContaining('from before --unsafe was retired: quit it in its terminal and start it again with `work tree`'),
+      expect.stringContaining('from before --unsafe was retired: quit it in its terminal and start it again with `dirigent tree`'),
+      expect.stringContaining('from before --unsafe was retired: quit it in its terminal and start it again with `dirigent tree`'),
     ]);
     expect(h.draftReply).not.toHaveBeenCalled();
     expect(h.postDrafts).not.toHaveBeenCalled();

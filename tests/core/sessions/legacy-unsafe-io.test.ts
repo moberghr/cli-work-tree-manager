@@ -54,7 +54,7 @@ describe('runsUnsafeFromBefore', () => {
     expect(runsUnsafeFromBefore(id, s, new Set([200]), { live: () => [agent(100), agent(200)] })).toBe('both');
   });
 
-  it("work web's check (the ci-routes and session-control-routes closure) reads the session and the host's pids at each call", () => {
+  it("dirigent web's check (the ci-routes and session-control-routes closure) reads the session and the host's pids at each call", () => {
     saveHistory([s]);
     let hostPids = new Set<number>();
     const check = legacyUnsafeCheck(() => hostPids, { live: () => [agent(100)], session: (x) => (x === id ? s : null) });

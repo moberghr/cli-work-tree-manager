@@ -10,8 +10,8 @@ const lastLine = (text: string): string =>
     .pop() ?? '';
 
 /**
- * Work's skills into one account's folder, in a child (`work account skills <name>`): the agent's own CLI runs several
- * times synchronously, which in work web would hold up every request — terminals and status hooks too.
+ * Work's skills into one account's folder, in a child (`dirigent account skills <name>`): the agent's own CLI runs several
+ * times synchronously, which in dirigent web would hold up every request — terminals and status hooks too.
  */
 export function accountSkillsInChild(
   workBin: () => string,

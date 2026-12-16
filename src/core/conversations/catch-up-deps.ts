@@ -2,7 +2,7 @@ import { runInternal } from '../diff/checkpoint-summary.js';
 import type { CatchUpFacts } from './catch-up.js';
 import { readStatus } from '../status/session-status.js';
 
-/** "Catch me up"'s real inputs (catch-up.ts), shared by the route, `work catchup` and `work fork`. */
+/** "Catch me up"'s real inputs (catch-up.ts), shared by the route, `dirigent catchup` and `dirigent fork`. */
 
 /** The internal agent run that writes them (no tools). */
 export const askCatchUp = (prompt: string) => runInternal(prompt, 90_000);

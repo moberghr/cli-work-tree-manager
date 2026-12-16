@@ -6,19 +6,19 @@ import type { SettingsWire } from '../core/api-types.js';
 import { viaWorkWebOrCore } from './shared/web-or-core.js';
 
 /**
- * `work settings` — the dashboard's Settings page (`GET`/`PUT /api/settings`): every setting with its value, default and
+ * `dirigent settings` — the dashboard's Settings page (`GET`/`PUT /api/settings`): every setting with its value, default and
  * what it does; `--set path=value` / `--unset path` change one, checked by the same `checkSetting` the route runs
- * (settings-admin.ts `writeSetting`). Through the running work web when there is one (every open page re-reads, a
+ * (settings-admin.ts `writeSetting`). Through the running dirigent web when there is one (every open page re-reads, a
  * theme repaints at once), else straight on config.json.
  */
 
 /**
  * What the dashboard keeps in each browser (localStorage), not in config.json or state.db: no command reaches them,
- * because they live in that browser's storage, per browser and per profile. Shown by `work settings`.
+ * because they live in that browser's storage, per browser and per profile. Shown by `dirigent settings`.
  */
 export const PER_BROWSER = [
   'which rail headings are folded, Older too (work-web:rail-collapsed)',
-  'the rail view this browser paints first (the one that lasts is the server’s: work rail --view)',
+  'the rail view this browser paints first (the one that lasts is the server’s: dirigent rail --view)',
   'the widths of the rail, side pane, comments and review lists',
   'the Sessions table’s grouping and Show archived; the Reviews tab’s grouping and folds',
   'the Today window, the Time tab’s view, the repos picked last on Start',
@@ -39,7 +39,7 @@ export function parseSetting(arg: string): { field: SettingField; value: unknown
   const at = arg.slice(0, eq).trim();
   const raw = arg.slice(eq + 1);
   const field = settingAt(at);
-  if (!field) return { error: `no setting ${at} (work settings lists them)` };
+  if (!field) return { error: `no setting ${at} (dirigent settings lists them)` };
   switch (field.kind.type) {
     case 'bool': {
       const v = raw.trim().toLowerCase();
@@ -123,7 +123,7 @@ export const settingsCommand: CommandModule = {
       changes.push({ path: p.field.path, value: p.value });
     }
     for (const at of (argv.unset as string[] | undefined) ?? []) {
-      if (!settingAt(at)) return fail(`no setting ${at} (work settings lists them)`);
+      if (!settingAt(at)) return fail(`no setting ${at} (dirigent settings lists them)`);
       changes.push({ path: at, value: null });
     }
     let w: SettingsWire = readSettings();

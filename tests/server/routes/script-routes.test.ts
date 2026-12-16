@@ -85,7 +85,7 @@ describe('script routes', () => {
     expect(events).toEqual([]);
   });
 
-  it('run starts the script and broadcasts setup-changed; its end is told by onSetupEnded (work web broadcasts it), not again by the route; the log has its output', async () => {
+  it('run starts the script and broadcasts setup-changed; its end is told by onSetupEnded (dirigent web broadcasts it), not again by the route; the log has its output', async () => {
     const ended: string[] = [];
     const off = onSetupEnded((sid) => void ended.push(sid));
     onTestFinished(off);

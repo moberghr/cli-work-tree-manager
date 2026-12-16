@@ -114,7 +114,7 @@ describe('the tour on a demo world', () => {
     expect(t.go).toHaveBeenCalledWith('http://127.0.0.1:4242/?tour=done');
   });
 
-  it('the plain demo (work web --demo) runs it in place and stays', async () => {
+  it('the plain demo (dirigent web --demo) runs it in place and stays', async () => {
     const t = mount({ demo: true });
     await flush();
     expect(t.api!.touring).toBe(false);

@@ -30,7 +30,7 @@ export async function setupAgentUsage(
   return done;
 }
 
-/** `work usage --restore`: each agent gives its own setting back. A failure is that agent's `ok: false`, with why. */
+/** `dirigent usage --restore`: each agent gives its own setting back. A failure is that agent's `ok: false`, with why. */
 export async function restoreAgentUsage(
   agents: readonly UsageAgent[],
 ): Promise<Array<{ agent: string; name: string; ok: boolean; message: string }>> {

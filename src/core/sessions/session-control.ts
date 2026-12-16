@@ -36,11 +36,11 @@ export interface SendDeps {
 
 /**
  * Why an archived session can't be sent to, and how to bring it back: there is no `work restore`, and an agent told
- * only "restore it first" tried commands until `work tree` worked (reported). `work start <alias> <branch>` restores it
+ * only "restore it first" tried commands until `dirigent tree` worked (reported). `dirigent start <alias> <branch>` restores it
  * as it was — worktree, uncommitted work, conversation — and starts its agent in the background. Pure.
  */
 export function archivedRefusal(s: { target: string; branch: string }): string {
-  return `it is archived: \`work start ${s.target} ${s.branch}\` restores it (as it was, its conversation too) and starts it; then try again`;
+  return `it is archived: \`dirigent start ${s.target} ${s.branch}\` restores it (as it was, its conversation too) and starts it; then try again`;
 }
 
 export type SendResult = { ok: true; how: SendHow; sentAt: string } | { ok: false; status: 400 | 409 | 502; error: string };
@@ -116,7 +116,7 @@ export async function waitForTurn(
   }
 }
 
-/** The permission prompt it is waiting on, if any (what `work answer` shows, and must send back). */
+/** The permission prompt it is waiting on, if any (what `dirigent answer` shows, and must send back). */
 export function pendingRequest(status: { state: AgentState; request?: PermissionRequest } | null): PermissionRequest | null {
   return status?.state === 'needs_input' && status.request ? status.request : null;
 }
@@ -130,7 +130,7 @@ export function parseDuration(text: string): number | null {
   return Math.round(n * (unit === 'h' ? 3_600_000 : unit === 'm' ? 60_000 : 1000));
 }
 
-/** The question menu it waits on, if any (what `work answer` shows, and must send back). */
+/** The question menu it waits on, if any (what `dirigent answer` shows, and must send back). */
 export function pendingQuestions(status: { state: AgentState; questions?: SessionQuestion[] } | null): SessionQuestion[] | null {
   return status?.state === 'needs_input' && status.questions?.length ? status.questions : null;
 }
@@ -180,7 +180,7 @@ export function checkAnswers(questions: SessionQuestion[], answers: unknown): An
   return { ok: true, answers: out };
 }
 
-/** The questions as `work answer` prints them: each with its numbered options. */
+/** The questions as `dirigent answer` prints them: each with its numbered options. */
 export function questionsText(questions: SessionQuestion[]): string {
   return questions
     .map((q, i) => {

@@ -9,7 +9,7 @@ import { disposeAllScopes } from '../../src/core/diff/scope-manager.js';
 import { startWebServer, type WebServerHandle } from '../../src/server/web-server.js';
 
 /**
- * "Last turn" end to end against the real work web server and real git:
+ * "Last turn" end to end against the real dirigent web server and real git:
  * a session's checkpoints come from its diff scope (created on demand),
  * each Stop-hook checkpoint is one turn, and the session diff route
  * serves a turn as a checkpoint range.

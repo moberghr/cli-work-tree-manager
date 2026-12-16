@@ -5,11 +5,11 @@ import { cleanPerfReport, perfLine } from '../../core/pty/terminal-perf.js';
 import { validGrid, type Grid } from '../../core/pty/terminal-size.js';
 
 /**
- * `POST /api/terminals/:id/ticket {force?, cols?, rows?}`: the Terminal tab asks where to connect. work web does what its relay did
+ * `POST /api/terminals/:id/ticket {force?, cols?, rows?}`: the Terminal tab asks where to connect. dirigent web does what its relay did
  * before connecting — refuses a Claude running in another terminal (unless `force`), starts the agent in the PTY host
  * — and then hands the page the host's address with a one-time ticket for the page's origin, so keystrokes and echoes
- * go straight between the page and the host, never through work web's event loop (reported: typing lagged in the app
- * while `work attach` on the same host was smooth). `cols`/`rows`: the tab's grid, which an agent it starts is started
+ * go straight between the page and the host, never through dirigent web's event loop (reported: typing lagged in the app
+ * while `dirigent attach` on the same host was smooth). `cols`/`rows`: the tab's grid, which an agent it starts is started
  * at (terminal-size.ts); a hidden tab states none. `attachOnly`: a tab reconnecting with its screen kept (resume.ts) —
  * nothing is started for it and no "elsewhere" is asked (nothing would start): it attaches to what runs, or is told
  * it doesn't. A host from before tickets, or a request with no page origin: `fallback`, and the tab goes through the
@@ -24,7 +24,7 @@ export interface TerminalRoutesOptions {
   ensure: (id: string, grid?: Grid, attachOnly?: boolean) => Promise<string | null>;
   /** The host's address for this terminal with a ticket for this origin; null when it can't give one. */
   ticket: (id: string, origin: string) => Promise<string | null>;
-  /** Where `POST /api/terminal-perf` writes its line (work web: the debug log). */
+  /** Where `POST /api/terminal-perf` writes its line (dirigent web: the debug log). */
   log: (line: string) => void;
 }
 

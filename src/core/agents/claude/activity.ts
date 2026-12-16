@@ -9,7 +9,7 @@ import { claudeAccounts, configDirEnv, sessionAccount } from './accounts.js';
  * `~/.claude/projects/<encoded-cwd>/`, where the encoded path replaces every
  * non-alphanumeric character with `-`. These files get rewritten on every
  * message, so their mtimes reflect actual conversation activity — which is
- * what the user cares about, not when `work tree` was last invoked.
+ * what the user cares about, not when `dirigent tree` was last invoked.
  */
 export function encodeProjectDir(p: string): string {
   return path.resolve(p).replace(/[^A-Za-z0-9]/g, '-');

@@ -166,7 +166,7 @@ describe('reviveScope', () => {
   });
 });
 
-describe('scopesToSweep (work web shutdown)', () => {
+describe('scopesToSweep (dirigent web shutdown)', () => {
   it("keeps every session's own scope — its turn history outlives restarts — and sweeps the rest", async () => {
     const { registerScope, scopesToSweep, listScopes, disposeAllScopes } = await import('../../../src/core/diff/scope-manager.js');
     const wt = path.join(tmpHome, 'worktrees');

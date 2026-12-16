@@ -10,7 +10,7 @@ import { sessionIdFor } from './session-id.js';
 import { sessionAliases } from './session-repos.js';
 import { startSessionWithPrompt } from './session-start.js';
 
-/** `work fork`'s and the Fork… route's real inputs (fork.ts). */
+/** `dirigent fork`'s and the Fork… route's real inputs (fork.ts). */
 
 /** Uncommitted files across its repos (git status); null when git couldn't tell for one of them. */
 export function uncommittedFiles(s: Pick<WorktreeSession, 'paths'>): number | null {

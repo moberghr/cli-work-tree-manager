@@ -747,7 +747,7 @@ describe('halt / resume', () => {
     expect(spawned).toHaveLength(1);
   });
 
-  it('with no resume within the timeout it starts again on its OLD spec, so a work web that died leaves no dead session', async () => {
+  it('with no resume within the timeout it starts again on its OLD spec, so a dirigent web that died leaves no dead session', async () => {
     vi.useFakeTimers();
     const reg = makeRegistry(() => true);
     reg.spawn('s', spec());
@@ -1103,7 +1103,7 @@ describe('attaching at a size (terminal-rendering.md, "Resizing and attaching at
 });
 
 describe('the grid an agent starts at', () => {
-  it('a start that states one (the tab it is started for, `work attach`) starts at it', () => {
+  it('a start that states one (the tab it is started for, `dirigent attach`) starts at it', () => {
     const reg = makeRegistry();
     reg.spawn('a', { cwd: '/x', tool, cols: 140, rows: 40 });
     expect(spawned[0].spec).toMatchObject({ cols: 140, rows: 40 });
@@ -1774,7 +1774,7 @@ describe('reattaching where it left off (terminal-rendering.md, "Reattach where 
       expect(f.replays[1].data).toBe(f.pty.screen);
     });
 
-    it('`work attach` (screen-only catch-ups) is sent a screen', async () => {
+    it('`dirigent attach` (screen-only catch-ups) is sent a screen', async () => {
       const f = await fallenBehind({ screenOnlyCatchUp: true });
       f.pty.emit('missed');
       await f.catchUp();
@@ -1880,7 +1880,7 @@ describe('a screen that cannot be taken (the screen copy failed: null, logged)',
     });
   });
 
-  it('`work attach` (screen-only catch-ups, never resumes) is sent no replay at all: its screen is kept', async () => {
+  it('`dirigent attach` (screen-only catch-ups, never resumes) is sent no replay at all: its screen is kept', async () => {
     await reporting(async () => {
       const { replays } = await caughtUpWithNoScreen({ screenOnlyCatchUp: true });
       expect(replays).toEqual([]);

@@ -128,7 +128,7 @@ export function NewWorktreeModal({
   const [branchTyped, setBranchTyped] = useState<string | null>(initial?.branch ?? null);
   const [base, setBase] = useState(initial?.base ?? '');
   const [prompt, setPrompt] = useState(initial?.prompt ?? '');
-  // Images pasted into the prompt, `[Image #N]` where each went (as Claude Code shows them); kept by work web at once,
+  // Images pasted into the prompt, `[Image #N]` where each went (as Claude Code shows them); kept by dirigent web at once,
   // so the clipboard is yours again, until the session's agent starts and takes them in.
   const [images, setImages] = useState<PastedImage[]>([]);
   const imageCount = useRef(0);
@@ -172,7 +172,7 @@ export function NewWorktreeModal({
   };
   const imagesPending = images.some((i) => !i.id && !i.error && prompt.includes(imageMarker(i.n)));
   const [name, setName] = useState('');
-  // It may start and drive sessions of its own: ticking it is the grant (`work coordinate --on`).
+  // It may start and drive sessions of its own: ticking it is the grant (`dirigent coordinate --on`).
   const [coordinate, setCoordinate] = useState(false);
   const [more, setMore] = useState(!!initial?.base);
   // Claude accounts: a pick shows only when there is more than one (the default is preselected); with one, a link to add another.
@@ -308,7 +308,7 @@ export function NewWorktreeModal({
       setError('Pick a project.');
       return;
     }
-    // No branch: the project as it is, on its own checkout (`work tree <repo>`).
+    // No branch: the project as it is, on its own checkout (`dirigent tree <repo>`).
     if (!branch.trim() && isGroup) {
       setError(`${target} is a group: give it a branch (a group has no one checkout to open).`);
       return;

@@ -68,7 +68,7 @@ export async function archiveMergedSession(
   const out = await archiveSession(s, deps, { merged: true, unattended: true, by: 'pr-merged' });
   onChanged();
   if (!out.ok) throw new Error(out.message);
-  // An archive script that failed didn't hold it up: said where reports go (work web: the debug log). The PR watch's
+  // An archive script that failed didn't hold it up: said where reports go (dirigent web: the debug log). The PR watch's
   // Activity note shows only `kept` and `branches` (a known gap, .claude/references/work/repo-scripts.md).
   for (const w of out.warnings ?? []) report('warn', w);
   return { ...(out.kept ? { kept: out.kept } : {}), ...(out.branches ? { branches: out.branches } : {}) };
@@ -83,7 +83,7 @@ export function archiveScriptFolders(s: WorktreeSession, cfg: WorkConfig | null,
 }
 
 /**
- * Before a worktree is removed (Archive, `work remove`, Clean up's delete, the dashboard's delete): its repos'
+ * Before a worktree is removed (Archive, `dirigent remove`, Clean up's delete, the dashboard's delete): its repos'
  * archive scripts, run in the folders still there (repo-scripts.ts, each bounded by its limit). `only`: just the
  * repos whose worktree the removal takes (in a group, git removes each clean one though another is refused); `logGoes`:
  * the session and its log go after (runArchiveScripts). `ran`: one ran, in `ranIn` (one of those git keeps afterwards
@@ -120,7 +120,7 @@ export interface ArchiveDepsOptions {
   /** Release other handles on its folders first (the web server's watchers,
    *  a Claude): Windows won't delete a folder something holds open. */
   release?: (sessionId: string) => Promise<void>;
-  /** How its worktree is removed (work web: in a child process, remove-child.ts — git's delete is synchronous). */
+  /** How its worktree is removed (dirigent web: in a child process, remove-child.ts — git's delete is synchronous). */
   removeWorktree?: (s: WorktreeSession) => Promise<boolean>;
   /** Its PRs, for the summary (the PR watch's cache). */
   prs?: (sessionId: string) => ArchivedPr[];
@@ -132,7 +132,7 @@ export function defaultArchiveDeps(opts: ArchiveDepsOptions = {}): ArchiveDeps {
   const run = opts.run ?? defaultRunner;
   const config = () => {
     const c = loadConfig();
-    if (!c) throw new Error('No config: run `work init` first.');
+    if (!c) throw new Error('No config: run `dirigent init` first.');
     return c;
   };
   return {
@@ -142,9 +142,9 @@ export function defaultArchiveDeps(opts: ArchiveDepsOptions = {}): ArchiveDeps {
     },
     removable: async (s, { uncommittedSaved = false } = {}) => {
       const cfg = loadConfig();
-      if (!cfg) return { ok: false, reason: 'no work config to check it against' };
+      if (!cfg) return { ok: false, reason: 'no dirigent config to check it against' };
       const repos = Object.values(cfg.repos).map(normPath);
-      // A session on a repo's own checkout (`work tree <repo>` without a
+      // A session on a repo's own checkout (`dirigent tree <repo>` without a
       // branch) points at the repo itself: that folder is never removed.
       if (s.paths.some((p) => repos.includes(normPath(p)))) return { ok: false, reason: "it is the repo's own checkout" };
       if (s.paths.every((p) => !fs.existsSync(p))) return { ok: true, reason: 'already gone' };

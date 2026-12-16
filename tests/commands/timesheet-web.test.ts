@@ -2,13 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import yargs from 'yargs';
 
 /**
- * `work timesheet` with a work web that is there but didn't answer in time:
+ * `dirigent timesheet` with a dirigent web that is there but didn't answer in time:
  * it may still be posting (or gathering), so the CLI doesn't do it as well —
  * two posts of a day at once would put each worklog in Tempo twice.
  */
 const h = vi.hoisted(() => ({ post: vi.fn(), build: vi.fn(), update: vi.fn() }));
 vi.mock('../../src/core/platform/web-discovery.js', () => ({
-  callWorkWeb: async () => ({ ok: false, status: -1, error: 'work web did not answer in time: it may still be at it' }),
+  callWorkWeb: async () => ({ ok: false, status: -1, error: 'dirigent web did not answer in time: it may still be at it' }),
 }));
 vi.mock('../../src/core/time/time-actions.js', () => ({ postStoredDay: h.post }));
 vi.mock('../../src/core/time/time-days.js', async (orig) => ({
@@ -46,7 +46,7 @@ const run = (args: string[]) =>
     .fail(false)
     .parseAsync();
 
-describe('work timesheet, work web there but slow', () => {
+describe('dirigent timesheet, dirigent web there but slow', () => {
   it("post, gather and set don't do it themselves: they say so (it may still be at it)", async () => {
     await expect(run(['post', '2026-10-08'])).rejects.toThrow('exit 1');
     await expect(run(['gather', '2026-10-08'])).rejects.toThrow('exit 1');

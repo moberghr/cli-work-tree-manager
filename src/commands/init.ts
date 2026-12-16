@@ -119,7 +119,7 @@ export const initCommand: CommandModule = {
           console.log(chalk.green(`  Added: ${alias} -> ${p}`));
         }
       } else console.log(chalk.gray(`  No git repos found in ${reposFolder}.`));
-      console.log(chalk.gray("  (Later: the dashboard's Repos page, or `work config scan`.)"));
+      console.log(chalk.gray("  (Later: the dashboard's Repos page, or `dirigent config scan`.)"));
       console.log('');
     }
 
@@ -191,7 +191,7 @@ export const initCommand: CommandModule = {
     }
 
     console.log('');
-    console.log(chalk.cyan("You're all set! Try: work tree <project> <branch>"));
+    console.log(chalk.cyan("You're all set! Try: dirigent tree <project> <branch>"));
     console.log('');
   },
 };

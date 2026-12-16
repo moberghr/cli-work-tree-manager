@@ -9,15 +9,15 @@ import type { SessionRepoRef } from './pr-replies.js';
 
 /**
  * A pull request's CONVERSATION — its general comments (GitHub's issue comments on the PR, Azure DevOps' threads
- * with no file), not the review threads on lines (those are `work pr reply` / `post`, pr-replies.ts) — read and
- * answered from the CLI (`work pr comments`, `work pr comment`).
+ * with no file), not the review threads on lines (those are `dirigent pr reply` / `post`, pr-replies.ts) — read and
+ * answered from the CLI (`dirigent pr comments`, `dirigent pr comment`).
  *
  * Reading goes through the host's `discussion` read (the same one the Reviews tab uses). Whose words may reach an
  * agent follows the PR watch (`isTrusted`, pr-review.ts): people with write access, and the bots in
  * `prWatch.trustedBots`. Anyone else's comment is listed — who, when, its link — but its text is withheld unless
  * asked for (`includeUntrusted`), and then marked: a drive-by account on a public repo can write anything there.
  *
- * Posting writes on the host in the user's name, so it follows the `work pr post` rule (security.md §1.7): the CLI
+ * Posting writes on the host in the user's name, so it follows the `dirigent pr post` rule (security.md §1.7): the CLI
  * first prints exactly what would be posted and `commentToken` of it; it posts only with that token, given once the
  * user said yes in the conversation. Pure but for the host calls (core never prints: §2.7).
  */
@@ -56,7 +56,7 @@ export interface Conversation {
 /** The PR of a repo by alias: its folder from config, its host from its origin. */
 export function prTarget(repos: Record<string, string>, alias: string, number: number): PrTarget | { error: string } {
   const path = Object.hasOwn(repos, alias) ? repos[alias] : undefined;
-  if (!path) return { error: `No repo called ${alias} (work config lists them).` };
+  if (!path) return { error: `No repo called ${alias} (dirigent config lists them).` };
   return targetAt(alias, path, number);
 }
 
@@ -66,7 +66,7 @@ function targetAt(alias: string, path: string, number: number): PrTarget {
 }
 
 /**
- * The session's one open PR, when it has exactly one on its repos: what `work pr comments` / `comment` act on with no
+ * The session's one open PR, when it has exactly one on its repos: what `dirigent pr comments` / `comment` act on with no
  * repo and number. Otherwise why not (none, or which to name).
  */
 export function sessionPrTarget(prs: SessionPrRecord[], repos: SessionRepoRef[]): PrTarget | { error: string } {

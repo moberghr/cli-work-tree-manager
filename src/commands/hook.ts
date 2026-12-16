@@ -33,14 +33,14 @@ import { assistantContextDay, assistantContextMonth, assistantContextReview, rea
 import { agentById, type AgentAdapter, type TurnEdge } from '../core/agents/index.js';
 
 /**
- * `work hook prompt-submit` / `work hook stop` — invoked by Claude Code's
- * UserPromptSubmit / Stop hooks (registered by `work web` on startup).
+ * `dirigent hook prompt-submit` / `dirigent hook stop` — invoked by Claude Code's
+ * UserPromptSubmit / Stop hooks (registered by `dirigent web` on startup).
  * Reads pending review comments for the worktree the user is currently
  * in, prints them in the format Claude Code expects for that event, and
  * marks them delivered so they don't repeat.
  *
  * Exits silently when:
- *   - cwd isn't a `work`-managed worktree
+ *   - cwd isn't a `dirigent`-managed worktree
  *   - there are no pending comments
  *   - Claude isn't actively running in this worktree (paranoia — the hook
  *     only fires from inside a running Claude, but we double-check)
@@ -73,16 +73,16 @@ export type HookEvent =
 const STATUS_EVENTS = new Set<HookEvent>(['status-prompt', 'status-stop', 'status-notify']);
 
 /**
- * Fire-and-forget POST to the running `work web`. Shared by the two
+ * Fire-and-forget POST to the running `dirigent web`. Shared by the two
  * checkpoint hooks: `checkpoint` (Stop) hits `api/checkpoint` to refresh the
  * instruction's live step; `checkpoint-seal` (UserPromptSubmit) hits
  * `api/checkpoint/seal` to close it so the next prompt opens a fresh step.
- * Silent + best-effort — no work web running, or cwd not a tracked scope, is
+ * Silent + best-effort — no dirigent web running, or cwd not a tracked scope, is
  * a no-op, and we never block Claude's turn on it.
  */
 async function postToWeb(route: string, cwd: string): Promise<void> {
   const base = readWebUrl();
-  if (!base) return; // no work web running
+  if (!base) return; // no dirigent web running
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 3000);
   try {
@@ -225,7 +225,7 @@ const HOOK_EVENTS = [
   'edit-gate',
 ] as const;
 
-/** `work hook <event> [--agent <id>]` without the yargs router (bin.ts's fast path). An
+/** `dirigent hook <event> [--agent <id>]` without the yargs router (bin.ts's fast path). An
  *  unknown event is ignored: a hook must never fail an agent's turn. The agent
  *  that runs it says so with --agent (Claude Code's hooks, installed before
  *  agents had a name here, don't: Claude is the default). */
@@ -327,8 +327,8 @@ const tellOver = (to: string, text: string) => callWorkWeb('POST', `/api/session
 
 /**
  * Its question menu is about to open (PreToolUse on AskUserQuestion). A session whose coordinator answers for you:
- * refused — the question goes to the coordinator by `work report` (the hook's output says so to the agent). Any other:
- * recorded as waiting on you with what it asks (no notification comes for a menu), and work web nudged. Returns the
+ * refused — the question goes to the coordinator by `dirigent report` (the hook's output says so to the agent). Any other:
+ * recorded as waiting on you with what it asks (no notification comes for a menu), and dirigent web nudged. Returns the
  * hook's output; null: nothing to say. Never throws.
  */
 export async function questionOpens(
@@ -504,7 +504,7 @@ export async function runTurnHook(
   ]);
 }
 
-/** Record a status event for the cwd's session and nudge work web. No-op outside a work session. */
+/** Record a status event for the cwd's session and nudge dirigent web. No-op outside a work session. */
 async function recordStatus(
   event: HookEvent,
   payload: HookPayload,
@@ -594,7 +594,7 @@ async function handleHook(event: HookEvent, agentId = 'claude'): Promise<void> {
       return;
     }
     // One hook per turn edge (the full dashboard installs these): delivery,
-    // status and checkpoint in ONE process instead of three — each `work`
+    // status and checkpoint in ONE process instead of three — each `dirigent`
     // start is a node boot, for every turn of every Claude on the machine.
     // What Claude reads (pending comments) is written first; the
     // bookkeeping runs after, side by side.
@@ -633,7 +633,7 @@ async function handleHook(event: HookEvent, agentId = 'claude'): Promise<void> {
       if (note) process.stdout.write(note + '\n');
       return;
     }
-    // Attention inbox: record the session's state, then nudge work web so
+    // Attention inbox: record the session's state, then nudge dirigent web so
     // the dashboard (and desktop notification) updates immediately. Emits
     // nothing to Claude. Outside a work session it's a no-op.
     if (STATUS_EVENTS.has(event)) {

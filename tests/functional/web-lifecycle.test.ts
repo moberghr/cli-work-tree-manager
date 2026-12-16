@@ -5,11 +5,11 @@ import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 
 /**
- * The work web singleton's lifecycle through the BUILT binary, under a
+ * The dirigent web singleton's lifecycle through the BUILT binary, under a
  * throwaway HOME:
- *   - `work web` after a `wd`-autostarted lean instance replaces it with the
+ *   - `dirigent web` after a `wd`-autostarted lean instance replaces it with the
  *     full server (it used to reuse it: no Claude hooks, inbox or restore);
- *   - `work web --stop` runs the server's own shutdown — on Windows a kill
+ *   - `dirigent web --stop` runs the server's own shutdown — on Windows a kill
  *     is TerminateProcess, which skipped removing its Claude hooks.
  */
 
@@ -80,7 +80,7 @@ const workHooks = () => {
   }
 };
 
-/** What an older work web left in the user's settings (its hooks, beside one of the user's own). */
+/** What an older dirigent web left in the user's settings (its hooks, beside one of the user's own). */
 const seedOldHooks = () => {
   fs.mkdirSync(path.join(home, '.claude'), { recursive: true });
   fs.writeFileSync(
@@ -98,7 +98,7 @@ const seedOldHooks = () => {
   );
 };
 
-describe.skipIf(!hasBuild)('work web lifecycle (built binary)', () => {
+describe.skipIf(!hasBuild)('dirigent web lifecycle (built binary)', () => {
   it('replaces a lean instance with the full server, and --stop runs its shutdown', async () => {
     seedOldHooks();
     startWeb(['--lean']); // what `wd` autostarts
@@ -108,13 +108,13 @@ describe.skipIf(!hasBuild)('work web lifecycle (built binary)', () => {
     const ctx = (await until(context, (c) => !!c && c.lean === false, 'the full server'))!;
     expect(ctx.pid).not.toBe(lean.pid);
     expect(ctx.pid).toBe(full.pid);
-    // Its version, as `work --version` says it: the desktop app replaces a work web that isn't its own.
+    // Its version, as `dirigent --version` says it: the desktop app replaces a dirigent web that isn't its own.
     expect(ctx.version).toBe(spawnSync(process.execPath, [BIN, '--version'], { env, encoding: 'utf-8' }).stdout.trim());
     // Nothing of work's in the user's settings: an older build's hooks taken out, the user's own kept. Its Claudes
     // carry work's hooks themselves (`--settings`, agents/session-hooks.ts).
     await until(workHooks, (n) => n === 0, "the old hooks out of the user's settings");
     const settings = fs.readFileSync(path.join(home, '.claude', 'settings.json'), 'utf-8');
-    expect(settings).not.toContain('work hook');
+    expect(settings).not.toContain('dirigent hook');
     expect(settings).toContain('my-own-hook');
 
     const stop = spawnSync(process.execPath, [BIN, 'web', '--stop'], { env, encoding: 'utf-8', timeout: 30_000 });
@@ -172,7 +172,7 @@ describe.skipIf(!hasBuild)('work web lifecycle (built binary)', () => {
     expect(workHooks()).toBe(0);
   }, 90_000);
 
-  it('--dev --stop never stops the real work web, even when stale dev files name it (a reused pid, a reused port)', async () => {
+  it('--dev --stop never stops the real dirigent web, even when stale dev files name it (a reused pid, a reused port)', async () => {
     startWeb([]);
     const real = (await until(context, (c) => !!c && c.lean === false, 'the real server'))!;
     fs.writeFileSync(path.join(home, '.work', 'web-dev.url'), read('web.url')!);

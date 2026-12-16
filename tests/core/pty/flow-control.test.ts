@@ -48,7 +48,7 @@ describe('negotiation', () => {
     expect(withFlow('ws://127.0.0.1:1/attach/s1')).toBe('ws://127.0.0.1:1/attach/s1?flow=1');
     expect(withFlow('ws://127.0.0.1:1/attach/s1?token=t')).toBe('ws://127.0.0.1:1/attach/s1?token=t&flow=1');
     expect(new URL(withFlow('ws://h/x?a=1')).searchParams.get('flow')).toBe('1');
-    // work attach: its catch-up screens without the scrollback.
+    // dirigent attach: its catch-up screens without the scrollback.
     const attach = new URL(withFlow('ws://h/x?token=t', { screenOnly: true }));
     expect([attach.searchParams.get('flow'), attach.searchParams.get('catchup')]).toEqual(['1', 'screen']);
     expect(withFlow('ws://h/x')).not.toContain('catchup');

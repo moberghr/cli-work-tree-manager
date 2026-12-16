@@ -16,10 +16,10 @@ import type { DiffStat, DigestResponse, SessionCi } from '../api-types.js';
 /**
  * Gathers the digest's inputs from disk (history, transcripts touched in
  * the window, checkpoint manifests, status rows) and builds it — for the
- * Today tab and `work digest` alike. Pure assembly lives in digest.ts.
+ * Today tab and `dirigent digest` alike. Pure assembly lives in digest.ts.
  *
- * What only a running work web knows comes in through `deps`: the diff-stat
- * cache and the PR watch's state (the CLI asks work web for those, or goes
+ * What only a running dirigent web knows comes in through `deps`: the diff-stat
+ * cache and the PR watch's state (the CLI asks dirigent web for those, or goes
  * without). It never runs Claude, gh or git: a digest is a read.
  */
 
@@ -57,7 +57,7 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promis
  * A digest source that keeps what it already read of each transcript — its
  * prompts only (promptEntries) — by file identity (path, size, mtime):
  * changing the window re-reads only what changed since, and the cache holds
- * just the files of the last digest. The CLI makes one per run; work web
+ * just the files of the last digest. The CLI makes one per run; dirigent web
  * keeps one.
  */
 export function createDigestSource(deps: DigestDeps = {}): DigestSource {

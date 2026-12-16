@@ -45,7 +45,7 @@ afterEach(() => {
   fs.rmSync(home, { recursive: true, force: true });
 });
 
-describe('work init', () => {
+describe('dirigent init', () => {
   it('suggests the folders, scans your repos folder and enrols the ones you tick', async () => {
     const repos = path.join(home, 'source', 'repos');
     // Worktrees and repos folder: the suggestions; AI tool: the default; tick api and web; no repo by path; no completions.

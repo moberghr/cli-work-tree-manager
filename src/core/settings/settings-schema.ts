@@ -192,7 +192,7 @@ export const SETTINGS: readonly SettingField[] = [
     'launchViaHost',
     'Agents & terminals',
     'Run sessions in the PTY host',
-    '`work tree` starts its agent in the PTY host, so the dashboard shows the same terminal. Off: in the terminal you ran it from, invisible to the dashboard.',
+    '`dirigent tree` starts its agent in the PTY host, so the dashboard shows the same terminal. Off: in the terminal you ran it from, invisible to the dashboard.',
     true,
   ),
   {
@@ -261,7 +261,7 @@ export const SETTINGS: readonly SettingField[] = [
       patternError: 'a plugin name: lower case, digits and dashes (mtk)',
     },
     default: ['mtk'],
-    when: 'when work web next starts',
+    when: 'when dirigent web next starts',
   },
   bool(
     'claudeCode.autoUpdate',
@@ -274,14 +274,14 @@ export const SETTINGS: readonly SettingField[] = [
     'coordinateOwnCheckout',
     'Agents & terminals',
     "A repo's own checkout may coordinate",
-    'Its Claude may start, message and finish sessions of its own (work child) without first asking you for work coordinate --on. Their permission prompts still come to you, and work coordinate --off in one takes it back there.',
+    'Its Claude may start, message and finish sessions of its own (dirigent child) without first asking you for dirigent coordinate --on. Their permission prompts still come to you, and dirigent coordinate --off in one takes it back there.',
     false,
   ),
   bool(
     'childPromptsToCoordinator',
     'Agents & terminals',
     'A coordinator answers for its sessions',
-    'The sessions a coordinator started never ask you: their questions go to it as reports, and it answers their permission prompts itself (work child answer), asking you in its own conversation when it wants to. Off: their prompts come to you.',
+    'The sessions a coordinator started never ask you: their questions go to it as reports, and it answers their permission prompts itself (dirigent child answer), asking you in its own conversation when it wants to. Off: their prompts come to you.',
     false,
   ),
   // ---- Theme
@@ -641,7 +641,7 @@ export const SETTINGS: readonly SettingField[] = [
     path: 'time.tempo.tokenEnv',
     section: 'Time',
     label: 'Environment variable with the Tempo token',
-    help: 'Set up Tempo on the Time tab instead, or set this variable for work web (it wins). The token is never stored in config.',
+    help: 'Set up Tempo on the Time tab instead, or set this variable for dirigent web (it wins). The token is never stored in config.',
     kind: { type: 'text', placeholder: 'TEMPO_API_TOKEN' },
     default: 'TEMPO_API_TOKEN',
   },
@@ -672,9 +672,9 @@ export const SETTINGS: readonly SettingField[] = [
   ),
 ];
 
-/** What the Settings page says isn't on it (edit config.json for those: `work config edit`). */
+/** What the Settings page says isn't on it (edit config.json for those: `dirigent config edit`). */
 export const SETTINGS_ELSEWHERE =
-  'Repos and groups are on the Repos page, Claude accounts on Accounts, which PRs are reviewed on Reviews. Saved prompts, status hooks, the agent’s flags, the port range, git hosts, the terminal’s own colours over its theme (terminal.colors), the keyboard (keys: also Settings → Keyboard) and the Time tab’s hints, holidays and vacation are in config.json: work config edit opens it.';
+  'Repos and groups are on the Repos page, Claude accounts on Accounts, which PRs are reviewed on Reviews. Saved prompts, status hooks, the agent’s flags, the port range, git hosts, the terminal’s own colours over its theme (terminal.colors), the keyboard (keys: also Settings → Keyboard) and the Time tab’s hints, holidays and vacation are in config.json: dirigent config edit opens it.';
 
 export const settingAt = (path: string): SettingField | undefined => SETTINGS.find((f) => f.path === path);
 

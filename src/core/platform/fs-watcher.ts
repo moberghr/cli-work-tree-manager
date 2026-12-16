@@ -3,7 +3,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { report } from './report.js';
 
-/** chokidar, loaded when a watch starts (Linux only uses it): every `work` process
+/** chokidar, loaded when a watch starts (Linux only uses it): every `dirigent` process
  *  that imports this module — a hook, on each Claude turn — would otherwise load it too. */
 const loadChokidar = () => createRequire(import.meta.url)('chokidar') as typeof import('chokidar');
 

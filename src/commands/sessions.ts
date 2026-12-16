@@ -23,7 +23,7 @@ import { branchLine } from '../core/sessions/branch-view.js';
 import { createCiStore } from '../core/pr/pr-watch-store.js';
 import { sessionIdFor } from '../core/sessions/session-id.js';
 
-/** A `work sessions --json` row: the dashboard's row, plus what it shows
+/** A `dirigent sessions --json` row: the dashboard's row, plus what it shows
  *  derived from it: what its agent is doing (status, label), what waits on
  *  you about it (`needsYou`, the dashboard's badge: replies to post, review
  *  threads, a PR to merge or fix), whether its PR waits on others, its age

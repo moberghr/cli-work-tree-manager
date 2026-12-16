@@ -105,7 +105,7 @@ describe('removeCommandHook', () => {
   });
 });
 
-describe('removeCommandHooks (work web’s start: what older builds installed)', () => {
+describe('removeCommandHooks (dirigent web’s start: what older builds installed)', () => {
   const OLD: Array<[string, string, string]> = [
     ['web', 'UserPromptSubmit', 'work hook prompt-submit'],
     ['web-status', 'UserPromptSubmit', 'work hook status-prompt'],

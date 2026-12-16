@@ -84,7 +84,7 @@ describe('webServerResponds', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     expect(await webServerResponds('http://127.0.0.1:1234/')).toBe(true);
-    // Probes the same endpoint work web's own singleton check uses.
+    // Probes the same endpoint dirigent web's own singleton check uses.
     expect(fetchMock).toHaveBeenCalledWith('http://127.0.0.1:1234/api/context', expect.objectContaining({ signal: expect.anything() }));
   });
 

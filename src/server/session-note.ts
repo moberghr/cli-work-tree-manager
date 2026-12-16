@@ -1,7 +1,7 @@
 import type { Hono } from 'hono';
 
 /**
- * Tell a session's Claude something from inside work web: a published
+ * Tell a session's Claude something from inside dirigent web: a published
  * general comment, POSTed to the session's own comments route on this app —
  * so it is delivered like every note (typed into an idle terminal work owns,
  * else on the next turn), never written past that route. Throws when the

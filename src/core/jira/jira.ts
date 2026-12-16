@@ -18,7 +18,7 @@ function execAsync(cmd: string, args: string[], timeout: number): Promise<string
   return new Promise((resolve, reject) => {
     // `windowsHide: true` prevents a console window from flashing on
     // Windows whenever the Jira pane refreshes (every 120 s when open).
-    // Without it, opening the Jira pane in `work web` triggers a
+    // Without it, opening the Jira pane in `dirigent web` triggers a
     // visible terminal popup.
     execFile(programPath(cmd), args, { encoding: 'utf-8', timeout, windowsHide: true }, (err, stdout) => {
       if (err) reject(explainNotOnPath(err));

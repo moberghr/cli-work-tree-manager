@@ -214,7 +214,7 @@ describe('archive deps (real git)', () => {
       const group = { ...config, repos: { api: repo, web }, groups: { shop: ['api', 'web'] } } as WorkConfig;
       saveConfig(group);
 
-      // The group's combined instructions file, as `work config group` keeps it.
+      // The group's combined instructions file, as `dirigent config group` keeps it.
       fs.writeFileSync(path.join(home, '.work', 'shop.claude.md'), '# shop');
       const made = await setupWorktree('shop', 'feat/merged', group, undefined, undefined, { pull: false });
       const [apiWt, webWt] = ['repo', 'web'].map((n) => made!.paths.find((p) => path.basename(p) === n)!);

@@ -4,7 +4,7 @@ import { fetchFileLines } from '../../src/web/src/api/client.js';
 /**
  * The "expand lines" / "open whole file" features both read file content
  * through `fetchFileLines`. The endpoint it targets differs by mode:
- * scope-mounted (`work web`) goes through `/api/scopes/<hash>/file-lines`,
+ * scope-mounted (`dirigent web`) goes through `/api/scopes/<hash>/file-lines`,
  * the standalone diff server through the bare `/api/file-lines`. `ref` is
  * only sent when supplied. This locks that URL contract.
  */

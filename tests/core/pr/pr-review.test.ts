@@ -383,10 +383,10 @@ describe('reviewMessage', () => {
       'DECISION NEEDED:',
     );
     expect(msg).toContain('- a.ts:3 — @dana: "why?" u [thread PRRT_abc123]');
-    expect(msg).toContain('`work pr reply <thread id> "<reply>"`');
+    expect(msg).toContain('`dirigent pr reply <thread id> "<reply>"`');
     expect(msg).toContain('show me the plan and the drafts');
     expect(msg).toContain('Once I say yes to them');
-    expect(msg).toContain('`work pr post <thread id>…`, which resolves each thread');
+    expect(msg).toContain('`dirigent pr post <thread id>…`, which resolves each thread');
     expect(msg).toContain('`--no-resolve` only where your reply asks a person a question');
     expect(msg).toContain("Never post one I haven't said yes to");
     expect(msg).toContain("Don't write on GitHub any other way");
@@ -419,7 +419,7 @@ describe('reviewMessage', () => {
       0.8,
     );
     const quoteAt = msg.indexOf('[thread PRRT_a]');
-    for (const line of ['work pr reply <thread id>', 'work pr post <thread id>', 'DECISION NEEDED: <the question>', 'sub-agent'])
+    for (const line of ['dirigent pr reply <thread id>', 'dirigent pr post <thread id>', 'DECISION NEEDED: <the question>', 'sub-agent'])
       expect(msg.indexOf(line)).toBeLessThan(quoteAt);
   });
 

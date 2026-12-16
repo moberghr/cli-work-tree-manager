@@ -331,7 +331,7 @@ describe('the PR watch across branches', () => {
   });
 });
 
-describe('watchBranchOptions (what work web wires into the preflight)', () => {
+describe('watchBranchOptions (what dirigent web wires into the preflight)', () => {
   const rec: SessionBranches = {
     branches: [
       { repo: 'api', name: 'feat/x', firstSeen: ENTERED, lastSeen: ENTERED, pushed: true },

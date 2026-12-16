@@ -3,10 +3,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-/** `work settings`: the Settings page's settings, changed through work web's route when it runs, else on config.json. */
+/** `dirigent settings`: the Settings page's settings, changed through dirigent web's route when it runs, else on config.json. */
 
 const calls: Array<{ method: string; route: string; body: unknown }> = [];
-let answer: (method: string, route: string, body: unknown) => unknown = () => ({ ok: false, status: 0, error: 'work web is not running' });
+let answer: (method: string, route: string, body: unknown) => unknown = () => ({
+  ok: false,
+  status: 0,
+  error: 'dirigent web is not running',
+});
 vi.mock('../../src/core/platform/web-discovery.js', async (orig) => ({
   ...(await orig<typeof import('../../src/core/platform/web-discovery.js')>()),
   callWorkWeb: vi.fn(async (method: string, route: string, body?: unknown) => {
@@ -30,7 +34,7 @@ beforeEach(() => {
   out.length = 0;
   errors.length = 0;
   calls.length = 0;
-  answer = () => ({ ok: false, status: 0, error: 'work web is not running' });
+  answer = () => ({ ok: false, status: 0, error: 'dirigent web is not running' });
   saveConfig({ worktreesRoot: path.join(home, 'wt'), repos: {}, groups: {}, copyFiles: [] });
   process.exitCode = undefined;
 });
@@ -52,7 +56,7 @@ describe('parseSetting', () => {
     expect(parseSetting('copyFiles=a,b.json')).toMatchObject({ value: ['a,b.json'] }); // never split at commas
     expect(parseSetting('copyFiles=["a","b"]')).toMatchObject({ value: ['a', 'b'] });
     expect(parseSetting('terminal.fontSize=14')).toMatchObject({ value: '14' });
-    expect(parseSetting('nope=1')).toEqual({ error: 'no setting nope (work settings lists them)' });
+    expect(parseSetting('nope=1')).toEqual({ error: 'no setting nope (dirigent settings lists them)' });
     expect(parseSetting('notifications')).toMatchObject({ error: expect.stringContaining('path=value') });
   });
   it("a help's first sentence", () => {
@@ -62,7 +66,7 @@ describe('parseSetting', () => {
   });
 });
 
-describe('work settings', () => {
+describe('dirigent settings', () => {
   it('lists every setting with value, default and description; --json too, with what each browser keeps', async () => {
     await run({ json: true });
     const j = JSON.parse(out.join('')) as { settings: Array<Record<string, unknown>>; perBrowser: string[] };
@@ -75,7 +79,7 @@ describe('work settings', () => {
     expect(out.join('\n')).toContain('terminal.fontSize');
   });
 
-  it('without work web: --set / --unset write config.json, checked as the page checks', async () => {
+  it('without dirigent web: --set / --unset write config.json, checked as the page checks', async () => {
     await run({ set: ['notifications=on', 'terminal.fontSize=15'] });
     expect(raw()).toMatchObject({ notifications: true, terminal: { fontSize: 15 } });
     expect(calls.map((c) => c.route)).toEqual(['/api/settings', '/api/settings']);
@@ -89,7 +93,7 @@ describe('work settings', () => {
     expect(process.exitCode).toBe(1);
   });
 
-  it('with work web: through PUT /api/settings (open pages are told), its refusal printed', async () => {
+  it('with dirigent web: through PUT /api/settings (open pages are told), its refusal printed', async () => {
     answer = (_m, _r, body) => ({ ok: true, body: { values: { notifications: (body as { value: unknown }).value }, configPath: 'x' } });
     await run({ set: ['notifications=on'] });
     expect(calls).toEqual([{ method: 'PUT', route: '/api/settings', body: { path: 'notifications', value: true } }]);
@@ -97,7 +101,7 @@ describe('work settings', () => {
     answer = () => ({ ok: false, status: 400, error: 'Desktop notifications: on or off' });
     await run({ set: ['notifications=off'] });
     expect(process.exitCode).toBe(1);
-    // A work web that didn't answer in time is not done again here.
+    // A dirigent web that didn't answer in time is not done again here.
     process.exitCode = undefined;
     answer = () => ({ ok: false, status: -1, error: 'did not answer in time' });
     await run({ set: ['notifications=on'] });

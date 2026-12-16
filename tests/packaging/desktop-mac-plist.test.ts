@@ -87,7 +87,7 @@ describe('desktop: the macOS bundle’s Info.plist', () => {
     const bin = path.join(tmp, 'work-desktop');
     fs.writeFileSync(bin, 'binary');
     const icon = path.join(ROOT, 'desktop', 'src-tauri', 'icons-dev', 'icon.icns');
-    const app = writeDevAppBundle({ binary: bin, appDir: path.join(tmp, 'work dev.app'), icon, version: '0.0.0' });
+    const app = writeDevAppBundle({ binary: bin, appDir: path.join(tmp, 'dirigent dev.app'), icon, version: '0.0.0' });
     expect(fs.readFileSync(path.join(app, 'Contents', 'MacOS', 'work-desktop'), 'utf8')).toBe('binary');
     expect(fs.existsSync(path.join(app, 'Contents', 'Resources', 'icon.icns'))).toBe(true);
     const s = plistStrings(fs.readFileSync(path.join(app, 'Contents', 'Info.plist'), 'utf8'));

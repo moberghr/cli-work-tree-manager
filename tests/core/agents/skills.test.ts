@@ -167,14 +167,16 @@ describe('installSkills: every agent that takes them, each its own way', () => {
     expect(claudeAgent.skills).toBeDefined();
   });
 
-  it('the work-plan skill is named, teaches the agent commands, and names only real `work plan` subcommands', () => {
+  it('the work-plan skill is named, teaches the agent commands, and names only real `dirigent plan` subcommands', () => {
     const text = fs.readFileSync(path.join(skillsDir()!, 'work-plan', 'SKILL.md'), 'utf8');
     expect(text).toMatch(/^---\nname: work-plan\n/);
-    for (const c of ['submit', 'schema', 'status', 'reply', 'export']) expect(text).toContain(`work plan ${c}`);
+    for (const c of ['submit', 'schema', 'status', 'reply', 'export']) expect(text).toContain(`dirigent plan ${c}`);
     const real = new Set(['submit', 'status', 'reply', 'schema', 'export', 'mode', 'approve', 'request-changes']);
     const planCommand = fs.readFileSync(path.resolve(__dirname, '../../../src/commands/plan.ts'), 'utf8');
     for (const sub of real) expect(planCommand).toMatch(new RegExp(`command: ['\`"]${sub}[ '\`"<\\[]|act: '${sub}'|actCommand\\('${sub}'`));
-    for (const m of text.matchAll(/work plan ([a-z][a-z-]*)/g)) expect(real.has(m[1]!)).toBe(true);
+    const named = [...text.matchAll(/dirigent plan ([a-z][a-z-]*)/g)];
+    expect(named.length).toBeGreaterThan(4);
+    for (const m of named) expect(real.has(m[1]!)).toBe(true);
   });
 
   it('hands each the folder; an agent without skills is skipped; one that throws is reported, the rest still run', async () => {

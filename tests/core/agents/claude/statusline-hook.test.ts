@@ -92,8 +92,8 @@ describe('runStatusLineHook', () => {
     expect(logged.some((l) => l.includes('rate_limits not understood') && l.includes('monthly_budget'))).toBe(true);
   });
 
-  it('settings still wrapped by an older work web with a damaged saved line: logged, and nothing is printed', async () => {
-    setOriginal('work hook statusline || (echo mine)');
+  it('settings still wrapped by an older dirigent web with a damaged saved line: logged, and nothing is printed', async () => {
+    setOriginal('dirigent hook statusline || (echo mine)');
     const file = path.join(os.homedir(), '.work', 'statusline.json');
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, '{broken');

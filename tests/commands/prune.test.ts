@@ -23,7 +23,7 @@ function initRepo(): void {
   git(['commit', '-m', 'init', '--no-gpg-sign'], repoDir);
 }
 
-// `work prune --force` skips the interactive picker, so the handler removes
+// `dirigent prune --force` skips the interactive picker, so the handler removes
 // every collected worktree without an inquirer round-trip.
 function runPrune(extra: Record<string, unknown> = {}): Promise<void> {
   const argv = { _: ['prune'], force: true, ...extra };
@@ -57,12 +57,12 @@ afterEach(() => {
   fs.rmSync(projectDir, { recursive: true, force: true });
 });
 
-describe('work prune squash-merge', () => {
+describe('dirigent prune squash-merge', () => {
   it('surfaces and removes a squash-merged worktree (includeSquash for the human flow)', async () => {
     // Create a feature worktree, commit, then squash-merge into main. A squash
     // merge leaves no merge-commit linkage, so it only matches the lower-
-    // confidence squash heuristic — which `work sync` gates out by default but
-    // interactive `work prune` must still offer (the user confirms the list).
+    // confidence squash heuristic — which `dirigent sync` gates out by default but
+    // interactive `dirigent prune` must still offer (the user confirms the list).
     const wtPath = path.join(wtDir, 'feature-sq');
     createSingleWorktree(repoDir, wtPath, 'feature/sq', config());
     fs.writeFileSync(path.join(wtPath, 'sq.txt'), 'sq');

@@ -428,10 +428,10 @@ function ReviewView({
       .then(setR, (e: Error) => setError(e.message))
       .finally(() => setBusy(false));
   };
-  // A review left preparing by a work web that stopped: its button works again.
+  // A review left preparing by a dirigent web that stopped: its button works again.
   const preparing = busy || (r.status === 'running' && !isStaleRunning(r, new Date()));
   const settle = (went: boolean) => settleReviewInDoubt(repo, number, went).then(setR, (e: Error) => setError(e.message));
-  // In doubt: a submit that failed without a clear answer, or one a stopped work web left mid-way (`submitting.stale`).
+  // In doubt: a submit that failed without a clear answer, or one a stopped dirigent web left mid-way (`submitting.stale`).
   const doubt = shownDoubt(r);
   const clearDropped = () => void clearReviewDropped(repo, number).then(setR, (e: Error) => setError(e.message));
   const markViewed = (path: string, on: boolean) =>

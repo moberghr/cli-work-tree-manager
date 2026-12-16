@@ -1,6 +1,6 @@
 /**
  * Who an account is logged in as, and what follows from knowing it: the login word shown for it, and whether two
- * accounts are the same login. Pure and import-free, like account-names.ts: `work account list` and the dashboard say
+ * accounts are the same login. Pure and import-free, like account-names.ts: `dirigent account list` and the dashboard say
  * the same thing by the same rule.
  */
 

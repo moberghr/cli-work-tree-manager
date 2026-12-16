@@ -20,7 +20,7 @@ const colour = { question: 'Pick a colour', header: 'Colour', multiSelect: false
 const payload = { tool_name: 'AskUserQuestion', tool_input: { questions: [colour] } };
 
 describe('a question menu about to open (PreToolUse on AskUserQuestion)', () => {
-  it('recorded as waiting on you with what it asks, work web nudged; nothing said to the agent', async () => {
+  it('recorded as waiting on you with what it asks, dirigent web nudged; nothing said to the agent', async () => {
     const { wt, id } = await session('feat/ask');
     const record = vi.fn(async () => {});
     const post = vi.fn(async () => {});
@@ -30,7 +30,7 @@ describe('a question menu about to open (PreToolUse on AskUserQuestion)', () => 
     expect(post).toHaveBeenCalledWith('api/status-changed', wt);
   });
 
-  it('in a session its coordinator answers for: kept closed, the agent told to ask by `work report` instead', async () => {
+  it('in a session its coordinator answers for: kept closed, the agent told to ask by `dirigent report` instead', async () => {
     const { wt } = await session('feat/kid');
     const record = vi.fn(async () => {});
     const out = await questionOpens(payload, wt, agentById('claude'), { record, post: vi.fn(), coordinator: () => 'parent-id' });
@@ -56,9 +56,9 @@ describe('a coordinator answering for its sessions (childPromptsToCoordinator)',
   it('it is told what the session waits on and how to answer; you are not asked (out of the Inbox)', () => {
     const perm = childPromptMessage('api · feat/kid', 'api', 'feat/kid', { request: { tool: 'Bash', detail: 'npm test' } });
     expect(perm).toContain('Bash: npm test');
-    expect(perm).toContain('work child answer api feat/kid --allow');
+    expect(perm).toContain('dirigent child answer api feat/kid --allow');
     const q = childPromptMessage('api · feat/kid', 'api', 'feat/kid', { questions: 'Pick a colour\n   1. Red' });
-    expect(q).toContain('work child answer api feat/kid --choose');
+    expect(q).toContain('dirigent child answer api feat/kid --choose');
     expect(attentionRank({ state: 'needs_input', seen: true, forCoordinator: true })).toBe(2);
     expect(attentionRank({ state: 'needs_input', seen: true })).toBe(0);
   });

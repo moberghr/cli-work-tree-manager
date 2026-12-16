@@ -18,17 +18,20 @@ export interface CompletionResult {
   error?: string;
 }
 
-const PS_COMPLETION_LINE = 'work completion --shell powershell | Out-String | Invoke-Expression';
-const BASH_COMPLETION_LINE = 'eval "$(work completion)"';
-const ZSH_COMPLETION_LINE = 'eval "$(work completion --shell zsh)"';
-const FISH_COMPLETION_SCRIPT = `# work tab completions
-function __work_complete
+const PS_COMPLETION_LINE = 'dirigent completion --shell powershell | Out-String | Invoke-Expression';
+const BASH_COMPLETION_LINE = 'eval "$(dirigent completion)"';
+const ZSH_COMPLETION_LINE = 'eval "$(dirigent completion --shell zsh)"';
+/** Fish loads `completions/<command>.fish` for that command only: one file for each name. */
+export const FISH_NAMES = ['dirigent', 'work'] as const;
+export const fishCompletionScript = (name: string): string => `# ${name} tab completions
+function __${name}_complete
     set -l cmd (commandline -opc)
     set -l cur (commandline -ct)
-    work --get-yargs-completions $cmd $cur 2>/dev/null
+    ${name} --get-yargs-completions $cmd $cur 2>/dev/null
 end
 
-complete -c work -f -a '(__work_complete)'`;
+complete -c ${name} -f -a '(__${name}_complete)'`;
+/** In a bash, zsh or PowerShell profile: the line under it registers every name. */
 const MARKER = '# work tab completions';
 const LEGACY_MARKER = '# work2 tab completions';
 
@@ -92,11 +95,13 @@ export function detectShellProfiles(): ShellProfile[] {
       const fishConfigDir = process.env.XDG_CONFIG_HOME
         ? path.join(process.env.XDG_CONFIG_HOME, 'fish')
         : path.join(home, '.config', 'fish');
-      profiles.push({
-        shell: 'Fish',
-        profilePath: path.join(fishConfigDir, 'completions', 'work.fish'),
-        completionLine: FISH_COMPLETION_SCRIPT,
-      });
+      for (const name of FISH_NAMES) {
+        profiles.push({
+          shell: 'Fish',
+          profilePath: path.join(fishConfigDir, 'completions', `${name}.fish`),
+          completionLine: fishCompletionScript(name),
+        });
+      }
     } else if (shell.includes('zsh')) {
       profiles.push({
         shell: 'Zsh',
@@ -144,7 +149,7 @@ export function installCompletionLine(profile: ShellProfile): CompletionResult {
     let existingContent = '';
     if (fs.existsSync(profile.profilePath)) {
       existingContent = fs.readFileSync(profile.profilePath, 'utf-8');
-      if (existingContent.includes(MARKER)) {
+      if (existingContent.includes(isFish ? profile.completionLine.split('\n')[0]! : MARKER)) {
         return { profile, status: 'already-exists' };
       }
     } else {
@@ -213,5 +218,6 @@ export function printManualInstructions(): void {
   console.log(`    ${BASH_COMPLETION_LINE}`);
   console.log('');
   console.log(chalk.gray('  Fish — run:'));
-  console.log(`    work completion --shell fish > ~/.config/fish/completions/work.fish`);
+  for (const name of FISH_NAMES)
+    console.log(`    dirigent completion --shell fish --name ${name} > ~/.config/fish/completions/${name}.fish`);
 }

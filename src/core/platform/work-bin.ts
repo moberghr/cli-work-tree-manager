@@ -2,13 +2,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 /**
- * Resolve the path to the `work` binary given the path of whichever
- * binary `wd`/`work` is currently running as. The `web` subcommand
- * only lives on the `work` binary (`dist/bin.js`); when we're running
+ * Resolve the path to the `dirigent` binary given the path of whichever
+ * binary `wd`/`dirigent` is currently running as. The `web` subcommand
+ * only lives on the `dirigent` binary (`dist/bin.js`); when we're running
  * as the `wd` shim (`dist/wd-bin.js`) we swap to the sibling. Tsup
  * ships both into the same dir so the sibling-swap is always valid.
  *
- * Used wherever we spawn `work` itself (work web autostart, the PTY host,
+ * Used wherever we spawn `dirigent` itself (dirigent web autostart, the PTY host,
  * login autostart) — never pass `web`/`pty-host` args to the `wd` shim.
  */
 export function resolveWorkBinPath(selfArgv1: string): string {

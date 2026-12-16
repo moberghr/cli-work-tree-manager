@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 /**
- * Start `work web` at login (Windows only for now), so after a reboot the
+ * Start `dirigent web` at login (Windows only for now), so after a reboot the
  * dashboard is up and the PTY host restores the Claude sessions that were
  * live before — no terminal needed.
  *
@@ -25,8 +25,8 @@ export function buildStartupScript(nodePath: string, workBin: string): string {
   // VBScript needs those quotes doubled inside its string literal.
   const cmdLine = `"${nodePath}" "${workBin}" web --no-open`;
   return [
-    "' Written by `work web --autostart on`. Delete this file (or run",
-    "' `work web --autostart off`) to stop work web starting at login.",
+    "' Written by `dirigent web --autostart on`. Delete this file (or run",
+    "' `dirigent web --autostart off`) to stop dirigent web starting at login.",
     `CreateObject("WScript.Shell").Run ${vbsQuote(cmdLine)}, 0, False`,
     '',
   ].join('\r\n');

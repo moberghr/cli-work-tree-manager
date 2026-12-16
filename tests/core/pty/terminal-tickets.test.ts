@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createTicketBook, isLoopbackOrigin, TICKET_TTL_MS } from '../../../src/core/pty/terminal-tickets.js';
 
-/** One-time tickets for a dashboard page to attach a terminal straight to the PTY host (no token leaves work web). */
+/** One-time tickets for a dashboard page to attach a terminal straight to the PTY host (no token leaves dirigent web). */
 
 describe('terminal tickets', () => {
   const page = 'http://127.0.0.1:54989';

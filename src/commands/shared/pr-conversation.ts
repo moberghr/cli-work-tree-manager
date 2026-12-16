@@ -18,11 +18,11 @@ import { readSessionPrs } from '../../core/pr/session-prs.js';
 import { sessionIdFor } from '../../core/sessions/session-id.js';
 
 /**
- * `work pr comments [repo] [number]` and `work pr comment [repo] [number] -m "…"` — a PR's conversation (its general
- * comments, not the review threads on lines: those are `work pr reply` / `post`), read and answered from the CLI,
+ * `dirigent pr comments [repo] [number]` and `dirigent pr comment [repo] [number] -m "…"` — a PR's conversation (its general
+ * comments, not the review threads on lines: those are `dirigent pr reply` / `post`), read and answered from the CLI,
  * over core/pr/pr-conversation.ts. With no repo and number: this folder's session's one open PR.
  *
- * `comment` writes on the git host in the user's name and follows the `work pr post` rule (security.md §1.7): without
+ * `comment` writes on the git host in the user's name and follows the `dirigent pr post` rule (security.md §1.7): without
  * `--yes` it prints exactly what would be posted and a token of it, and posts nothing; `--yes <token>` — run only once
  * the user said yes to that in the conversation, never pre-allowed — posts it only while the text still has that token.
  */
@@ -124,7 +124,7 @@ export const prCommentCommand: CommandModule = {
       console.log(`${where}:\n${indent(body)}`);
       console.log(`Token: ${token}`);
       const text = typeof argv['body-file'] === 'string' ? `--body-file ${argv['body-file']}` : '-m "<the same text>"';
-      const how = `work pr comment ${t.repo} ${t.number} ${text} --yes ${token}`;
+      const how = `dirigent pr comment ${t.repo} ${t.number} ${text} --yes ${token}`;
       if (argv.yes !== undefined) {
         console.error(
           chalk.red(

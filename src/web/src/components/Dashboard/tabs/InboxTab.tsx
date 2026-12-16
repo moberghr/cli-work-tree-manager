@@ -202,8 +202,8 @@ export function InboxTab({
       </PageHeader>
       {tracked === 0 ? (
         <div className="wd-tab-empty">
-          No session has reported its status yet. Status comes from Claude&apos;s hooks, which the full <code>work web</code> installs (not
-          the lean one <code>wd</code> starts) — they apply to Claudes started, or prompted, after that.
+          No session has reported its status yet. Status comes from Claude&apos;s hooks, which the full <code>dirigent web</code> installs
+          (not the lean one <code>wd</code> starts) — they apply to Claudes started, or prompted, after that.
         </div>
       ) : waitingCount === 0 ? (
         <div className="wd-tab-empty">Nothing needs you right now.</div>

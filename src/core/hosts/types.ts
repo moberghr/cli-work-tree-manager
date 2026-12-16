@@ -28,7 +28,7 @@ export interface HostRepo {
 /** A PR looked up by its branch (Ship, the PR watch): one, none, or why the host couldn't say. */
 export type PrLookup = { kind: 'pr'; pr: ShipPr } | { kind: 'none' } | { kind: 'error'; error: string };
 
-/** A PR to start a session on (`work tree --pr`, Start from a PR): its branch and who it's from. */
+/** A PR to start a session on (`dirigent tree --pr`, Start from a PR): its branch and who it's from. */
 export interface PrForStart {
   number: number;
   title: string;
@@ -205,7 +205,7 @@ export interface GitHost {
   discussion(run: CommandRunner, cwd: string, number: number): Promise<HostResult<{ discussion: PrDiscussion }>>;
   /**
    * Post a comment on a PR's conversation (not on a line, not in a thread: GitHub's issue comment, an Azure DevOps
-   * thread with no file) in the user's name — only on the user's yes (`work pr comment`, security.md §1.7).
+   * thread with no file) in the user's name — only on the user's yes (`dirigent pr comment`, security.md §1.7).
    */
   comment(run: CommandRunner, cwd: string, number: number, body: string): Promise<CommentResult>;
   /** A PR's review threads, reviews and comments, and who you are; null when it couldn't say. */

@@ -3,13 +3,13 @@ import { sessionIdFor } from '../sessions/session-id.js';
 import { logSwallowed } from '../platform/best-effort.js';
 
 /**
- * What work web does after an archive (`onArchived`, session-archive.ts): the
+ * What dirigent web does after an archive (`onArchived`, session-archive.ts): the
  * sessions stacked on it move onto main when it merged (stack-retarget.ts),
  * and the blocks waiting on it are swept. The listener fires only in the
- * process that archived, so the dev server (`work web --dev`) moves the
+ * process that archived, so the dev server (`dirigent web --dev`) moves the
  * stacked sessions too — no other process hears of an archive done from its
  * dashboard — but leaves the block sweep (gh, notifications, notes to
- * Claudes) to the real work web, whose 3-minute sweep finds it.
+ * Claudes) to the real dirigent web, whose 3-minute sweep finds it.
  */
 export function afterArchive(
   s: WorktreeSession,

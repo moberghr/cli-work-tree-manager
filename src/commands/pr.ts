@@ -10,7 +10,7 @@ import { prCommentCommand, prCommentsCommand } from './shared/pr-conversation.js
 import { stillUnsafeMessage } from '../core/sessions/legacy-unsafe.js';
 import { runsUnsafeFromBefore } from '../core/sessions/legacy-unsafe-io.js';
 
-/** Tell a running work web a draft changed, so the session header shows it. Best effort. */
+/** Tell a running dirigent web a draft changed, so the session header shows it. Best effort. */
 async function nudgeWeb(sessionId: string): Promise<void> {
   const base = readWebUrl();
   if (!base) return;
@@ -41,15 +41,15 @@ function refuseStillUnsafe(s: ReturnType<typeof sessionHere>): void {
 }
 
 /**
- * `work pr reply <thread> "<text>"` — for the session's Claude: draft the
+ * `dirigent pr reply <thread> "<text>"` — for the session's Claude: draft the
  * answer to a review thread it was handed (the PR feedback note names each
  * thread). The dashboard shows the draft to you, editable.
- * `work pr post <thread…> [--all] [--no-resolve]` — posts the drafts as they
+ * `dirigent pr post <thread…> [--all] [--no-resolve]` — posts the drafts as they
  * stand and resolves each thread (`--no-resolve`: left open for a person's
  * answer), which Claude runs only after you said yes to them.
- * `work pr replies [--json]` lists the threads and drafts.
- * `work pr comments` / `work pr comment` — a PR's conversation, read and answered (shared/pr-conversation.ts; the
- * comment posts under the same rule as `work pr post`).
+ * `dirigent pr replies [--json]` lists the threads and drafts.
+ * `dirigent pr comments` / `dirigent pr comment` — a PR's conversation, read and answered (shared/pr-conversation.ts; the
+ * comment posts under the same rule as `dirigent pr post`).
  */
 export const prCommand: CommandModule = {
   command: 'pr <action>',
@@ -83,7 +83,7 @@ export const prCommand: CommandModule = {
           }
           await nudgeWeb(id);
           console.log(
-            `Draft saved for ${r.reply.reviewer}'s thread on PR #${r.reply.prNumber}. Show it to the user; post it (work pr post ${r.reply.threadId}) only once they say yes.`,
+            `Draft saved for ${r.reply.reviewer}'s thread on PR #${r.reply.prNumber}. Show it to the user; post it (dirigent pr post ${r.reply.threadId}) only once they say yes.`,
           );
         },
       )
@@ -107,7 +107,7 @@ export const prCommand: CommandModule = {
           const drafts = listReplies(id).filter((r) => r.status === 'draft' && (argv.all || asked.includes(r.threadId)));
           const unknown = argv.all ? [] : asked.filter((t) => !drafts.some((r) => r.threadId === t));
           for (const t of unknown)
-            console.error(chalk.red(`${t}: no draft to post for this session (draft it with \`work pr reply\` first)`));
+            console.error(chalk.red(`${t}: no draft to post for this session (draft it with \`dirigent pr reply\` first)`));
           if (drafts.length === 0) {
             if (!unknown.length) console.error(chalk.red('Nothing to post: name the threads, or --all.'));
             process.exit(1);

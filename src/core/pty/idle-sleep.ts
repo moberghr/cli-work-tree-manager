@@ -7,7 +7,7 @@ import type { PtyInfo } from './pty-host-protocol.js';
  * (--continue), as after a restart. Pure: the caller lists and stops.
  *
  * Asleep only when ALL of these hold:
- *  - nothing is attached: no dashboard Terminal tab, no `work attach`
+ *  - nothing is attached: no dashboard Terminal tab, no `dirigent attach`
  *    (a host from before `clients` was reported: never);
  *  - it has printed nothing for `afterMs` — an idle Claude at its prompt
  *    prints nothing, a working one keeps redrawing its spinner;

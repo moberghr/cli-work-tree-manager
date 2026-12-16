@@ -6,8 +6,8 @@ import { describe, expect, it } from 'vitest';
 import { ownWorkDir, pathKey, pathWithFirst, shimScripts, withOwnWorkFirst } from '../../../src/core/platform/own-work-path.js';
 
 /**
- * Reported: an agent work started typed `work review session prepare` and got "Unknown argument" — its PATH had
- * Homebrew's older `work` first. Every agent gets the folder of THIS work's `work` / `wd` first on its PATH.
+ * Reported: an agent work started typed `dirigent review session prepare` and got "Unknown argument" — its PATH had
+ * Homebrew's older `work` first. Every agent gets the folder of THIS work's `dirigent` / `dg` / `work` / `wd` first on its PATH.
  */
 describe('pathWithFirst', () => {
   it('macOS / Linux: the folder first, the rest in order', () => {
@@ -91,7 +91,10 @@ describe('ownWorkDir', () => {
     expect(dir).toMatch(/^\/h\/\.work\/agent-bin\/[0-9a-f]{12}$/);
     expect(f.written.get(`${dir}/work`)).toBe(`#!/bin/sh\nexec /usr/bin/node /usr/lib/node_modules/w/dist/bin.js "$@"\n`);
     expect(f.written.get(`${dir}/wd`)).toBe(`#!/bin/sh\nexec /usr/bin/node /usr/lib/node_modules/w/dist/wd-bin.js "$@"\n`);
-    expect([...f.written.keys()]).toHaveLength(2);
+    // The names after the rename run the same two scripts.
+    expect(f.written.get(`${dir}/dirigent`)).toBe(f.written.get(`${dir}/work`));
+    expect(f.written.get(`${dir}/dg`)).toBe(f.written.get(`${dir}/wd`));
+    expect([...f.written.keys()]).toHaveLength(4);
     // Again: the same folder, nothing rewritten.
     let rewrites = 0;
     expect(ownWorkDir({ ...d, exists: () => true, read: f.read, write: () => rewrites++ })).toBe(dir);
@@ -118,6 +121,8 @@ describe('ownWorkDir', () => {
       `#!/bin/sh\nexec 'C:/Users/a b/.work/runtime/2.28.1/node.exe' 'C:/Users/a b/.work/runtime/2.28.1/dist/bin.js' "$@"\n`,
     );
     expect(f.written.has(`${dir}\\wd.cmd`) && f.written.has(`${dir}\\wd`)).toBe(true);
+    expect(f.written.get(`${dir}\\dirigent.cmd`)).toBe(f.written.get(`${dir}\\work.cmd`));
+    expect(f.written.has(`${dir}\\dg.cmd`) && f.written.has(`${dir}\\dg`)).toBe(true);
   });
 
   it('run from TypeScript (tsx), or a script that is not there: none', () => {

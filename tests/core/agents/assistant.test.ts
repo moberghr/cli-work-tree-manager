@@ -56,7 +56,7 @@ describe('the assistant folder', () => {
   it('Claude’s: a CLAUDE.md, the context hook, and the read-only commands in its rule syntax', () => {
     const dir = prepareAssistantDir(claudeAgent);
     expect(dir).toBe(path.join(home, '.work', 'assistant'));
-    expect(fs.readFileSync(path.join(dir, 'CLAUDE.md'), 'utf-8')).toContain('work sessions --json');
+    expect(fs.readFileSync(path.join(dir, 'CLAUDE.md'), 'utf-8')).toContain('dirigent sessions --json');
     const settings = JSON.parse(fs.readFileSync(path.join(dir, '.claude', 'settings.json'), 'utf-8'));
     // Run by the work that wrote it, by its path — never whatever `work` PATH finds first.
     expect(settings.hooks).toEqual({
@@ -66,12 +66,16 @@ describe('the assistant folder', () => {
     expect(settings.permissions.allow).toEqual(ASSISTANT_ALLOW.map(claudeAllowRule));
     expect(settings.permissions.allow).toContain('Bash(work sessions:*)');
     expect(settings.permissions.allow).toContain('Bash(work cleanup --json)');
+    // The name after the rename is allowed the same, and no more.
+    expect(settings.permissions.allow).toContain('Bash(dirigent sessions:*)');
+    expect(settings.permissions.allow).toContain('Bash(dirigent cleanup --json)');
+    expect(settings.permissions.allow.some((r: string) => r.startsWith('Bash(dirigent cleanup:'))).toBe(false);
     expect(settings.permissions.defaultMode).toBeUndefined(); // never bypass
   });
 
   it('an agent without a workspace: its own instructions file only — nothing of Claude’s', () => {
     const dir = prepareAssistantDir(agentById('opencode'));
-    expect(fs.readFileSync(path.join(dir, 'AGENTS.md'), 'utf-8')).toContain('work sessions --json');
+    expect(fs.readFileSync(path.join(dir, 'AGENTS.md'), 'utf-8')).toContain('dirigent sessions --json');
     expect(fs.existsSync(path.join(dir, 'CLAUDE.md'))).toBe(false);
     expect(fs.existsSync(path.join(dir, '.claude'))).toBe(false);
   });
@@ -289,7 +293,7 @@ describe('POST /api/assistant/context', () => {
     const said = readAssistantContext(Date.now(), describeMonthNow('2026-10'))!;
     expect(said).toContain("On the Time tab's Month view: 2026-10");
     expect(said).toContain('2026-10-06 (edited, your rows): 7.5 h — APP-1 7.5 h.');
-    expect(said).toContain('work timesheet set <day> KEY=HOURS');
+    expect(said).toContain('dirigent timesheet set <day> KEY=HOURS');
     await post({ tab: 'time', month: '2026-13' });
     expect(assistantContextMonth()).toBeNull();
     await post({ tab: 'sessions', month: '2026-10' }); // another tab: no month

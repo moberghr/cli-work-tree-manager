@@ -23,7 +23,7 @@ export interface HelpMenuProps {
   onSettings?: () => void;
   /** The desktop app has an update downloaded: restart onto it. */
   onRestart?: () => void;
-  /** The app and the work web its window shows are different versions (updates.ts versionMismatch). */
+  /** The app and the dirigent web its window shows are different versions (updates.ts versionMismatch). */
   mismatch?: VersionMismatch | null;
   /** Sessions whose agent runs a version from before its tool updated (GET /api/agents), and restarting them. */
   agents?: AgentsWire | null;
@@ -108,7 +108,7 @@ export function HelpMenu({
         data-tour="help"
         className={'wd-help-btn' + (updates?.available || agentsText ? ' wd-help-btn-update' : '')}
         aria-expanded={open}
-        aria-label={`Help: work v${running}${status ? `, ${status}` : ''}${mismatch ? `, work web is v${mismatch.server}` : ''}`}
+        aria-label={`Help: work v${running}${status ? `, ${status}` : ''}${mismatch ? `, dirigent web is v${mismatch.server}` : ''}`}
         title={`work v${running}${status ? ` · ${status}` : ''}${mismatch ? `\n⚠ ${mismatchText(mismatch)}` : ''}\nHelp: updates, what's new, keyboard shortcuts`}
         onClick={() => setOpen((o) => !o)}
       >

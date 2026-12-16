@@ -6,17 +6,17 @@ import type { UsageAccount } from '../../usage/usage.js';
 import type { AgentUsageSource } from '../types.js';
 import type { UnwrapOutcome } from './statusline.js';
 
-// The installer (statusline.ts: the settings editor, its lock) loads only when work web or `work usage --restore` asks:
+// The installer (statusline.ts: the settings editor, its lock) loads only when dirigent web or `dirigent usage --restore` asks:
 // every hook process imports the adapter, and none of them needs it.
 type Installer = typeof import('./statusline.js');
 let installer: Installer | undefined;
 const loadInstaller = async (): Promise<Installer> => (installer ??= await import('./statusline.js'));
-// The same for asking Claude Code (usage-ask.ts): only work web and `work usage` ask.
+// The same for asking Claude Code (usage-ask.ts): only dirigent web and `dirigent usage` ask.
 type Asker = typeof import('./usage-ask.js');
 let asker: Asker | undefined;
 const loadAsker = async (): Promise<Asker> => (asker ??= await import('./usage-ask.js'));
 
-/** What `work usage --restore` says it did for Claude (`saved`: where the copy of the user's line is, when it isn't ~/.work/statusline.json). */
+/** What `dirigent usage --restore` says it did for Claude (`saved`: where the copy of the user's line is, when it isn't ~/.work/statusline.json). */
 export function restoreMessage(o: UnwrapOutcome, saved = '~/.work/statusline.json'): string {
   switch (o) {
     case 'restored':
@@ -48,7 +48,7 @@ function namedReadings(): UsageAccount[] {
 /**
  * Plan limits from what the status-line hook recorded (usage-store.ts). The hook is the status line of the Claudes work
  * starts (session-settings.ts; config `usage.statusLine: false` leaves it out); setup only gives back the user's own line
- * where an older work web wrapped it in their settings.
+ * where an older dirigent web wrapped it in their settings.
  */
 export const claudeUsage: AgentUsageSource = {
   read: namedReadings,
@@ -56,7 +56,7 @@ export const claudeUsage: AgentUsageSource = {
   async refresh() {
     await (await loadAsker()).askClaudeUsage();
   },
-  // A line in any account's own settings (an older work web's wrap counts as the line it saved).
+  // A line in any account's own settings (an older dirigent web's wrap counts as the line it saved).
   ownStatusLine: () => claudeAccounts().some((a) => userStatusLine({ configDir: a.dir }) !== null),
   async setup() {
     const done = await (await loadInstaller()).unwrapAllStatusLines();

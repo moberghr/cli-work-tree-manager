@@ -2,12 +2,12 @@ import { groupRail, sessionColor, type RailColor, type RailLayout, type RailView
 import { applyManualOrder, moveSession } from './session-order.js';
 
 /**
- * The rail's Mine view as `work rail` prints it (rail-layout.ts groups, session-order.ts orders): the live sessions in
+ * The rail's Mine view as `dirigent rail` prints it (rail-layout.ts groups, session-order.ts orders): the live sessions in
  * the dashboard's stable order (by project, then last entered), then your drag order over it, then grouped — Pinned,
  * each section in your order (empty ones too), the rest. Pure.
  *
  * Not here, because only a browser has them: which headings are folded (localStorage), and the Older heading, which
- * also weighs what work web alone knows live (an open terminal, an agent at work). Every live session is listed in its
+ * also weighs what dirigent web alone knows live (an open terminal, an agent at work). Every live session is listed in its
  * group, with when it was last entered.
  */
 

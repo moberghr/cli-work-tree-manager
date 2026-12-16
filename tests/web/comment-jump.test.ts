@@ -7,7 +7,7 @@ import { useKeyboardDispatcher } from '../../src/web/src/state/keyboard.js';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-/** `wd`: no dispatcher on the page. work web: DashboardApp's. */
+/** `wd`: no dispatcher on the page. dirigent web: DashboardApp's. */
 let dashboard = false;
 function Dispatcher() {
   useKeyboardDispatcher();
@@ -75,7 +75,7 @@ describe('] / [ comment navigation (wd)', () => {
   });
 });
 
-describe('in work web: the keymap’s Alt+] / Alt+[ (physical keys), not the bare ones', () => {
+describe('in dirigent web: the keymap’s Alt+] / Alt+[ (physical keys), not the bare ones', () => {
   beforeAll(() => {
     dashboard = true;
   });

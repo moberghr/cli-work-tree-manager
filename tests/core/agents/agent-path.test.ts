@@ -5,7 +5,7 @@ import { agentCommands, ensureAgentPath } from '../../../src/core/agents/agent-p
 
 const SRC = path.resolve(__dirname, '../../../src');
 
-describe('the agents found on PATH before work web or the PTY host starts any', () => {
+describe('the agents found on PATH before dirigent web or the PTY host starts any', () => {
   it("the commands come from the registry and the settings: new sessions', the assistant's, the summaries'", () => {
     expect(agentCommands({})).toEqual(['claude']);
     expect(agentCommands({ aiCommand: 'opencode --x' })).toEqual(['opencode', 'claude']);
@@ -27,7 +27,7 @@ describe('the agents found on PATH before work web or the PTY host starts any', 
   });
 
   // The wiring: removing either call left the suite green (review F007).
-  it('work web calls it before it starts the PTY pool, and not for wd’s lean server', () => {
+  it('dirigent web calls it before it starts the PTY pool, and not for wd’s lean server', () => {
     const web = fs.readFileSync(path.join(SRC, 'commands', 'web.ts'), 'utf8');
     const call = web.indexOf('if (!lean) ensureAgentPath();');
     expect(call).toBeGreaterThan(-1);

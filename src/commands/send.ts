@@ -14,9 +14,9 @@ import { formatConversation, READ_AS_DATA } from './shared/conversation-format.j
 import { cliWaitDeps } from './shared/turn-wait.js';
 
 /**
- * `work send` — a message to a session's agent, now: typed into its terminal
+ * `dirigent send` — a message to a session's agent, now: typed into its terminal
  * when it's idle in the PTY host, started for it when it isn't running, on its
- * next turn otherwise (work web's POST …/send, session-control.ts). With
+ * next turn otherwise (dirigent web's POST …/send, session-control.ts). With
  * --wait, waits for that turn to end and prints what it said.
  */
 export const sendCommand: CommandModule = {
@@ -44,7 +44,7 @@ export const sendCommand: CommandModule = {
       return;
     }
     const id = sessionIdFor(s);
-    // From the session that started it: said so, with how to answer (`work report`), as `work child send` does.
+    // From the session that started it: said so, with how to answer (`dirigent report`), as `dirigent child send` does.
     const me = findSessionForCwd(process.cwd(), loadHistory());
     const r = await callWorkWeb<SendWire>('POST', `/api/sessions/${id}/send`, {
       text: asCoordinatorSend(me ? { id: sessionIdFor(me), label: me.title?.trim() || `${me.target} · ${me.branch}` } : null, id, text),
@@ -62,7 +62,7 @@ export const sendCommand: CommandModule = {
     if (!done.ok) {
       console.error(
         chalk.yellow(
-          `No answer within ${String(argv.timeout)} (it is ${done.status?.state ?? 'not reporting'}). \`work wait\` or \`work read\` later.`,
+          `No answer within ${String(argv.timeout)} (it is ${done.status?.state ?? 'not reporting'}). \`dirigent wait\` or \`dirigent read\` later.`,
         ),
       );
       process.exitCode = 2;

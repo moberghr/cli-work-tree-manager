@@ -7,7 +7,7 @@ import { DemoScenario } from '../../../src/server/demo/scenario.js';
 import { TOUR_SESSIONS, tourStops } from '../../../src/web/src/state/tour.js';
 
 /**
- * The guided tour's demo world (guided-tour.md): work web starts this same server in its own process for the tour.
+ * The guided tour's demo world (guided-tour.md): dirigent web starts this same server in its own process for the tour.
  * Everything the tour shows must be there, and nothing done in it may reach the user's files.
  */
 

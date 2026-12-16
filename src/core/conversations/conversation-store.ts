@@ -19,7 +19,7 @@ import { report } from '../platform/report.js';
  * deletes its transcripts after a while (`cleanupPeriodDays`, 30 days by
  * default); this copy stays as long as the session, so a session's whole
  * history can be searched (`searchConversations`, GET
- * /api/conversations/search, `work search`). Disk is cheap here; nothing of
+ * /api/conversations/search, `dirigent search`). Disk is cheap here; nothing of
  * it is held in memory.
  *
  * Synced incrementally: a transcript only ever grows, so only its new bytes
@@ -260,7 +260,7 @@ export async function compressQuietCopies(
 /**
  * Copy bytes [from, to) of `src` to the same offsets of `dest`; returns how
  * many. Written at the source's offsets, not appended: two syncs of one
- * session at once (a turn's and the sweep's, or `work search` beside work
+ * session at once (a turn's and the sweep's, or `dirigent search` beside work
  * web) write the same bytes to the same place instead of doubling lines.
  */
 async function appendRange(src: string, dest: string, from: number, to: number, feed?: { push(buf: Buffer): void }): Promise<number> {

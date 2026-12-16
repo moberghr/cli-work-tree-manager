@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CommandModule } from 'yargs';
 
-/** `work script`: a session's setup script through work web (faked). */
+/** `dirigent script`: a session's setup script through dirigent web (faked). */
 
 const calls: Array<{ method: string; route: string; body: unknown }> = [];
 let answer: (route: string, body: unknown) => unknown = () => ({ ok: true, body: {} });
@@ -61,7 +61,7 @@ afterEach(() => {
   fs.rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
-describe('work script', () => {
+describe('dirigent script', () => {
   it('no flag: the state line; --json the state', async () => {
     answer = () => ({ ok: true, body: failed });
     await run();

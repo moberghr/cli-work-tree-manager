@@ -265,7 +265,7 @@ export function ContextChip({ session, quiet = false }: { session: SessionSummar
   const advice =
     level === 'ok'
       ? ''
-      : `\nNearly full: ${agentName(session)} will compact it soon. For the next task, start fresh (work tree … --fresh, or /clear).`;
+      : `\nNearly full: ${agentName(session)} will compact it soon. For the next task, start fresh (dirigent tree … --fresh, or /clear).`;
   return (
     <span
       className={`wd-ctx wd-ctx-${level}`}
@@ -433,7 +433,7 @@ export function OtherBranchChip({ session }: { session: SessionSummary }) {
       className={badgeClass('tag', 'warn', 'wd-other-branch')}
       title={
         (session.onOtherBranch ?? []).some((o) => o.noGit)
-          ? `Its folder has no git left in it: removing the worktree stopped halfway (a file in use). work tree ${session.target} ${session.branch} makes it again, with the files that were left.`
+          ? `Its folder has no git left in it: removing the worktree stopped halfway (a file in use). dirigent tree ${session.target} ${session.branch} makes it again, with the files that were left.`
           : `Started on ${session.branch}; its worktree is ${text} now. Ship, CI and the diffs use the branch that's checked out.`
       }
     >

@@ -11,10 +11,10 @@ import type { WorktreeSession } from '../../core/sessions/history.js';
 import { sessionFromArgs, sessionPositionals } from './session-arg.js';
 
 /**
- * `work review session [target] [branch]` — a session's own review (its Review tab; `session-review-routes.ts`), for
- * this folder's session or, from a coordinator, a child's. No subcommand: read it (state.db, no work web needed — its
+ * `dirigent review session [target] [branch]` — a session's own review (its Review tab; `session-review-routes.ts`), for
+ * this folder's session or, from a coordinator, a child's. No subcommand: read it (state.db, no dirigent web needed — its
  * agent is told to run this). `prepare` (`--wait` until it is ready, then printed as the read is), `send` its notes to
- * the session's agent, `dismiss` one, hand its `recommendation` over with what you decided: through a running work web,
+ * the session's agent, `dismiss` one, hand its `recommendation` over with what you decided: through a running dirigent web,
  * thin front-ends over the routes. None is pre-allowed (each changes the session or makes its agent act).
  */
 
@@ -29,9 +29,9 @@ function fail(message: string): void {
   process.exitCode = 1;
 }
 
-/** work web's refusal, or that it isn't running (status 0: said plainly). */
+/** dirigent web's refusal, or that it isn't running (status 0: said plainly). */
 function failCall(r: { status: number; error: string }): void {
-  fail(r.status === 0 ? `${r.error}: a session's review is prepared and handed over by work web.` : r.error);
+  fail(r.status === 0 ? `${r.error}: a session's review is prepared and handed over by dirigent web.` : r.error);
 }
 
 /** What the routes answer, in the shape the stored row (and so `sessionReviewText`) has. */
@@ -71,7 +71,7 @@ export const sessionReviewCommand: CommandModule = {
     json(sessionPositionals(y))
       .command(
         'prepare [target] [branch]',
-        'Prepare its review now (through work web; minutes). --wait: until it is ready, then print it',
+        'Prepare its review now (through dirigent web; minutes). --wait: until it is ready, then print it',
         (b) =>
           json(sessionPositionals(b))
             .option('repo', { type: 'string', describe: 'Only this repo of a group session (default: all its repos with changes)' })
@@ -92,7 +92,7 @@ export const sessionReviewCommand: CommandModule = {
           if (!started.ok) return failCall(started);
           if (!argv.wait) {
             if (argv.json) return void console.log(JSON.stringify(started.body, null, 2));
-            console.log(`Preparing the review of ${label(s)} (minutes). Read it with: work review session ${s.target} ${s.branch}`);
+            console.log(`Preparing the review of ${label(s)} (minutes). Read it with: dirigent review session ${s.target} ${s.branch}`);
             return;
           }
           console.error(chalk.gray(`Preparing the review of ${label(s)}…`));
@@ -100,7 +100,7 @@ export const sessionReviewCommand: CommandModule = {
           let now = started.body;
           while (now.status === 'running') {
             if (Date.now() >= until) {
-              console.error(chalk.yellow(`Still preparing after ${String(argv.timeout)}: read it later with work review session.`));
+              console.error(chalk.yellow(`Still preparing after ${String(argv.timeout)}: read it later with dirigent review session.`));
               process.exitCode = 2;
               return;
             }

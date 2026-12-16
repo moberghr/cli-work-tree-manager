@@ -8,7 +8,7 @@ import { recordedRepos } from '../sessions/session-repos.js';
 import { enrollProblem, groupProblem, samePathKey, scanForRepos, suggestAlias, type FoundRepo } from './repo-scan.js';
 
 /**
- * The Repos page's model and its changes (and `work config scan`'s): every
+ * The Repos page's model and its changes (and `dirigent config scan`'s): every
  * repo in the scanned folders — enrolled, new or ignored — plus the groups,
  * each with its live sessions; and enrolling, removing, ignoring, scanned
  * folders, groups. Changes edit config.json as it is on disk (its raw
@@ -116,7 +116,7 @@ export type RawConfig = Record<string, unknown> & { repos?: Record<string, strin
 /** Exported for the settings (core/settings/settings-admin.ts): the same lock and write, one writer of config.json. */
 export async function editConfig<T>(fn: (raw: RawConfig) => T): Promise<T> {
   const file = getConfigPath();
-  if (!fs.existsSync(file)) throw new RepoAdminError('No configuration yet: run `work init` first.');
+  if (!fs.existsSync(file)) throw new RepoAdminError('No configuration yet: run `dirigent init` first.');
   return withFileLock(file, () => {
     const raw = JSON.parse(fs.readFileSync(file, 'utf-8')) as RawConfig;
     raw.repos ??= {};

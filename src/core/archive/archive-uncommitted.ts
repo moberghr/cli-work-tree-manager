@@ -70,7 +70,7 @@ export async function saveUncommitted(
   const tree = await writeTempTreeAsync(worktree, { includeWorkingTree: true });
   if (!tree?.headSha) return { error: `git couldn't snapshot ${repo}` };
   const commit = await runGitAsync(worktree, {
-    args: ['commit-tree', tree.treeSha, '-p', tree.headSha, '-m', 'work archive: uncommitted changes'],
+    args: ['commit-tree', tree.treeSha, '-p', tree.headSha, '-m', 'dirigent archive: uncommitted changes'],
     env: { ...process.env, ...COMMIT_ENV },
   });
   const sha = commit.stdout.trim();
