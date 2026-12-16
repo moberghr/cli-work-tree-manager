@@ -10,9 +10,9 @@ Dirigent is a desktop app, and a command line, for working with AI coding agents
 Every task gets its own git worktree and its own agent. One window shows all of them: who is waiting for your answer,<br>
 what each one planned and changed, what a review of it says, and where its pull request stands.
 
-[**Download**](#install) · [Tour](#a-tour) · [All features](docs/features.md) · [Keyboard, CLI and settings](docs/reference.md) · [Website](https://moberghr.github.io/cli-work-tree-manager/) · [Changelog](CHANGELOG.md)
+[**Download**](#install) · [Tour](#a-tour) · [All features](docs/features.md) · [Keyboard, CLI and settings](docs/reference.md) · [Website](https://moberghr.github.io/dirigent/) · [Changelog](CHANGELOG.md)
 
-[![Release](https://img.shields.io/github/v/release/moberghr/cli-work-tree-manager?label=release)](https://github.com/moberghr/cli-work-tree-manager/releases/latest)
+[![Release](https://img.shields.io/github/v/release/moberghr/dirigent?label=release)](https://github.com/moberghr/dirigent/releases/latest)
 [![npm](https://img.shields.io/npm/v/@moberg_hr/work-tree?color=cb3837&logo=npm&label=npm)](https://www.npmjs.com/package/@moberg_hr/work-tree)
 [![Platforms](https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-555.svg)](#install)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -47,9 +47,9 @@ Dirigent runs on your machine, with the agent and the logins you already have. T
 
 | | |
 |:---|:---|
-| **Windows** | [WorkDesktop-win-Setup.exe](https://github.com/moberghr/cli-work-tree-manager/releases/latest/download/WorkDesktop-win-Setup.exe) |
-| **macOS** (Apple silicon) | [WorkDesktop-osx-Setup.pkg](https://github.com/moberghr/cli-work-tree-manager/releases/latest/download/WorkDesktop-osx-Setup.pkg), or `brew install --cask moberghr/work-tree/work-desktop` |
-| **Linux** | [WorkDesktop.AppImage](https://github.com/moberghr/cli-work-tree-manager/releases/latest/download/WorkDesktop.AppImage) |
+| **Windows** | [WorkDesktop-win-Setup.exe](https://github.com/moberghr/dirigent/releases/latest/download/WorkDesktop-win-Setup.exe) |
+| **macOS** (Apple silicon) | [WorkDesktop-osx-Setup.pkg](https://github.com/moberghr/dirigent/releases/latest/download/WorkDesktop-osx-Setup.pkg), or `brew install --cask moberghr/work-tree/work-desktop` |
+| **Linux** | [WorkDesktop.AppImage](https://github.com/moberghr/dirigent/releases/latest/download/WorkDesktop.AppImage) |
 
 **Or the command line**, with the same dashboard in your browser (Node 22.13 or newer):
 
@@ -242,6 +242,6 @@ Yes. A group is one session folder across several repos (a backend and its front
 - [docs/features.md](docs/features.md): every feature, by area. [docs/reference.md](docs/reference.md): keyboard, commands, settings.
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how it is put together, and [docs/adr/](docs/adr/README.md) for the decisions behind it.
 - [CONTRIBUTING.md](CONTRIBUTING.md): building, testing, releasing. [CHANGELOG.md](CHANGELOG.md), [SECURITY.md](SECURITY.md).
-- Something misbehaving? `~/.work/debug.log` is the first place to look, then [an issue](https://github.com/moberghr/cli-work-tree-manager/issues).
+- Something misbehaving? `~/.work/debug.log` is the first place to look, then [an issue](https://github.com/moberghr/dirigent/issues).
 
 MIT licensed · built by [Moberg](https://www.moberg.hr)
