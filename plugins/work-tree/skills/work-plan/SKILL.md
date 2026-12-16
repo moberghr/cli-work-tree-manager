@@ -7,6 +7,8 @@ description: Write a plan for the user to review in Dirigent's Plan tab before y
 
 ## When, and the loop
 
+The commands below are `dirigent …`. If `dirigent` isn't found (an older install), run the same command as `work`.
+
 The session's plan mode (set by the user) makes Dirigent hold your file edits until the user approves a plan. The plan is structured JSON; the user reviews it in the Plan tab: the data model first, then the code, then the decisions. The plan is the main thing they review, so it is worth the time.
 
 1. **Explore.** Read the code the change touches. Derive the plan from it; don't guess.

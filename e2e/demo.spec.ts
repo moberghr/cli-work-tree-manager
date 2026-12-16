@@ -416,7 +416,7 @@ test('an approved, green PR comes back to the Inbox as ready to merge, and leave
 
 test('Welcome walks the first run: folders, repos inline, the tools, then New worktree', async ({ page }) => {
   await page.goto(`${url}#/welcome`);
-  await expect(page.getByRole('heading', { name: 'Welcome to work' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Welcome to Dirigent' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Your repos' }).locator('.wd-repos-row').first()).toBeVisible();
   await expect(page.getByRole('region', { name: 'Tools' })).toContainText('Claude Code');
   await page.getByRole('region', { name: 'Start' }).getByRole('button', { name: 'New worktree' }).click();

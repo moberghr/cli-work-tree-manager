@@ -5,7 +5,7 @@ description: Look up and act on the user's `dirigent` worktree sessions — whic
 
 # The user's dirigent sessions, as data
 
-`dirigent` (`work` is its old name and still runs) manages git worktrees and the coding agent session in each. The dashboard (`dirigent web`) and these commands read the same state. Use `--json` and parse it. Most commands default to the session for this folder or take `<alias> <branch>`; `dirigent <command> --help` lists the flags.
+`dirigent` (`work` is its old name and still runs; if `dirigent` isn't found, run the same command as `work`) manages git worktrees and the coding agent session in each. The dashboard (`dirigent web`) and these commands read the same state. Use `--json` and parse it. Most commands default to the session for this folder or take `<alias> <branch>`; `dirigent <command> --help` lists the flags.
 
 ## Reading (safe — run freely)
 
