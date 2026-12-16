@@ -1533,7 +1533,9 @@ export type ActivityKind =
   | 'time'
   | 'agents'
   | 'accounts'
-  | 'processes';
+  | 'processes'
+  /** A note for a session's agent that waits (its prompt not free, or not found on screen). */
+  | 'notes';
 
 /** One thing a run decided or noticed ("archived …", "kept … because …"). */
 export interface ActivityNote {

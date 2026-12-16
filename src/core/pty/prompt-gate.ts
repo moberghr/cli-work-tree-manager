@@ -141,6 +141,9 @@ export interface GateIo {
   sleep?: (ms: number) => Promise<void>;
 }
 
+/** Why Dirigent may not act on the screen now (`act`). */
+export type ActRefusal = 'typing' | 'dirigent' | 'gone';
+
 export class PromptGate {
   private held: string[] | null = null;
   private lastKeyAt = -Infinity;
@@ -198,6 +201,43 @@ export class PromptGate {
   }
 
   /**
+   * Dirigent acts on what the screen shows (an answer to its permission prompt): refused while you type in it or Dirigent
+   * types, else `act` runs on a settled screen with your keys held until it is done (and `AFTER_ENTER_MS` after), so no
+   * key of yours lands between its check of the screen and its keys. `act` checks the screen first thing, before any await.
+   */
+  async act<T>(
+    act: (write: (data: string) => Promise<boolean>) => Promise<T>,
+  ): Promise<{ acted: true; value: T } | { acted: false; why: ActRefusal }> {
+    if (this.held) return { acted: false, why: 'dirigent' };
+    await this.io.settled();
+    const why = this.busy();
+    if (why) return { acted: false, why };
+    const held: string[] = [];
+    this.held = held;
+    try {
+      const value = await act((data) => {
+        if (this.io.exited()) return Promise.resolve(false);
+        this.io.write(data);
+        return Promise.resolve(true);
+      });
+      await this.sleep(AFTER_ENTER_MS);
+      return { acted: true, value };
+    } finally {
+      this.held = null;
+      for (const d of held) if (!this.io.exited()) this.io.write(d);
+    }
+  }
+
+  private busy(): ActRefusal | null {
+    if (this.io.exited()) return 'gone';
+    if (this.held) return 'dirigent';
+    const now = this.now();
+    if (now - this.lastKeyAt < QUIET_MS) return 'typing';
+    if (this.io.lastOutputAt() < this.lastKeyAt && now - this.lastKeyAt < ECHO_WAIT_MS) return 'typing';
+    return null;
+  }
+
+  /**
    * Check, then — unless refused — `submit` (the agent's own: text, pause, Enter) with your keys held until it is done.
    * Typed: `done` settles once the Enter is in (false: the terminal went away).
    */
@@ -239,21 +279,25 @@ export const RETRY_FOR_MS = 30 * 60_000;
 /**
  * Type `text` once its prompt is free (`type`: one attempt, e.g. `PtyRegistry.typeIn`), trying again every `everyMs`
  * while `ready()` (still the moment for it: for `continue`, its agent still idle — once you sent something of your own,
- * it isn't) and for at most `forMs`. True once typed.
+ * it isn't) and for at most `forMs`. `typed`; `left` — not the moment any more (you sent something) or held past
+ * `forMs` by what you are writing, whose own send carries the turn on; `failed` — its terminal gone, or the typing failed.
  */
+export type FreeOutcome = 'typed' | 'left' | 'failed';
+
 export async function typeWhenFree(
   type: (text: string) => Promise<TypeOutcome>,
   text: string,
   o: { ready: () => boolean; everyMs?: number; forMs?: number; now?: () => number; sleep?: (ms: number) => Promise<void> },
-): Promise<boolean> {
+): Promise<FreeOutcome> {
   const now = o.now ?? Date.now;
   const sleep = o.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const until = now() + (o.forMs ?? RETRY_FOR_MS);
   for (;;) {
-    if (!o.ready()) return false;
+    if (!o.ready()) return 'left';
     const r = await type(text);
-    if (r.typed) return r.done;
-    if (r.why === 'gone' || now() >= until) return false;
+    if (r.typed) return (await r.done) ? 'typed' : 'failed';
+    if (r.why === 'gone') return 'failed';
+    if (now() >= until) return 'left';
     await sleep(o.everyMs ?? RETRY_EVERY_MS);
   }
 }

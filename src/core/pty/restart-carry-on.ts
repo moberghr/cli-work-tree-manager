@@ -97,7 +97,7 @@ export function interruptedWaiting(now = Date.now()): number {
   });
 }
 
-/** One dealt with (told, not restored, never ready, failed): out of the record. */
+/** One dealt with (told, not restored, never ready, failed, left to you): out of the record. */
 export function doneInterrupted(id: string): void {
   tx((d) => {
     const row = d.prepare('SELECT value FROM meta WHERE key = ?').get(KEY) as { value: string } | undefined;
@@ -114,14 +114,19 @@ export interface CarryOnIo {
   pidOf: (id: string) => number | null;
   /** That agent is at its prompt. */
   ready: (id: string, pid: number) => boolean;
-  /** Type `text` into its prompt and submit it. */
-  submit: (id: string, text: string) => Promise<boolean>;
+  /**
+   * Type `text` into its prompt and submit it, once the prompt is free: true / false (typed / failed), or `left` — you
+   * were writing in it all along, or sent something of your own meanwhile: that carries the turn on, not Dirigent.
+   */
+  submit: (id: string, text: string) => Promise<boolean | 'left'>;
   /** One was dealt with (each, as it is). */
   done?: (id: string) => void;
+  /** What became of it (each, as it is dealt with). */
+  outcome?: (id: string, how: CarryOnOutcome) => void;
   sleep?: (ms: number) => Promise<void>;
 }
 
-export type CarryOnOutcome = 'told' | 'not-restored' | 'never-ready' | 'failed';
+export type CarryOnOutcome = 'told' | 'not-restored' | 'never-ready' | 'failed' | 'left-to-you';
 
 /**
  * Tell each restored one to continue once it is ready (`continueWhenReady`): all in parallel, each up to `timeoutMs`.
@@ -135,7 +140,7 @@ export async function carryOn(
   const one = async (id: string): Promise<CarryOnOutcome> => {
     if (io.pidOf(id) === null) return 'not-restored';
     let gone = false;
-    let failed = false;
+    let sent = true as boolean | 'left';
     const told = await continueWhenReady(
       id,
       {
@@ -146,20 +151,78 @@ export async function carryOn(
         },
         send: async (_id, text) => {
           if (gone) return;
-          failed = !(await io.submit(id, text).catch(() => false));
+          sent = await io.submit(id, text).catch(() => false);
         },
         ...(io.sleep ? { sleep: io.sleep } : {}),
       },
       { everyMs: opts.everyMs, timeoutMs: opts.timeoutMs ?? CARRY_ON_READY_MS },
     );
-    return gone ? 'not-restored' : !told ? 'never-ready' : failed ? 'failed' : 'told';
+    return gone ? 'not-restored' : !told ? 'never-ready' : sent === 'left' ? 'left-to-you' : sent ? 'told' : 'failed';
   };
   const out = await Promise.all(
     ids.map(async (id) => {
       const how = await one(id);
       io.done?.(id);
+      io.outcome?.(id, how);
       return [id, how] as const;
     }),
   );
   return Object.fromEntries(out);
+}
+
+/** What became of each interrupted turn, kept for dirigent web's Activity (the host has none): `meta` `pty:carried-on`. */
+const OUTCOMES_KEY = 'pty:carried-on';
+export interface CarriedOn {
+  id: string;
+  how: CarryOnOutcome;
+  at: string;
+}
+const OUTCOMES: readonly CarryOnOutcome[] = ['told', 'not-restored', 'never-ready', 'failed', 'left-to-you'];
+const asOutcomes = (v: unknown): CarriedOn[] =>
+  Array.isArray(v)
+    ? v.filter(
+        (o): o is CarriedOn =>
+          !!o &&
+          typeof (o as CarriedOn).id === 'string' &&
+          OUTCOMES.includes((o as CarriedOn).how) &&
+          typeof (o as CarriedOn).at === 'string',
+      )
+    : [];
+
+/** The host carried one on (or didn't): kept until dirigent web takes it (at most the last 50). */
+export function recordCarriedOn(id: string, how: CarryOnOutcome, now = new Date()): void {
+  tx((d) => {
+    const row = d.prepare('SELECT value FROM meta WHERE key = ?').get(OUTCOMES_KEY) as { value: string } | undefined;
+    const all = [...asOutcomes(row ? json.parse(row.value) : null), { id, how, at: now.toISOString() }].slice(-50);
+    d.prepare('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)').run(OUTCOMES_KEY, JSON.stringify(all));
+  });
+}
+
+/** Those recorded since the last take, taken (dirigent web says them in Activity). */
+export function takeCarriedOn(): CarriedOn[] {
+  return tx((d) => {
+    const row = d.prepare('SELECT value FROM meta WHERE key = ?').get(OUTCOMES_KEY) as { value: string } | undefined;
+    if (!row) return [];
+    d.prepare('DELETE FROM meta WHERE key = ?').run(OUTCOMES_KEY);
+    return asOutcomes(json.parse(row.value));
+  });
+}
+
+/** How Activity says an outcome, and at which level. Pure. */
+export function carriedOnNote(how: CarryOnOutcome): [string, 'action' | 'info' | 'warn'] {
+  switch (how) {
+    case 'told':
+      return ['the PTY host restart cut its turn off: told it to continue', 'action'];
+    case 'left-to-you':
+      return [
+        "the PTY host restart cut its turn off, and you were writing in its terminal: Dirigent didn't type `continue` over it. Sending your message carries the turn on",
+        'info',
+      ];
+    case 'never-ready':
+      return ["the PTY host restart cut its turn off, and it didn't get to its prompt in time: send it a message to carry on", 'warn'];
+    case 'failed':
+      return ['the PTY host restart cut its turn off, and typing `continue` failed: send it a message to carry on', 'warn'];
+    case 'not-restored':
+      return ['the PTY host restart cut its turn off, and its terminal was not restored', 'info'];
+  }
 }

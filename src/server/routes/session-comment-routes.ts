@@ -33,7 +33,12 @@ export interface MountOptions {
   broadcast: (event: string, data: unknown) => void;
   /** A `wd` scope's page lists this comment too (linked-stores.ts): tell its stream. */
   notifyScope?: (data: ScopeEvent) => void;
+  /** A note held long with its prompt unreadable: said in the session's Activity (besides the log). */
+  warnHeld?: (sessionId: string, text: string) => void;
 }
+
+/** Where a long-held note is said (the mounted server's Activity), besides the log. */
+let warnHeld: ((sessionId: string, text: string) => void) | undefined;
 
 /**
  * Per-session comment endpoints under `/api/sessions/:id/`. Each session's
@@ -41,6 +46,7 @@ export interface MountOptions {
  * ReviewProvider uses these endpoints when it's in `dashboard` context.
  */
 export function mountSessionCommentRoutes(app: Hono, opts: MountOptions): void {
+  warnHeld = opts.warnHeld;
   function requireSession(id: string) {
     return findSession(id);
   }
@@ -165,7 +171,14 @@ export interface DeliverIo {
   type?: (sessionId: string) => Promise<TypeInResult>;
   /** When to look again (recheckAfter). */
   wait?: (kind: 'next-turn' | 'held', n: number) => number;
+  /** Say a note held long with its prompt unreadable (default: the mounted server's Activity). */
+  warn?: (sessionId: string, text: string) => void;
+  now?: () => number;
 }
+
+/** What a session's Activity says of a note held UNREADABLE_WARN_MS with its prompt not found on screen. */
+export const UNREADABLE_WARN_TEXT =
+  "A note has waited 10 min: Dirigent can't find this session's prompt on its screen (a dialog or menu open, or a screen of its agent it doesn't know), so it won't type into it. Your next message there carries it";
 
 /** One look: type it in if the agent is idle and its prompt free; else what waits for what. */
 async function attempt(sessionId: string, author: string, io: DeliverIo): Promise<NoteOutcome> {
@@ -225,13 +238,14 @@ export function ownedPtyDelivery(sessionId: string, author: string): NoteDeliver
 /** Sessions with a recheck under way: one chain each, so two waiting notes don't each type the nudge. */
 const rechecking = new Set<string>();
 /** Held this long with its prompt unreadable while idle: said in the log once (a screen Dirigent no longer knows?). */
-const UNREADABLE_WARN_MS = 10 * 60_000;
+export const UNREADABLE_WARN_MS = 10 * 60_000;
 
 export function recheckLater(sessionId: string, author: string, io: DeliverIo = {}, first: NoteOutcome = { delivery: 'next-turn' }): void {
   // The chain under way looks at every pending note, this one included.
   if (rechecking.has(sessionId)) return;
   rechecking.add(sessionId);
   const wait = io.wait ?? recheckAfter;
+  const now = io.now ?? Date.now;
   let kind: 'next-turn' | 'held' = 'next-turn';
   let n = 0;
   let unreadableSince: number | null = null;
@@ -240,12 +254,13 @@ export function recheckLater(sessionId: string, author: string, io: DeliverIo = 
     if (outcome.delivery !== kind) n = 0;
     kind = outcome.delivery;
     if (outcome.delivery === 'held' && outcome.held === 'unreadable') {
-      unreadableSince ??= Date.now();
-      if (Date.now() - unreadableSince >= UNREADABLE_WARN_MS) {
+      unreadableSince ??= now();
+      if (now() - unreadableSince >= UNREADABLE_WARN_MS) {
         report(
           'warn',
           `[notes] ${sessionId}: a note has waited ${UNREADABLE_WARN_MS / 60_000} min for its prompt, which Dirigent can't find on its screen`,
         );
+        bestEffort('say a held note', () => (io.warn ?? warnHeld)?.(sessionId, UNREADABLE_WARN_TEXT));
         unreadableSince = Infinity;
       }
     } else if (unreadableSince !== Infinity) unreadableSince = null;

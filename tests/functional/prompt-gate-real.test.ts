@@ -96,4 +96,34 @@ describe('Dirigent typing into a terminal someone types in (real PTY host)', () 
     expect(out).not.toMatch(/echo:raced notezz|echo:zzraced/);
     expect(out.indexOf('echo:raced note')).toBeLessThan(out.indexOf('echo:zz'));
   }, 60_000);
+
+  it('an answer from the dashboard goes through the same gate: refused while you type, then by its agent’s own reading', async () => {
+    const registry = new PtyRegistry({ sessionsPath: path.join(dir, 'pty-sessions.json'), hasConversation: () => false });
+    const host = await startPtyHost({ registry, restore: false, writeInfo: false });
+    cleanup.push(() => host.stop());
+    cleanup.push(async () => {
+      for (const p of registry.list()) pids.add(p.pid);
+      await Promise.all(registry.list().map((p) => registry.kill(p.id)));
+    });
+    const client = new PtyHostClient(host.info);
+    expect(await client.features()).toContain('answer');
+    await client.spawn('s', { cwd: path.join(dir, 'wt'), tool });
+    let out = '';
+    const ws = new WebSocket(client.attachUrl('s'));
+    cleanup.push(() => ws.close());
+    ws.on('message', (data, binary) => {
+      if (binary) out += data.toString();
+    });
+    await new Promise((r) => ws.once('open', r));
+    await waitFor(() => out.includes('fake-ai ready'), 15_000, 'banner');
+    const spec = { request: { tool: 'Bash', detail: 'x' }, keys: ['\r'] };
+    ws.send(JSON.stringify({ type: 'input', data: 'hal' }));
+    await waitFor(() => out.includes('hal'), 10_000, 'your keys echoed');
+    expect(await client.answer('s', spec)).toEqual({ answered: false, why: 'typing' });
+    await sleep(QUIET_MS + 100);
+    // The stand-in has no permission prompt Dirigent can read: never answered by keys, nothing written.
+    expect(await client.answer('s', spec)).toEqual({ answered: false, why: 'no-reader' });
+    await sleep(300);
+    expect(out).not.toContain('echo:hal');
+  }, 60_000);
 });

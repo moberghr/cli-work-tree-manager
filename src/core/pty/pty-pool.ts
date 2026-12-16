@@ -1,4 +1,5 @@
 import type { AgentAdapter } from '../agents/types.js';
+import { checkAnswerScreen, type AnswerOutcome, type AnswerSpec } from './answer-keys.js';
 import { agentFor, agentOf, agentSettings, assistantAgent, sessionToolFor, trustAgentFolder } from '../agents/index.js';
 import type { TypeRefusal } from './prompt-gate.js';
 import { statusFromOutput, type PtyOutput } from './output-status.js';
@@ -426,6 +427,31 @@ export async function typeInPty(sessionId: string, text: string): Promise<TypeIn
   if (screen === null || agent.input.promptState?.({ rows: lines, bright: lines, cursor: null }) !== 'empty')
     return { typed: false, why: 'old-host' };
   return (await agent.input.submit((d) => c.write(sessionId, d), text)) ? { typed: true } : { typed: false, why: 'gone' };
+}
+
+/**
+ * Answer a session's permission prompt or question menu (answer-keys.ts): in the PTY host, the screen checked and the
+ * keys typed as one step behind its prompt gate. A host from before that: only with no terminal attached to it (nobody
+ * can be typing there), checked on its screen then typed; else `old-host`.
+ */
+export async function answerInPty(sessionId: string, spec: AnswerSpec): Promise<AnswerOutcome> {
+  if (!live.has(sessionId)) return { answered: false, why: 'gone' };
+  const c = await getClient(false);
+  if (!c) return { answered: false, why: 'gone' };
+  const r = await c.answer(sessionId, spec);
+  if (r.answered || r.why !== 'unsupported') return r as AnswerOutcome;
+  const info = await c.get(sessionId);
+  if (!info || info.exited) return { answered: false, why: 'gone' };
+  if (info.clients !== 0) return { answered: false, why: 'old-host' };
+  const screen = await c.screen(sessionId);
+  if (screen === null) return { answered: false, why: 'gone' };
+  const check = checkAnswerScreen(agentOf(findSession(sessionId)).input, screen, spec);
+  if (!check.answered) return check;
+  for (const [i, k] of spec.keys.entries()) {
+    if (i && spec.gapMs) await new Promise((res) => setTimeout(res, spec.gapMs));
+    if (!(await c.write(sessionId, k))) return { answered: false, why: 'gone' };
+  }
+  return { answered: true };
 }
 
 /**

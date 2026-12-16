@@ -258,6 +258,16 @@ describe('followSwitch (a fake host Claude)', () => {
     expect(c.st.stage).toBe('menu');
   });
 
+  it('its prompt not free (you are writing in it): `continue` queued, and said so — not "told it to continue"', async () => {
+    const c = fakeClaude({ at: 'prompt' });
+    const io = { ...wire(c), send: async () => ({ held: 'typing' as const }) };
+    expect(await followSwitch('s', io, { interrupted: true, everyMs: 10, timeoutMs: 1000, afterSendMs: 50 })).toEqual({
+      copied: false,
+      continued: true,
+      held: 'typing',
+    });
+  });
+
   it('never ready and no question: not told, after the window', async () => {
     const c = fakeClaude({ at: 'prompt' });
     const io = { ...wire(c), ready: () => false };
@@ -276,6 +286,13 @@ describe('followUpNotes', () => {
     expect(followUpNotes({ copied: false, continued: false, unanswered: 'its screen changed' }, 'admin')).toEqual([
       [expect.stringMatching(/didn't answer: its screen changed\. Answer it in its terminal/), 'warn'],
     ]);
+  });
+  it('held: what it waits for, never "told it to continue"', () => {
+    expect(followUpNotes({ copied: false, continued: true, held: 'typing' }, 'admin')).toEqual([
+      [expect.stringContaining('`continue` is queued until you finish typing in its terminal'), 'info'],
+    ]);
+    expect(followUpNotes({ copied: false, continued: true, held: 'draft' }, 'admin')[0][0]).toMatch(/message you haven't sent/);
+    expect(followUpNotes({ copied: false, continued: true, held: 'old-host' }, 'admin')[0][0]).toMatch(/pty-host --restart/);
   });
   it('not ready: the old warning', () => {
     expect(followUpNotes({ copied: false, continued: false }, 'admin')).toEqual([[expect.stringContaining('send it a message'), 'warn']]);

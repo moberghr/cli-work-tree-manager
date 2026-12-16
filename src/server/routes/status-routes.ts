@@ -10,7 +10,8 @@ import { findSessionForCwd } from '../../core/comments/pending-delivery.js';
 import { sessionIdFor, findSession } from '../../core/sessions/web-state.js';
 import { markSeen, notifyKindForTransition, readStatus, recordStatusEvent } from '../../core/status/session-status.js';
 import { agentOf } from '../../core/agents/index.js';
-import { readPtyScreen, writeToPty } from '../../core/pty/pty-pool.js';
+import { answerInPty } from '../../core/pty/pty-pool.js';
+import type { AnswerOutcome, AnswerRefusal, AnswerSpec } from '../../core/pty/answer-keys.js';
 import { notifyDesktop } from '../../core/status/notifier.js';
 import { runStatusHooks } from '../../core/status/status-hooks.js';
 import { createPresence, type Presence } from '../presence.js';
@@ -25,13 +26,8 @@ export interface StatusRoutesOptions {
   presence?: Presence;
   /** The dev server: each tab's presence also goes to the real dirigent web, which alone notifies (devPresence). */
   forwardPresence?: (body: Partial<PresenceReport>) => void;
-  /** The session's PTY in the host (tests inject a fake screen). */
-  pty?: {
-    screen: (sessionId: string) => Promise<string | null>;
-    write: (sessionId: string, data: string) => Promise<boolean>;
-  };
-  /** The pause between a menu answer's keys (tests: none). */
-  pause?: (ms: number) => Promise<unknown>;
+  /** Answer in the session's PTY: the screen checked and the keys typed as one step (answerInPty; tests inject a fake). */
+  pty?: { answer: (sessionId: string, spec: AnswerSpec) => Promise<AnswerOutcome> };
 }
 
 /** Why an answer was not typed, in words for the inbox. */
@@ -44,7 +40,6 @@ const MENU_REFUSALS = {
 } as const;
 
 const sameQuestions = (a: unknown, b: SessionQuestion[]) => JSON.stringify(a) === JSON.stringify(b);
-const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** Between the keys of a menu's answer: it redraws after each (measured: an answer typed at once lost keys). */
 export const MENU_KEY_GAP_MS = 300;
 
@@ -55,6 +50,22 @@ const DIALOG_REFUSALS = {
   draft:
     'Its terminal holds a message you haven’t sent, and Enter there would send that instead. Send or clear it in its terminal, then answer.',
 } as const;
+
+/** Why the PTY host didn't answer, whatever the screen showed. */
+const GATE_REFUSALS = {
+  typing: 'You are typing in its terminal right now: answer it there, or try again once you stop.',
+  dirigent: 'Dirigent is typing into its terminal right now: try again in a moment.',
+  gone: 'Its agent is not running in the PTY host (or its terminal just ended), so it can only be answered in its own terminal.',
+  'old-host':
+    'Its terminal is open somewhere, and the PTY host is from before Dirigent could answer without racing your typing there: answer it in its terminal, or run `dirigent pty-host --restart` (sessions carry on).',
+} as const;
+
+/** The words for a refused answer: what the screen showed (the menu's or the dialog's), or the gate's. */
+function refusalText(why: AnswerRefusal, screen: Record<string, string>, agentName: string): string {
+  if (why in screen) return screen[why];
+  if (why in GATE_REFUSALS) return GATE_REFUSALS[why as keyof typeof GATE_REFUSALS];
+  return `Dirigent can't answer ${agentName} from here: answer it in its terminal.`;
+}
 
 /**
  * Attention inbox routes.
@@ -168,7 +179,7 @@ export function mountStatusRoutes(app: Hono, opts: StatusRoutesOptions): { notif
     return c.json({ ok: true });
   });
 
-  const pty = opts.pty ?? { screen: readPtyScreen, write: writeToPty };
+  const pty = opts.pty ?? { answer: answerInPty };
 
   // Answering types into Claude's terminal, so it only happens when the
   // screen shows exactly the prompt the user was shown, with Yes
@@ -190,16 +201,9 @@ export function mountStatusRoutes(app: Hono, opts: StatusRoutesOptions): { notif
       const agent = agentOf(findSession(id));
       const menu = agent.input.questionMenu;
       if (!menu) return c.json({ error: `Dirigent can't answer ${agent.name}'s questions from here: answer it in its terminal.` }, 409);
-      const screen = await pty.screen(id);
-      if (screen === null)
-        return c.json({ error: `This ${agent.name} is not running in the PTY host, so it can only be answered in its own terminal.` }, 409);
-      const check = menu.check(screen, questions);
-      if (!check.ok) return c.json({ error: MENU_REFUSALS[check.reason] }, 409);
       const keys = menu.keys(questions, checked.answers);
-      for (const [i, k] of keys.entries()) {
-        if (i) await (opts.pause ?? pause)(MENU_KEY_GAP_MS);
-        if (!(await pty.write(id, k))) return c.json({ error: 'Could not reach the session terminal.' }, 409);
-      }
+      const r = await pty.answer(id, { questions, keys, gapMs: MENU_KEY_GAP_MS });
+      if (!r.answered) return c.json({ error: refusalText(r.why, MENU_REFUSALS, agent.name) }, 409);
       await recordStatusEvent(id, { kind: 'answered', answer: 'question' });
       opts.broadcast('sessions-changed', { ts: Date.now() });
       return c.json({ ok: true });
@@ -218,15 +222,8 @@ export function mountStatusRoutes(app: Hono, opts: StatusRoutesOptions): { notif
     const agent = agentOf(findSession(id));
     const dialog = agent.input.permissionDialog;
     if (!dialog) return c.json({ error: `Dirigent can't answer ${agent.name}'s prompts from here: answer it in its terminal.` }, 409);
-    const screen = await pty.screen(id);
-    if (screen === null) {
-      return c.json({ error: `This ${agent.name} is not running in the PTY host, so it can only be answered in its own terminal.` }, 409);
-    }
-    const check = dialog.check(screen, req);
-    if (!check.ok) return c.json({ error: DIALOG_REFUSALS[check.reason] }, 409);
-    if (!(await pty.write(id, dialog.keys[body.answer]))) {
-      return c.json({ error: 'Could not reach the session terminal.' }, 409);
-    }
+    const r = await pty.answer(id, { request: req, keys: [dialog.keys[body.answer]] });
+    if (!r.answered) return c.json({ error: refusalText(r.why, DIALOG_REFUSALS, agent.name) }, 409);
     await recordStatusEvent(id, { kind: 'answered', answer: body.answer });
     opts.broadcast('sessions-changed', { ts: Date.now() });
     return c.json({ ok: true });

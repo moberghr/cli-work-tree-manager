@@ -221,7 +221,7 @@ describe('typeWhenFree: tried again until the prompt is free, while it still mat
     ];
     const tries: string[] = [];
     const ok = await typeWhenFree(async (t) => (tries.push(t), answers.shift()!), 'continue', { ready: () => true, sleep: async () => {} });
-    expect(ok).toBe(true);
+    expect(ok).toBe('typed');
     expect(tries).toEqual(['continue', 'continue', 'continue']);
 
     let ready = true;
@@ -229,8 +229,9 @@ describe('typeWhenFree: tried again until the prompt is free, while it still mat
       ready: () => ready,
       sleep: async () => {},
     });
-    expect(none).toBe(false); // you sent something of your own meanwhile: not typed after it
-    expect(await typeWhenFree(async () => ({ typed: false, why: 'gone' }), 'x', { ready: () => true })).toBe(false);
+    expect(none).toBe('left'); // you sent something of your own meanwhile: not typed after it — yours carries on
+    expect(await typeWhenFree(async () => ({ typed: false, why: 'gone' }), 'x', { ready: () => true })).toBe('failed');
+    expect(await typeWhenFree(async () => ({ typed: true, done: Promise.resolve(false) }), 'x', { ready: () => true })).toBe('failed');
   });
 
   it('gives up after forMs', async () => {
@@ -242,7 +243,47 @@ describe('typeWhenFree: tried again until the prompt is free, while it still mat
       sleep: async (ms) => void (now += ms),
       everyMs: 300,
     });
-    expect(r).toBe(false);
+    expect(r).toBe('left'); // held by your draft all along: its own send carries the turn on
     expect(now).toBeGreaterThanOrEqual(900);
+  });
+});
+
+describe('PromptGate.act: answering what the screen shows, as one step', () => {
+  it('refused while you type or Dirigent types; else it runs with your keys held until after its keys', async () => {
+    const { gate, pty, t, tick } = setup();
+    gate.input('a');
+    expect(await gate.act(async () => 'x')).toEqual({ acted: false, why: 'typing' });
+    t.output = t.now; // drawn
+    t.now += QUIET_MS;
+    const acting = gate.act(async (w) => {
+      await w('1');
+      // You press Enter in the middle of it: held, written after.
+      gate.input('\r');
+      await w('\r');
+      return 'answered';
+    });
+    await tick();
+    expect(await acting).toEqual({ acted: true, value: 'answered' });
+    expect(pty).toEqual(['a', '1', '\r', '\r']);
+    t.exited = true;
+    expect(await gate.act(async () => 'x')).toEqual({ acted: false, why: 'gone' });
+  });
+
+  it('nothing else of Dirigent’s runs meanwhile; a throwing act still lets your keys through', async () => {
+    const { gate, pty, tick } = setup();
+    let release!: () => void;
+    const first = gate.act(() => new Promise<void>((r) => (release = r)));
+    await Promise.resolve();
+    expect(await gate.act(async () => 'x')).toEqual({ acted: false, why: 'dirigent' });
+    expect(await gate.type(submit('N'))).toEqual({ typed: false, why: 'dirigent' });
+    release();
+    await tick();
+    await first;
+    const boom = gate.act(async () => {
+      gate.input('k');
+      throw new Error('boom');
+    });
+    await expect(boom).rejects.toThrow('boom');
+    expect(pty).toEqual(['k']);
   });
 });

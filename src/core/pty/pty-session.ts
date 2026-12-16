@@ -1,4 +1,5 @@
 import pty, { type IPty } from 'node-pty';
+import { checkAnswerScreen, type AnswerOutcome, type AnswerSpec } from './answer-keys.js';
 import { agentById } from '../agents/index.js';
 import crossSpawn from 'cross-spawn';
 import { debug } from '../platform/logger.js';
@@ -575,6 +576,24 @@ export class PtySession {
   /** Type `text` into its prompt and submit it, unless you are typing or a draft is there (prompt-gate.ts). */
   typeIn(text: string): Promise<TypeOutcome> {
     return this.gate.type((w) => this.agent.input.submit(w, text));
+  }
+
+  /**
+   * Answer its permission prompt or question menu (answer-keys.ts): the screen checked and the keys typed as one step,
+   * your keys held meanwhile; refused while you type in it.
+   */
+  async answer(spec: AnswerSpec): Promise<AnswerOutcome> {
+    const r = await this.gate.act(async (write): Promise<AnswerOutcome> => {
+      // Before any await: the screen as it is at the hold.
+      const check = checkAnswerScreen(this.agent.input, this.mirror.screenText(), spec);
+      if (!check.answered) return check;
+      for (const [i, k] of spec.keys.entries()) {
+        if (i && spec.gapMs) await new Promise((res) => setTimeout(res, spec.gapMs));
+        if (!(await write(k))) return { answered: false, why: 'gone' };
+      }
+      return { answered: true };
+    });
+    return r.acted ? r.value : { answered: false, why: r.why };
   }
 
   /**

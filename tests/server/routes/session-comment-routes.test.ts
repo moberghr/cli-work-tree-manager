@@ -33,7 +33,13 @@ vi.mock('../../../src/core/sessions/web-state.js', () => ({
         : undefined,
 }));
 
-import { deliverNote, mountSessionCommentRoutes, recheckLater } from '../../../src/server/routes/session-comment-routes.js';
+import {
+  UNREADABLE_WARN_MS,
+  UNREADABLE_WARN_TEXT,
+  deliverNote,
+  mountSessionCommentRoutes,
+  recheckLater,
+} from '../../../src/server/routes/session-comment-routes.js';
 import { clearCommentStoreCache } from '../../../src/core/comments/comment-file-store.js';
 import { formatPendingForPrompt, NOTE_NUDGE, readPendingForSession } from '../../../src/core/comments/pending-delivery.js';
 import { recordStatusEvent } from '../../../src/core/status/session-status.js';
@@ -159,6 +165,21 @@ describe('a note that waits is watched until it is delivered (recheckLater)', ()
     // Typed: the chain ends — nothing more is tried.
     await new Promise((r) => setTimeout(r, 30));
     expect(h.tries).toHaveLength(13);
+  });
+
+  it('held 10 min with its prompt not found on screen: said once in the session’s Activity (a screen Dirigent no longer reads?)', async () => {
+    let now = 0;
+    const warned: Array<[string, string]> = [];
+    const answers: Answer[] = Array.from({ length: 6 }, () => ({ typed: false, why: 'unreadable' }) as const);
+    const h = io([...answers, { typed: true }]);
+    const clocked = {
+      ...h.io,
+      now: () => (now += UNREADABLE_WARN_MS / 3),
+      warn: (id: string, text: string) => void warned.push([id, text]),
+    };
+    await deliverNote('h9', 'user', clocked);
+    await vi.waitFor(() => expect(h.tries).toHaveLength(7), { timeout: 3000 });
+    expect(warned).toEqual([['h9', UNREADABLE_WARN_TEXT]]);
   });
 
   it('stops once nothing is pending (handed over with your message) or the terminal is gone', async () => {

@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { isAnswerRefusal, type AnswerOutcome, type AnswerSpec } from './answer-keys.js';
 import { spawnDetachedWork } from '../platform/process.js';
 import { getConfigDir } from '../platform/config.js';
 import { isPidAlive } from '../platform/process.js';
@@ -282,6 +283,17 @@ export class PtyHostClient {
     if (r?.typed === true) return { typed: true };
     const why = r?.why;
     return { typed: false, why: why === 'typing' || why === 'draft' || why === 'unreadable' || why === 'dirigent' ? why : 'gone' };
+  }
+
+  /** Answer its permission prompt / question menu behind its prompt gate (answer-keys.ts); `unsupported`: a host from before. */
+  async answer(id: string, spec: AnswerSpec): Promise<AnswerOutcome | { answered: false; why: 'unsupported' }> {
+    if (!(await this.features())?.includes('answer')) return { answered: false, why: 'unsupported' };
+    const r = await this.call<{ answered?: unknown; why?: unknown }>('POST', `/ptys/${encodeURIComponent(id)}/answer`, spec).catch(
+      () => null,
+    );
+    if (r?.answered === true) return { answered: true };
+    // A failed call may have typed: never tried again.
+    return { answered: false, why: isAnswerRefusal(r?.why) ? r.why : 'gone' };
   }
 
   /**

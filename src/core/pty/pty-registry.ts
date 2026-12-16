@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { checkAnswerScreen, type AnswerOutcome, type AnswerSpec } from './answer-keys.js';
 import { randomBytes } from 'node:crypto';
 import { agentById, sessionToolFor } from '../agents/index.js';
 import type { AiToolSpec } from '../platform/ai-launcher.js';
@@ -68,6 +69,8 @@ export interface PtyLike {
   /** Type into its prompt and submit, unless you are typing or a draft is there (PtySession.typeIn, prompt-gate.ts). Optional: a fake's
    *  text goes through its agent's submit unchecked. */
   typeIn?(text: string): Promise<TypeOutcome>;
+  /** Answer its permission prompt / question menu behind the gate (PtySession.answer). Optional: a fake's is checked, unguarded. */
+  answer?(spec: AnswerSpec): Promise<AnswerOutcome>;
   resize(cols: number, rows: number): void;
   dispose(): void;
   /** Serialized screen state (see PtySession.serialize); null when it couldn't be taken. Optional so test
@@ -559,6 +562,19 @@ export class PtyRegistry {
     const pty = e.pty;
     const done = agentById(e.spec.tool.cmd).input.submit((d) => Promise.resolve(!pty.exited && (pty.write(d), true)), text);
     return { typed: true, done };
+  }
+
+  /** Answer its permission prompt or question menu behind its prompt gate (answer-keys.ts). */
+  async answer(id: string, spec: AnswerSpec): Promise<AnswerOutcome> {
+    const e = this.entries.get(id);
+    if (!e || e.pty.exited || e.restarting || e.halted) return { answered: false, why: 'gone' };
+    if (e.pty.answer) return e.pty.answer(spec);
+    // A test's fake: checked on its screen, unguarded.
+    const pty = e.pty;
+    const check = checkAnswerScreen(agentById(e.spec.tool.cmd).input, pty.screenText?.() ?? '', spec);
+    if (!check.answered) return check;
+    for (const k of spec.keys) pty.write(k);
+    return { answered: true };
   }
 
   /** Last writer wins — with several clients attached (browser + a real

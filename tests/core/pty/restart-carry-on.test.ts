@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  carriedOnNote,
+  recordCarriedOn,
+  takeCarriedOn,
   CARRY_ON_FRESH_MS,
   carryOn,
   doneInterrupted,
@@ -97,5 +100,29 @@ describe('the turns a host restart cut off', () => {
     expect(submit).not.toHaveBeenCalled();
     const failed = await carryOn(['a'], { pidOf: () => 1, ready: () => true, submit: async () => false, sleep: async () => {} });
     expect(failed).toEqual({ a: 'failed' });
+  });
+
+  it('you were writing in it all along (or sent your own): left to you, not failed; each outcome is told', async () => {
+    const outcome = vi.fn();
+    const out = await carryOn(['a'], { pidOf: () => 1, ready: () => true, submit: async () => 'left', outcome, sleep: async () => {} });
+    expect(out).toEqual({ a: 'left-to-you' });
+    expect(outcome).toHaveBeenCalledWith('a', 'left-to-you');
+  });
+
+  it('outcomes are kept for dirigent web’s Activity until it takes them, each said in words', () => {
+    expect(takeCarriedOn()).toEqual([]);
+    recordCarriedOn('a', 'told', new Date('2026-12-16T10:00:00Z'));
+    recordCarriedOn('b', 'left-to-you', new Date('2026-12-16T10:00:01Z'));
+    expect(takeCarriedOn()).toEqual([
+      { id: 'a', how: 'told', at: '2026-12-16T10:00:00.000Z' },
+      { id: 'b', how: 'left-to-you', at: '2026-12-16T10:00:01.000Z' },
+    ]);
+    expect(takeCarriedOn()).toEqual([]);
+    expect(carriedOnNote('left-to-you')).toEqual([
+      expect.stringMatching(/you were writing in its terminal.*Sending your message carries the turn on/),
+      'info',
+    ]);
+    expect(carriedOnNote('told')[1]).toBe('action');
+    expect(carriedOnNote('failed')[1]).toBe('warn');
   });
 });
