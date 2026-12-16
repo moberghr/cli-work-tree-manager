@@ -27,7 +27,7 @@ import { workVersion } from '../../scripts/version.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const DESKTOP = path.join(ROOT, 'desktop');
-const REPO_URL = 'https://github.com/moberghr/cli-work-tree-manager';
+const REPO_URL = 'https://github.com/moberghr/dirigent';
 
 // The Velopack identity. Permanent: changing it orphans every installed copy.
 // Not "work": the Windows installer owns %LocalAppData%\<packId> and deletes

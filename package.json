@@ -42,11 +42,11 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/moberghr/cli-work-tree-manager.git"
+    "url": "git+https://github.com/moberghr/dirigent.git"
   },
-  "homepage": "https://github.com/moberghr/cli-work-tree-manager#readme",
+  "homepage": "https://github.com/moberghr/dirigent#readme",
   "bugs": {
-    "url": "https://github.com/moberghr/cli-work-tree-manager/issues"
+    "url": "https://github.com/moberghr/dirigent/issues"
   },
   "engines": {
     "node": ">=22.13"

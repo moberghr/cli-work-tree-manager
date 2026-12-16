@@ -1,7 +1,7 @@
 # Changelog
 
 Notable changes per release. Releases up to 1.16.0 are described in the
-[GitHub Releases](https://github.com/moberghr/cli-work-tree-manager/releases).
+[GitHub Releases](https://github.com/moberghr/dirigent/releases).
 
 ## Unreleased
 
@@ -511,7 +511,7 @@ Notable changes per release. Releases up to 1.16.0 are described in the
 
 ## 2.10.0 – 2.21.0
 
-Described in the [GitHub Releases](https://github.com/moberghr/cli-work-tree-manager/releases);
+Described in the [GitHub Releases](https://github.com/moberghr/dirigent/releases);
 these shipped among them:
 
 - **Color your sessions.** Right-click a session in the rail → Color, and pick
@@ -868,7 +868,7 @@ these shipped among them:
   Fork's branch field, `fix login bug` becomes `fix-login-bug` as you type
   or paste; several spaces (and dashes around them) become one dash, and the
   cursor stays where you were typing.
-- A new README and [website](https://moberghr.github.io/cli-work-tree-manager/):
+- A new README and [website](https://moberghr.github.io/dirigent/):
   the app first, with every feature and what it does for you.
 
 ## 2.2.0 — 2026-10-15
