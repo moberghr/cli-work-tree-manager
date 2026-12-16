@@ -93,8 +93,14 @@ export function TopNav({
           ☰
         </button>
       )}
-      <button type="button" className="wd-dash-brand" onClick={onHome} title="work — dashboard home">
-        work
+      <button type="button" className="wd-dash-brand" onClick={onHome} title="Dirigent — dashboard home">
+        {/* The mark: a d that is a half note, its stem a baton, the cue at its tip (docs/assets/dirigent-mark.svg). */}
+        <svg viewBox="0 0 120 120" width="18" height="18" aria-hidden="true">
+          <ellipse cx="45" cy="83" rx="27" ry="19" transform="rotate(-24 45 83)" fill="none" stroke="currentColor" strokeWidth="16" />
+          <path d="M62 91 78 82 101 13 92 11z" fill="currentColor" />
+          <circle cx="96.5" cy="12" r="12" fill="#ff7a5c" />
+        </svg>
+        dirigent
       </button>
       {dev && (
         <span className="wd-dash-dev" title="This checkout's build on your real sessions (work web --dev), beside the installed work">

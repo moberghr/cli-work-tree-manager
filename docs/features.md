@@ -1,6 +1,6 @@
 # Every feature, by area
 
-What work does, and what each thing does for you. The [README](../README.md) is the short version; [reference.md](reference.md) has the keyboard, the commands and the settings.
+What Dirigent does, and what each thing does for you. The [README](../README.md) is the short version; [reference.md](reference.md) has the keyboard, the commands and the settings.
 
 **On this page:** [Knowing who needs you](#knowing-who-needs-you) · [All sessions in one place](#all-sessions-in-one-place) · [A terminal for every agent](#a-terminal-for-every-agent) · [Reviewing what the agent did](#reviewing-what-the-agent-did) · [AI reviews](#ai-reviews) · [Plan before building](#plan-before-building) · [Reading the code](#reading-the-code) · [Pull requests](#pull-requests) · [Starting work](#starting-work) · [Sessions that work together](#sessions-that-work-together) · [Keeping branches healthy](#keeping-branches-healthy) · [Finishing and cleaning up](#finishing-and-cleaning-up) · [Usage and accounts](#usage-and-accounts) · [Time](#time) · [The app itself](#the-app-itself)
 
@@ -15,7 +15,7 @@ Where this page says Claude, it means the session's agent. Claude Code gets ever
 | Feature | What it does for you |
 |:---|:---|
 | **Inbox** | One list of the sessions that want you, most urgent first: *needs your input* (a permission prompt or a question), *done* (finished, not looked at), *needs you* (a pull request ready to merge, in conflict or failing; unanswered review threads; a review that is ready). Everything else is summed up in one line. |
-| **Allow / Deny from the Inbox** | Answer a permission prompt (`Bash npm test`) without opening the terminal. work types the answer only after checking the screen still shows that exact request. |
+| **Allow / Deny from the Inbox** | Answer a permission prompt (`Bash npm test`) without opening the terminal. Dirigent types the answer only after checking the screen still shows that exact request. |
 | **Questions** | When the agent asks you to pick from options, the session shows as needing your input, with the question. |
 | **Follow up** | A finished session's row shows the agent's last reply and takes your answer, without opening the session. |
 | **Notifications** | A notification when a session needs you or finishes, but not for the one you're looking at. Your own command can run too (a sound, a Slack ping). |
@@ -64,10 +64,10 @@ Where this page says Claude, it means the session's agent. Claude Code gets ever
 | **`work attach`** | The same session in your own terminal (Windows Terminal, iTerm, …), at the same time as the app. `Ctrl+]` detaches. |
 | **Open in editor / terminal** | One key opens the session's folder in your editor or the session in your terminal app. |
 | **Idle sleep** | An agent nobody is using, with nothing running, is stopped after a while to free memory. Opening the session resumes it where it was. |
-| **Kept up to date** | work updates Claude Code for you, tells you which sessions still run the old version and restarts them in place, each when its turn ends. |
+| **Kept up to date** | Dirigent updates Claude Code for you, tells you which sessions still run the old version and restarts them in place, each when its turn ends. |
 | **Send a prompt** | Saved instructions ("Review your changes", "Add tests", "Open a pull request") sent to a session from its ⋯ menu, or to many at once. Your own prompts, per repo if you like. |
 | **Ask (`Ctrl+K`)** | An assistant that knows what's on your screen: "which of these is safe to archive?", "what's blocking this one?". It looks things up by itself; anything that changes something goes through a permission prompt. |
-| **Setup script** | Set a command per repo (Repos page, or `work config repo`) and work runs it in each new worktree, after the copied files. The session shows it running, done or failed, with its log, **Run again** and **Stop**. The agent starts when it ends; if it failed, the agent is told what and where the log is. |
+| **Setup script** | Set a command per repo (Repos page, or `work config repo`) and Dirigent runs it in each new worktree, after the copied files. The session shows it running, done or failed, with its log, **Run again** and **Stop**. The agent starts when it ends; if it failed, the agent is told what and where the log is. |
 | **Dev server and preview** | Each worktree gets its own port; start its dev server from the session and open the preview. |
 
 ## Reviewing what the agent did
@@ -154,7 +154,7 @@ On GitHub, GitHub Enterprise and Azure DevOps.
 | **New worktree (`Alt+N`)** | A project and what the agent should do. The branch is named from your words (`PAY-31 …` → `feat/PAY-31`, a stack trace → `fix/…`, a question → `tmp/…`), checked against the branches that exist. Paste images into the prompt. |
 | **Start from a PR** | Paste a PR link or number to work on that branch, someone else's included. |
 | **Start** | Your pull requests and the ones waiting for your review, each one click from a session. |
-| **Issues** | Your assigned Jira issues, each with **Start**. With a rule (`jira:PAY -> api (auto)`) newly assigned issues of a Jira project start by themselves in the right repo; without one, work only suggests the project. |
+| **Issues** | Your assigned Jira issues, each with **Start**. With a rule (`jira:PAY -> api (auto)`) newly assigned issues of a Jira project start by themselves in the right repo; without one, Dirigent only suggests the project. |
 | **Fork** | A new branch and worktree from where a session is, with a new agent that gets a summary of the conversation so far. |
 | **Stacked sessions** | A session made from another session's branch follows it: it takes in the parent's new commits when clean, and moves onto main when the parent merges. |
 | **Groups (several repos)** | One session folder spanning several repos (backend and frontend), one agent seeing all of them, with a combined `CLAUDE.md` written for the group. |
@@ -170,7 +170,7 @@ On GitHub, GitHub Enterprise and Azure DevOps.
 | **Reports go to the coordinator** | A child's "done, here is what is left" reaches the session that started it, not your Inbox. You see what each reported and what the coordinator decided. |
 | **Your prompts stay yours** | A child's permission prompts and questions are yours to answer unless you turn on "A coordinator answers for its sessions". |
 | **Sessions can talk** | Any session can read another's conversation or screen, message it and wait for the answer (`work read`, `work send --wait`). Approving another session's tool call is never allowed in advance. |
-| **Every session knows where it is** | Each agent is told on start that it runs in work and which commands it has, so "check what the api session decided" just works. |
+| **Every session knows where it is** | Each agent is told on start that it runs in Dirigent and which commands it has, so "check what the api session decided" just works. |
 
 ## Keeping branches healthy
 
@@ -185,10 +185,10 @@ On GitHub, GitHub Enterprise and Azure DevOps.
 | Feature | What it does for you |
 |:---|:---|
 | **Archive** | Stops the session's agent and whatever still runs from its folder, keeps the conversation, a written summary, uncommitted files and local settings, and removes the worktree when nothing would be lost. A branch that was squash-merged through its PR is removed too. |
-| **Archive script** | Set a command per repo and work runs it in the worktree folder just before it removes the worktree (Archive, `work remove`, Cleanup, Delete worktree), once per removal. Nothing runs when the worktree stays. Each repo's script has two minutes; if it fails, times out or cannot run, the archive goes on and tells you. |
+| **Archive script** | Set a command per repo and Dirigent runs it in the worktree folder just before it removes the worktree (Archive, `work remove`, Cleanup, Delete worktree), once per removal. Nothing runs when the worktree stays. Each repo's script has two minutes; if it fails, times out or cannot run, the archive goes on and tells you. |
 | **Restore** | Brings an archived session back as if it had never left: branch, worktree, uncommitted files, local settings, its turns and its conversation. |
 | **Clean up** | What can go and why: merged worktrees, build output in worktrees idle for a week (`node_modules`, `bin/obj`, `.next`…), and local branches already in main. Nothing with unpushed work. |
-| **Folder gone** | A session whose folder was deleted outside work says so and offers **Forget**, instead of failing to start. |
+| **Folder gone** | A session whose folder was deleted outside Dirigent says so and offers **Forget**, instead of failing to start. |
 | **Move to another computer** | `work move export` / `import` takes your sessions, conversations and settings to a new machine; worktrees come back from origin. |
 
 ## Usage and accounts
@@ -223,7 +223,7 @@ For teams that log hours per Jira ticket.
 | **Desktop app** | Windows, macOS and Linux. It updates itself (Restart when it's downloaded) and tells you what's new; your agents keep running through the update. |
 | **Settings page** | Everything in one place, each setting with its default: General, Agents & terminals, Theme, Pull requests, Reviews, Issues, Time, Archive & usage. |
 | **Themes** | Follow the system, Light, Dark, Midnight, Dracula, Tokyo Night or Kanagawa. The terminal can match the app or have its own theme, font, size and line height. |
-| **Activity** | What work does in the background (checking PRs, preparing reviews, cleaning up, archiving) and why, in one panel. Its dot turns amber when something needs you. |
+| **Activity** | What Dirigent does in the background (checking PRs, preparing reviews, cleaning up, archiving) and why, in one panel. Its dot turns amber when something needs you. |
 | **Welcome** | First start: where your repos are, which to add, and whether your tools are there. |
 | **Keyboard** | Every shortcut works from inside a terminal. Change any of them in Settings → Keyboard, or set a leader key and get one plain letter each (`e` archives, `z` snoozes, `g i` goes to the Inbox). See [reference.md](reference.md#keyboard). |
 | **Demo** | `work web --demo`: the real app on a simulated world, for trying it out or showing it to someone. |

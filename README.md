@@ -1,23 +1,27 @@
 <div align="center">
 
-# work
+<img src="docs/assets/dirigent-icon.svg" alt="" width="88" height="88">
+
+# Dirigent
 
 ### Run ten Claude Code sessions at once, and always know which one needs you.
 
-work is a desktop app, and a command line, for working with AI coding agents on many branches at the same time.<br>
+Dirigent is a desktop app, and a command line, for working with AI coding agents on many branches at the same time.<br>
 Every task gets its own git worktree and its own agent. One window shows all of them: who is waiting for your answer,<br>
 what each one planned and changed, what a review of it says, and where its pull request stands.
 
-[**Download**](#install) · [Tour](#a-tour) · [All features](docs/features.md) · [Keyboard, CLI and settings](docs/reference.md) · [Website](https://moberghr.github.io/cli-work-tree-manager/) · [Changelog](CHANGELOG.md)
+[**Download**](#install) · [Tour](#a-tour) · [All features](docs/features.md) · [Keyboard, CLI and settings](docs/reference.md) · [Website](https://moberghr.github.io/dirigent/) · [Changelog](CHANGELOG.md)
 
-[![Release](https://img.shields.io/github/v/release/moberghr/cli-work-tree-manager?label=release)](https://github.com/moberghr/cli-work-tree-manager/releases/latest)
+[![Release](https://img.shields.io/github/v/release/moberghr/dirigent?label=release)](https://github.com/moberghr/dirigent/releases/latest)
 [![npm](https://img.shields.io/npm/v/@moberg_hr/work-tree?color=cb3837&logo=npm&label=npm)](https://www.npmjs.com/package/@moberg_hr/work-tree)
 [![Platforms](https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-555.svg)](#install)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-<img src="docs/assets/screens/hero.png" alt="work: every session on the left, grouped by project; one session's Claude Code terminal in the middle, asking for permission; its diff beside it" width="920">
+<img src="docs/assets/screens/hero.png" alt="Dirigent: every session on the left, grouped by project; one session's Claude Code terminal in the middle, asking for permission; its diff beside it" width="920">
 
 </div>
+
+> **Dirigent is the new name of work.** Nothing else changed: the commands are still `work` and `wd`, and the package and your settings are where they were. The installed app is still listed as **work**.
 
 > **New this month:** [plan before building](#agree-on-the-plan-before-it-builds) · keys that work from inside a terminal, a command palette · [setup and archive scripts per repo](#and-the-rest) · which Claude account a session runs on · a [two-minute guided tour](#install) · dictation. The [changelog](CHANGELOG.md) has every release.
 
@@ -26,14 +30,14 @@ what each one planned and changed, what a review of it says, and where its pull 
 ## What you get
 
 - **An inbox, not a wall of terminals.** The sessions that want you, most urgent first: a permission prompt (Allow or Deny right there), a question, finished work you haven't looked at, a pull request that is ready or failing.
-- **One step from a sentence to a working agent.** Say what should be done. work names the branch, makes the worktree, copies your local settings in and starts the agent on it. Or start from a Jira issue or a pull request.
+- **One step from a sentence to a working agent.** Say what should be done. Dirigent names the branch, makes the worktree, copies your local settings in and starts the agent on it. Or start from a Jira issue or a pull request.
 - **A plan you approve before anything is built.** Ask an agent to hand in a plan first. You get the data model as a diagram, the migration steps with what is destructive, and the decisions that are yours. Its file edits are held until you approve.
 - **Review by turn, not by wall of diff.** Every turn of the agent is recorded. See what the last instruction changed, or everything since you last looked, and leave comments it reads on its next turn.
 - **A second opinion before you open a PR.** One click reads the branch and tells you what it adds, where the risk is, what no test covers and whether it would merge it. The same for the pull requests waiting on your review.
 - **Pull requests that look after themselves.** Failing checks, review comments and merge conflicts go to the session's agent. It fixes and drafts replies; nothing is posted or merged without your yes.
 - **Agents that outlive the window.** They run in a background host: closing or updating the app doesn't stop them, a reboot doesn't lose the conversation, and `work attach` opens the same session in your own terminal.
 
-work runs on your machine, with the agent and the logins you already have. There is no account to make and nothing is sent to us ([details](#your-code-and-your-data)).
+Dirigent runs on your machine, with the agent and the logins you already have. There is no account to make and nothing is sent to us ([details](#your-code-and-your-data)).
 
 ---
 
@@ -43,9 +47,9 @@ work runs on your machine, with the agent and the logins you already have. There
 
 | | |
 |:---|:---|
-| **Windows** | [WorkDesktop-win-Setup.exe](https://github.com/moberghr/cli-work-tree-manager/releases/latest/download/WorkDesktop-win-Setup.exe) |
-| **macOS** (Apple silicon) | [WorkDesktop-osx-Setup.pkg](https://github.com/moberghr/cli-work-tree-manager/releases/latest/download/WorkDesktop-osx-Setup.pkg), or `brew install --cask moberghr/work-tree/work-desktop` |
-| **Linux** | [WorkDesktop.AppImage](https://github.com/moberghr/cli-work-tree-manager/releases/latest/download/WorkDesktop.AppImage) |
+| **Windows** | [WorkDesktop-win-Setup.exe](https://github.com/moberghr/dirigent/releases/latest/download/WorkDesktop-win-Setup.exe) |
+| **macOS** (Apple silicon) | [WorkDesktop-osx-Setup.pkg](https://github.com/moberghr/dirigent/releases/latest/download/WorkDesktop-osx-Setup.pkg), or `brew install --cask moberghr/work-tree/work-desktop` |
+| **Linux** | [WorkDesktop.AppImage](https://github.com/moberghr/dirigent/releases/latest/download/WorkDesktop.AppImage) |
 
 **Or the command line**, with the same dashboard in your browser (Node 22.13 or newer):
 
@@ -125,7 +129,7 @@ Tell a session to split a job and it starts sessions of its own, each on its own
 ### And the rest
 
 - **Usage and accounts.** The nearest plan limit sits in the top bar, with the 5-hour and weekly windows of every Claude account, and which sessions spent the most. Several Claude logins can be used side by side, and a session moved from one to another. Each session says which account it runs on, and the Accounts page says who each account is logged in as.
-- **Setup and archive scripts.** Give a repo a setup command (`npm ci`, say) and work runs it in every new worktree before the agent starts, with a log, **Stop** and **Run again** on the session. An archive command (`docker compose down`) runs just before a worktree is removed. Both come only from your own settings, never from a file in the repo.
+- **Setup and archive scripts.** Give a repo a setup command (`npm ci`, say) and Dirigent runs it in every new worktree before the agent starts, with a log, **Stop** and **Run again** on the session. An archive command (`docker compose down`) runs just before a worktree is removed. Both come only from your own settings, never from a file in the repo.
 - **Time.** If you log hours per ticket, the Time tab suggests each day's from what was done: the agents' working time, your commits, the issues you moved, your meetings. Change what you like and post the day, or the month, to Tempo.
 - **Search and catch up.** Every word of every conversation, live or archived, is searchable. **Catch me up** gives a few sentences on a session you left days ago, and **Today** turns the day into a standup note.
 - **Your hands on the keys.** Nearly everything has a key, and they work from inside a terminal; `Ctrl+/` shows them. `Alt+J` and `Alt+K` walk the sessions, `Ctrl+P` switches to one by name and `Ctrl+Shift+P` lists every command that applies now. Change any key in Settings → Keyboard, or set a leader to get one-letter keys back. `Ctrl+K` asks an assistant that sees what's on your screen, `Ctrl+T` searches the code by type, member, file or text.
@@ -142,7 +146,7 @@ Tell a session to split a job and it starts sessions of its own, each on its own
 
 | | Supported | Notes |
 |:---|:---|:---|
-| **Agents** | [Claude Code](https://claude.com/claude-code) | Everything on this page. work keeps it up to date and restarts sessions onto the new version when their turn ends. |
+| **Agents** | [Claude Code](https://claude.com/claude-code) | Everything on this page. Dirigent keeps it up to date and restarts sessions onto the new version when their turn ends. |
 | | Any other CLI agent (opencode has a preset) | Starts in the session's terminal, with a working / idle status read from its output. What reads or resumes the agent's conversation (its questions in the Inbox, turns, catch-up, coming back after a reboot) needs Claude Code. |
 | **Pull requests** | GitHub, GitHub Enterprise, Azure DevOps | Through your own `gh` and `az` logins. A session that spans several repos can mix them. |
 | **Issues** | Jira | Through `acli`. |
@@ -154,10 +158,10 @@ Tell a session to split a job and it starts sessions of its own, each on its own
 
 ## Your code and your data
 
-- **Nothing goes to us.** No account, no server of ours, no telemetry. What work keeps, it keeps in `~/.work/` on your machine: a database, your settings, copies of conversations, what archived sessions left, a log.
+- **Nothing goes to us.** No account, no server of ours, no telemetry. What Dirigent keeps, it keeps in `~/.work/` on your machine: a database, your settings, copies of conversations, what archived sessions left, a log.
 - **It uses your own logins.** It reaches GitHub, Azure DevOps and Jira through the CLIs you are already signed in to, and Tempo or Outlook only if you connect them. It checks GitHub for its own updates and keeps Claude Code up to date (a setting).
-- **Your agent, your plan.** Sessions run the Claude Code you installed, on your login. AI features inside work (reviews, summaries, the assistant) run through it too, so your code goes where your agent already sends it and nowhere else, and it counts against the same plan; the usage meter shows it. Dictation, if you use it, goes through your browser's speech service.
-- **Agents keep their permission prompts.** work never starts an agent with its permission checks off. An agent's review or reply is posted, and a PR is merged, only when you say so.
+- **Your agent, your plan.** Sessions run the Claude Code you installed, on your login. AI features inside Dirigent (reviews, summaries, the assistant) run through it too, so your code goes where your agent already sends it and nowhere else, and it counts against the same plan; the usage meter shows it. Dictation, if you use it, goes through your browser's speech service.
+- **Agents keep their permission prompts.** Dirigent never starts an agent with its permission checks off. An agent's review or reply is posted, and a PR is merged, only when you say so.
 - **What it adds to Claude Code.** A plugin that tells each session about the `work` command and, by default, Moberg's `mtk` toolkit from Moberg's plugin marketplace (Settings → Agents & terminals turns that one off). Its hooks apply to the sessions it starts and are not written into your own Claude Code settings.
 
 [SECURITY.md](SECURITY.md) says how to report a problem.
@@ -192,7 +196,7 @@ wd                                        # the diff page for any folder
 <details>
 <summary><b>Why worktrees?</b></summary>
 
-Each branch gets its own folder: its own `node_modules`, build output, dev server and agent. Several agents work at once without stepping on each other, and you never stash to switch. work warns you when two live sessions change the same files.
+Each branch gets its own folder: its own `node_modules`, build output, dev server and agent. Several agents work at once without stepping on each other, and you never stash to switch. Dirigent warns you when two live sessions change the same files.
 </details>
 
 <details>
@@ -222,7 +226,7 @@ Only what can be made again. The worktree folder is removed once everything in i
 <details>
 <summary><b>What does it cost?</b></summary>
 
-work is free and MIT licensed. You pay for your agent as you already do.
+Dirigent is free and MIT licensed. You pay for your agent as you already do.
 </details>
 
 <details>
@@ -238,6 +242,6 @@ Yes. A group is one session folder across several repos (a backend and its front
 - [docs/features.md](docs/features.md): every feature, by area. [docs/reference.md](docs/reference.md): keyboard, commands, settings.
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how it is put together, and [docs/adr/](docs/adr/README.md) for the decisions behind it.
 - [CONTRIBUTING.md](CONTRIBUTING.md): building, testing, releasing. [CHANGELOG.md](CHANGELOG.md), [SECURITY.md](SECURITY.md).
-- Something misbehaving? `~/.work/debug.log` is the first place to look, then [an issue](https://github.com/moberghr/cli-work-tree-manager/issues).
+- Something misbehaving? `~/.work/debug.log` is the first place to look, then [an issue](https://github.com/moberghr/dirigent/issues).
 
 MIT licensed · built by [Moberg](https://www.moberg.hr)

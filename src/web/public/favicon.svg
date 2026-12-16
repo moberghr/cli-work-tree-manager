@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+  <title>Dirigent</title>
+  <rect width="120" height="120" rx="27" fill="#430cda"/><g transform="translate(13 14) scale(0.8)"><ellipse cx="44" cy="82" rx="25" ry="17" transform="rotate(-24 44 82)" fill="none" stroke="#fff" stroke-width="18"/><path d="M60 93 80 82 103 14 91 10z" fill="#fff"/><circle cx="97" cy="13" r="13" fill="#ff7a5c"/></g>
+</svg>

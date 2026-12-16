@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dirigent brand: the mark, colours, type and words</title>
+<meta name="description" content="How Dirigent looks and speaks: the mark and how it is drawn, the wordmark, the colours, the type, the app icon, the words for a session's state, and the files to use.">
+<meta name="theme-color" content="#430cda">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Jost:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --blue: #430cda;
+    --pit: #2a068f;
+    --black: #121212;
+    --text-muted: #545454;
+    --border: #e1e7eb;
+    --paper: #f5f6f8;
+    --font-body: "Helvetica Neue", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+    --font-display: Jost, Futura, "Century Gothic", var(--font-body);
+    --font-mono: "JetBrains Mono", "SF Mono", Consolas, "Liberation Mono", monospace;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; background: #fff; color: var(--black); font: 400 17px/1.6 var(--font-body); -webkit-font-smoothing: antialiased; }
+  h1, h2, h3, p, figure, dl, dd { margin: 0; }
+  img, svg { display: block; max-width: 100%; }
+  a { color: var(--blue); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+  :focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; border-radius: 4px; }
+  code { font: 0.86em var(--font-mono); background: var(--paper); border: 1px solid var(--border); border-radius: 5px; padding: 1px 5px; }
+  .wrap { max-width: 1120px; margin-inline: auto; padding-inline: 32px; }
+  @media (max-width: 640px) { .wrap { padding-inline: 20px; } }
+
+  /* The field: the brand at full size */
+  .field { background: var(--blue); color: #fff; padding: 28px 0 96px; }
+  .field :focus-visible { outline-color: #fff; }
+  .back { color: #fff; font-size: 15px; opacity: 0.86; }
+  .big { margin-top: 84px; display: flex; align-items: center; gap: clamp(14px, 3vw, 40px); }
+  .big svg { width: clamp(72px, 17vw, 220px); height: auto; flex: none; }
+  .big span { font: 600 clamp(64px, 17vw, 220px)/0.9 var(--font-display); letter-spacing: -0.04em; }
+  .line { margin-top: 40px; font: 500 clamp(26px, 4.6vw, 58px)/1.05 var(--font-display); letter-spacing: -0.02em; }
+  .field p.sub { margin-top: 18px; max-width: 54ch; font-size: 19px; line-height: 1.5; opacity: 0.88; }
+
+  section { padding-block: 84px 0; }
+  section:last-of-type { padding-bottom: 96px; }
+  h2 { font-weight: 300; font-size: clamp(28px, 3.4vw, 42px); line-height: 1.1; letter-spacing: -0.02em; }
+  h3 { font-size: 17px; font-weight: 700; }
+  .lead { margin-top: 14px; max-width: 64ch; color: var(--text-muted); font-size: 19px; line-height: 1.5; }
+  .grid { margin-top: 36px; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 20px; }
+  .tile { border-radius: 12px; padding: 28px; min-width: 0; }
+  .tile p { margin-top: 10px; font-size: 16px; line-height: 1.5; }
+  .on-paper { background: var(--paper); }
+  .on-blue { background: var(--blue); color: #fff; }
+  .on-pit { background: var(--pit); color: #fff; }
+  .on-black { background: #0d0f12; color: #e8ebef; }
+  .on-white { background: #fff; border: 1px solid var(--border); }
+  .s4 { grid-column: span 4; } .s5 { grid-column: span 5; } .s7 { grid-column: span 7; } .s8 { grid-column: span 8; } .s12 { grid-column: span 12; }
+  @media (max-width: 860px) { .s4, .s5, .s7, .s8 { grid-column: span 12; } }
+  .show { display: grid; place-items: center; min-height: 240px; }
+  .show svg { width: 150px; height: 150px; }
+  .caption { margin-top: 14px; font-size: 14px; line-height: 1.45; opacity: 0.8; }
+  .parts { margin-top: 18px; display: grid; gap: 14px; }
+  .parts div { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 16px; align-items: center; font-size: 16px; line-height: 1.45; }
+  .parts svg { width: 56px; height: 56px; }
+  .sizes { display: flex; align-items: flex-end; gap: 22px; flex-wrap: wrap; }
+  .lock { display: inline-flex; align-items: center; gap: 0.16em; font: 600 56px/1 var(--font-display); letter-spacing: -0.03em; }
+  .lock svg { width: 1.1em; height: 1.1em; margin-right: -0.04em; }
+  .swatches { margin-top: 36px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; }
+  @media (max-width: 860px) { .swatches { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .sw i { display: block; aspect-ratio: 4 / 3; border-radius: 12px; box-shadow: inset 0 0 0 1px rgba(18, 18, 18, 0.12); }
+  .sw b { display: block; margin-top: 12px; font-size: 16px; }
+  .sw code { background: none; border: 0; padding: 0; font-size: 13px; color: var(--text-muted); }
+  .sw p { margin-top: 4px; font-size: 14px; line-height: 1.4; color: var(--text-muted); }
+  .tile p.type-a { font: 600 clamp(48px, 7vw, 88px)/1 var(--font-display); letter-spacing: -0.03em; }
+  .tile p.type-b { font-weight: 300; font-size: clamp(34px, 4.4vw, 54px); line-height: 1.05; letter-spacing: -0.03em; }
+  .tile p.type-c { font: 15px/1.7 var(--font-mono); }
+  .states { margin-top: 20px; display: grid; gap: 2px; background: #fff; color: var(--black); border-radius: 12px; padding: 8px; }
+  .states div { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 8px; font: 14px/1.3 var(--font-mono); }
+  .states div:first-child { background: rgba(18, 18, 18, 0.07); font-weight: 600; }
+  .states span { margin-left: auto; font: 14px/1.3 var(--font-body); }
+  .dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+  .dot.cue { background: #ff7a5c; } .dot.play { background: var(--blue); } .dot.rest { background: none; box-shadow: inset 0 0 0 2px #6b7280; }
+  pre { margin: 20px 0 0; font: 15px/1.85 var(--font-mono); white-space: pre; overflow-x: auto; }
+  pre b { color: #fff; font-weight: 600; } pre i { font-style: normal; color: #a996ff; } pre u { text-decoration: none; color: #ff7a5c; } pre s { text-decoration: none; color: #8b95a2; }
+  .rules { margin-top: 36px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 40px; padding: 0; list-style: none; }
+  @media (max-width: 860px) { .rules { grid-template-columns: 1fr; } }
+  .rules li { padding: 16px 0; border-top: 1px solid var(--border); font-size: 16px; line-height: 1.5; }
+  .rules b { display: block; }
+  .card { aspect-ratio: 1200 / 630; background: #fff; color: var(--pit); border: 1px solid var(--border); border-radius: 16px; padding: 6% 6.4% 5%; display: flex; flex-direction: column; justify-content: space-between; }
+  .card .lock { font-size: clamp(40px, 7vw, 84px); letter-spacing: -0.04em; }
+  .card p { font: 500 clamp(17px, 2.6vw, 30px)/1.14 var(--font-display); letter-spacing: -0.01em; max-width: 22em; }
+  .card small { font-size: 14px; opacity: 0.74; }
+  table { margin-top: 28px; width: 100%; border-collapse: collapse; font-size: 16px; }
+  th, td { text-align: left; padding: 12px 16px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  thead th { background: var(--black); color: #fff; font-weight: 500; font-size: 14px; }
+  thead th:first-child { border-radius: 8px 0 0 0; } thead th:last-child { border-radius: 0 8px 0 0; }
+  .scroll { overflow-x: auto; }
+  footer { margin-top: 0; background: var(--black); color: rgba(255, 255, 255, 0.66); padding: 40px 0; font-size: 15px; }
+  footer a { color: #fff; }
+  footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 28px; }
+</style>
+</head>
+<body>
+
+<!-- The mark, once: every other use on this page refers to it -->
+<svg width="0" height="0" style="position: absolute" aria-hidden="true">
+  <symbol id="mark" viewBox="0 0 120 120">
+    <ellipse cx="45" cy="83" rx="27" ry="19" transform="rotate(-24 45 83)" fill="none" stroke="currentColor" stroke-width="14"/>
+    <path d="M64 90 77 82 100 13 93 11z" fill="currentColor"/>
+    <circle cx="96.5" cy="11" r="9.5" fill="#ff7a5c"/>
+  </symbol>
+</svg>
+
+<header class="field">
+  <div class="wrap">
+    <a class="back" href="./">Back to Dirigent</a>
+    <h1 class="big" aria-label="Dirigent"><svg viewBox="0 0 120 120" aria-hidden="true"><use href="#mark"/></svg><span>dirigent</span></h1>
+    <p class="line">Ten agents. You give the cue.</p>
+    <p class="sub">This page is how Dirigent looks and speaks: the mark, the colours, the type and the words, with the files to use. Dirigent is made by Moberg, and its look stays inside the Moberg house.</p>
+  </div>
+</header>
+
+<main>
+
+<section class="wrap" aria-labelledby="mark-h">
+  <h2 id="mark-h">The mark</h2>
+  <p class="lead">A dirigent is a conductor: many agents play, and you give the cue. The mark is three things at once.</p>
+  <div class="grid">
+    <div class="tile on-blue s5 show"><svg role="img" aria-label="The Dirigent mark on Moberg Blue"><use href="#mark"/></svg></div>
+    <div class="tile on-paper s7">
+      <h3>How to read it</h3>
+      <div class="parts">
+        <div><svg viewBox="0 0 120 120" aria-hidden="true"><ellipse cx="45" cy="83" rx="27" ry="19" transform="rotate(-24 45 83)" fill="none" stroke="#430cda" stroke-width="14"/><path d="M64 90 77 82 100 13 93 11z" fill="#430cda"/></svg><span><b>A lowercase d.</b> The first letter of the name, with a bowl and a stem.</span></div>
+        <div><svg viewBox="0 0 120 120" aria-hidden="true"><ellipse cx="45" cy="83" rx="27" ry="19" transform="rotate(-24 45 83)" fill="none" stroke="#430cda" stroke-width="14"/><path d="M64 90 77 82 100 13 93 11z" fill="#430cda" opacity="0.25"/></svg><span><b>A half note.</b> The bowl is an open note head, tilted 24 degrees as a note is.</span></div>
+        <div><svg viewBox="0 0 120 120" aria-hidden="true"><ellipse cx="45" cy="83" rx="27" ry="19" transform="rotate(-24 45 83)" fill="none" stroke="#430cda" stroke-width="14" opacity="0.25"/><path d="M64 90 77 82 100 13 93 11z" fill="#430cda"/><circle cx="96.5" cy="11" r="9.5" fill="#ff7a5c"/></svg><span><b>A baton.</b> The stem tapers to a point and leans mid-beat. The coral point at its tip is the cue.</span></div>
+      </div>
+    </div>
+    <div class="tile on-white s4 show"><svg role="img" aria-label="The mark in Moberg Blue on white" style="color: #430cda"><use href="#mark"/></svg></div>
+    <div class="tile on-pit s4 show"><svg role="img" aria-label="The mark in white on Pit"><use href="#mark"/></svg></div>
+    <div class="tile on-black s4 show"><svg role="img" aria-label="The mark in white on black"><use href="#mark"/></svg></div>
+    <div class="tile on-paper s12">
+      <h3>Drawing it</h3>
+      <p>The mark lives in a 120-unit square. The note head is an ellipse at (45, 83) with radii 27 and 19, turned 24 degrees, drawn as a 14-unit stroke with nothing inside. The baton is one four-point shape from (64, 90) and (77, 82) up to (100, 13) and (93, 11). The cue is a circle of radius 9.5 at (96.5, 11). The head and the baton take one colour: white on blue or dark, Moberg Blue on white. The cue is coral everywhere.</p>
+      <p>Leave clear space of half a note head's width on every side. At 32 pixels and below use the small cut, which is heavier so the head stays open.</p>
+    </div>
+  </div>
+</section>
+
+<section class="wrap" aria-labelledby="word-h">
+  <h2 id="word-h">The wordmark and the icon</h2>
+  <p class="lead">The name is written in lowercase next to the mark, and capitalised in a sentence: "open Dirigent", never "open dirigent".</p>
+  <div class="grid">
+    <div class="tile on-white s7">
+      <h3>The lockup</h3>
+      <p style="margin-top: 24px; color: #430cda"><span class="lock" role="img" aria-label="The Dirigent lockup"><svg aria-hidden="true"><use href="#mark"/></svg>dirigent</span></p>
+      <p class="caption">The mark, then <b>dirigent</b> in Jost semibold with the letters set slightly tight (-0.03em). The mark is a little taller than the letters. Beside the Moberg logo, put a thin slash between the two.</p>
+    </div>
+    <div class="tile on-paper s5">
+      <h3>The app icon</h3>
+      <div class="sizes" style="margin-top: 24px">
+        <img src="assets/dirigent-icon.svg" width="112" height="112" alt="The app icon at 112 pixels">
+        <img src="assets/dirigent-icon.svg" width="56" height="56" alt="At 56 pixels">
+        <img src="assets/favicon.svg" width="32" height="32" alt="The small cut at 32 pixels">
+        <img src="assets/favicon.svg" width="16" height="16" alt="The small cut at 16 pixels">
+      </div>
+      <p class="caption">A Moberg Blue tile with rounded corners, the white mark at two thirds of its width. The two smallest are the small cut.</p>
+    </div>
+  </div>
+</section>
+
+<section class="wrap" aria-labelledby="colour-h">
+  <h2 id="colour-h">Colour</h2>
+  <p class="lead">Blue carries the brand. Coral is the cue, and only the cue: one point of it on a page says "this one wants you".</p>
+  <div class="swatches">
+    <div class="sw"><i style="background: #430cda"></i><b>Moberg Blue</b><code>#430cda</code><p>The field, the icon tile, links and buttons.</p></div>
+    <div class="sw"><i style="background: #2a068f"></i><b>Pit</b><code>#2a068f</code><p>The dark end of a blue field; text on white cards.</p></div>
+    <div class="sw"><i style="background: #ff7a5c"></i><b>Cue</b><code>#ff7a5c</code><p>The point of the baton, and whatever waits for you.</p></div>
+    <div class="sw"><i style="background: #ffffff"></i><b>White</b><code>#ffffff</code><p>The mark on blue; the page.</p></div>
+    <div class="sw"><i style="background: #121212"></i><b>Black</b><code>#121212</code><p>Text; the footer; table headers.</p></div>
+  </div>
+</section>
+
+<section class="wrap" aria-labelledby="type-h">
+  <h2 id="type-h">Type</h2>
+  <p class="lead">Three faces, each with one job.</p>
+  <div class="grid">
+    <div class="tile on-paper s4"><p class="type-a" style="margin: 0">Aa</p><h3 style="margin-top: 18px">Jost, semibold</h3><p>The wordmark and the brand line. A relative of Futura, as the Moberg wordmark is. Not for headings or text.</p></div>
+    <div class="tile on-paper s4"><p class="type-b">Headings are light</p><h3 style="margin-top: 18px">Helvetica Neue</h3><p>Everything you read: light for large headings, regular for text, bold for small labels.</p></div>
+    <div class="tile on-paper s4"><p class="type-c">$ work web<br>$ wd</p><h3 style="margin-top: 18px">JetBrains Mono</h3><p>Commands, branch names, paths, and anything a terminal would show.</p></div>
+  </div>
+</section>
+
+<section class="wrap" aria-labelledby="voice-h">
+  <h2 id="voice-h">Words</h2>
+  <p class="lead">Dirigent speaks plainly, in short sentences, about what happens. The stage lends it a few words, and no more than these.</p>
+  <div class="grid">
+    <div class="tile on-blue s5">
+      <h3>A session's three states</h3>
+      <div class="states">
+        <div><i class="dot cue"></i>feat/invoice-export<span>waits for your cue</span></div>
+        <div><i class="dot play"></i>fix/login-redirect<span>playing</span></div>
+        <div><i class="dot rest"></i>feat/tax-report<span>resting</span></div>
+      </div>
+      <p class="caption">For pages and talks. The app itself keeps its plain labels: Needs your input, Working, Idle.</p>
+    </div>
+    <div class="tile on-black s7">
+      <h3>At the command line</h3>
+<pre><i>$</i> <b>work</b> web                      <s># the dashboard</s>
+<i>$</i> <b>work</b> tree api feat/login --prompt "Add rate limiting"
+<i>$</i> <b>wd</b>                            <s># the diff page for this folder</s></pre>
+      <p class="caption">The commands are still <code style="background: rgba(255,255,255,0.1); border: 0; color: #fff">work</code> and <code style="background: rgba(255,255,255,0.1); border: 0; color: #fff">wd</code>, the name Dirigent had before.</p>
+    </div>
+  </div>
+  <ul class="rules">
+    <li><b>The line</b>"Ten agents. You give the cue." Use it whole, once on a page.</li>
+    <li><b>The longer line</b>"Run ten Claude Code sessions at once. Know which one waits for your cue."</li>
+    <li><b>Say what it does</b>"Shows which session needs you", not "supercharges your workflow".</li>
+    <li><b>One metaphor is enough</b>Cue, playing and resting are the stage words. No orchestra, symphony, maestro or harmony.</li>
+  </ul>
+</section>
+
+<section class="wrap" aria-labelledby="card-h">
+  <h2 id="card-h">The share card</h2>
+  <p class="lead">What a link to Dirigent shows in a chat or a feed: the lockup, the longer line, and who makes it. White, with Pit for the letters.</p>
+  <div class="grid">
+    <div class="s8" style="min-width: 0">
+      <div class="card">
+        <span class="lock" role="img" aria-label="Dirigent"><svg aria-hidden="true"><use href="#mark"/></svg>dirigent</span>
+        <p>Run ten Claude Code sessions at once. Know which one waits for your cue.</p>
+        <small>Free and MIT licensed, by Moberg</small>
+      </div>
+    </div>
+    <div class="tile on-paper s4"><h3>The file</h3><p><a href="assets/og.png">og.png</a>, 1200 by 630 pixels. It is the page's <code>og:image</code>.</p></div>
+  </div>
+</section>
+
+<section class="wrap" aria-labelledby="dont-h">
+  <h2 id="dont-h">Keep it whole</h2>
+  <ul class="rules">
+    <li><b>Don't recolour the cue</b>It is coral on every background. If coral cannot be printed, leave the cue the mark's own colour.</li>
+    <li><b>Don't use coral for anything else</b>Not for buttons, links or decoration. It means "waits for you".</li>
+    <li><b>Don't straighten or fill it</b>The head stays tilted and open; the baton stays tapered.</li>
+    <li><b>Don't set the wordmark in another face</b>Or in capitals. In running text write Dirigent in the text's own face.</li>
+    <li><b>Don't put the blue mark on blue or dark</b>White there; Moberg Blue on white and light grey.</li>
+    <li><b>Don't redraw the Moberg logo</b>Use Moberg's own file beside the lockup.</li>
+  </ul>
+</section>
+
+<section class="wrap" aria-labelledby="files-h">
+  <h2 id="files-h">The files</h2>
+  <div class="scroll">
+  <table>
+    <thead><tr><th scope="col">File</th><th scope="col">What it is</th><th scope="col">Use it</th></tr></thead>
+    <tbody>
+      <tr><td><a href="assets/dirigent-mark.svg">dirigent-mark.svg</a></td><td>The mark in Moberg Blue</td><td>On white and light backgrounds</td></tr>
+      <tr><td><a href="assets/dirigent-mark-white.svg">dirigent-mark-white.svg</a></td><td>The mark in white</td><td>On blue, Pit and dark backgrounds</td></tr>
+      <tr><td><a href="assets/dirigent-icon.svg">dirigent-icon.svg</a></td><td>The app icon: the white mark on a blue tile</td><td>Where an app or a profile picture is shown</td></tr>
+      <tr><td><a href="assets/favicon.svg">favicon.svg</a></td><td>The small cut on the tile</td><td>At 32 pixels and below: browser tabs, lists</td></tr>
+      <tr><td><a href="assets/og.png">og.png</a></td><td>The share card</td><td>Link previews</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="lead">The desktop app's icons are drawn from the same numbers by <code>desktop/scripts/make-icon.mjs</code>. The app's top bar draws its own heavier cut inline, since it is shown at 18 pixels. If the mark changes, change it in all of them; <code>.claude/references/work/branding.md</code> in the repository lists where.</p>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Dirigent is built by <a href="https://www.moberg.hr">Moberg</a>. Serious engineering, infinite possibilities.</span>
+    <a href="./">Back to Dirigent</a>
+  </div>
+</footer>
+
+</body>
+</html>

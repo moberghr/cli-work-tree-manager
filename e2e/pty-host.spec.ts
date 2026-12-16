@@ -161,7 +161,7 @@ test('attention inbox: blocked and finished sessions surface in order and clear 
   await expect(page.locator('.wd-inbox-rest')).toContainText('1 working');
   // Badge + browser tab title count the two that want you.
   await expect(page.locator('.wd-dash-tab-badge')).toHaveText('2');
-  await expect(page).toHaveTitle('(2) work');
+  await expect(page).toHaveTitle('(2) Dirigent');
   // The rail keeps a STABLE order (urgency ordering is the Inbox's and
   // Alt+I's job) but marks the blocked session.
   await expect(page.locator('.wd-dash-rail-item', { hasText: 'feat/b' }).locator('.wd-rail-dot-needs_input')).toHaveCount(1);
@@ -174,12 +174,12 @@ test('attention inbox: blocked and finished sessions surface in order and clear 
   await page.goto(`${work.url}#/inbox`);
   await page.locator('.wd-inbox-rank-1 .wd-inbox-row').click();
   await expect(page).toHaveURL(new RegExp(`#/s/${work.sessionId('app', 'feat/c')}/diff$`));
-  await expect(page).toHaveTitle('(1) work');
+  await expect(page).toHaveTitle('(1) Dirigent');
 
   // Answering the blocked one (a new prompt) clears it; a new hook event
   // reaches the open page live via SSE — no reload.
   work.hook('status-prompt', { cwd: cwd('feat/b'), prompt: 'yes, go ahead' });
-  await expect(page).toHaveTitle('work');
+  await expect(page).toHaveTitle('Dirigent');
   await expect(page.locator('.wd-dash-tab-badge')).toHaveCount(0);
 });
 

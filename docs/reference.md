@@ -191,7 +191,7 @@ Most are on the **Settings** page, where every setting shows its default, and `w
 | `editor` | What **Open in editor** runs (`code`, `cursor`, `idea`, `subl`…; default `code`). |
 | `theme`, `terminal` | The app's theme (`system`, `light`, `dark`, `midnight`, `dracula`, `tokyo-night`, `kanagawa`); the terminal's theme, font, size and line height. |
 | `devCommands` | Each repo's dev-server command; `$PORT` is the worktree's own port. |
-| `setupScripts`, `archiveScripts` | Each repo's setup command, run in every new worktree after `copyFiles` (the agent starts when it ends; each repo's script stopped after 15 minutes), and its archive command, run before work removes a worktree (each repo's script is stopped after 2 minutes, once per removal and only when the worktree is removed; a failure, timeout or error is a warning and the archive goes on). Only your config can set them. A script gets `WORK_ROOT` (the repo's own checkout), `WORK_WORKTREE`, `WORK_SESSION_ID`, `WORK_BRANCH`, `WORK_REPO`, `PORT` and `WORK_PORT` in its environment. |
+| `setupScripts`, `archiveScripts` | Each repo's setup command, run in every new worktree after `copyFiles` (the agent starts when it ends; each repo's script stopped after 15 minutes), and its archive command, run before Dirigent removes a worktree (each repo's script is stopped after 2 minutes, once per removal and only when the worktree is removed; a failure, timeout or error is a warning and the archive goes on). Only your config can set them. A script gets `WORK_ROOT` (the repo's own checkout), `WORK_WORKTREE`, `WORK_SESSION_ID`, `WORK_BRANCH`, `WORK_REPO`, `PORT` and `WORK_PORT` in its environment. |
 | `statusHooks` | *File only.* Your command on `needs_input` / `idle`, with `WORK_SESSION` and `WORK_STATUS` set. |
 | `notifications` | `true` for a desktop notification when no dashboard can notify you. |
 | `prompts` | *File only.* Your own saved prompts for **Send a prompt** (replacing the defaults; each can be limited to some repos). |
@@ -201,7 +201,7 @@ Most are on the **Settings** page, where every setting shows its default, and `w
 | `sleepIdleAfterMinutes` | When an idle agent with nobody at its terminal is stopped to free memory (default 10, at least 5; 0 = never). Never one that is working, waiting on you, or has a background command, sub-agent or dev server running. |
 | `time` | The Time tab: hours a day, tickets for gaps and days off, Tempo and Outlook settings. |
 | `aiCommand`, `aiCommandFlags` | The agent new sessions run (default Claude Code); its flags are *file only*. |
-| `claudePlugins` | The Claude Code plugins installed along with work's own (default `["mtk"]`; `[]` for only work's own). |
+| `claudePlugins` | The Claude Code plugins installed along with Dirigent's own (default `["mtk"]`; `[]` for only Dirigent's own). |
 | `sessionFolders` | Experimental, off by default: every new session is a folder of repos (a single repo too), so **Add a repo…** works on all of them. |
 
 ---

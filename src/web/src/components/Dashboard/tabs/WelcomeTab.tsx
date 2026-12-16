@@ -63,7 +63,7 @@ export function WelcomeTab({ onNewWorktree, onDone, onTour, load = fetchSetup, s
 
   return (
     <div className="wd-dash-tab-pane wd-tab-welcome">
-      <PageHeader title="Welcome to work" />
+      <PageHeader title="Welcome to Dirigent" />
       <p className="wd-welcome-intro">
         Each piece of work gets its own git worktree and its own Claude, and this dashboard shows them all: which one needs you, what each
         changed, its pull request. Three things to set up, then start.

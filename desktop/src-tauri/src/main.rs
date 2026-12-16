@@ -484,7 +484,7 @@ fn main() {
     tauri::Builder::default()
         .setup(move |app| {
             let mut builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
-                .title(if DEV { "work (dev)" } else { "work" })
+                .title(if DEV { "Dirigent (dev)" } else { "Dirigent" })
                 .inner_size(1480.0, 940.0)
                 .min_inner_size(720.0, 480.0)
                 // Tauri's own drop handler (for dropping files on the window)
@@ -583,7 +583,7 @@ fn main() {
                 // one: a few seconds), the launchers, and PATH.
                 let rt = match work_dir().filter(|_| !DEV) {
                     Some(dir) => {
-                        let _ = window.eval("document.getElementById('msg') && (document.getElementById('msg').textContent = 'Setting up work…');");
+                        let _ = window.eval("document.getElementById('msg') && (document.getElementById('msg').textContent = 'Setting up Dirigent…');");
                         match runtime::prepare(&dir) {
                             Ok(rt) => rt,
                             Err(e) => {

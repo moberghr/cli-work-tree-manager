@@ -27,7 +27,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use velopack::sources::GithubSource;
 use velopack::{UpdateCheck, UpdateManager};
 
-pub const REPO: &str = "https://github.com/moberghr/cli-work-tree-manager";
+pub const REPO: &str = "https://github.com/moberghr/dirigent";
 
 /// How often it looks by itself.
 const EVERY: Duration = Duration::from_secs(6 * 3600);
