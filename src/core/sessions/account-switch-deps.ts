@@ -1,8 +1,9 @@
 import path from 'node:path';
 import { agentOf, liveAgents } from '../agents/index.js';
 import { isArchiving } from '../archive/archiving.js';
-import { accountSwitchRefusal, peekPty, ptyPid, ptyPids, haltPty, resumePtyOnAccount } from '../pty/pty-pool.js';
+import { accountSwitchRefusal, peekPty, ptyPid, ptyPids, haltPty, readPtyScreen, resumePtyOnAccount, writeToPty } from '../pty/pty-pool.js';
 import type { AccountSwitchDeps } from './account-switch.js';
+import { createOwnerAnswers, type OwnerAnswers } from './account-switch-owner.js';
 import { loadHistory, setSessionAccount } from './history.js';
 import { agentsBySession } from './live-agents.js';
 import { findSession } from './web-state.js';
@@ -47,4 +48,43 @@ export function defaultAccountSwitchDeps(opts: Pick<AccountSwitchDeps, 'busy'> &
     resume: resumePtyOnAccount,
     ...opts,
   };
+}
+
+/** The reader of a session's agent for its "whose conversation" question (`AgentInput.ownerQuestion`); null: none. */
+const ownerReader = (id: string) => {
+  const s = findSession(id);
+  return s ? (agentOf(s).input.ownerQuestion ?? null) : null;
+};
+
+/** The switches' say-so to answer that question, with the real terminals (account-switch-owner.ts). */
+export function defaultOwnerAnswers(): OwnerAnswers {
+  return createOwnerAnswers({
+    io: (id) => {
+      const read = ownerReader(id);
+      return read ? { screen: () => readPtyScreen(id), write: (data) => writeToPty(id, data), read } : null;
+    },
+    account: (id) => {
+      const s = findSession(id);
+      return s ? (agentOf(s).accounts?.current(s) ?? null) : null;
+    },
+  });
+}
+
+/** The say-so for a switch of `id` to `to`, with the identity of `to`'s login when its agent's files say it. */
+export function grantOwnerAnswer(answers: OwnerAnswers, id: string, to: string): void {
+  const s = findSession(id);
+  const identity = s
+    ? agentOf(s)
+        .accounts?.list()
+        .find((a) => a.name === to)?.identity
+    : undefined;
+  answers.grant(id, to, identity);
+}
+
+/** Its agent's "whose conversation" question is on its terminal's screen now. */
+export async function ownerQuestionShows(id: string): Promise<boolean> {
+  const read = ownerReader(id);
+  if (!read) return false;
+  const screen = await readPtyScreen(id).catch(() => null);
+  return !!screen && read(screen) !== null;
 }

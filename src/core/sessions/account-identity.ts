@@ -34,6 +34,16 @@ export function identityText(identity?: AccountIdentity | null): string {
 const key = (text: string | undefined): string => (text ?? '').trim().toLowerCase();
 
 /**
+ * Two accounts are different logins: both emails known, and not the same email (case-blind) and organisation. False when
+ * either isn't known — nothing is claimed then. Switching between such accounts, Claude Code asks whose each conversation
+ * is ("Copy to <login> and continue"), and Dirigent answers it (account-switch-owner.ts).
+ */
+export function differentLogins(a?: AccountIdentity | null, b?: AccountIdentity | null): boolean {
+  if (!key(a?.email) || !key(b?.email)) return false;
+  return key(a?.email) !== key(b?.email) || key(a?.organization) !== key(b?.organization);
+}
+
+/**
  * The first other account with the same login as `name`: the same email (case-blind) and the same organisation (none
  * on both counts as the same). Null when there is none, or when `name`'s email isn't known. Switching between two
  * such accounts changes nothing about limits.

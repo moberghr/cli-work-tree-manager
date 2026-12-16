@@ -9,6 +9,7 @@ import {
   loginText,
   noSwitchText,
   sameLoginNote,
+  copyNote,
   whoText,
 } from '../../state/accounts.js';
 import { Button } from '../../ui/index.js';
@@ -144,6 +145,11 @@ export function AccountDialog({
             );
           })}
         </ul>
+      )}
+      {data && pick && copyNote(current, pick, data.accounts) && (
+        <p className="wd-account-note" role="note">
+          {copyNote(current, pick, data.accounts)}
+        </p>
       )}
       {busy && pick && (
         <p className="wd-account-busy" role="status">

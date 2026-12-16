@@ -1,3 +1,5 @@
+import { claudeOwnerQuestion, OWNER_QUESTION } from './owner-question.js';
+
 /**
  * Claude Code's question before it starts in a folder it hasn't been told to trust, as its terminal shows it:
  *
@@ -20,6 +22,8 @@ const TAIL_LINES = 6;
 export const TRUST_QUESTION = 'Claude asks whether you trust this folder: answer in its terminal';
 
 export function claudeStartupQuestion(screen: string): string | null {
+  // A conversation another login started, resumed on this one (a switch to a different login): its own question.
+  if (claudeOwnerQuestion(screen)) return OWNER_QUESTION;
   const tail = screen
     .split(/\r?\n/)
     .map((l) => l.replace(/[│┃|]/g, ' ').trimEnd())

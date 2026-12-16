@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { identityText, loginWord, sameLoginAs } from '../../../src/core/sessions/account-identity.js';
+import { differentLogins, identityText, loginWord, sameLoginAs } from '../../../src/core/sessions/account-identity.js';
 
 /** Who an account is, and what follows from it (account-identity.ts): the login word shown, the same-login rule. */
 
@@ -85,5 +85,15 @@ describe('sameLoginAs', () => {
     expect(sameLoginAs('default', accounts)).toBeNull();
     expect(sameLoginAs('c', accounts)).toBeNull();
     expect(sameLoginAs('nobody', accounts)).toBeNull();
+  });
+});
+
+describe('differentLogins', () => {
+  it('both known and not the same email and organisation; unknown: false (nothing claimed)', () => {
+    expect(differentLogins({ email: 'a@x.hr', organization: 'M' }, { email: 'b@x.hr', organization: 'M' })).toBe(true);
+    expect(differentLogins({ email: 'a@x.hr', organization: 'M' }, { email: 'A@x.hr', organization: 'm' })).toBe(false);
+    expect(differentLogins({ email: 'a@x.hr', organization: 'M' }, { email: 'a@x.hr', organization: 'N' })).toBe(true);
+    expect(differentLogins({ email: 'a@x.hr' }, { organization: 'M' })).toBe(false);
+    expect(differentLogins(undefined, { email: 'a@x.hr' })).toBe(false);
   });
 });
