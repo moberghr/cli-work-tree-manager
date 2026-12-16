@@ -68,7 +68,13 @@ jobs:
           echo "SHA256=$SHA256" >> "$GITHUB_ENV"
           echo "Packed $TARBALL  sha256=$SHA256"
 
+      # First release under the new package name only: npm sets up Trusted
+      # Publishing on a package that exists, and @moberg_hr/dirigent doesn't yet.
+      # With the secret NPM_TOKEN set, npm uses it; without it, OIDC as before.
+      # Remove the secret (and this env) once the Trusted Publisher is set up.
       - name: Publish to npm (trusted publishing / OIDC)
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: npm publish "$TARBALL" --access public
 
       - name: Update Homebrew tap formula
