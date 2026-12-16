@@ -21,7 +21,7 @@ what each one planned and changed, what a review of it says, and where its pull 
 
 </div>
 
-> **Dirigent is the new name of work.** The commands are now `dirigent` and `dg`; `work` and `wd` still run them, and the package and your settings are where they were.
+> **Dirigent is the new name of work.** The commands are now `dirigent` and `dg`; `work` and `wd` still run them, and the package and your settings are where they were. The installed app is still listed as **work**.
 
 > **New this month:** [plan before building](#agree-on-the-plan-before-it-builds) · keys that work from inside a terminal, a command palette · [setup and archive scripts per repo](#and-the-rest) · which Claude account a session runs on · a [two-minute guided tour](#install) · dictation. The [changelog](CHANGELOG.md) has every release.
 
