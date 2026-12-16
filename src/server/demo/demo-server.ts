@@ -1171,14 +1171,14 @@ export async function startDemoServer(opts: DemoServerOptions): Promise<DiffServ
       name: 'work 2.1.0',
       body: '## In review\n\nA pull request waiting on reviewers keeps its session out of the Inbox; it comes back when it is **approved**, conflicts or fails its checks.\n\n- Jira has its own tab again\n- PR pills on the session list\n- `dirigent move` takes your sessions to another computer',
       publishedAt: '2026-10-05T09:00:00Z',
-      url: 'https://github.com/moberghr/cli-work-tree-manager/releases/tag/v2.1.0',
+      url: 'https://github.com/moberghr/dirigent/releases/tag/v2.1.0',
     },
     {
       version: '2.0.0',
       name: 'work 2.0.0',
       body: 'The PTY host: Claudes survive restarts.\n\n- `dirigent attach`\n- the browser dashboard replaces `work dash`',
       publishedAt: '2026-09-20T09:00:00Z',
-      url: 'https://github.com/moberghr/cli-work-tree-manager/releases/tag/v2.0.0',
+      url: 'https://github.com/moberghr/dirigent/releases/tag/v2.0.0',
     },
   ];
   let demoSeen = '2.1.0';

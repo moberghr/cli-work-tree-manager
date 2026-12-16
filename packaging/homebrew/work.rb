@@ -1,6 +1,6 @@
 class Work < Formula
   desc "Cross-platform Git worktree manager for multiple repositories"
-  homepage "https://github.com/moberghr/cli-work-tree-manager"
+  homepage "https://github.com/moberghr/dirigent"
   # Points at the published npm tarball. After `npm publish`, update both the
   # version in the URL and the sha256 (see packaging/homebrew/README.md).
   url "https://registry.npmjs.org/@moberg_hr/dirigent/-/dirigent-1.5.1.tgz"

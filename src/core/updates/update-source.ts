@@ -28,7 +28,7 @@ import {
  * notes you last saw (state.db `meta`).
  */
 
-export const RELEASES_REPO = 'moberghr/cli-work-tree-manager';
+export const RELEASES_REPO = 'moberghr/dirigent';
 const RELEASES_URL = `https://api.github.com/repos/${RELEASES_REPO}/releases?per_page=30`;
 const SEEN_KEY = 'ui:seen-version';
 
