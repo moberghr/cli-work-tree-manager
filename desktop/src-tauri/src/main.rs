@@ -583,7 +583,7 @@ fn main() {
                 // one: a few seconds), the launchers, and PATH.
                 let rt = match work_dir().filter(|_| !DEV) {
                     Some(dir) => {
-                        let _ = window.eval("document.getElementById('msg') && (document.getElementById('msg').textContent = 'Setting up work…');");
+                        let _ = window.eval("document.getElementById('msg') && (document.getElementById('msg').textContent = 'Setting up Dirigent…');");
                         match runtime::prepare(&dir) {
                             Ok(rt) => rt,
                             Err(e) => {
