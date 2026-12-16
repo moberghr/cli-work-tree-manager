@@ -56,6 +56,7 @@ import { replyParts } from '../../../../core/pty/terminal-replies.js';
 import { FitScheduler } from '../../state/fit-scheduler.js';
 import { TypingQuiet } from '../../state/typing-quiet.js';
 import { RepaintScroll } from '../../state/repaint-scroll.js';
+import { OutputPace } from '../../state/output-pace.js';
 import '@xterm/xterm/css/xterm.css';
 
 interface Props {
@@ -694,14 +695,41 @@ export function PtyView({ sessionId, target, branch, active = true, dictation = 
     let exited = false;
     // Each piece of output acked once xterm has parsed it, every few thousand characters (an older host ignores them),
     // on the connection it came on (`acks`: a counter per connection).
-    const writeOutput = (bytes: Uint8Array, acks: AckCounter) =>
-      inPieces(bytes, (piece) => {
+    const writeOutput = (bytes: Uint8Array, acks: AckCounter, done?: () => void) =>
+      inPieces(bytes, (piece, last) => {
         const chars = utf16Length(piece);
         term.write(piece, () => {
           acks.drawn(chars);
           repaint.written();
+          if (last) done?.();
         });
       });
+    // Hidden in the deck, it draws its output once a second, not as it comes (output-pace.ts): xterm renders a
+    // terminal nobody sees all the same. What is held is acked when it is drawn, on the connection it came on, and
+    // whatever must come after it writes it first (`flushPace`).
+    const pace = new OutputPace();
+    let paceTimer: ReturnType<typeof setTimeout> | undefined;
+    let paceAcks: AckCounter | null = null;
+    // `then`: once what was held is parsed (xterm parses a write later), or at once when nothing was.
+    const flushPace = (then?: () => void) => {
+      clearTimeout(paceTimer);
+      paceTimer = undefined;
+      const held = pace.flush();
+      if (held && paceAcks) writeOutput(held, paceAcks, then);
+      else then?.();
+    };
+    const paceOutput = (bytes: Uint8Array, acks: AckCounter) => {
+      // A new connection's output never joins what an earlier one left held.
+      if (paceAcks !== acks) flushPace();
+      paceAcks = acks;
+      const now = performance.now();
+      const out = pace.push(bytes, activeRef.current, now);
+      if (out) {
+        clearTimeout(paceTimer);
+        paceTimer = undefined;
+        writeOutput(out, acks);
+      } else if (paceTimer === undefined) paceTimer = setTimeout(flushPace, pace.dueIn(now) ?? 0);
+    };
     // A screen: in pieces, `done` once the last is drawn. Never acked (the host doesn't count it).
     const writeScreen = (text: string, done: () => void) => inPieces(text, (piece, last) => term.write(piece, last ? done : undefined));
     // While above 0, what xterm answers is dropped (`onData`, below): it is parsing output it missed while disconnected.
@@ -775,12 +803,14 @@ export function PtyView({ sessionId, target, branch, active = true, dictation = 
         const bytes = new Uint8Array(e.data);
         // Frames are contiguous slices of the PTY's output: where it stands moves on by each, counted as the host counts.
         position.output(utf16Length(bytes));
-        writeOutput(bytes, acks);
+        paceOutput(bytes, acks);
         // The echo of a key sent (keystroke-latency.ts): as it arrives; shown at most every half second.
         if (meter.output(performance.now()) !== null) showLatency();
         return;
       }
       if (typeof e.data !== 'string') return;
+      // A screen, the output it missed, the exit or an error line: each comes after what is held.
+      flushPace();
       let msg: {
         type?: string;
         code?: number;
@@ -865,6 +895,8 @@ export function PtyView({ sessionId, target, branch, active = true, dictation = 
       reconnectTimer = setTimeout(() => connect(at), RECONNECT_DELAYS_MS[reconnects++]);
     };
     const onClose = () => {
+      // What it held is drawn before anything is said, and before the next connection continues from it.
+      if (!disposed) flushPace();
       if (disposed || exited) {
         exited = true;
         return;
@@ -1016,7 +1048,10 @@ export function PtyView({ sessionId, target, branch, active = true, dictation = 
       // A quick flip between sessions clears nothing.
       if (deckHiddenAt !== null && Date.now() - deckHiddenAt >= WEBGL_RELEASE_MS) heal.redrawn();
       deckHiddenAt = null;
-      applyGrid(true);
+      // What it held while hidden is parsed at the grid it was made for, then the refit: never a stale screen.
+      flushPace(() => {
+        if (!disposed) applyGrid(true);
+      });
       term.focus();
     };
     hidden.current = () => {
@@ -1079,6 +1114,7 @@ export function PtyView({ sessionId, target, branch, active = true, dictation = 
       inputSub.dispose();
       renderSub.dispose();
       clearInterval(perfTimer);
+      clearTimeout(paceTimer);
       stopFrames();
       sendPerf();
       clearTimeout(showLater);
