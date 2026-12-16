@@ -54,6 +54,8 @@ export function mountAccountRoutes(
     readings?: () => UsageAccount[];
     /** Every session, for who is on which account (default: the history). */
     sessions?: () => readonly WorktreeSession[];
+    /** A line for the debug log: a move of all sessions' start and end (each one's own is the switcher's). */
+    log?: (line: string) => void;
   },
 ): void {
   const accountsNow = opts.accounts ?? (() => agentFor(loadConfig()).accounts);
@@ -229,6 +231,7 @@ export function mountAccountRoutes(
         accountOf: (s) => s.account ?? DEFAULT_ACCOUNT,
         idOf: sessionIdFor,
         switchAccount: (id, name) => opts.switcher.switchAccount(id, name),
+        ...(opts.log ? { log: opts.log } : {}),
       },
       to,
       from,

@@ -56,6 +56,32 @@ describe('switchAllSessions', () => {
   });
 });
 
+describe('switchAllSessions: the debug log', () => {
+  it('says which sessions it moves (each with its account), one that throws, and the summary', async () => {
+    const lines: string[] = [];
+    const switchAccount = vi.fn(async (id: string): Promise<SwitchResult> => {
+      if (id === 'web:feat/c') throw new Error('host gone');
+      return { ok: true, outcome: 'switched' };
+    });
+    await switchAllSessions({ sessions: () => sessions, accountOf, idOf, switchAccount, log: (l) => lines.push(l) }, 'admin');
+    expect(lines).toEqual([
+      'account switch (move all to admin): starting: 2 sessions, one after another: api · feat/a (on default), web · feat/c (on second)',
+      'account switch (move all to admin): web · feat/c: failed: host gone',
+      'account switch (move all to admin): done: 1 session moved to admin: 1 restarted on it; 1 refused',
+    ]);
+  });
+
+  it('with a "from", and with nothing to move', async () => {
+    const lines: string[] = [];
+    await switchAllSessions(
+      { sessions: () => sessions, accountOf, idOf, switchAccount: vi.fn(), log: (l) => lines.push(l) },
+      'admin',
+      'nobody',
+    );
+    expect(lines).toEqual(['account switch (move all to admin, from nobody): nothing to move']);
+  });
+});
+
 describe('switchAllSummary', () => {
   it('counts what moved by how, and what was refused; none to move says so', () => {
     expect(

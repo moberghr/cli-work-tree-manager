@@ -40,6 +40,8 @@ export interface WebglHost<A extends WebglAddonLike> {
   label(kind: RendererKind): void;
   /** The renderer changed while shown: the two measure a cell differently, so fit again. */
   refit(): void;
+  /** A context lost (and what happens next), or WebGL got back after one: for the debug log (page-errors.ts). */
+  event?(what: 'webgl-lost' | 'webgl-restored', detail: string): void;
 }
 
 export interface WebglTimers {
@@ -78,6 +80,8 @@ export class WebglRenderer<A extends WebglAddonLike> {
   /** On the DOM renderer for good: refused here, never available, or lost too often. */
   private settled = false;
   private disposed = false;
+  /** A context was lost and WebGL is not back yet (a load now is its restore, said to `event`). */
+  private recovering = false;
   private readonly recovery = new WebglRecovery();
 
   constructor(
@@ -124,11 +128,15 @@ export class WebglRenderer<A extends WebglAddonLike> {
       addon = this.host.create();
       const loaded = addon;
       addon.onContextLoss(() => {
-        if (this.addon === loaded) this.lost();
+        if (this.addon === loaded) this.lost('its context was lost');
       });
       this.host.load(addon);
       this.addon = addon;
       this.hadContext = true;
+      if (this.recovering) {
+        this.recovering = false;
+        this.host.event?.('webgl-restored', 'back on WebGL after a lost context');
+      }
       this.host.label('webgl');
       if (refit) this.host.refit();
     } catch {
@@ -138,15 +146,20 @@ export class WebglRenderer<A extends WebglAddonLike> {
       } catch {
         /* half-built */
       }
-      if (this.hadContext) this.lost();
+      if (this.hadContext) this.lost('a try again found no context');
       else this.stayOnDom(); // no WebGL here at all: nothing to wait for
     }
   }
 
   /** The context was lost (or a try again failed): the DOM renderer, and a try again after a pause or never. */
-  private lost(): void {
+  private lost(why: string): void {
     this.drop();
     const wait = this.recovery.lost(this.timers.now());
+    this.recovering = wait !== null;
+    this.host.event?.(
+      'webgl-lost',
+      `${why} while ${this.visible ? 'shown' : 'hidden'}: ${wait === null ? 'the DOM renderer for good (lost too often)' : `the DOM renderer, WebGL tried again in ${wait} ms`}`,
+    );
     if (wait === null) {
       this.stayOnDom();
     } else {

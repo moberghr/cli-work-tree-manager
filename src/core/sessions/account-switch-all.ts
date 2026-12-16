@@ -46,26 +46,37 @@ export async function switchAllSessions<T extends SwitchAllSession>(
     accountOf: (s: T) => string;
     idOf: (s: T) => string;
     switchAccount: (id: string, to: string) => Promise<SwitchResult>;
+    /** A line for the debug log: which sessions it moves, from which account, and how it ended. */
+    log?: (line: string) => void;
   },
   to: string,
   from?: string,
 ): Promise<SwitchAllRow[]> {
   const rows: SwitchAllRow[] = [];
-  for (const s of sessionsToSwitch(deps.sessions(), deps.accountOf, to, from)) {
+  const list = sessionsToSwitch(deps.sessions(), deps.accountOf, to, from);
+  const log = (line: string) => deps.log?.(`account switch (move all to ${to}${from ? `, from ${from}` : ''}): ${line}`);
+  log(
+    list.length
+      ? `starting: ${list.length} session${list.length === 1 ? '' : 's'}, one after another: ${list.map((s) => `${s.target} · ${s.branch} (on ${deps.accountOf(s)})`).join(', ')}`
+      : 'nothing to move',
+  );
+  for (const s of list) {
     const id = deps.idOf(s);
     const label = `${s.target} · ${s.branch}`;
     // One that fails is said and the rest still go.
-    const r = await deps.switchAccount(id, to).catch((err: unknown): SwitchResult => ({
-      ok: false,
-      status: 502,
-      error: err instanceof Error ? err.message : String(err),
-    }));
+    // (The switcher logs each switch's own start and end; a throw past it is said here.)
+    const r = await deps.switchAccount(id, to).catch((err: unknown): SwitchResult => {
+      const error = err instanceof Error ? err.message : String(err);
+      log(`${label}: failed: ${error}`);
+      return { ok: false, status: 502, error };
+    });
     rows.push(
       r.ok
         ? { id, label, outcome: r.outcome, ...(r.interrupted ? { interrupted: true } : {}), ...(r.continued ? { continued: true } : {}) }
         : { id, label, error: r.error },
     );
   }
+  if (list.length) log(`done: ${switchAllSummary(rows, to)}`);
   return rows;
 }
 

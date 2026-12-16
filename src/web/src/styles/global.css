@@ -753,3 +753,38 @@ pre {
 .wd-typing *::after {
   animation-play-state: paused !important;
 }
+
+/* The top-level error boundary's page (ErrorBoundary.tsx): what failed, and Reload. */
+.wd-page-crash {
+  max-width: 760px;
+  margin: 64px auto;
+  padding: 0 var(--space-4);
+  color: var(--fg);
+}
+.wd-page-crash h1 {
+  font-size: var(--text-title);
+  margin: 0 0 var(--space-3);
+}
+.wd-page-crash p {
+  color: var(--muted);
+  margin: 0 0 var(--space-4);
+}
+.wd-page-crash pre {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--space-3);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 40vh;
+  overflow: auto;
+}
+.wd-page-crash details {
+  margin-bottom: var(--space-4);
+}
+.wd-page-crash summary {
+  cursor: pointer;
+  color: var(--muted);
+}

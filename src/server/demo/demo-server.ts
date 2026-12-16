@@ -1125,6 +1125,7 @@ export async function startDemoServer(opts: DemoServerOptions): Promise<DiffServ
   app.post('/api/terminals/:id/ticket', (c) => c.json({ fallback: true } satisfies TerminalTicketWire));
   // Its pretend terminals measure nothing worth keeping: taken and dropped (nothing is written).
   app.post('/api/terminal-perf', (c) => c.body(null, 204));
+  app.post('/api/page-errors', (c) => c.body(null, 204));
 
   // -- side panes --------------------------------------------------------------
   app.get('/api/projects', (c) => c.json(scenario.projects()));

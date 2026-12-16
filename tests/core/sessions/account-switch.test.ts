@@ -30,7 +30,9 @@ const ACCOUNTS: AccountInfo[] = [
 ];
 
 /** A world of one session `s`, whose Claude is `running` in the host or not, `outside` it, `busy` or not. */
-function world(over: { s?: WorktreeSession | null; running?: boolean; outside?: boolean; busy?: boolean } = {}) {
+function world(
+  over: { s?: WorktreeSession | null; running?: boolean; outside?: boolean; busy?: boolean; carryOn?: AccountSwitchDeps['carryOn'] } = {},
+) {
   const w = {
     s: over.s === undefined ? session() : over.s,
     running: over.running ?? true,
@@ -38,6 +40,7 @@ function world(over: { s?: WorktreeSession | null; running?: boolean; outside?: 
     busy: over.busy ?? false,
     archiving: false,
     log: [] as string[],
+    debug: [] as string[],
     notes: [] as Array<[string, string]>,
     failMove: null as string | null,
     failRecord: null as string | null,
@@ -74,6 +77,8 @@ function world(over: { s?: WorktreeSession | null; running?: boolean; outside?: 
       if (w.failRestart && (w.failResumeOnAnyAccount || w.s?.account)) throw new Error(w.failRestart);
     },
     note: (id, text, level) => w.notes.push([level, text]),
+    log: (line) => w.debug.push(line),
+    ...(over.carryOn ? { carryOn: over.carryOn } : {}),
   };
   return { w, sw: createAccountSwitcher(deps) };
 }
@@ -165,6 +170,54 @@ describe('switchAccount', () => {
   it('busy but not running in the host: recorded, nothing interrupted', async () => {
     const { sw } = world({ busy: true, running: false });
     expect(await sw.switchAccount(ID, 'work')).toEqual({ ok: true, outcome: 'recorded', moved: 2 });
+  });
+});
+
+describe('the debug log (a black window after a move of all sessions left no trace of the switch)', () => {
+  it('a switch says its start (from, to, how) and how it ended', async () => {
+    const { w, sw } = world({ busy: true });
+    await sw.switchAccount(ID, 'work');
+    expect(w.debug[0]).toBe(
+      'account switch: api feat/x from default to work: starting (its agent runs in the PTY host: stopped and restarted)',
+    );
+    expect(w.debug.at(-1)).toBe('account switch: api feat/x to work: switched (2 entries moved), its turn interrupted');
+  });
+
+  it('not running: recorded for its next start, said so', async () => {
+    const { w, sw } = world({ running: false });
+    await sw.switchAccount(ID, 'work');
+    expect(w.debug[0]).toContain('not running: recorded for its next start');
+    expect(w.debug.at(-1)).toBe('account switch: api feat/x to work: recorded (2 entries moved)');
+  });
+
+  it('a refusal is said with its status and reason', async () => {
+    const { w, sw } = world();
+    await sw.switchAccount(ID, 'nobody');
+    expect(w.debug).toEqual([expect.stringMatching(/^account switch: api feat\/x to nobody: refused \(\d{3}\): /)]);
+  });
+
+  it('every Activity note goes to the log too, the owner question follow-up included', async () => {
+    let follow: (() => void) | null = null;
+    const done = new Promise<void>((r) => (follow = r));
+    const { w, sw } = world({
+      carryOn: async () => {
+        follow?.();
+        return { copied: true, continued: null };
+      },
+    });
+    await sw.switchAccount(ID, 'work');
+    await done;
+    await new Promise((r) => setTimeout(r, 0));
+    expect(w.notes.length).toBeGreaterThan(1);
+    for (const [, text] of w.notes) expect(w.debug).toContainEqual(`account switch: api feat/x: ${text}`);
+    expect(w.debug.some((l) => l.includes('copy the conversation to the work login'))).toBe(true);
+  });
+
+  it('a failure note is marked warn', async () => {
+    const { w, sw } = world();
+    w.failMove = 'disk full';
+    await sw.switchAccount(ID, 'work');
+    expect(w.debug.some((l) => l.startsWith('account switch: api feat/x: warn: ') && l.includes('disk full'))).toBe(true);
   });
 });
 

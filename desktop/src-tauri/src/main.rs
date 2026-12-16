@@ -23,6 +23,9 @@
 mod badge;
 #[cfg(target_os = "macos")]
 mod frame_rate;
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+mod page_process;
+mod page_watch;
 mod path_setup;
 mod runtime;
 mod updates;
@@ -481,7 +484,25 @@ fn main() {
     let first_run = first_run.get();
     let asks = if DEV { std::sync::mpsc::channel::<updates::Request>().0 } else { updates::spawn(log, work_dir()) };
 
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // The page's web content process ended (killed for memory, or crashed): the window draws nothing — it went black —
+    // until the page loads again. Logged and reloaded, unless it keeps ending (page_process.rs).
+    #[cfg(target_os = "macos")]
+    let builder = {
+        let ends = std::sync::Mutex::new(page_process::Terminations::default());
+        builder.on_web_content_process_terminate(move |webview| {
+            let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+            let reload = ends.lock().map(|mut t| t.ended(now)).unwrap_or(true);
+            let url = webview.url().ok().map(|u| u.to_string());
+            log(&page_process::log_line(url.as_deref(), reload));
+            if reload {
+                if let Err(e) = webview.reload() {
+                    log(&format!("couldn't reload the page: {e}"));
+                }
+            }
+        })
+    };
+    builder
         .setup(move |app| {
             let mut builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .title(if DEV { "Dirigent (dev)" } else { "Dirigent" })
@@ -563,6 +584,7 @@ fn main() {
                 }
             }
             let window = builder.build()?;
+            watch_page(window.clone());
             // The screen's own frame rate, not WebKit's 60 (frame_rate.rs).
             #[cfg(target_os = "macos")]
             {
@@ -660,6 +682,35 @@ fn main() {
         })
         .run(tauri::generate_context!())
         .expect("error while running the work window");
+}
+
+/// Ask the page every few seconds whether it still runs, and log when it stops answering and when it is back
+/// (page_watch.rs). Its own thread: the window's follow loop sleeps between looks at dirigent web.
+fn watch_page(window: tauri::WebviewWindow) {
+    use std::sync::{Arc, Mutex};
+    let start = Instant::now();
+    let ms = move || start.elapsed().as_millis() as u64;
+    let watch = Arc::new(Mutex::new(page_watch::PageWatch::new(ms())));
+    // What an answer changed (the page is back), logged by this thread: the answer runs on the main thread, which
+    // only records it.
+    let back: Arc<Mutex<Option<page_watch::Change>>> = Arc::new(Mutex::new(None));
+    thread::spawn(move || loop {
+        thread::sleep(page_watch::ASK_EVERY);
+        let (answered, came_back) = (watch.clone(), back.clone());
+        let _ = window.eval_with_callback("1", move |_| {
+            if let Some(c) = answered.lock().ok().and_then(|mut w| w.answered(ms())) {
+                if let Ok(mut b) = came_back.lock() {
+                    *b = Some(c);
+                }
+            }
+        });
+        let shown = window.is_visible().unwrap_or(true) && !window.is_minimized().unwrap_or(false);
+        let stalled = watch.lock().ok().and_then(|mut w| w.look(ms(), shown));
+        let returned = back.lock().ok().and_then(|mut b| b.take());
+        for c in [returned, stalled].into_iter().flatten() {
+            log(&page_watch::log_line(&c, window.url().ok().map(|u| u.to_string()).as_deref()));
+        }
+    });
 }
 
 #[cfg(test)]

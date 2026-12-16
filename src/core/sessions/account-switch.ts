@@ -52,6 +52,8 @@ export interface AccountSwitchDeps {
   resume: (id: string, how: 'halted' | 'stopped') => Promise<string | void>;
   /** One line of what a switch decided, for the Activity panel. */
   note?: (id: string, text: string, level: 'action' | 'info' | 'warn') => void;
+  /** A line for the debug log: each switch's start and how it ended, and every note (dirigent web: `debugLog`). */
+  log?: (line: string) => void;
   changed?: () => void;
   /** Drop an agent restart waiting for its turn (agent-restart.ts): the switch restarts it anyway. True when one was waiting. */
   cancelRestart?: (id: string) => boolean;
@@ -78,11 +80,24 @@ export const CONTINUED = '; it was working or waiting on you, so that turn was i
 
 const msg = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-export function createAccountSwitcher(deps: AccountSwitchDeps) {
+export function createAccountSwitcher(given: AccountSwitchDeps) {
   /** Where each switch being done goes. */
   const targets = new Map<string, string>();
 
   const name = (s: WorktreeSession) => `${s.target} ${s.branch}`;
+  const log = (line: string) => given.log?.(`account switch: ${line}`);
+  const labelOf = (id: string) => {
+    const s = given.session(id);
+    return s ? name(s) : id;
+  };
+  // Every note goes to the debug log too: what the Activity panel showed is also there after a restart of the app.
+  const deps: AccountSwitchDeps = {
+    ...given,
+    note: (id, text, level) => {
+      log(`${labelOf(id)}: ${level === 'warn' ? 'warn: ' : ''}${text}`);
+      given.note?.(id, text, level);
+    },
+  };
 
   /** Move the files and record the account; a failed record puts the files back. Returns how many entries moved. */
   const moveAndRecord = async (s: WorktreeSession, to: string, from: string): Promise<number> => {
@@ -182,6 +197,17 @@ export function createAccountSwitcher(deps: AccountSwitchDeps) {
   };
 
   async function switchAccount(id: string, to: string): Promise<SwitchResult> {
+    const r = await switchOne(id, to);
+    log(
+      `${labelOf(id)} to ${to}: ` +
+        (r.ok
+          ? `${r.outcome}${r.moved !== undefined ? ` (${r.moved} entries moved)` : ''}${r.interrupted ? ', its turn interrupted' : ''}${r.continued ? ', told to continue once ready' : ''}`
+          : `refused (${r.status}): ${r.error}`),
+    );
+    return r;
+  }
+
+  async function switchOne(id: string, to: string): Promise<SwitchResult> {
     const s = deps.session(id);
     if (!s) return { ok: false, status: 404, error: 'unknown session' };
     const acc = deps.accounts(s);
@@ -199,6 +225,9 @@ export function createAccountSwitcher(deps: AccountSwitchDeps) {
     const before = await refusalBeforeStop(s, id);
     if (before) return { ok: false, status: 409, error: `stays on ${acc.current}: ${before}` };
 
+    log(
+      `${name(s)} from ${acc.current} to ${to}: starting (${inHost ? 'its agent runs in the PTY host: stopped and restarted' : 'not running: recorded for its next start'})`,
+    );
     if (!inHost) {
       // Nothing to stop: the files move and the account is recorded; the next start uses it.
       try {
