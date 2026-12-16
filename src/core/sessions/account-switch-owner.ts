@@ -1,3 +1,4 @@
+import type { HeldWhy } from '../api-types.js';
 import type { OwnerQuestionScreen } from '../agents/types.js';
 import type { AccountIdentity } from './account-identity.js';
 import { CONTINUE_TEXT, type FollowUp } from './account-switch.js';
@@ -152,7 +153,8 @@ export interface FollowUpIo {
   /** The restarted agent says it is at its prompt (`restartedReady`). */
   ready: (id: string) => boolean;
   /** Type a message in, as `dirigent send` does. */
-  send: (id: string, text: string) => Promise<unknown>;
+  /** Queue `text` as a note: what became of it (held: waits for its prompt to be free). */
+  send: (id: string, text: string) => Promise<{ held?: HeldWhy } | void>;
   sleep?: (ms: number) => Promise<void>;
 }
 
@@ -174,6 +176,7 @@ export async function followSwitch(
   const afterSend = Math.max(1, Math.ceil((opts.afterSendMs ?? 15_000) / every));
   let copied = false;
   let sent = false;
+  let held: HeldWhy | undefined;
   let answers = 0;
   for (; left > 0; left--) {
     if (await io.asks(id)) {
@@ -193,7 +196,7 @@ export async function followSwitch(
     if (io.ready(id)) {
       if (!opts.interrupted) return { copied, continued: null };
       if (!sent) {
-        await io.send(id, CONTINUE_TEXT);
+        held = (await io.send(id, CONTINUE_TEXT))?.held;
         sent = true;
         // Look a little longer, for a question the message opens.
         left = Math.min(left, afterSend + 1);
@@ -201,5 +204,5 @@ export async function followSwitch(
     }
     await sleep(every);
   }
-  return { copied, continued: opts.interrupted ? sent : null };
+  return { copied, continued: opts.interrupted ? sent : null, ...(sent && held ? { held } : {}) };
 }

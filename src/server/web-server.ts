@@ -73,7 +73,7 @@ import { resolveRepoDiff } from '../core/diff/diff-scope.js';
 import { loadHistory, type WorktreeSession } from '../core/sessions/history.js';
 import { disposeAllWatchers, disposeSessionWatcher, findSession, subscribeSession } from '../core/sessions/web-state.js';
 import { createFsWatcher } from '../core/platform/fs-watcher.js';
-import { mountSessionCommentRoutes } from './routes/session-comment-routes.js';
+import { mountSessionCommentRoutes, watchWaitingNotes } from './routes/session-comment-routes.js';
 import { mountPanesRoutes } from './routes/panes-routes.js';
 import { mountWorktreeRoutes } from './routes/worktree-routes.js';
 import { mountScopeRoutes } from './routes/scope-routes.js';
@@ -181,6 +181,8 @@ import { followSwitch, OWNER_NOT_SHOWN } from '../core/sessions/account-switch-o
 import { createAccountSwitchLink } from '../core/sessions/account-switch-link.js';
 import { hostHealth, type HostHealth } from '../core/pty/host-health.js';
 import { restartHost } from '../core/pty/host-control.js';
+import { outcomeFromWire } from '../core/comments/note-delivery.js';
+import { carriedOnNote, takeCarriedOn } from '../core/pty/restart-carry-on.js';
 import { mountPtyHostRoutes } from './routes/pty-host-routes.js';
 import { DEFAULT_SLEEP_AFTER_MINUTES, sleepAfterMs, sleepCandidates, sleepPlan } from '../core/pty/idle-sleep.js';
 import { sleepChecks } from '../core/pty/sleep-checks.js';
@@ -596,7 +598,17 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
 
   // Per-session comments (file-backed). Emits comments-changed via broadcast.
   // Scope pages list a session's comments too, so a change here reaches their streams (scopeApi is mounted later).
-  mountSessionCommentRoutes(app, { broadcast, notifyScope: (data) => scopeApi?.emitCommentsChanged(data) });
+  mountSessionCommentRoutes(app, {
+    broadcast,
+    notifyScope: (data) => scopeApi?.emitCommentsChanged(data),
+    // A note held long with its prompt not found on screen (a Claude Code screen Dirigent no longer reads?): said there.
+    warnHeld: (id, text) => {
+      const s = findSession(id);
+      const run = activity.start('notes', 'A note waiting for its prompt');
+      run.note(`${s ? `${s.target} ${s.branch}` : id}: ${text}`, { level: 'warn', sessionId: s ? id : undefined });
+      run.fail(text);
+    },
+  });
 
   // Driving a session from outside its terminal: send, start, stop, its screen (`dirigent send` …).
   mountSessionControlRoutes(app, { broadcast });
@@ -748,6 +760,9 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
                 body: JSON.stringify({ side: 'general', status: 'published', body: text }),
               });
               if (!res.ok) throw new Error(`queueing it failed (${res.status})`);
+              // Held (its prompt not free): said so, not "told it to continue".
+              const outcome = outcomeFromWire(await res.json().catch(() => null));
+              return outcome.delivery === 'held' ? { held: outcome.held } : {};
             },
           },
           { interrupted },
@@ -846,7 +861,24 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
         } satisfies NotifyEvent);
     }
   };
-  const startupTimer = !jobs ? null : setInterval(() => void lookForStartupQuestions().catch(() => undefined), STARTUP_QUESTION_EVERY_MS);
+  // What the PTY host made of the turns its restart cut off (it has no Activity of its own): said there, per session.
+  const sayCarriedOn = (): void => {
+    const out = bestEffort('take carry-on outcomes', takeCarriedOn, []) ?? [];
+    if (!out.length) return;
+    const run = activity.start('agents', 'Carrying on after a PTY host restart');
+    for (const { id, how } of out) {
+      const [text, level] = carriedOnNote(how);
+      const s = findSession(id);
+      run.note(`${s ? `${s.target} ${s.branch}` : id}: ${text}`, { level, sessionId: s ? id : undefined });
+    }
+    run.done(`${out.length} interrupted turn${out.length === 1 ? '' : 's'}`);
+  };
+  const startupTimer = !jobs
+    ? null
+    : setInterval(() => {
+        void lookForStartupQuestions().catch(() => undefined);
+        sayCarriedOn();
+      }, STARTUP_QUESTION_EVERY_MS);
   startupTimer?.unref?.();
 
   // The Time tab's days (core/time/time-keeper.ts): today after each turn and
@@ -1493,7 +1525,11 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
   const wsBridge = attachTerminalWs(handle.httpServer, handle.port);
   // Pick up PTYs that survived a previous `dirigent web` in the PTY host so
   // their badges show immediately. Never spawns a host.
-  void initPtyPool();
+  // Then the notes still waiting for those terminals (held over a draft, left for a turn) are watched again: the chain
+  // the last dirigent web had going ended with it. Not the dev server: the real dirigent web does it, and must not twice.
+  void initPtyPool().then(() => {
+    if (!dev) watchWaitingNotes(ptyTerminals().map((t) => t.id));
+  });
   // Setup runs an earlier work process left (it stopped while one ran, or before it started the agent that waited):
   // each still ours is stopped, the run marked failed, and the agent that waited on it started now with the note
   // (stopSetup → the starter set above). Not the dev server: the real dirigent web does it, and must not twice. Each run on

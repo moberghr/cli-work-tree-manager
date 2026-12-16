@@ -6,6 +6,7 @@ import type { TerminalColors } from './terminal-colors.js';
 import type { WindowsPty } from './terminal-size.js';
 import { StreamStatus, type StreamSignal } from './stream-status.js';
 import { logSwallowed } from '../platform/best-effort.js';
+import type { PromptScreen } from '../agents/types.js';
 
 const { Terminal } = xtermHeadless;
 const { SerializeAddon } = xtermSerialize;
@@ -305,6 +306,47 @@ export class ScreenMirror {
         settle();
       }
     });
+  }
+
+  /** Resolves once everything written so far is parsed (a write's callback runs once it is). */
+  settled(): Promise<void> {
+    return new Promise((resolve) => {
+      if (this.disposed) return resolve();
+      try {
+        this.terminal.write('', () => resolve());
+      } catch {
+        resolve();
+      }
+    });
+  }
+
+  /**
+   * The visible screen for an agent to read its prompt from (`PromptScreen`, agents/types.ts): each row, the same row with
+   * its dim cells blanked, and the cursor (null while hidden). Null when it can't be read.
+   */
+  promptScreen(): PromptScreen | null {
+    try {
+      const buf = this.terminal.buffer.active;
+      const rows: string[] = [];
+      const bright: string[] = [];
+      for (let y = buf.viewportY; y < buf.viewportY + this.terminal.rows; y++) {
+        const line = buf.getLine(y);
+        let all = '';
+        let lit = '';
+        for (let x = 0; line && x < this.terminal.cols; x++) {
+          const cell = line.getCell(x);
+          if (!cell || cell.getWidth() === 0) continue;
+          const ch = cell.getChars() || ' ';
+          all += ch;
+          lit += cell.isDim() ? ' '.repeat(cell.getWidth()) : ch;
+        }
+        rows.push(all.trimEnd());
+        bright.push(lit.trimEnd());
+      }
+      return { rows, bright, cursor: this.st.cursorHidden ? null : { x: buf.cursorX, y: buf.cursorY } };
+    } catch {
+      return null;
+    }
   }
 
   /** The visible screen as plain text, one line per row. */

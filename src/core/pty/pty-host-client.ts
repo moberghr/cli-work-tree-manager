@@ -1,9 +1,11 @@
 import path from 'node:path';
+import { isAnswerRefusal, type AnswerOutcome, type AnswerSpec } from './answer-keys.js';
 import { spawnDetachedWork } from '../platform/process.js';
 import { getConfigDir } from '../platform/config.js';
 import { isPidAlive } from '../platform/process.js';
 import { ensureFile, withFileLock } from '../platform/fs-safe.js';
 import type { EnvDelta } from '../platform/env-delta.js';
+import type { TypeRefusal } from './prompt-gate.js';
 import { PROTOCOL_VERSION, readHostInfo, type HostInfo, type PtyInfo, type SpawnSpec } from './pty-host-protocol.js';
 
 export class PtyHostVersionError extends Error {
@@ -266,6 +268,32 @@ export class PtyHostClient {
     } catch {
       return false;
     }
+  }
+
+  /**
+   * Dirigent's own typing (`POST /ptys/:id/type`, prompt-gate.ts): typed, or why not. `unsupported`: a host from before
+   * it (no `type` feature): nothing was typed. A call that failed (no answer in time): `gone` — never tried again here,
+   * since the host may have typed it.
+   */
+  async typeIn(id: string, text: string): Promise<{ typed: true } | { typed: false; why: TypeRefusal | 'unsupported' }> {
+    if (!(await this.features())?.includes('type')) return { typed: false, why: 'unsupported' };
+    const r = await this.call<{ typed?: unknown; why?: unknown }>('POST', `/ptys/${encodeURIComponent(id)}/type`, { text }).catch(
+      () => null,
+    );
+    if (r?.typed === true) return { typed: true };
+    const why = r?.why;
+    return { typed: false, why: why === 'typing' || why === 'draft' || why === 'unreadable' || why === 'dirigent' ? why : 'gone' };
+  }
+
+  /** Answer its permission prompt / question menu behind its prompt gate (answer-keys.ts); `unsupported`: a host from before. */
+  async answer(id: string, spec: AnswerSpec): Promise<AnswerOutcome | { answered: false; why: 'unsupported' }> {
+    if (!(await this.features())?.includes('answer')) return { answered: false, why: 'unsupported' };
+    const r = await this.call<{ answered?: unknown; why?: unknown }>('POST', `/ptys/${encodeURIComponent(id)}/answer`, spec).catch(
+      () => null,
+    );
+    if (r?.answered === true) return { answered: true };
+    // A failed call may have typed: never tried again.
+    return { answered: false, why: isAnswerRefusal(r?.why) ? r.why : 'gone' };
   }
 
   /**

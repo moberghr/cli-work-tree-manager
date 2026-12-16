@@ -1,3 +1,4 @@
+import type { HeldWhy } from '../api-types.js';
 import type { AccountInfo, LiveAgent } from '../agents/types.js';
 import type { WorktreeSession } from './session-types.js';
 import type { ActivityLog } from '../platform/activity.js';
@@ -248,6 +249,8 @@ export interface FollowUp {
   continued: boolean | null;
   /** Its question showed and wasn't answered: why. */
   unanswered?: string;
+  /** `continue` was queued, not typed: its prompt wasn't free (you were writing in it); typed once it is (driving-a-session…). */
+  held?: HeldWhy;
 }
 
 /** What a switch's follow-up did, as Activity lines. Pure. */
@@ -263,11 +266,23 @@ export function followUpNotes(f: FollowUp, to: string): Array<[string, 'action' 
       `Claude Code asks whether to copy the conversation to the ${to} login, and Dirigent didn't answer: ${f.unanswered}. Answer it in its terminal (Copy … and continue carries the conversation over)`,
       'warn',
     ]);
-  if (f.continued === true) out.push(['told it to continue', 'action']);
+  if (f.continued === true && f.held) out.push([HELD_CONTINUE[f.held], 'info']);
+  else if (f.continued === true) out.push(['told it to continue', 'action']);
   else if (f.continued === false && !f.unanswered)
     out.push(["couldn't tell it to continue (it didn't get ready in time): send it a message to carry on", 'warn']);
   return out;
 }
+
+/** What a switch's follow-up says of a `continue` it queued, by why it waits. */
+const HELD_CONTINUE: Record<HeldWhy, string> = {
+  typing:
+    "`continue` is queued until you finish typing in its terminal: Dirigent doesn't type over your message (sending yours carries the turn on too)",
+  draft:
+    "`continue` is queued: its terminal holds a message you haven't sent, which Dirigent doesn't type over. Send or clear it (sending carries the turn on)",
+  unreadable: "`continue` is queued: Dirigent can't see its prompt on screen (a dialog or menu open), and types it once it can",
+  'old-host':
+    '`continue` is queued: the PTY host is from before Dirigent checked its prompt, so it types only into an unattended, empty one (`dirigent pty-host --restart` adds the check)',
+};
 
 /** What a switch types to carry on a turn it found cut short. */
 export const CONTINUE_TEXT = 'continue';

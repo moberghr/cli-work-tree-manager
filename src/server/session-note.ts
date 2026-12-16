@@ -1,4 +1,5 @@
 import type { Hono } from 'hono';
+import { outcomeFromWire, type NoteOutcome } from '../core/comments/note-delivery.js';
 
 /**
  * Tell a session's Claude something from inside dirigent web: a published
@@ -13,13 +14,10 @@ export function noteThroughComments(app: Pick<Hono, 'request'>): (sessionId: str
 }
 
 /**
- * `noteThroughComments`, saying how it went: `delivered` when the route typed
- * it into its running agent now (its `delivery` is `typed`), false when it
- * waits for the agent's next turn.
+ * `noteThroughComments`, saying how it went (`NoteOutcome`): typed into its running agent now, held (its prompt isn't
+ * free: typed in once it is), left for its turn, or waiting for its next turn.
  */
-export function noteThroughCommentsDelivered(
-  app: Pick<Hono, 'request'>,
-): (sessionId: string, body: string) => Promise<{ delivered: boolean }> {
+export function noteThroughCommentsDelivered(app: Pick<Hono, 'request'>): (sessionId: string, body: string) => Promise<NoteOutcome> {
   return async (sessionId, body) => {
     const res = await app.request(`/api/sessions/${encodeURIComponent(sessionId)}/comments`, {
       method: 'POST',
@@ -27,7 +25,6 @@ export function noteThroughCommentsDelivered(
       body: JSON.stringify({ side: 'general', status: 'published', body }),
     });
     if (!res.ok) throw new Error(`posting the note failed: ${res.status}`);
-    const answer: unknown = await res.json().catch(() => null);
-    return { delivered: typeof answer === 'object' && answer !== null && (answer as { delivery?: unknown }).delivery === 'typed' };
+    return outcomeFromWire(await res.json().catch(() => null));
   };
 }

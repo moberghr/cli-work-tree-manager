@@ -21,7 +21,7 @@ const deps = (over: Partial<SendDeps> = {}, delivered: 'typed' | 'next-turn' | n
   const posted: string[] = [];
   return {
     posted,
-    post: vi.fn(async (_id: string, body: string) => (posted.push(body), delivered)),
+    post: vi.fn(async (_id: string, body: string) => (posted.push(body), { delivery: delivered })),
     hostRuns: () => false,
     runningOutside: () => false,
     start: vi.fn(async () => true),

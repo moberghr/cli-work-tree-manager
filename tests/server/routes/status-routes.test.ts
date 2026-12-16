@@ -1,4 +1,6 @@
 import fs from 'node:fs';
+import { checkAnswerScreen, type AnswerOutcome, type AnswerSpec } from '../../../src/core/pty/answer-keys.js';
+import { agentById } from '../../../src/core/agents/index.js';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -69,6 +71,20 @@ afterEach(() => {
 
 const post = (url: string, body: unknown = {}) =>
   app.request(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+
+/** The host's answer, as it does it (answer-keys.ts): Claude's check on this screen, then the keys; no screen: not in the host. */
+function fakePty(screen: () => string | null, type: (d: string) => void) {
+  return {
+    answer: async (_id: string, spec: AnswerSpec): Promise<AnswerOutcome> => {
+      const now = screen();
+      if (now === null) return { answered: false, why: 'gone' };
+      const check = checkAnswerScreen(agentById('claude').input, now, spec);
+      if (!check.answered) return check;
+      spec.keys.forEach(type);
+      return { answered: true };
+    },
+  };
+}
 
 describe('status routes', () => {
   it('broadcasts before anything else, and does its bookkeeping after replying', async () => {
@@ -294,7 +310,10 @@ describe('POST /api/sessions/:id/answer', () => {
     mountStatusRoutes(answerApp, {
       broadcast: (e) => events.push(e),
       presence,
-      pty: { screen: async () => screen, write: async (_id, d) => (typed.push(d), true) },
+      pty: fakePty(
+        () => screen,
+        (d) => typed.push(d),
+      ),
     });
     await recordStatusEvent(id, { kind: 'prompt', prompt: 'add the export' });
     await recordStatusEvent(id, { kind: 'notification', message: 'Claude needs your permission to use Bash', request: bash });
@@ -335,6 +354,25 @@ describe('POST /api/sessions/:id/answer', () => {
     screen = null;
     await refused(/not running in the PTY host/);
     expect(typed).toEqual([]);
+    expect(readStatus(id)?.state).toBe('needs_input');
+  });
+
+  it('the PTY host refuses while you type in its terminal, or Dirigent types; an old host with the terminal open: answer it there', async () => {
+    for (const [why, words] of [
+      ['typing', /You are typing in its terminal/],
+      ['dirigent', /Dirigent is typing into its terminal/],
+      ['old-host', /pty-host --restart/],
+    ] as const) {
+      const app3 = new Hono();
+      mountStatusRoutes(app3, { broadcast: () => {}, presence, pty: { answer: async () => ({ answered: false, why }) } });
+      const res = await app3.request(`/api/sessions/${encodeURIComponent(id)}/answer`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ answer: 'allow', request: bash }),
+      });
+      expect(res.status).toBe(409);
+      expect(((await res.json()) as { error: string }).error).toMatch(words);
+    }
     expect(readStatus(id)?.state).toBe('needs_input');
   });
 
@@ -411,8 +449,10 @@ describe('POST /api/sessions/:id/answer — a question menu', () => {
     mountStatusRoutes(app2, {
       broadcast: (e) => events.push(e),
       presence,
-      pty: { screen: async () => screen, write: async (_id, d) => (typed.push(d), true) },
-      pause: async () => undefined,
+      pty: fakePty(
+        () => screen,
+        (d) => typed.push(d),
+      ),
     });
     await recordStatusEvent(id, { kind: 'prompt', prompt: 'ask me' });
     await recordStatusEvent(id, { kind: 'notification', type: 'question', questions: [colour] });

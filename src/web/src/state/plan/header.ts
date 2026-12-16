@@ -174,7 +174,10 @@ export function criticLine(wire: PlanWire): { text: string; rerun: boolean; tone
 }
 
 /** What an approval or a send-back says happened: the agent told, or (`delivered === false`) saved for when it runs. */
-export function deliveryLine(what: 'approve' | 'changes', r: { rev: number; sent?: number; delivered?: boolean }): string {
+export function deliveryLine(what: 'approve' | 'changes', r: { rev: number; sent?: number; delivered?: boolean; held?: string }): string {
+  if (r.held === 'typing' || r.held === 'draft')
+    return 'Saved. Its terminal has a message you haven’t sent: the agent gets this with it, or once you clear it.';
+  if (r.held) return 'Saved. Its prompt isn’t free right now (a dialog, or an older terminal host): the agent gets this as soon as it is.';
   if (r.delivered === false) return 'Saved. The agent is not running now: it gets this when it next starts or takes a turn.';
   if (what === 'approve') return `Revision ${r.rev} approved: the agent was told, and may edit now.`;
   const n = r.sent ?? 0;

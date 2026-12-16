@@ -49,7 +49,7 @@ import {
   storeHolding,
   type Tell,
 } from '../../core/comments/linked-stores.js';
-import { deliverViaOwnedPty } from './session-comment-routes.js';
+import { deliverNote } from './session-comment-routes.js';
 import { streamSSE } from 'hono/streaming';
 import { report } from '../../core/platform/report.js';
 
@@ -724,7 +724,7 @@ export function mountScopeRoutes(
       const comment = store.post(home === ctx.own ? input : { ...input, status: 'published' });
       storeChanged(ctx, home, { id: comment.id });
       // In the session's store, it's that session's Claude's: an idle one in the host gets it now, as from the Diff tab.
-      if (home !== ctx.own) void deliverViaOwnedPty(home, comment.author);
+      if (home !== ctx.own) void deliverNote(home, comment.author);
       return c.json({ comment, comments: listFor(ctx) });
     } catch (err) {
       return c.json({ error: (err as Error).message }, 400);

@@ -144,10 +144,10 @@ export interface AgentLaunch {
 }
 
 /** Whether a keystroke may answer a permission request now (the dialog on its screen is that request's), and if not, why. */
-export type DialogCheck = { ok: true } | { ok: false; reason: 'no-dialog' | 'other-request' | 'not-default' };
+export type DialogCheck = { ok: true } | { ok: false; reason: 'no-dialog' | 'other-request' | 'not-default' | 'draft' };
 
 /** Its question menu on screen: may it be answered by keystroke now. */
-export type MenuCheck = { ok: true } | { ok: false; reason: 'no-menu' | 'other-menu' | 'multi-select' };
+export type MenuCheck = { ok: true } | { ok: false; reason: 'no-menu' | 'other-menu' | 'multi-select' | 'draft' };
 
 /** A step of the agent's question about a conversation another login started (`AgentInput.ownerQuestion`). */
 export interface OwnerQuestionScreen {
@@ -161,8 +161,27 @@ export interface OwnerQuestionScreen {
   submits: boolean;
 }
 
+/**
+ * A terminal's visible screen for an agent to read its prompt from: each row as drawn, and as drawn without its dim
+ * cells (blanked, same columns) — the placeholder and suggestions an agent draws dim in an empty prompt are not a draft.
+ * `cursor`: where it is (rows from the top), null when hidden or not known.
+ */
+export interface PromptScreen {
+  rows: string[];
+  bright: string[];
+  cursor: { x: number; y: number } | null;
+}
+
+/** What is in its prompt: nothing (Dirigent may type), something of yours, or it can't tell (no prompt on screen it knows). */
+export type PromptState = 'empty' | 'draft' | null;
+
 /** Typing into its terminal. */
 export interface AgentInput {
+  /**
+   * Its prompt, read from its screen (`PromptScreen`): Dirigent types into it by itself only when this says `empty`
+   * (core/pty/prompt-gate.ts). Absent: the PTY host follows your keys instead (`DraftRecord`).
+   */
+  promptState?(screen: PromptScreen): PromptState;
   /** Type `text` into its prompt and submit it (`write`: the PTY; `wait`: a pause, for tests). */
   submit(write: (data: string) => Promise<boolean>, text: string, wait?: (ms: number) => Promise<void>): Promise<boolean>;
   /**

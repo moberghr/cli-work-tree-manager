@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import type { NoteOutcome } from '../../core/comments/note-delivery.js';
 import type { Context, Hono } from 'hono';
 import type { NotifyEvent } from '../../core/api-types.js';
 import { criticPrompt, parseDoubts } from '../../core/plan/plan-critic.js';
@@ -61,7 +62,8 @@ import { findSession } from '../../core/sessions/web-state.js';
  *
  * The GETs change nothing. Approve and Request changes are the user's (a POST, refused cross-site: §1.5): the note
  * goes to the agent first, and the record is written only once it went — and only if the plan is still what the note
- * was made of. They answer `delivered`: true only when the note was typed into its running agent now, false when it
+ * was made of. They answer `delivered`: true only when the note was typed into its running agent now (`held` when it is
+ * idle but its prompt holds your unsent text: typed in once that is sent or cleared), false when it
  * waits for the agent's next turn. The critic is a read-only run in the session's own folder (§1.7, injected); what it
  * says is data, fenced in the note that may carry it to the agent (`changesNote`). Each change: `session-plan-changed`
  * {sessionId} and `sessions-changed`. A plan record this work can't read (plan-store.ts) is said, never written over:
@@ -69,8 +71,8 @@ import { findSession } from '../../core/sessions/web-state.js';
  */
 export interface SessionPlanDeps {
   broadcast: (event: string, data: unknown) => void;
-  /** Tell the session's agent (a published note, through its comments route): `delivered` when typed into it now. */
-  tell: (sessionId: string, body: string) => Promise<{ delivered: boolean }>;
+  /** Tell the session's agent (a published note, through its comments route): what happened to it (`NoteOutcome`). */
+  tell: (sessionId: string, body: string) => Promise<NoteOutcome>;
   /** Raise a notification, by where you are looking (as every one). */
   notify: (event: NotifyEvent, sessionName: string) => void;
   config: () => WorkConfig | null | undefined;
@@ -392,9 +394,9 @@ export function mountSessionPlanRoutes(
     if (!planned.ok) return c.json({ error: planned.error }, 409);
     handing.add(id);
     try {
-      let delivered: boolean;
+      let outcome: NoteOutcome;
       try {
-        ({ delivered } = await deps.tell(id, planned.note));
+        outcome = await deps.tell(id, planned.note);
       } catch (err) {
         return c.json({ error: `The note did not reach the agent, and the plan is as it was: ${(err as Error).message}` }, 502);
       }
@@ -408,7 +410,12 @@ export function mountSessionPlanRoutes(
       });
       if (!written.ok) return c.json({ error: written.error }, 409);
       changed(id);
-      return c.json(act === 'approve' ? { ok: true, rev, delivered } : { ok: true, rev, sent: planned.sent?.length ?? 0, delivered });
+      // `delivered`: typed into it now; `held`: it is idle but its prompt isn't free (typed in once it is).
+      const delivered = outcome.delivery === 'typed';
+      const held = outcome.delivery === 'held' ? { held: outcome.held } : {};
+      return c.json(
+        act === 'approve' ? { ok: true, rev, delivered, ...held } : { ok: true, rev, sent: planned.sent?.length ?? 0, delivered, ...held },
+      );
     } finally {
       handing.delete(id);
     }

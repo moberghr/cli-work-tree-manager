@@ -1533,7 +1533,9 @@ export type ActivityKind =
   | 'time'
   | 'agents'
   | 'accounts'
-  | 'processes';
+  | 'processes'
+  /** A note for a session's agent that waits (its prompt not free, or not found on screen). */
+  | 'notes';
 
 /** One thing a run decided or noticed ("archived …", "kept … because …"). */
 export interface ActivityNote {
@@ -1624,12 +1626,25 @@ export interface ConversationHit {
 
 // ---- driving a session from outside (session-control.ts) ----------------------------
 
-/** How a message reaches a session: typed in now (idle in the PTY host), on its next turn (busy, or a terminal outside work), or by starting its Claude. */
-export type SendHow = 'typed' | 'next-turn' | 'outside' | 'started';
+/**
+ * How a message reaches a session: typed in now (idle in the PTY host), on its next turn (busy, or a terminal outside work),
+ * held (idle, but its prompt isn't free: `HeldWhy`; typed in once it is, or handed over with the message you send), or by
+ * starting its Claude.
+ */
+export type SendHow = 'typed' | 'next-turn' | 'held' | 'outside' | 'started';
+
+/**
+ * Why a note to an idle agent waits instead of being typed in (core/pty/prompt-gate.ts): you are typing in its terminal;
+ * unsent text is in its prompt; its prompt isn't on screen (a dialog, a menu); its PTY host is from before this check
+ * and can't rule out your typing (`dirigent pty-host --restart`).
+ */
+export type HeldWhy = 'typing' | 'draft' | 'unreadable' | 'old-host';
 
 /** POST /api/sessions/:id/send. */
 export interface SendWire {
   how: SendHow;
+  /** With `how: 'held'`: why. */
+  held?: HeldWhy;
   sentAt: string;
 }
 

@@ -1,4 +1,5 @@
 import { contentBlocks, type TranscriptEntry } from './transcript.js';
+import { DRAFT_OVER_DIALOG_RE } from './permission.js';
 import type { QuestionAnswer, SessionQuestion } from '../../api-types.js';
 import type { MenuCheck } from '../types.js';
 
@@ -66,6 +67,7 @@ const squash = (s: string) => s.replace(/[\s\u2500-\u257f]+/g, '');
  */
 export function checkQuestionMenu(screen: string, questions: SessionQuestion[]): MenuCheck {
   if (questions.some((q) => q.multiSelect)) return { ok: false, reason: 'multi-select' };
+  if (DRAFT_OVER_DIALOG_RE.test(screen)) return { ok: false, reason: 'draft' };
   if (!/Enter to select/.test(screen)) return { ok: false, reason: 'no-menu' };
   const flat = squash(screen);
   const first = questions[0];

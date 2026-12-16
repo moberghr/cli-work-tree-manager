@@ -69,7 +69,7 @@ function app(over: Partial<SessionPlanDeps> = {}) {
     broadcast: (event, data) => events.push({ event, data }),
     tell: async (sessionId, body) => {
       told.push({ id: sessionId, body });
-      return { delivered: typedNow };
+      return { delivery: typedNow ? ('typed' as const) : ('next-turn' as const) };
     },
     notify: (event) => void notified.push(event),
     config: () => config,
@@ -341,7 +341,7 @@ describe('your acts on it', () => {
     const { app: a } = app({
       tell: async () => {
         store((r) => addComment(r, { anchor: 'intent', body: 'one more, from another tab' }, 'user', NOW, 'tother'));
-        return { delivered: true };
+        return { delivery: 'typed' as const };
       },
     });
     await send(a, 'POST', url('/comment'), { anchor: 'intent', body: 'Why not a queue?' });
@@ -390,7 +390,7 @@ describe('your acts on it', () => {
       tell: async (sessionId, body) => {
         told.push({ id: sessionId, body });
         store((r) => submitRevision(r, examplePlan(), [], NOW)); // the agent submits revision 2 meanwhile
-        return { delivered: true };
+        return { delivery: 'typed' as const };
       },
     });
     const r = await send(a, 'POST', url('/approve'), { rev: 1 });
@@ -431,7 +431,7 @@ describe('your acts on it', () => {
       tell: async (sessionId, body) => {
         told.push({ id: sessionId, body });
         await new Promise<void>((resolve) => (release = resolve));
-        return { delivered: true };
+        return { delivery: 'typed' as const };
       },
     });
     await send(a, 'POST', url('/comment'), { anchor: 'intent', body: 'Why not a queue?' });
