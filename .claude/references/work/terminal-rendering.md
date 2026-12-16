@@ -212,6 +212,28 @@ We have several clients on one PTY, some of them unwatched, hence the holder, th
 
 Whole synchronized-output frames (`HOLD 2026`) are in the pacer now: see "Synchronized output".
 
+
+## Hidden terminals draw once a second
+
+The deck hides its terminals with `visibility`, which stops no renderer: xterm parsed and drew every frame of every connected terminal, so each busy agent in the background cost the page a draw per frame of its output (the DOM renderer's, once a hidden terminal has let its WebGL context go). A terminal that isn't the one shown (`active` false: another session's, or every one while the Inbox is up) now gathers what arrives and writes it in one go after `HIDDEN_PACE_MS` (1 s): `OutputPace`, `web/src/state/output-pace.ts` (pure, times passed in; the idea is novadeck's unseen pace, none of its code). The shown one writes as output comes, as before.
+
+§ Whatever must come after held output writes it first (`flushPace`, `PtyView`): being shown again (parsed at the grid it was made for, then the refit; never a stale screen), every control frame (a screen, the output it missed, the exit and error lines), and the connection closing (so a reconnect in place continues from a screen that has it). Its position in the output (`StreamPosition`) still moves as each frame arrives.
+
+§ A hidden terminal still answers a query at once. It is usually its session's only client, so it is the one picked to answer ("Who answers a query"), and the agent waits for that answer. Output that holds a query is never held (`asksForAnswer`: loose on purpose — a wrong yes only draws early — and it reads a sequence split across two frames, one begun right after a sequence an ESC cut short, and the C1 forms). WHEN adding a query xterm answers, add it there.
+
+§ An agent never waits for a terminal nobody sees. What is held is not acked until it is drawn, and the host counts it as unacked with the frame it sends next and what the ack counter has not sent yet. So at most `PACE_MAX_BYTES` (24 KiB) is held: `PACE_MAX_BYTES + MAX_FRAME_CHARS + ACK_EVERY` stays under `HIGH_WATERMARK` (a byte is at most one character; `tests/web/output-pace.test.ts` keeps the sum), and holding alone neither pauses the PTY nor makes the host count the tab as behind (on Windows, where the PTY never pauses, a tab behind twice is caught up with a screen, which resets its scrollback). With 64 KiB, the first value, a simulation with the host's own pacer paused the PTY and put the tab behind on frames over ~29 000 characters. Measured: 20 MB printed by an agent whose terminal is hidden takes 1.01–1.03 s with pacing, 0.96–1.21 s without (two runs each; another session flooding the shown terminal at the same time, 0.95–0.98 s against 0.88–1.10 s).
+
+Measured (2026-12, M3 Pro, the built dashboard, five sessions each redrawing 20 lines every 50 ms, one shown, three 12 s windows):
+
+| ms per second | Before | After |
+|---|---|---|
+| Page main thread | 216 | 141 |
+| Script on the main thread | 76 | 55 |
+| Renderer process CPU | 288 | 227 |
+| GPU process CPU | 75 | 108 |
+
+The GPU process's CPU time goes up with no more work in it. Traced on the code this was first written against (before flow control): the same 60 presents a second and fewer WebGL flushes (40 → 31 a second), each costing about half more, as did every fixed-rate task on every thread of every Chrome process — the less loaded machine runs them slower (read as efficiency cores or a lower clock; not proven). So CPU-time totals understate the gain; there the page's main frames went 53 → 27 a second. Nothing is gained while the other sessions are idle. Not measured: Windows, the desktop app, a real Claude, and a browser window in the background (its timers fire about once a second, so a held write is drawn and acked up to a second late).
+
 ## Resizing and attaching at a size
 
 `core/pty/terminal-size.ts` holds the rules: a grid is whole numbers, 2..1000 columns and 2..500 rows (`validGrid`), and it is stated on an attach address as `?cols=…&rows=…` (`withGrid`, `gridFromParams`). It is pure and import-free, and the SPA imports it (`SPA_SHARED`).
