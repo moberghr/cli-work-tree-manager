@@ -145,7 +145,7 @@ describe('installKindOf', () => {
   it("the desktop app's copy, a git checkout, else npm", () => {
     expect(installKindOf('C:\\Users\\a\\.work\\runtime\\2.1.0', 'C:\\Users\\a\\.work', false)).toBe('desktop');
     expect(installKindOf('/home/a/src/work-tree', '/home/a/.work', true)).toBe('dev');
-    expect(installKindOf('/usr/lib/node_modules/@moberg_hr/work-tree', '/home/a/.work', false)).toBe('npm');
+    expect(installKindOf('/usr/lib/node_modules/@moberg_hr/dirigent', '/home/a/.work', false)).toBe('npm');
   });
 });
 

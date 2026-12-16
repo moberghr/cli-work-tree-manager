@@ -1,5 +1,5 @@
 {
-  "name": "@moberg_hr/work-tree",
+  "name": "@moberg_hr/dirigent",
   "version": "0.0.0-dev",
   "description": "Cross-platform Git worktree manager for multiple repositories",
   "type": "module",

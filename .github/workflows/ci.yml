@@ -135,7 +135,10 @@ jobs:
           # marketplace under ~/.claude, which must not be the runner's.
           export HOME="$RUNNER_TEMP/home" USERPROFILE="$RUNNER_TEMP/home"
           mkdir -p "$HOME"
-          npm install -g ./moberg_hr-work-tree-*.tgz
+          npm install -g ./moberg_hr-dirigent-*.tgz
+          # The names after the rename, and the ones before it, run the same scripts.
+          dirigent --version
+          dg --help | grep -i diff
           work todo add "smoke test"
           work todo | grep "smoke test"
           test -f "$HOME/.work/state.db"

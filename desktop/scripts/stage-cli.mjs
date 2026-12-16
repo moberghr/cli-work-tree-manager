@@ -5,7 +5,7 @@
 //
 //   node desktop/scripts/stage-cli.mjs <out-dir>
 //
-// What npm would install for `@moberg_hr/work-tree`: the package's `files`
+// What npm would install for `@moberg_hr/dirigent`: the package's `files`
 // (dist, the postinstall script, the Claude plugin), its production
 // dependencies, plus the Node runtime that runs it — THIS node, so the native
 // modules npm builds or downloads (better-sqlite3, node-pty) match its ABI.

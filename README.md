@@ -13,7 +13,7 @@ what each one planned and changed, what a review of it says, and where its pull 
 [**Download**](#install) · [Tour](#a-tour) · [All features](docs/features.md) · [Keyboard, CLI and settings](docs/reference.md) · [Website](https://moberghr.github.io/dirigent/) · [Changelog](CHANGELOG.md)
 
 [![Release](https://img.shields.io/github/v/release/moberghr/dirigent?label=release)](https://github.com/moberghr/dirigent/releases/latest)
-[![npm](https://img.shields.io/npm/v/@moberg_hr/work-tree?color=cb3837&logo=npm&label=npm)](https://www.npmjs.com/package/@moberg_hr/work-tree)
+[![npm](https://img.shields.io/npm/v/@moberg_hr/dirigent?color=cb3837&logo=npm&label=npm)](https://www.npmjs.com/package/@moberg_hr/dirigent)
 [![Platforms](https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-555.svg)](#install)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
@@ -21,7 +21,7 @@ what each one planned and changed, what a review of it says, and where its pull 
 
 </div>
 
-> **Dirigent is the new name of work.** The commands are now `dirigent` and `dg`; `work` and `wd` still run them, and the package and your settings are where they were. The installed app is still listed as **work**.
+> **Dirigent is the new name of work.** The commands are now `dirigent` and `dg`; `work` and `wd` still run them. The npm package is now `@moberg_hr/dirigent`, and your settings are where they were. The installed app is still listed as **work**.
 
 > **New this month:** [plan before building](#agree-on-the-plan-before-it-builds) · keys that work from inside a terminal, a command palette · [setup and archive scripts per repo](#and-the-rest) · which Claude account a session runs on · a [two-minute guided tour](#install) · dictation. The [changelog](CHANGELOG.md) has every release.
 
@@ -54,7 +54,7 @@ Dirigent runs on your machine, with the agent and the logins you already have. T
 **Or the command line**, with the same dashboard in your browser (Node 22.13 or newer):
 
 ```bash
-npm install -g @moberg_hr/work-tree     # or: brew install moberghr/work-tree/work
+npm install -g @moberg_hr/dirigent     # or: brew install moberghr/work-tree/work
 dirigent web
 ```
 
