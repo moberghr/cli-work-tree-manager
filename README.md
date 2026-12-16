@@ -12,7 +12,7 @@ what each one planned and changed, what a review of it says, and where its pull 
 
 [**Download**](#install) · [Tour](#a-tour) · [All features](docs/features.md) · [Keyboard, CLI and settings](docs/reference.md) · [Website](https://moberghr.github.io/dirigent/) · [Changelog](CHANGELOG.md)
 
-[![Release](https://img.shields.io/github/v/release/moberghr/cli-work-tree-manager?label=release)](https://github.com/moberghr/cli-work-tree-manager/releases/latest)
+[![Release](https://img.shields.io/github/v/release/moberghr/dirigent?label=release)](https://github.com/moberghr/dirigent/releases/latest)
 [![npm](https://img.shields.io/npm/v/@moberg_hr/dirigent?color=cb3837&logo=npm&label=npm)](https://www.npmjs.com/package/@moberg_hr/dirigent)
 [![Platforms](https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-555.svg)](#install)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
