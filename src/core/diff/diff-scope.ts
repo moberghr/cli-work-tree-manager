@@ -328,8 +328,23 @@ function* repoDiffSteps(base: 'uncommitted' | 'branch', sessionBaseBranch?: stri
   // even when it's HEAD — yielding a useless 0-commit "since branch" diff.
   // Fall back to it only so the toggle still resolves to *something*.
   // A recorded base wins, at its freshest; one that's gone (merged and deleted) leaves it to detection.
+  // A recorded base the branch has moved past yields to the mainline: when the mainline's merge-base is a
+  // descendant of the recorded one, the branch took in a mainline that already holds everything it shares
+  // with the recorded base (that base's work reached main; its origin copy deleted, the local one stale).
+  // Reported: feat/more-ui made from kb-answer-quality, whose work then reached main; Since branch kept diffing
+  // from the old fork point, 713 of main's commits too — 2,482 files for a 77-file change.
   const recorded = sessionBaseBranch ? yield* recordedBase(sessionBaseBranch) : null;
-  if (recorded) return { resolvedBase: recorded.ref, diffArg: recorded.mb };
+  if (recorded) {
+    const mainline = yield* findParent(true);
+    if (mainline) {
+      const mb = yield ['merge-base', mainline, 'HEAD'];
+      if (mb.exitCode === 0 && mb.stdout && mb.stdout !== recorded.mb) {
+        const behind = yield ['merge-base', '--is-ancestor', recorded.mb, mb.stdout];
+        if (behind.exitCode === 0) return { resolvedBase: mainline, diffArg: mb.stdout };
+      }
+    }
+    return { resolvedBase: recorded.ref, diffArg: recorded.mb };
+  }
   const parent = (yield* findParent(true)) ?? (yield* findParent(false));
   if (!parent) return { resolvedBase: 'HEAD', diffArg: 'HEAD' };
   let diffArg = 'HEAD';

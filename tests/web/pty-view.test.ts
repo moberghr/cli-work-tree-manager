@@ -373,6 +373,7 @@ import { requestTerminalReconnect } from '../../src/web/src/state/terminal-recon
 import { FIT_MIN_MS } from '../../src/web/src/state/fit-scheduler.js';
 import { TYPING_CLASS, TYPING_QUIET_MS } from '../../src/web/src/state/typing-quiet.js';
 import { WEBGL_RELEASE_MS } from '../../src/web/src/state/webgl-renderer.js';
+import { HIDDEN_PACE_MS } from '../../src/web/src/state/output-pace.js';
 import { FONT_SETTLE_MS } from '../../src/web/src/state/font-settle.js';
 import { FakeRecognition } from './dictation-fake.js';
 import { DEFAULT_TERMINAL_STYLE, TERMINAL_THEMES, type TerminalStyle } from '../../src/core/settings/terminal-style.js';
@@ -2548,5 +2549,101 @@ describe('PtyView: a dictated message to an agent says so (DICTATED_MARKER)', ()
     expect(box()!.value).toBe('half a thought');
     key({ key: 'Enter', altKey: true });
     expect(inputs(ws)).toEqual([{ type: 'input', data: `${MARK}half a thought` }]);
+  });
+});
+
+describe('PtyView: hidden in the deck, it draws its output once a second (output-pace.ts)', () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  /** Connected, its screen drawn, then hidden; what it wrote and sent until then forgotten. */
+  const hiddenTerminal = () => {
+    const { ws, term } = mount();
+    ws.serverOpen();
+    act(() => ws.control({ type: 'replay', data: '', cols: h.FIT.cols, rows: h.FIT.rows }));
+    act(() => root.render(createElement(PtyView, { sessionId: 's1', active: false })));
+    term.writes.length = 0;
+    ws.sent.length = 0;
+    return { ws, term };
+  };
+  const show = () => act(() => root.render(createElement(PtyView, { sessionId: 's1', active: true })));
+
+  it('holds what arrives and writes it as one write a second later; shown, it writes as output comes', () => {
+    const { ws, term } = hiddenTerminal();
+    act(() => ws.binary('one '));
+    act(() => ws.binary('two'));
+    expect(term.writes).toEqual([]);
+    act(() => void vi.advanceTimersByTime(HIDDEN_PACE_MS - 1));
+    expect(term.writes).toEqual([]);
+    act(() => void vi.advanceTimersByTime(1));
+    expect(term.writes).toEqual(['one two']);
+    show();
+    act(() => ws.binary('three'));
+    expect(term.writes).toEqual(['one two', 'three']);
+  });
+
+  it('writes at once output that asks the terminal something: its answer is not kept waiting', () => {
+    const { ws, term } = hiddenTerminal();
+    act(() => ws.binary('drawing'));
+    act(() => ws.binary('\x1b[6n'));
+    expect(term.writes).toEqual(['drawing\x1b[6n']);
+  });
+
+  it('acks what it held only once it is drawn', () => {
+    const { ws } = hiddenTerminal();
+    act(() => ws.binary('a'.repeat(ACK_EVERY)));
+    expect(ws.sent).toEqual([]);
+    act(() => void vi.advanceTimersByTime(HIDDEN_PACE_MS));
+    expect(ws.sent).toEqual([{ type: 'ack', chars: ACK_EVERY }]);
+  });
+
+  it('writes what it held before the line that says the session exited', () => {
+    const { ws, term } = hiddenTerminal();
+    act(() => ws.binary('held'));
+    act(() => ws.control({ type: 'exit', code: 0 }));
+    expect(term.writes[0]).toBe('held');
+    expect(term.writes[1]).toContain('session exited');
+  });
+
+  it('writes what it held before a screen it is sent', () => {
+    const { ws, term } = hiddenTerminal();
+    act(() => ws.binary('held'));
+    act(() => ws.control({ type: 'replay', data: 'SCREEN', cols: h.FIT.cols, rows: h.FIT.rows }));
+    expect(term.writes[0]).toBe('held');
+    expect(term.writes.join('')).toContain('SCREEN');
+    expect(term.writes.join('').indexOf('held')).toBeLessThan(term.writes.join('').indexOf('SCREEN'));
+  });
+
+  it('writes what it held when the connection closes', () => {
+    const { ws, term } = hiddenTerminal();
+    act(() => ws.binary('held'));
+    act(() => ws.serverClose());
+    expect(term.writes[0]).toBe('held');
+  });
+
+  it('shown again, what it held is parsed first, and only then is it fitted and its size sent', () => {
+    const { ws, term } = hiddenTerminal();
+    act(() => ws.binary('held'));
+    term.deferWrites = true;
+    show();
+    expect(term.writes).toEqual(['held']);
+    expect(ws.sent.filter((f) => (f as { type?: string }).type === 'resize')).toEqual([]);
+    act(() => term.parsed());
+    expect(ws.sent).toContainEqual({ type: 'resize', cols: term.cols, rows: term.rows });
+  });
+
+  it('shown again with nothing held, it is fitted at once', () => {
+    const { ws, term } = hiddenTerminal();
+    term.deferWrites = true;
+    show();
+    expect(ws.sent).toContainEqual({ type: 'resize', cols: term.cols, rows: term.rows });
+  });
+
+  it('writes nothing once it is gone', () => {
+    const { ws, term } = hiddenTerminal();
+    act(() => ws.binary('held'));
+    act(() => root.render(null));
+    act(() => void vi.advanceTimersByTime(HIDDEN_PACE_MS * 2));
+    expect(term.writes).toEqual([]);
   });
 });
