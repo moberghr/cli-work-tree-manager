@@ -3,7 +3,7 @@
 Notable changes per release. Releases up to 1.16.0 are described in the
 [GitHub Releases](https://github.com/moberghr/dirigent/releases).
 
-## 2.29.0 — 2026-12-16
+## 3.0.0 — 2026-12-16
 
 - **What waits for you is easier to see and to reach.** A session that needs you now has its own colour, coral, in the rail, the Inbox and the Sessions page, and the browser tab's icon shows how many wait. `Alt+I` goes to the next session that wants you and `Alt+Shift+I` to the one before, landing on the tab that holds the question; `Alt+O` goes back to the session you were in last; `Alt+H` hides the rail and the top bar so one session fills the window. The Sessions page lists what needs you first and sorts by any column you click. Pointing at a rail row shows what the session wants, with Allow and Deny on a permission prompt, in every view. An empty Inbox says so. The Sessions page and the Inbox fit a window 720 to 1,100 px wide. A sound when a session starts to need you is off by default: turn it on in the ? menu, per browser.
 - **A huge diff no longer eats the page.** A branch made from another branch that has since reached main showed all of main's commits as its own (2,482 files instead of 77 in one case); its diff is now taken from main. Whatever the base, the Diff tab draws at most 20,000 changed lines of a repo's files, and the rest wait for Load diff.
