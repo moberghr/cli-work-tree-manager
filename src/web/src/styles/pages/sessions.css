@@ -35,6 +35,10 @@
   color: var(--muted);
   white-space: nowrap;
 }
+/* A header that sorts (SortHeader: a link Button in the header's own text): the arrow of the way it runs. */
+.wd-st-sort-arrow {
+  margin-left: var(--space-1);
+}
 .wd-session-table td {
   padding: 9px 12px;
   border-bottom: 1px solid var(--border);
@@ -63,6 +67,10 @@
 .wd-session-row-unseen .wd-st-status,
 .wd-session-row-unseen .wd-st-branch {
   font-weight: 600;
+}
+/* "Needs your input" in the cue's colour, as the session header says it (not while snoozed: its icon is grey then). */
+.wd-st-status:has(.wd-rail-dot-needs_input:not(.wd-status-icon-muted)) .wd-st-label {
+  color: var(--cue-fg);
 }
 /* Name and repo on one line, then a badge or two only when they matter. */
 .wd-st-session {
@@ -198,8 +206,36 @@
   white-space: nowrap;
 }
 
-/* A narrow window (after its base rules, so it wins). */
-@media (max-width: 720px) {
+/* A narrow table (after its base rules, so it wins). Its room is the space beside the rail, not the window: a
+   half-screen window and a wide rail both take from it. What gives way, so that Summary — the most useful column —
+   keeps room to be read (it collapsed to "SU" at 800 px): */
+.wd-session-scroll {
+  container: sessions / inline-size;
+}
+/* ≤ 1000 px: the Project column; the project goes under the session's name, a second line. */
+@container sessions (min-width: 721px) and (max-width: 1000px) {
+  .wd-session-table .wd-st-col-project {
+    display: none;
+  }
+  .wd-st-session[data-project]::after {
+    content: attr(data-project);
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: var(--text-sm);
+    font-weight: 400;
+    color: var(--muted);
+  }
+}
+/* ≤ 840 px: Changes too (the session's page says it). */
+@container sessions (min-width: 721px) and (max-width: 840px) {
+  .wd-session-table .wd-st-col-changes {
+    display: none;
+  }
+}
+/* ≤ 720 px: the rows stack — in a narrow window (the rail a drawer), or beside the rail in a window under ~975 px
+   (the table is never wider than the window, so in a window ≤ 720 px this holds as before). */
+@container sessions (max-width: 720px) {
   /* Table -> stacked rows: status + session + summary stay, the rest wraps. */
   .wd-session-table thead {
     display: none;

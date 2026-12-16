@@ -65,6 +65,14 @@ describe('InboxTab', () => {
     expect(text(container.querySelector('.wd-inbox-rest'))).toBe("1 working, 2 quiet — they're in the list on the left."); // the untracked one is in the rail too
   });
 
+  it('the cue’s sound: its switch in the header, beside the notifications, off by default', () => {
+    localStorage.removeItem('work-web:cue-sound');
+    act(() => root.render(createElement(InboxTab, { sessions: SESSIONS, onOpenSession: () => {} })));
+    const sw = container.querySelector('.wd-tab-header .wd-cue-switch')!;
+    expect(text(sw)).toBe('Play a sound when a session needs you');
+    expect(sw.querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked).toBe(false);
+  });
+
   it('a session in the background is counted apart in the closing line, never in a section or the count', () => {
     const bg = { ...att('working', true, 3), background: { what: '/code-review' } };
     const sessions = [...SESSIONS, session('bg', bg)];
@@ -141,10 +149,18 @@ describe('InboxTab', () => {
     expect(text(container)).toContain('No session has reported its status yet');
   });
 
-  it('says so when nothing needs you', () => {
+  it('says so when nothing needs you: the mark with its cue quiet, the line, and under it what the agents are doing', () => {
     act(() => root.render(createElement(InboxTab, { sessions: [session('q', att('idle', true, 5))], onOpenSession: () => {} })));
-    expect(text(container)).toContain('Nothing needs you right now.');
-    expect(text(container.querySelector('.wd-inbox-rest'))).toBe("1 quiet — it's in the list on the left.");
+    const empty = container.querySelector('.wd-inbox-empty')!;
+    expect(text(empty.querySelector('.wd-inbox-empty-line'))).toBe('Nothing waits for your cue.');
+    // The mark, its cue an empty ring in the mark's own colour (nothing waits), not the coral.
+    const mark = empty.querySelector('svg.wd-inbox-empty-mark')!;
+    expect(mark.getAttribute('width')).toBe('40');
+    const cue = mark.querySelector('circle')!;
+    expect(cue.getAttribute('stroke')).toBe('currentColor');
+    expect(cue.getAttribute('fill')).not.toBe('#ff7a5c');
+    expect(text(empty.querySelector('.wd-inbox-rest'))).toBe("1 quiet — it's in the list on the left.");
+    expect(container.querySelectorAll('.wd-inbox-rest')).toHaveLength(1);
   });
 });
 
@@ -284,7 +300,11 @@ describe('SessionRail with attention', () => {
     const blocked = byName('blocked-old');
     expect(blocked.className).toContain('wd-dash-rail-item-unseen');
     expect(blocked.querySelector('.wd-rail-dot')!.className).toContain('wd-rail-dot-needs_input');
-    expect(blocked.getAttribute('title')).toContain('Claude needs your permission to use Edit');
+    // What it waits on: no tooltip (the row's card says it), and for a screen reader the row's description.
+    expect(blocked.getAttribute('title')).toBeNull();
+    expect(document.getElementById(blocked.getAttribute('aria-describedby')!)!.textContent).toContain(
+      'Claude needs your permission to use Edit',
+    );
     // A finished turn you haven't seen: the icon says idle, the blue review badge (and bold) that it's yours to look at.
     const done = byName('done');
     expect(done.querySelector('.wd-rail-dot')!.className).toContain('wd-rail-dot-quiet');
@@ -314,7 +334,18 @@ describe('SessionRail with attention', () => {
     const busy = row('busy').querySelector('.wd-rail-slot-owed')!;
     expect(text(busy)).toBe('1 reply +1');
     expect(busy.className).not.toContain('wd-rail-slot-owed-turn'); // pink: GitHub's
-    expect(busy.getAttribute('title')).toBe('Needs you: 1 reply to post · 1 review thread with no answer');
+    // What it owes, whole: in the row's card (no tooltip on the pill: two hovers would cover each other).
+    expect(busy.getAttribute('title')).toBeNull();
+    vi.useFakeTimers();
+    try {
+      act(() => {
+        row('busy').dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+        vi.advanceTimersByTime(400);
+      });
+      expect(document.querySelector('.wd-rail-card')!.textContent).toContain('Needs you: 1 reply to post · 1 review thread with no answer');
+    } finally {
+      vi.useRealTimers();
+    }
     expect(row('plain').querySelector('.wd-rail-slot-owed')).toBeNull();
     expect(row('plain').className).not.toContain('wd-dash-rail-item-unseen');
   });
@@ -352,6 +383,23 @@ describe('TopNav inbox badge', () => {
     expect(inbox.querySelector('.wd-dash-tab-badge')?.textContent).toBe('3');
     render(0);
     expect(container.querySelector('.wd-dash-tab-badge')).toBeNull();
+  });
+
+  it('is the cue (what waits for you), not the red of a failure', () => {
+    render(2);
+    const badge = container.querySelector('.wd-dash-tab-badge')!;
+    expect(badge.classList.contains('wd-badge-cue')).toBe(true);
+    expect(badge.classList.contains('wd-badge-danger')).toBe(false);
+  });
+
+  it('the brand keeps its mark: 18 px, its cue coral', () => {
+    render(0);
+    const svg = container.querySelector('.wd-dash-brand svg')!;
+    expect([svg.getAttribute('width'), svg.getAttribute('height'), svg.getAttribute('viewBox')]).toEqual(['18', '18', '0 0 120 120']);
+    expect(svg.getAttribute('aria-hidden')).toBe('true');
+    expect(svg.querySelector('circle')!.getAttribute('fill')).toBe('#ff7a5c');
+    expect(svg.querySelector('circle')!.hasAttribute('opacity')).toBe(false);
+    expect(svg.querySelector('ellipse')!.getAttribute('stroke-width')).toBe('16');
   });
 });
 

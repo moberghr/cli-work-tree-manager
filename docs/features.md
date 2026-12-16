@@ -20,7 +20,7 @@ Where this page says Claude, it means the session's agent. Claude Code gets ever
 | **Follow up** | A finished session's row shows the agent's last reply and takes your answer, without opening the session. |
 | **Notifications** | A notification when a session needs you or finishes, but not for the one you're looking at. Your own command can run too (a sound, a Slack ping). |
 | **Dock / taskbar badge** | The desktop app shows the Inbox count on its icon and flashes when a session starts waiting on you. |
-| **`Alt+I`: next that wants you** | One key takes you to the next session that needs attention. |
+| **`Alt+I`: next that wants you** | One key takes you to the next session that needs attention, round and round, opened where the thing that waits is (its terminal, diff, plan or PR). `Alt+Shift+I` goes back. |
 | **Review all** | Walks the finished sessions one by one, each opened on its last turn's diff. |
 | **Snooze** | "Not now": 2 hours, until tomorrow, until a time you pick, or until something changes. |
 | **Blocked by** | Mark a session as waiting on another session or a pull request. It stays out of the Inbox until that is done, then you're told. |
@@ -41,6 +41,8 @@ Where this page says Claude, it means the session's agent. Claude Code gets ever
 | **Quick switcher (`Ctrl+P`)** | Type a few letters of any session, archived ones included. Works from inside a terminal too. |
 | **Command palette (`Ctrl+Shift+P`)** | Every command that applies now (Archive, Snooze, Ship, Go to Settings…), each with its key. Or type `>` in the quick switcher. |
 | **`Alt+1…9`, `Alt+J` / `Alt+K`** | Jump to the first nine sessions, or walk the list. |
+| **`Alt+O`: back to the last session** | Between two sessions and back, each on the tab you left it on. |
+| **Focus mode (`Alt+H`)** | Only the session on the screen: no top bar, no list. The same key, or its corner button, brings them back. |
 | **Search past conversations** | "What did we do about X?": every word in any session's conversation, live or archived, kept beyond Claude Code's own 30 days. |
 | **Overlap warning** | "Same files as chore/deps-update": two live sessions changing the same files will conflict when the second one merges. |
 | **Context fill** | "84% full" when a conversation is getting long, so you start fresh before the agent loses the thread. |

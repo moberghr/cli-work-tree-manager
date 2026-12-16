@@ -3,6 +3,7 @@ import { keyLabel } from '../../state/keyboard.js';
 import type { AgentsWire, UpdateWire } from '../../../../core/api-types.js';
 import { outdatedText, queuedText, restartLabel, type OutdatedName } from '../../state/agent-restart-view.js';
 import { OutdatedList } from './AgentsRestartCard.js';
+import { CueSoundSwitch } from './CueSoundSwitch.js';
 import { VERSION } from '../../version.js';
 import { ProgressBar } from './UpdateStrip.js';
 import { mismatchText, type VersionMismatch } from '../../../../core/updates/updates.js';
@@ -176,6 +177,7 @@ export function HelpMenu({
               <span>Flash the taskbar when a session needs you</span>
             </label>
           )}
+          <CueSoundSwitch className="wd-help-toggle" />
           {onAccounts && (
             <button type="button" className="wd-row-menu-item" onClick={pick(onAccounts)}>
               Claude accounts <kbd>g a</kbd>

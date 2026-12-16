@@ -127,11 +127,13 @@ describe('HelpMenu: the flash switch', () => {
     const set = vi.fn();
     act(() => root.render(createElement(HelpMenu, { taskbarFlash: { on: true, set } })));
     act(() => container.querySelector<HTMLButtonElement>('.wd-help-btn')!.click());
-    const box = container.querySelector<HTMLInputElement>('.wd-help-toggle input')!;
+    // Among the menu's switches (the cue's sound is one in every browser): this one by its words.
+    const flash = () => [...container.querySelectorAll('.wd-help-toggle')].find((l) => l.textContent?.includes('Flash the taskbar'));
+    const box = flash()!.querySelector<HTMLInputElement>('input')!;
     expect(box.checked).toBe(true);
     act(() => box.click());
     expect(set).toHaveBeenCalledWith(false);
     act(() => root.render(createElement(HelpMenu, {})));
-    expect(container.querySelector('.wd-help-toggle')).toBeNull();
+    expect(flash()).toBeUndefined();
   });
 });

@@ -112,17 +112,29 @@ const pr = (n: number, extra: Partial<PrInfo> = {}) =>
   }) as PrInfo;
 
 describe('PRs in the rail', () => {
-  it('a dot per PR on its row, saying which on hover; a click opens the PR, not the session; its number is in the row’s tooltip', () => {
+  it('a dot per PR on its row, named for a screen reader; a click opens the PR, not the session; each is in the row’s card', () => {
     const open = vi.spyOn(window, 'open').mockReturnValue(null);
     const onSelect = render({ prsFor: (s) => (s.id === 'b' ? [pr(3509), pr(3510, { isDraft: true })] : []) });
     const marks = [...rowOf('fix/retries').querySelectorAll<HTMLElement>('.wd-rail-pr-mark')];
-    expect(marks.map((m) => m.title)).toEqual(['jobly #3509 · open\nClick to open it', 'jobly #3510 · draft\nClick to open it']);
+    // No tooltip of its own (the row's card lists them): its name for a screen reader.
+    expect(marks.map((m) => m.title)).toEqual(['', '']);
+    expect(marks.map((m) => m.getAttribute('aria-label'))).toEqual(['jobly #3509 · open', 'jobly #3510 · draft']);
     expect(marks.map((m) => m.textContent)).toEqual(['', '']); // a dot, not the number
     expect(marks[1].className).toContain('wd-rail-pr-mark-draft');
     act(() => marks[0].click());
     expect(open).toHaveBeenCalledWith('https://github.com/o/r/pull/3509', '_blank', 'noopener');
     expect(onSelect).not.toHaveBeenCalled();
-    expect(rowOf('fix/retries').title).toContain('PRs jobly #3509 · open, jobly #3510 · draft');
+    vi.useFakeTimers();
+    try {
+      act(() => {
+        rowOf('fix/retries').dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+        vi.advanceTimersByTime(400);
+      });
+      const refs = [...document.querySelectorAll('.wd-rail-card .wd-rail-card-pr-ref')].map((a) => a.textContent);
+      expect(refs).toEqual(['jobly #3509', 'jobly #3510']);
+    } finally {
+      vi.useRealTimers();
+    }
     expect(rowOf('tmp/encryption-keys').querySelector('.wd-rail-pr-marks')).toBeNull();
   });
 
@@ -131,7 +143,7 @@ describe('PRs in the rail', () => {
     const row = rowOf('fix/retries');
     expect(row.querySelectorAll('.wd-rail-pr-mark')).toHaveLength(5);
     expect(row.querySelector('.wd-rail-pr-more')?.textContent).toBe('+2');
-    expect(row.querySelector('.wd-rail-pr-more')?.getAttribute('title')).toBe('jobly #105 · open\njobly #106 · open');
+    expect(row.querySelector('.wd-rail-pr-more')?.getAttribute('aria-label')).toBe('2 more: jobly #105 · open, jobly #106 · open');
     expect(row.querySelector('.wd-dash-rail-sub .wd-dash-rail-summary')?.textContent).toBe('jobly');
   });
 });

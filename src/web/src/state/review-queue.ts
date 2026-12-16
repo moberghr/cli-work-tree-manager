@@ -44,3 +44,13 @@ export function nextInQueue(q: ReviewQueue, currentId: string | null, sessions: 
   }
   return null;
 }
+
+/** The one before `currentId` (Alt+Shift+I in the queue), skipping the same; null at its start. */
+export function prevInQueue(q: ReviewQueue, currentId: string | null, sessions: SessionSummary[]): string | null {
+  const live = new Set(sessions.filter((s) => !isArchived(s)).map((s) => s.id));
+  const from = currentId ? q.ids.indexOf(currentId) : -1;
+  for (let i = from - 1; i >= 0; i--) {
+    if (live.has(q.ids[i])) return q.ids[i];
+  }
+  return null;
+}

@@ -53,6 +53,9 @@ describe('the command list', () => {
       'nav.next',
       'nav.prev',
       'nav.next-wants-you',
+      'nav.prev-wants-you',
+      'nav.last-session',
+      'session.focus',
       'nav.new-worktree',
       'help.shortcuts',
     ])
@@ -168,9 +171,9 @@ describe('resolveKeymap', () => {
     expect(shadowed(km).get('session.archive')).toEqual(new Set(['Alt+KeyJ']));
   });
 
-  it('no clash between scopes that are never active together (an open review and a session)', () => {
-    const km = resolveKeymap({ ...DEFAULT_KEYS_CONFIG, bind: { 'session.ship': ['Alt+KeyO'] } }, false);
-    expect(km.conflicts).toEqual([]); // review.overview is Alt+KeyO, on the Reviews tab only
+  it('no clash between scopes that are never active together (a diff and an open review)', () => {
+    const km = resolveKeymap({ ...DEFAULT_KEYS_CONFIG, bind: { 'diff.next-comment': ['Alt+Shift+KeyO'] } }, false);
+    expect(km.conflicts).toEqual([]); // review.overview is Alt+Shift+KeyO, in a review only
   });
 
   it('a binding that is the leader itself is a clash', () => {

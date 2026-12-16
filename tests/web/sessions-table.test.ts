@@ -23,6 +23,15 @@ vi.mock('../../src/web/src/api/panes.js', async (orig) => ({
 }));
 
 import { hitsInScope, SessionsTab } from '../../src/web/src/components/Dashboard/tabs/SessionsTab.js';
+import {
+  ariaSortOf,
+  DEFAULT_SESSION_SORT,
+  needsYouRank,
+  nextSort,
+  parseSortPref,
+  sortPref,
+  sortSessions,
+} from '../../src/web/src/state/session-sort.js';
 
 let container: HTMLDivElement;
 let root: Root;
@@ -105,7 +114,8 @@ describe('Sessions table', () => {
       /* */
     } // one table
     render();
-    expect([...container.querySelectorAll('thead th')].map((th) => text(th))).toEqual([
+    // The sort's arrow (▴ ▾) is not part of a column's name.
+    expect([...container.querySelectorAll('thead th')].map((th) => text(th).replace(/ ?[▴▾]$/, ''))).toEqual([
       'Status',
       'Session',
       'Project',
@@ -409,6 +419,153 @@ describe('Sessions table', () => {
         .map((r) => text(r.querySelector('.wd-st-branch')))
         .sort(),
     ).toEqual(['blocked', 'done']);
+  });
+});
+
+describe('Sessions table order (session-sort.ts)', () => {
+  /** A session last active `mins` ago, its status `state` (none: no status yet). */
+  const at = (id: string, mins: number, over: Partial<SessionSummary> = {}, state?: SessionAttention['state'], seen = true) =>
+    s({
+      id,
+      lastAccessedAt: minsAgo(mins),
+      ...(state ? { attention: { ...att(state, seen), since: minsAgo(mins), updatedAt: minsAgo(mins) } } : {}),
+      ...over,
+    });
+  const ids = (list: SessionSummary[]) => list.map((x) => x.id);
+  const LIST = [
+    at('quiet-now', 1, {}, 'idle'),
+    at('archived', 2, { archivedAt: minsAgo(2) }, 'needs_input'),
+    at('asks-old', 50, {}, 'needs_input'),
+    at('working', 4, {}, 'working'),
+    at('snoozed', 30, { snoozed: { until: null } }, 'needs_input'),
+    at('owes', 20, { replyDrafts: 1 }, 'idle'),
+    at('done', 2, {}, 'idle', false),
+    at('asks-new', 5, {}, 'needs_input'),
+    at('background', 40, {}, 'working'),
+  ];
+  LIST.find((x) => x.id === 'background')!.attention!.background = { what: 'npm test' }; // a command of its runs on
+
+  it('needs you first: the Inbox’s own (needs input, done, owes you), then what works, then the rest, archived last', () => {
+    expect(LIST.map((x) => [x.id, needsYouRank(x)])).toEqual([
+      ['quiet-now', 4],
+      ['archived', 5],
+      ['asks-old', 0],
+      ['working', 3],
+      ['snoozed', 4], // snoozed: out of the Inbox, so it doesn't want you yet
+      ['owes', 2],
+      ['done', 1],
+      ['asks-new', 0],
+      ['background', 3],
+    ]);
+    // Within each, the most recently active first (the Inbox's oldest-first is its own: it is a queue).
+    expect(ids(sortSessions(LIST, DEFAULT_SESSION_SORT))).toEqual([
+      'asks-new',
+      'asks-old',
+      'done',
+      'owes',
+      'working',
+      'background',
+      'quiet-now',
+      'snoozed',
+      'archived',
+    ]);
+  });
+
+  it('reversed turns the key round, never the recency within a tie', () => {
+    expect(ids(sortSessions(LIST, { key: 'needs', reversed: true }))).toEqual([
+      'archived',
+      'quiet-now',
+      'snoozed',
+      'working',
+      'background',
+      'owes',
+      'done',
+      'asks-new',
+      'asks-old',
+    ]);
+  });
+
+  it('by name (your title, else the branch, numbers in order), by project, by changes, by when', () => {
+    const list = [
+      at('b', 3, { branch: 'fix/item-10', target: 'web', diffStat: { added: 1, deleted: 1, files: 1 } }),
+      at('a', 1, { branch: 'zzz', title: 'Alpha', titleIsYours: true, target: 'api' }),
+      at('c', 2, { branch: 'fix/item-9', target: 'api', diffStat: { added: 30, deleted: 4, files: 2 } }),
+      at('d', 4, { branch: 'yyy', title: 'Aardvark (its own)', titleIsYours: false, target: 'Web' }),
+    ];
+    expect(ids(sortSessions(list, { key: 'name', reversed: false }))).toEqual(['a', 'c', 'b', 'd']);
+    expect(ids(sortSessions(list, { key: 'project', reversed: false }))).toEqual(['a', 'c', 'b', 'd']); // api (newest first), then web/Web
+    expect(ids(sortSessions(list, { key: 'changes', reversed: false }))).toEqual(['c', 'b', 'a', 'd']);
+    expect(ids(sortSessions(list, { key: 'changes', reversed: true }))).toEqual(['a', 'd', 'b', 'c']);
+    expect(ids(sortSessions(list, { key: 'recent', reversed: false }))).toEqual(['a', 'c', 'b', 'd']);
+    expect(ids(sortSessions(list, { key: 'recent', reversed: true }))).toEqual(['d', 'b', 'c', 'a']);
+  });
+
+  it('a header clicked: its own way first, again the other way; aria-sort says which; the choice stored as text', () => {
+    expect(nextSort(DEFAULT_SESSION_SORT, 'name')).toEqual({ key: 'name', reversed: false });
+    expect(nextSort({ key: 'name', reversed: false }, 'name')).toEqual({ key: 'name', reversed: true });
+    expect(nextSort({ key: 'name', reversed: true }, 'name')).toEqual({ key: 'name', reversed: false });
+    expect(nextSort({ key: 'name', reversed: true }, 'changes')).toEqual({ key: 'changes', reversed: false });
+    expect(ariaSortOf(DEFAULT_SESSION_SORT, 'needs')).toBe('ascending');
+    expect(ariaSortOf(DEFAULT_SESSION_SORT, 'name')).toBeUndefined();
+    expect(ariaSortOf({ key: 'recent', reversed: false }, 'recent')).toBe('descending');
+    expect(ariaSortOf({ key: 'recent', reversed: true }, 'recent')).toBe('ascending');
+    expect(ariaSortOf({ key: 'changes', reversed: false }, 'changes')).toBe('descending');
+    for (const sort of [DEFAULT_SESSION_SORT, { key: 'project', reversed: true } as const])
+      expect(parseSortPref(sortPref(sort))).toEqual(sort);
+    expect(sortPref({ key: 'name', reversed: true })).toBe('name:reversed');
+    for (const bad of [null, '', 'size', 'name:up', 'name:reversed:x']) expect(parseSortPref(bad)).toEqual(DEFAULT_SESSION_SORT);
+  });
+});
+
+describe('Sessions table header sorting', () => {
+  const branches = () => rows().map((r) => text(r.querySelector('.wd-st-branch')));
+  const th = (name: string) => [...container.querySelectorAll('thead th')].find((x) => text(x).replace(/ ?[▴▾]$/, '') === name)!;
+  const clickHeader = (name: string) => act(() => th(name).querySelector('button')!.click());
+  const sortSelect = () => container.querySelector<HTMLSelectElement>('select[aria-label="Sort by"]')!;
+  const stored = () => localStorage.getItem('work-web:sessions-sort');
+  beforeEach(() => localStorage.setItem('work-web:sessions-grouping', 'none')); // one table
+
+  it('with no stored choice: what waits on you first, the Status column marked', () => {
+    render();
+    expect(branches()).toEqual(['blocked', 'done', 'working', 'old']);
+    expect(th('Status').getAttribute('aria-sort')).toBe('ascending');
+    expect(th('Status').querySelector('.wd-st-sort-arrow')?.textContent).toBe('▴');
+    expect(th('Session').hasAttribute('aria-sort')).toBe(false);
+    expect(th('Summary').querySelector('button')).toBeNull(); // not a sort
+    expect(stored()).toBeNull(); // nothing stored until you choose
+  });
+
+  it('a column header sorts by it; clicked again, the other way; View ▾’s Sort keeps in step', () => {
+    render();
+    clickHeader('Session');
+    expect(branches()).toEqual(['blocked', 'done', 'old', 'working']);
+    expect(th('Session').getAttribute('aria-sort')).toBe('ascending');
+    expect(th('Status').hasAttribute('aria-sort')).toBe(false);
+    expect(stored()).toBe('name');
+    clickHeader('Session');
+    expect(branches()).toEqual(['working', 'old', 'done', 'blocked']);
+    expect(th('Session').getAttribute('aria-sort')).toBe('descending');
+    expect(th('Session').querySelector('.wd-st-sort-arrow')?.textContent).toBe('▾');
+    expect(stored()).toBe('name:reversed');
+    openView();
+    expect(sortSelect().value).toBe('name');
+    act(() => {
+      sortSelect().value = 'changes';
+      sortSelect().dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(branches()[0]).toBe('blocked'); // the only one with changes
+    expect(th('Changes').getAttribute('aria-sort')).toBe('descending');
+    expect(stored()).toBe('changes');
+    clickHeader('Active');
+    expect(th('Active').getAttribute('aria-sort')).toBe('descending');
+    expect(sortSelect().value).toBe('recent');
+  });
+
+  it('a stored choice is kept', () => {
+    localStorage.setItem('work-web:sessions-sort', 'name:reversed');
+    render();
+    expect(branches()).toEqual(['working', 'old', 'done', 'blocked']);
+    expect(th('Session').getAttribute('aria-sort')).toBe('descending');
   });
 });
 

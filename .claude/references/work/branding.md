@@ -31,8 +31,16 @@ rebrand; the rename is done in layers.
   `docs/assets/dirigent-mark.svg` (and `-white`, `dirigent-icon.svg` on the tile), `docs/brand.html` (its
   `#mark` symbol), and `desktop/scripts/make-icon.mjs` (drawn pixel by pixel, no image dependency). Two heavier
   cuts for small sizes, on purpose: `favicon.svg` (the site's and `src/web/public/`), which holds at 16 px, and
-  the top bar's inline mark in `TopNav.tsx` (stroke 16, cue radius 12, `currentColor`), shown at 18 px.
+  the app's `Mark` (`components/Dashboard/Mark.tsx`: stroke 16, cue radius 12, `currentColor`), the top bar's
+  brand at 18 px and, `quiet` (the cue an empty ring), the Inbox's empty state at 40. The tab's icon with a count
+  on it (`state/favicon-badge.ts`) draws `favicon.svg`'s markup from a copy (`FAVICON_MARK`) a test holds equal.
 - **Colours**: Moberg Blue `#430cda` (the tile), white (the mark), coral `#ff7a5c` (the cue, and only the cue).
+- **In the app coral is the cue: what waits for you**, and nothing else. It is the colour of a session that needs
+  your input (its icon, its label, the rail's time, the Sessions table, Today, Ctrl+P, the legend) and of the
+  count of what waits (the top bar's Inbox badge, the tab icon's badge). The tokens are `--cue`, `--cue-fg`,
+  `--cue-bg`, `--cue-on` (web-ui.md); a light theme's are a deeper coral of the same hue, since the brand's own is
+  2.6:1 on white. A failure, a deletion or an error stays red (`--del-fg`, `danger`): coral there would say "your
+  turn" about something that broke.
 - **The wordmark** is lowercase `dirigent`, in Jost 600 on the website (a Futura relative, like Moberg's own); in
   the app it is the app's own font. In prose the name is capitalised: Dirigent.
 - **The desktop icons** (`desktop/src-tauri/icons`, `icons-dev`): `node scripts/make-icon.mjs [--dev]` draws

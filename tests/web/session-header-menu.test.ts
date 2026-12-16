@@ -162,6 +162,18 @@ describe('Keep after its PR merges, from the header too', () => {
     expect(has(sessionHeaderItems(session({ archivedAt: '2026-11-01T00:00:00Z' }), null, { ...actions(), keep }))).toBe(false);
   });
 
+  it('Focus mode, with its key, for any session; once on, the way out', () => {
+    const toggle = vi.fn();
+    const item = (on: boolean, over: Partial<SessionSummary> = {}) =>
+      sessionHeaderItems(session(over), null, { ...actions(), focus: { on, toggle } }).find((i) => /focus mode/i.test(i.label))!;
+    expect(item(false)).toMatchObject({ label: 'Focus mode: only this session', hint: 'Alt+H' });
+    expect(item(true).label).toBe('Leave focus mode');
+    expect(item(false, { archivedAt: '2026-11-01T00:00:00Z' })).toBeDefined();
+    item(false).run();
+    expect(toggle).toHaveBeenCalled();
+    expect(sessionHeaderItems(session(), null, actions()).some((i) => /focus mode/i.test(i.label))).toBe(false);
+  });
+
   it('Processes… is offered for a live session when the header can open it', () => {
     const processes = vi.fn();
     const items = sessionHeaderItems(session(), null, { ...actions(), processes });

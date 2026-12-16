@@ -1,4 +1,5 @@
 import { PtyView } from '../Terminal/LazyPtyView.js';
+import { keyLabel, useKeymap } from '../../state/keyboard.js';
 
 /** The assistant's session id (core/assistant.ts ASSISTANT_ID). */
 export const ASSISTANT_SESSION = 'assistant';
@@ -20,6 +21,8 @@ interface Props {
  * and the conversation stays on screen.
  */
 export function AssistantPanel({ open, onClose, seeing }: Props) {
+  useKeymap(); // the key that opens and closes it, as bound (none: no hint)
+  const askKey = keyLabel('ask');
   return (
     <aside className={'wd-assistant' + (open ? ' wd-assistant-open' : '')} aria-label="Assistant" aria-hidden={!open}>
       <header className="wd-assistant-header">
@@ -27,9 +30,11 @@ export function AssistantPanel({ open, onClose, seeing }: Props) {
         <span className="wd-assistant-seeing" title="Each message you send includes this">
           sees: {seeing}
         </span>
-        <span className="wd-assistant-keys">
-          <kbd>Ctrl</kbd>+<kbd>K</kbd>
-        </span>
+        {askKey && (
+          <span className="wd-assistant-keys">
+            <kbd>{askKey}</kbd>
+          </span>
+        )}
         <button type="button" className="wd-assistant-close" onClick={onClose} aria-label="Close the assistant">
           ×
         </button>

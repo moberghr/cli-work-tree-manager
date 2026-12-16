@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { presenceReport, showNotify, usePresence } from '../../src/web/src/hooks/use-presence.js';
+import { notifyWanted, presenceReport, showNotify, usePresence } from '../../src/web/src/hooks/use-presence.js';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -61,6 +61,18 @@ describe('showNotify', () => {
   it('does nothing without permission', () => {
     FakeNotification.permission = 'default';
     expect(showNotify(ev, 'other', vi.fn())).toBeNull();
+  });
+});
+
+describe('notifyWanted: the one rule for the notification and the cue’s sound', () => {
+  it('news unless this tab is in front of you on that session; permission plays no part', () => {
+    expect(notifyWanted(ev, 's1', true)).toBe(false);
+    expect(notifyWanted(ev, 's1', false)).toBe(true);
+    expect(notifyWanted(ev, 'other', true)).toBe(true);
+    expect(notifyWanted(ev, null, true)).toBe(true);
+    FakeNotification.permission = 'denied';
+    focused = false;
+    expect(notifyWanted(ev, 's1')).toBe(true);
   });
 });
 

@@ -190,8 +190,11 @@ export function Tab({ active, className, children, ...rest }: { active: boolean 
  * a state (a rail row's "review", a flag, a verdict: tinted) or a file's letter (A, M, D: tinted, square).
  */
 export type BadgeKind = 'count' | 'tag' | 'status' | 'letter';
-/** Its colour, by what it means: none in particular, the app's blue, good, careful, bad, a review owed, merged. */
-export type BadgeTone = 'neutral' | 'accent' | 'ok' | 'warn' | 'danger' | 'review' | 'merged';
+/**
+ * Its colour, by what it means: none in particular, the app's blue, good, careful, bad, a review owed, merged, or
+ * the cue — an agent waits for you (the Inbox's count; never a failure, which is `danger`).
+ */
+export type BadgeTone = 'neutral' | 'accent' | 'ok' | 'warn' | 'danger' | 'review' | 'merged' | 'cue';
 
 /**
  * A badge's classes (for an `<a>` or a `<button>` that must look like one). `dashed`: not the real thing yet,

@@ -1,5 +1,5 @@
 /**
- * What takes the keyboard from the dashboard's shortcuts (j/k, n, g …, F2,
+ * What takes the keyboard from the dashboard's shortcuts (Alt+J/K/I, the leader's, F2,
  * Alt+1…9, a session's keys): a dialog, a confirm, a modal, an open menu
  * (it owns the arrows and Esc; a key would act on what's behind it). Not
  * a popover (Tasks, Activity, the icon legend, the shortcuts list:

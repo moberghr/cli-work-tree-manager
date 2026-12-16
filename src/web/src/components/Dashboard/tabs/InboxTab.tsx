@@ -11,15 +11,20 @@ import {
   snoozeSession,
   unsnoozeSession,
 } from '../../../api/client.js';
+import { AllowDenyButtons, usePermissionAnswer } from '../PermissionAnswer.js';
+import { CueSoundSwitch } from '../CueSoundSwitch.js';
 import { snoozeLabel } from '../../../../../core/rail/snooze.js';
-import { isArchived, lastActiveAt, agentCan, agentName, displayStatus, waitingOnOthers } from '../../../state/session-display.js';
+import { isArchived, lastActiveAt, canAnswerPrompt, displayStatus, waitingOnOthers } from '../../../state/session-display.js';
 import { prNeedsLine } from '../../../state/pr-tab.js';
 import { StatusIcon } from '../StatusIcon.js';
 import { InboxFollowUp } from '../InboxFollowUp.js';
 import { ColorMark } from '../ColorMark.js';
+import { Mark } from '../Mark.js';
 import type { RailLayout } from '../../../../../core/rail/rail-layout.js';
 import type { SessionSubTab } from '../../../state/dashboard-route.js';
-import { compareInbox, inboxRank, planWantsYou, prWantsYou, reviewWantsYou } from '../../../../../core/status/attention.js';
+import { compareInbox, inboxRank } from '../../../../../core/status/attention.js';
+import { waitingTab } from '../../../state/wants-you.js';
+import { keyLabel } from '../../../state/keyboard.js';
 import { relativeTime } from '../../../utils/time.js';
 import { Menu, PageHeader } from '../../../ui/index.js';
 
@@ -47,21 +52,19 @@ interface Section {
   hint: string;
   /** Its rows' icon; none: each row's own status (what its Claude is doing). */
   kind: 'needs_input' | 'done' | null;
-  /** Where a row opens, and its one action's name. */
-  open: SessionSubTab;
+  /** Its rows' one action's name (where a row opens: `waitingTab`). */
   action: string;
 }
 
 /** Only what wants you: a question, finished work, what waits on you on GitHub. Everything else is in the rail. */
 const SECTIONS: Section[] = [
-  { rank: 0, title: 'Needs your input', hint: 'Blocked on a permission or question', kind: 'needs_input', open: 'term', action: 'Open' },
-  { rank: 1, title: 'Done', hint: 'Finished a turn since you last opened it', kind: 'done', open: 'diff', action: 'Review' },
+  { rank: 0, title: 'Needs your input', hint: 'Blocked on a permission or question', kind: 'needs_input', action: 'Open' },
+  { rank: 1, title: 'Done', hint: 'Finished a turn since you last opened it', kind: 'done', action: 'Review' },
   {
     rank: 2,
     title: 'Needs you',
     hint: 'A plan to review, replies to post, review threads with no answer, a PR ready to merge, conflicting or failing its checks — whatever its Claude is doing',
     kind: null,
-    open: 'pr',
     action: 'Open',
   },
 ];
@@ -133,18 +136,8 @@ export function InboxTab({
 }: Props) {
   /** The finished session whose follow-up panel is open (one at a time). */
   const [following, setFollowing] = useState<string | null>(null);
-  // Per session: the answer being sent, or why the server refused it.
-  const [answering, setAnswering] = useState<Record<string, 'allow' | 'deny'>>({});
-  const [answerError, setAnswerError] = useState<Record<string, string>>({});
-  const answer = (s: SessionSummary, choice: 'allow' | 'deny') => {
-    const request = s.attention?.request;
-    if (!request) return;
-    setAnswering((a) => ({ ...a, [s.id]: choice }));
-    setAnswerError(({ [s.id]: _, ...rest }) => rest);
-    onAnswer(s.id, { answer: choice, request })
-      .catch((err: unknown) => setAnswerError((e) => ({ ...e, [s.id]: err instanceof Error ? err.message : String(err) })))
-      .finally(() => setAnswering(({ [s.id]: _, ...rest }) => rest));
-  };
+  // Per session: the answer being sent, or why the server refused it (shared with the rail's card).
+  const { answering, answerError, answer } = usePermissionAnswer(onAnswer);
   const [marking, setMarking] = useState<Set<string>>(new Set());
   const markSeen = (id: string, prStage: { kind: string; key: string } | null = null) => {
     setMarking((m) => new Set(m).add(id));
@@ -195,10 +188,68 @@ export function InboxTab({
   const [restOpen, setRestOpen] = useState<'snoozed' | 'waiting' | null>(null);
   const name = (s: SessionSummary) => (s.titleIsYours && s.title ? s.title : s.branch);
 
+  // What the Inbox leaves to the rail, and the short lists "2 snoozed" / "1 waiting on others" open: after the
+  // sections, or under the empty state's line when nothing waits.
+  const restBlock = (
+    <>
+      {tracked > 0 && restParts.length > 0 && (
+        <p className="wd-inbox-rest">
+          {restParts.map((p, i) => (
+            <span key={p.key}>
+              {i > 0 && ', '}
+              {p.key === 'snoozed' || p.key === 'waiting' ? (
+                <button
+                  type="button"
+                  className="wd-link-button"
+                  aria-expanded={restOpen === p.key}
+                  onClick={() => setRestOpen((o) => (o === p.key ? null : (p.key as 'snoozed' | 'waiting')))}
+                >
+                  {p.text}
+                </button>
+              ) : (
+                p.text
+              )}
+            </span>
+          ))}{' '}
+          — {restTail(rest)}
+        </p>
+      )}
+      {restOpen === 'snoozed' && snoozed.length > 0 && (
+        <ul className="wd-inbox-rest-list" aria-label="Snoozed">
+          {snoozed.map((s) => (
+            <li key={s.id}>
+              <button type="button" className="wd-link-button" onClick={() => onOpenSession(s.id, 'term')}>
+                {name(s)}
+              </button>{' '}
+              <span className="wd-inbox-target">{s.target}</span> <span className="wd-inbox-since">{snoozeLabel(s.snoozed!)}</span>{' '}
+              <button type="button" className="wd-link-button" onClick={() => runSnooze(() => unsnoozeSession(s.id))}>
+                Unsnooze
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {restOpen === 'waiting' && waiting.length > 0 && (
+        <ul className="wd-inbox-rest-list" aria-label="Waiting on others">
+          {waiting.map((s) => (
+            <li key={s.id}>
+              <button type="button" className="wd-link-button" onClick={() => onOpenSession(s.id, 'term')}>
+                {name(s)}
+              </button>{' '}
+              <span className="wd-inbox-target">{s.target}</span>{' '}
+              <span className="wd-inbox-since">waits on {(s.blockedBy ?? []).map((b) => b.label).join(', ')}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+
   return (
     <div className="wd-dash-tab-pane wd-tab-inbox">
       <PageHeader title="Inbox" meta={waitingCount > 0 ? `${waitingCount} need${waitingCount === 1 ? 's' : ''} you` : undefined}>
         <NotificationOffer />
+        <CueSoundSwitch className="wd-cue-switch" />
       </PageHeader>
       {tracked === 0 ? (
         <div className="wd-tab-empty">
@@ -206,7 +257,12 @@ export function InboxTab({
           (not the lean one <code>wd</code> starts) — they apply to Claudes started, or prompted, after that.
         </div>
       ) : waitingCount === 0 ? (
-        <div className="wd-tab-empty">Nothing needs you right now.</div>
+        // Nothing waits: the mark with its cue quiet, and what the agents are doing instead.
+        <div className="wd-inbox-empty">
+          <Mark size={40} quiet className="wd-inbox-empty-mark" />
+          <p className="wd-inbox-empty-line">Nothing waits for your cue.</p>
+          {restBlock}
+        </div>
       ) : (
         SECTIONS.filter((sec) => bySection.get(sec.rank)?.length).map((sec, i) => (
           // The tour's Inbox stop points at the first section: what waits on you most (guided-tour.md).
@@ -218,7 +274,7 @@ export function InboxTab({
                   type="button"
                   className="wd-link-button wd-inbox-review-all"
                   onClick={onReviewAll}
-                  title="Walk them one by one, each on what its last instruction changed (n for next)"
+                  title={`Walk them one by one, each on what its last instruction changed${keyLabel('nav.next-wants-you') ? ` (${keyLabel('nav.next-wants-you')} for the next)` : ''}`}
                 >
                   Review all
                 </button>
@@ -227,19 +283,20 @@ export function InboxTab({
             <ul className="wd-inbox-list">
               {bySection.get(sec.rank)!.map((s) => {
                 const request = sec.rank === 0 ? s.attention!.request : undefined;
-                const canAnswer = !!request && s.ptyStatus === 'running' && agentCan(s, 'answer');
+                const canAnswer = sec.rank === 0 && canAnswerPrompt(s);
+                // Where it opens: where what waits is (waitingTab — Alt+I opens the same).
+                const opens = waitingTab(s);
+                const opensOn = opens.sub;
                 // A plan waits for your review: it holds the agent, so the row is the plan's — it opens the Plan tab, and
                 // only Approve or Request changes there takes it out (no Mark seen).
-                const planRow = sec.rank === 2 && planWantsYou(s);
+                const planRow = opensOn === 'plan';
                 // Only its PR's state (no replies, no threads): Mark seen takes it out until that changes.
                 const prRow = sec.rank === 2 && !planRow && !s.openReviewThreads && !s.replyDrafts && !!s.prStage;
                 // Its icon is what its Claude is doing; the section says what waits on you.
                 const kind = sec.kind ?? displayStatus(s);
                 // Only its own review waits (nothing on its PRs): the row is the review's — it opens there, and Mark seen clears it.
-                const reviewRow =
-                  sec.rank === 2 && !planRow && reviewWantsYou(s) && !s.openReviewThreads && !s.replyDrafts && !prWantsYou(s);
-                const opensOn = planRow ? ('plan' as const) : reviewRow ? ('review' as const) : sec.open;
-                const open = () => onOpenSession(s.id, opensOn, sec.rank === 1 ? { lastTurn: true } : undefined);
+                const reviewRow = opensOn === 'review';
+                const open = () => onOpenSession(s.id, opensOn, opens.lastTurn ? { lastTurn: true } : undefined);
                 return (
                   <li key={s.id} className="wd-inbox-item">
                     <button
@@ -324,26 +381,7 @@ export function InboxTab({
                         )}
                       </span>
                       {canAnswer ? (
-                        <>
-                          <button
-                            type="button"
-                            className="wd-row-action wd-row-action-allow"
-                            disabled={!!answering[s.id]}
-                            onClick={() => answer(s, 'allow')}
-                            title="Press Yes in its terminal — only if the prompt on screen is still this one"
-                          >
-                            {answering[s.id] === 'allow' ? 'Allowing…' : 'Allow'}
-                          </button>
-                          <button
-                            type="button"
-                            className="wd-row-action wd-row-action-danger"
-                            disabled={!!answering[s.id]}
-                            onClick={() => answer(s, 'deny')}
-                            title={`Say No; ${agentName(s)} stops and waits for you to say what to do instead`}
-                          >
-                            {answering[s.id] === 'deny' ? 'Denying…' : 'Deny'}
-                          </button>
-                        </>
+                        <AllowDenyButtons session={s} answering={answering[s.id]} onAnswer={answer} />
                       ) : (
                         <button type="button" className="wd-row-action" onClick={open}>
                           {sec.action}
@@ -370,56 +408,7 @@ export function InboxTab({
         ))
       )}
       {snoozeError && <div className="wd-tab-empty wd-tab-error">{snoozeError}</div>}
-      {tracked > 0 && restParts.length > 0 && (
-        <p className="wd-inbox-rest">
-          {restParts.map((p, i) => (
-            <span key={p.key}>
-              {i > 0 && ', '}
-              {p.key === 'snoozed' || p.key === 'waiting' ? (
-                <button
-                  type="button"
-                  className="wd-link-button"
-                  aria-expanded={restOpen === p.key}
-                  onClick={() => setRestOpen((o) => (o === p.key ? null : (p.key as 'snoozed' | 'waiting')))}
-                >
-                  {p.text}
-                </button>
-              ) : (
-                p.text
-              )}
-            </span>
-          ))}{' '}
-          — {restTail(rest)}
-        </p>
-      )}
-      {restOpen === 'snoozed' && snoozed.length > 0 && (
-        <ul className="wd-inbox-rest-list" aria-label="Snoozed">
-          {snoozed.map((s) => (
-            <li key={s.id}>
-              <button type="button" className="wd-link-button" onClick={() => onOpenSession(s.id, 'term')}>
-                {name(s)}
-              </button>{' '}
-              <span className="wd-inbox-target">{s.target}</span> <span className="wd-inbox-since">{snoozeLabel(s.snoozed!)}</span>{' '}
-              <button type="button" className="wd-link-button" onClick={() => runSnooze(() => unsnoozeSession(s.id))}>
-                Unsnooze
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {restOpen === 'waiting' && waiting.length > 0 && (
-        <ul className="wd-inbox-rest-list" aria-label="Waiting on others">
-          {waiting.map((s) => (
-            <li key={s.id}>
-              <button type="button" className="wd-link-button" onClick={() => onOpenSession(s.id, 'term')}>
-                {name(s)}
-              </button>{' '}
-              <span className="wd-inbox-target">{s.target}</span>{' '}
-              <span className="wd-inbox-since">waits on {(s.blockedBy ?? []).map((b) => b.label).join(', ')}</span>
-            </li>
-          ))}
-        </ul>
-      )}
+      {waitingCount > 0 && restBlock}
       {snoozeMenu && (
         <Menu
           x={snoozeMenu.x}

@@ -17,7 +17,8 @@ Every key can be changed in **Settings → Keyboard** (Record, remove, Reset), o
 | Key | |
 |:---|:---|
 | `Alt+N` (`Ctrl+N` in the desktop app) | New worktree |
-| `Alt+I` | Next session that wants you |
+| `Alt+I` / `Alt+Shift+I` | Next / previous session that wants you, round the Inbox's order, each opened where it waits |
+| `Alt+O` | Back to the last session (again: and back) |
 | `Alt+J` / `Alt+K` | Next / previous session in the list |
 | `Alt+1…9` | The first nine sessions in the list |
 | `Ctrl+P` | Switch to a session by name |
@@ -35,6 +36,7 @@ Every key can be changed in **Settings → Keyboard** (Record, remove, Reset), o
 | `Ctrl+4` | Code | `Alt+S` | Ship (push, PR, merge) |
 | `Ctrl+T` | Search its code (in the app; in a browser, the Code tab's button) | `F2` | Rename |
 | `⌘'` / `Ctrl+'` | Dictate into its terminal | `Alt+↑` / `↓` | Move it up / down the list |
+| `Alt+H` | Focus mode: only this session (no top bar, no list) | | |
 
 In a browser, where `Ctrl+1…7` belongs to the browser's own tabs, the session's tabs are `Alt+Shift+1…7`. The key of a tab that isn't shown (PR without a PR) does nothing.
 

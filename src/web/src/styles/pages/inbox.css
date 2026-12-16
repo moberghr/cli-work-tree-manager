@@ -100,6 +100,30 @@
 .wd-inbox-item:focus-within .wd-inbox-more {
   visibility: visible;
 }
+/* Nothing waits for you: the mark, its cue quiet, a line, and under it what the agents are doing (the rest line). */
+.wd-inbox-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: calc(3 * var(--space-8)) var(--space-8) var(--space-8);
+  text-align: center;
+}
+.wd-inbox-empty-mark {
+  color: var(--muted);
+  opacity: 0.6;
+}
+.wd-inbox-empty-line {
+  margin: var(--space-4) 0 0;
+  font-size: var(--text-lg);
+  font-weight: 500;
+  color: var(--fg);
+}
+.wd-inbox-empty .wd-inbox-rest {
+  margin: var(--space-1) 0 0;
+}
+.wd-inbox-empty .wd-inbox-rest-list {
+  margin: var(--space-2) 0 0;
+}
 /* The rest, in a line, pointing to the rail. */
 .wd-inbox-rest {
   margin: 20px 32px;
@@ -132,6 +156,17 @@
 .wd-inbox-answer-error {
   color: var(--del-fg);
   font-size: 12px;
+}
+/* The cue's sound (CueSoundSwitch), in the header beside Enable notifications: a checkbox and its words, quiet. */
+.wd-cue-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--muted);
+  cursor: pointer;
+}
+.wd-cue-switch input {
+  margin: 0;
 }
 /* Review queue: a slim bar over the session while walking finished work. */
 .wd-inbox-review-all {
@@ -170,6 +205,40 @@
   gap: 8px;
   margin-top: 8px;
   font-size: 12px;
+}
+
+/* A narrow list (after its base rules, so it wins): the room beside the rail, which a half-screen window and a wide
+   rail both take. Its summary — what it asks — had none left at 800 px. */
+.wd-inbox-list {
+  container: inbox-list / inline-size;
+}
+/* ≤ 960 px: the row takes two lines, what it asks under its name. */
+@container inbox-list (max-width: 960px) {
+  .wd-inbox-row {
+    grid-template-columns: 16px minmax(0, 1fr) 56px;
+    row-gap: 2px;
+  }
+  .wd-inbox-row > .wd-inbox-since {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .wd-inbox-summary {
+    grid-column: 2 / -1;
+    grid-row: 2;
+  }
+}
+/* ≤ 600 px: the actions go under the row, as in a narrow window. */
+@container inbox-list (max-width: 600px) {
+  .wd-inbox-item {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .wd-inbox-actions {
+    justify-content: flex-start;
+    padding: 0 12px 10px 40px;
+  }
+  .wd-inbox-more {
+    visibility: visible;
+  }
 }
 
 /* A narrow window (after its base rules, so it wins). */

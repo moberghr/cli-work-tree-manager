@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { SessionAttention, SessionSummary } from '../../src/web/src/api/client.js';
-import { isDoneUnseen, nextInQueue, queuePosition, startQueue } from '../../src/web/src/state/review-queue.js';
+import { isDoneUnseen, nextInQueue, prevInQueue, queuePosition, startQueue } from '../../src/web/src/state/review-queue.js';
 
 const minsAgo = (m: number) => new Date(Date.now() - m * 60_000).toISOString();
 const att = (state: SessionAttention['state'], seen: boolean, mins: number): SessionAttention => ({
@@ -58,5 +58,13 @@ describe('review queue', () => {
     expect(nextInQueue(q, 'a', live)).toBe('c');
     expect(nextInQueue(q, 'c', live)).toBeNull();
     expect(nextInQueue(q, 'a', [s('a', null)])).toBeNull();
+  });
+
+  it('back one (Alt+Shift+I in the queue), skipping the same, and nothing before the first', () => {
+    const q = { ids: ['a', 'b', 'c'] };
+    const live = [s('a', null), s('b', null, minsAgo(1)), s('c', null)];
+    expect(prevInQueue(q, 'c', live)).toBe('a');
+    expect(prevInQueue(q, 'a', live)).toBeNull();
+    expect(prevInQueue(q, 'x', live)).toBeNull();
   });
 });

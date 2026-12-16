@@ -22,7 +22,7 @@ export const PER_BROWSER = [
   'the widths of the rail, side pane, comments and review lists',
   'the Sessions table’s grouping and Show archived; the Reviews tab’s grouping and folds',
   'the Today window, the Time tab’s view, the repos picked last on Start',
-  'Later on an update or an agents-restart card; Flash the taskbar',
+  'Later on an update or an agents-restart card; Flash the taskbar; Play a sound when a session needs you (work-web:cue-sound)',
   'the files marked viewed in a diff; the page last open',
   'wd’s own theme (wd has no settings: its browser keeps it)',
 ];

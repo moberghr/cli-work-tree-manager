@@ -179,8 +179,9 @@
 .wd-dash-rail-status-pill {
   flex-shrink: 0;
 }
+/* How long it has waited for you: the cue's text colour. */
 .wd-rail-slot-needs {
-  color: var(--del-fg);
+  color: var(--cue-fg);
   font-weight: 600;
 }
 .wd-rail-slot-working {
@@ -223,8 +224,8 @@
   background: #6e7681;
 }
 .wd-rail-dot-needs_input {
-  background: var(--del-fg);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--del-fg) 30%, transparent);
+  background: var(--cue);
+  box-shadow: 0 0 0 2px var(--cue-bg);
 }
 .wd-rail-dot-done {
   background: var(--accent);
@@ -633,7 +634,8 @@
 .wd-dash-rail-item-compact .wd-dash-rail-line {
   align-items: center;
 }
-/* The card: fixed beside the rail, so the list's own scrolling box doesn't cut it. Read-only. */
+/* A row's card (RailHoverCard): fixed beside the rail, so the list's own scrolling box doesn't cut it. The pointer can
+   go onto it (an unseen strip, `::before`, spans the gap from the rail), its text can be selected, its links followed. */
 .wd-rail-card {
   position: fixed;
   z-index: 60;
@@ -646,7 +648,54 @@
   border-radius: var(--radius-lg);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
   font-size: var(--text-sm);
-  pointer-events: none;
+  user-select: text;
+  cursor: auto;
+}
+.wd-rail-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 100%;
+  width: var(--rail-card-bridge, 0);
+}
+/* What waits for you: the cue's edge, and what it asks on the cue's tint. Only that state. */
+.wd-rail-card-cue {
+  border-left: 3px solid var(--cue);
+}
+.wd-rail-card-cue .wd-rail-card-state {
+  color: var(--cue-fg);
+  font-weight: 600;
+}
+.wd-rail-card-request {
+  display: block;
+  margin-top: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  background: var(--cue-bg);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 8.5em;
+  overflow: auto;
+}
+.wd-rail-card-request-tool {
+  font-weight: 600;
+}
+.wd-rail-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+.wd-rail-card-error {
+  flex-basis: 100%;
+  color: var(--del-fg);
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
 }
 .wd-rail-card-name {
   font-weight: 600;
@@ -690,6 +739,11 @@
 .wd-rail-card-pr-ref {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  color: var(--accent);
+  text-decoration: none;
+}
+.wd-rail-card-pr-ref:hover {
+  text-decoration: underline;
 }
 .wd-rail-card-pr-title {
   flex-basis: 100%;
@@ -699,8 +753,9 @@
 .wd-rail-card-pr-stage {
   color: var(--muted);
 }
-.wd-rail-card-prs + .wd-rail-card-note,
-.wd-rail-card-state + .wd-rail-card-note {
+/* The details under what it is (its PRs, else its state): a little apart. */
+.wd-rail-card-more > .wd-rail-card-prs + .wd-rail-card-note,
+.wd-rail-card-more > .wd-rail-card-note:first-child {
   margin-top: var(--space-2);
 }
 

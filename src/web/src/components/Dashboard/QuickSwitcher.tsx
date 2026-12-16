@@ -13,7 +13,8 @@ import { Input } from '../../ui/index.js';
 
 /**
  * The command palette. Ctrl+P: type a few letters of a session's name, branch or repo and press Enter to open it —
- * from anywhere, a terminal included. Nothing typed, it lists the sessions you used last. `>` first (or Ctrl+Shift+P,
+ * from anywhere, a terminal included. Nothing typed, it lists the sessions you used last, the one you were on before
+ * first. `>` first (or Ctrl+Shift+P,
  * which opens it so): the commands that do something now (state/palette-commands.ts), each with its keys; Enter runs
  * it as its key would. ↑/↓ move, Esc closes.
  */
@@ -24,6 +25,7 @@ export function QuickSwitcher({
   layout,
   initial = '',
   current = null,
+  back = null,
 }: {
   sessions: SessionSummary[];
   onOpen: (id: string) => void;
@@ -34,6 +36,8 @@ export function QuickSwitcher({
   initial?: string;
   /** The open session (its commands are listed only then). */
   current?: { archived: boolean } | null;
+  /** The session you were on before (Alt+O's): first when nothing is typed. */
+  back?: string | null;
 }) {
   const [query, setQuery] = useState(initial);
   const [active, setActive] = useState(0);
@@ -41,7 +45,7 @@ export function QuickSwitcher({
   const inputRef = useRef<HTMLInputElement>(null);
   const commandMode = query.startsWith('>');
   useKeymap(); // re-rendered when a command registers or a key is rebound: the list below is read afresh
-  const results = useMemo(() => (commandMode ? [] : switcherResults(sessions, query)), [commandMode, sessions, query]);
+  const results = useMemo(() => (commandMode ? [] : switcherResults(sessions, query, back)), [commandMode, sessions, query, back]);
   const commands = commandMode ? paletteCommands(query.slice(1), { session: current, has: hasCommand, keys: keyLabels }) : [];
   const count = commandMode ? commands.length : results.length;
   useEffect(() => inputRef.current?.focus(), []);
