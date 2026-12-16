@@ -525,6 +525,21 @@ export interface TerminalPerfWire {
   stalls: { at: number; ms: number; blocking: number | null; what: string }[];
 }
 
+/** What went wrong in the page, as `POST /api/page-errors` takes it (core/platform/page-errors.ts). */
+export type PageErrorKind = 'render' | 'error' | 'rejection' | 'webgl-lost' | 'webgl-restored';
+export interface PageErrorWire {
+  kind: PageErrorKind;
+  message: string;
+  /** The error's stack; for a render error, React's component stack after it. */
+  stack?: string;
+  /** The page's route (`location.hash`). */
+  route: string;
+  /** The SPA's build version. */
+  version: string;
+  /** The terminal it is about (WebGL lost / restored). */
+  sessionId?: string;
+}
+
 /** `final` on an error: a start that can't succeed until something outside work changes (core/pty/start-refused.ts). */
 export type TerminalTicketWire = { url: string } | { fallback: true } | { elsewhere: TerminalElsewhere } | { error: string; final?: true };
 

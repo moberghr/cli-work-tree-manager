@@ -23,6 +23,8 @@
 mod badge;
 #[cfg(target_os = "macos")]
 mod frame_rate;
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+mod page_process;
 mod path_setup;
 mod runtime;
 mod updates;
@@ -481,7 +483,25 @@ fn main() {
     let first_run = first_run.get();
     let asks = if DEV { std::sync::mpsc::channel::<updates::Request>().0 } else { updates::spawn(log, work_dir()) };
 
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // The page's web content process ended (killed for memory, or crashed): the window draws nothing — it went black —
+    // until the page loads again. Logged and reloaded, unless it keeps ending (page_process.rs).
+    #[cfg(target_os = "macos")]
+    let builder = {
+        let ends = std::sync::Mutex::new(page_process::Terminations::default());
+        builder.on_web_content_process_terminate(move |webview| {
+            let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+            let reload = ends.lock().map(|mut t| t.ended(now)).unwrap_or(true);
+            let url = webview.url().ok().map(|u| u.to_string());
+            log(&page_process::log_line(url.as_deref(), reload));
+            if reload {
+                if let Err(e) = webview.reload() {
+                    log(&format!("couldn't reload the page: {e}"));
+                }
+            }
+        })
+    };
+    builder
         .setup(move |app| {
             let mut builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .title(if DEV { "Dirigent (dev)" } else { "Dirigent" })

@@ -1,6 +1,8 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App.js';
+import { ErrorBoundary } from './components/ErrorBoundary.js';
+import { installPageErrorReporting } from './state/page-errors.js';
 import './styles/tokens.css';
 import './styles/global.css';
 import './ui/ui.css';
@@ -32,10 +34,14 @@ import './styles/diff.css';
 import './styles/review.css';
 import './styles/hljs.css';
 
+// What goes wrong in the page goes to the debug log (page-errors.ts): before, a render error left an empty window and no trace.
+installPageErrorReporting();
 const container = document.getElementById('root');
 if (!container) throw new Error('No #root element found');
 createRoot(container).render(
   <React.StrictMode>
-    <App />
+    <ErrorBoundary>
+      <App />
+    </ErrorBoundary>
   </React.StrictMode>,
 );

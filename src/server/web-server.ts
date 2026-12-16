@@ -79,6 +79,7 @@ import { mountWorktreeRoutes } from './routes/worktree-routes.js';
 import { mountScopeRoutes } from './routes/scope-routes.js';
 import { debugLog } from '../core/platform/logger.js';
 import { mountTerminalRoutes } from './routes/terminal-routes.js';
+import { mountPageErrorRoutes } from './routes/page-error-routes.js';
 import { mountStatusRoutes } from './routes/status-routes.js';
 import { mountShipRoutes } from './routes/ship-routes.js';
 import { mountSessionOrderRoutes } from './routes/session-order-routes.js';
@@ -725,6 +726,8 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
         return interruptedBySwitch(session ? shownState(session) : null, liveStateOf(id));
       },
       note: switchNote,
+      // Each switch's start and end, and every note (the owner question's answer too), in the debug log.
+      log: (line) => debugLog('INFO', line),
       changed: () => broadcast('sessions-changed', { ts: Date.now() }),
       cancelRestart: accountLink.cancelRestart,
       consent: (id, to) => grantOwnerAnswer(ownerAnswers, id, to),
@@ -760,6 +763,7 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
     switcher: accountSwitcher,
     broadcast,
     lookOnly: dev ? 'the dev server changes no account: use the real dirigent web (the app, or `dirigent account`)' : undefined,
+    log: (line) => debugLog('INFO', line),
     // The Accounts page's login terminals, in the PTY host (not the dev server's: it starts nothing there).
     logins: dev ? undefined : defaultAccountLogins({ activity, workBin: getWorkBin }),
   });
@@ -1185,6 +1189,8 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
     ticket: terminalTicketUrl,
     log: (line) => debugLog('INFO', line),
   });
+  // What went wrong in the page (an error its boundary caught, an uncaught one, a terminal's WebGL context lost).
+  mountPageErrorRoutes(app, { log: (line) => debugLog('ERROR', line) });
 
   // Attention inbox: hook nudges + mark-seen. A status change usually means
   // a turn touched files, so the row's +N −M refreshes too.

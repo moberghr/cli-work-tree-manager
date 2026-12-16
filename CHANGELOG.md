@@ -3,6 +3,10 @@
 Notable changes per release. Releases up to 1.16.0 are described in the
 [GitHub Releases](https://github.com/moberghr/dirigent/releases).
 
+## Unreleased
+
+- **A page that fails now says so, and leaves a trace.** The desktop app's window went black during a Move all sessions here, and only restarting the app brought it back, with nothing in any log to say why. Now an error while the page draws shows what failed and a Reload button instead of an empty window; the page's errors, and a terminal losing its GPU drawing (WebGL), are written to `~/.work/debug.log` with the page's route and the app's version; on macOS the app notices when the page's process ends (killed for memory, or crashed), writes it to `desktop.log` and reloads the page; and every account switch (one session or all of them) writes which sessions it moves, from and to which account, and how each one went, including the answer to Claude Code's "This session belongs to another account", to `debug.log`.
+
 ## 3.0.1 — 2026-12-16
 
 - **Switching a session to another login no longer stops it at Claude Code's "This session belongs to another account".** Claude Code asks this when a conversation started on one login is resumed on another. It asks as soon as the conversation resumes, with the cursor on Exit Claude Code, so the session just sat there and the turn the switch interrupted never carried on. A switch you ask for (one session, `dirigent account switch --all`, or Move all sessions here) now counts as your yes to carry the conversation over: Dirigent picks **Copy to <login> and continue** for that session, and only within ten minutes of the switch. Claude Code then carries on in a copy of the conversation on the new login, the original stays with the old one, and later restarts resume the copy. Dirigent never picks Exit or Change login. If the login on screen isn't the account it switched to, or the screen doesn't look exactly like that question, the session shows as needing you in the Inbox and Activity says why. The switch dialog says so when the two accounts are different logins.

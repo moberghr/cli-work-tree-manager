@@ -15,6 +15,7 @@ import { DictationBox } from './DictationBox.js';
 import { isSettingUpFailure, startFailure, startRetryDelay } from '../../state/terminal-start.js';
 import { ask } from '../../state/ask.js';
 import { WEBGL_RELEASE_MS, WebglRenderer } from '../../state/webgl-renderer.js';
+import { reportPageError } from '../../state/page-errors.js';
 import { createAtlasHeal, pageAtlas } from '../../state/atlas-heal.js';
 import { pageWebglRefusal } from '../../state/webgl-gate.js';
 import { onFontsSettled } from '../../state/font-settle.js';
@@ -493,6 +494,8 @@ export function PtyView({ sessionId, target, branch, active = true, dictation = 
         label: setRenderer,
         // The two renderers measure a cell differently: refit after a swap, or the grid is a column off until the next resize.
         refit: () => fits.request(),
+        // A lost context and its restore, in the debug log (browsers cap live contexts and take the oldest).
+        event: (kind, detail) => void reportPageError({ kind, message: detail, sessionId }),
       },
       activeRef.current,
       pageWebglRefusal(),

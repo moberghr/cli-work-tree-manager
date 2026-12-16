@@ -72,6 +72,7 @@ function virtualTimers() {
 function setup(opts: { visible?: boolean; refusal?: string | null } = {}) {
   const addons: FakeAddon[] = [];
   const labels: RendererKind[] = [];
+  const events: string[] = [];
   let refits = 0;
   let fails = false;
   const linkLayer = new FakeCanvas('2d');
@@ -86,6 +87,7 @@ function setup(opts: { visible?: boolean; refusal?: string | null } = {}) {
     canvases: () => [linkLayer, ...addons.filter((a) => !a.disposed).map((a) => a.canvas)] as unknown as HTMLCanvasElement[],
     label: (k) => void labels.push(k),
     refit: () => void refits++,
+    event: (what, detail) => void events.push(`${what}: ${detail}`),
   };
   const t = virtualTimers();
   const r = new WebglRenderer(host, opts.visible ?? true, opts.refusal ?? null, t.timers);
@@ -93,6 +95,7 @@ function setup(opts: { visible?: boolean; refusal?: string | null } = {}) {
     r,
     addons,
     labels,
+    events,
     linkLayer,
     advance: t.advance,
     refits: () => refits,
@@ -101,6 +104,31 @@ function setup(opts: { visible?: boolean; refusal?: string | null } = {}) {
     },
   };
 }
+
+describe('WebglRenderer: lost and restored, for the debug log', () => {
+  it('says a lost context (shown or hidden, what comes next) and the restore; a release while hidden says nothing', () => {
+    const s = setup();
+    s.r.hidden();
+    s.advance(WEBGL_RELEASE_MS);
+    s.r.shown();
+    expect(s.events).toEqual([]);
+    s.addons.at(-1)!.lose();
+    expect(s.events).toEqual([
+      `webgl-lost: its context was lost while shown: the DOM renderer, WebGL tried again in ${WEBGL_RETRY_MS[0]} ms`,
+    ]);
+    s.advance(WEBGL_RETRY_MS[0]);
+    expect(s.events.at(-1)).toBe('webgl-restored: back on WebGL after a lost context');
+  });
+
+  it('lost too often: said as for good', () => {
+    const s = setup();
+    for (let i = 0; i <= WEBGL_RETRY_MS.length; i++) {
+      s.addons.at(-1)!.lose();
+      s.advance(WEBGL_RETRY_MS[i] ?? 0);
+    }
+    expect(s.events.at(-1)).toBe('webgl-lost: its context was lost while shown: the DOM renderer for good (lost too often)');
+  });
+});
 
 describe('WebglRenderer', () => {
   it('loads WebGL at once when shown', () => {
