@@ -29,3 +29,26 @@ describe('noteDelivery', () => {
     expect(noteDelivery({ ...base, pending: 0, live: ['idle'] })).toBeNull();
   });
 });
+
+describe('what a refused typing means for the note (outcomeOf), and when it is looked at again', () => {
+  it('typed; held with why; Dirigent typed a moment ago: that turn carries it; gone: nothing', async () => {
+    const { outcomeOf, outcomeFromWire, recheckAfter, HELD_AFTER_MS, RECHECK_AFTER_MS } =
+      await import('../../../src/core/comments/note-delivery.js');
+    expect(outcomeOf({ typed: true })).toEqual({ delivery: 'typed' });
+    expect(outcomeOf({ typed: false, why: 'draft' })).toEqual({ delivery: 'held', held: 'draft' });
+    expect(outcomeOf({ typed: false, why: 'typing' })).toEqual({ delivery: 'held', held: 'typing' });
+    expect(outcomeOf({ typed: false, why: 'unreadable' })).toEqual({ delivery: 'held', held: 'unreadable' });
+    expect(outcomeOf({ typed: false, why: 'old-host' })).toEqual({ delivery: 'held', held: 'old-host' });
+    expect(outcomeOf({ typed: false, why: 'dirigent' })).toEqual({ delivery: 'next-turn' });
+    expect(outcomeOf({ typed: false, why: 'gone' })).toEqual({ delivery: null });
+    // Read back from the route's answer, shape-checked.
+    expect(outcomeFromWire({ delivery: 'held', held: 'typing' })).toEqual({ delivery: 'held', held: 'typing' });
+    expect(outcomeFromWire({ delivery: 'held', held: 'nonsense' })).toEqual({ delivery: 'held', held: 'draft' });
+    expect(outcomeFromWire({ delivery: 'typed' })).toEqual({ delivery: 'typed' });
+    expect(outcomeFromWire(null)).toEqual({ delivery: null });
+    // Held: soon, then every 30 s, for as long as it waits; a turn's end: 20 s, 90 s, then every 5 min.
+    expect([0, 1, 2].map((n) => recheckAfter('held', n))).toEqual(HELD_AFTER_MS.slice(0, 3));
+    expect(recheckAfter('held', 500)).toBe(30_000);
+    expect([0, 1, 2, 3, 100].map((n) => recheckAfter('next-turn', n))).toEqual([...RECHECK_AFTER_MS, 300_000, 300_000]);
+  });
+});

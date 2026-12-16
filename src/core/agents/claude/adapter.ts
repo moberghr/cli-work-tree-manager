@@ -2,6 +2,7 @@ import { checkQuestionMenu, questionMenuKeys } from './questions.js';
 import { keepClaudeUpdated, updateCheckText } from './tool-update.js';
 import { claudeStartupQuestion } from './startup-question.js';
 import { claudeOwnerQuestion } from './owner-question.js';
+import { claudePromptState } from './prompt-state.js';
 import { sessionTempFolders } from './temp-folders.js';
 import { trustSessionFolder } from './folder-trust.js';
 import { claudeToolShell } from './tool-shell.js';
@@ -120,6 +121,8 @@ export const claudeAgent: AgentAdapter = {
     startupQuestion: claudeStartupQuestion,
     // Resumed on another login than the one that started it: "Copy to <login> and continue", answered only after a switch.
     ownerQuestion: claudeOwnerQuestion,
+    // Its prompt box: Dirigent types into it by itself only when it is empty (core/pty/prompt-gate.ts).
+    promptState: claudePromptState,
     // Its dialog: "Do you want to …?" over a menu with "❯ 1. Yes"; Enter takes Yes, Esc is "No, and tell Claude what to do differently".
     permissionDialog: { check: checkDialog, keys: { allow: ANSWER_KEYS.allow, deny: ANSWER_KEYS.deny } },
     questionMenu: { check: checkQuestionMenu, keys: questionMenuKeys },

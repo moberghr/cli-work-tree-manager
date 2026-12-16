@@ -10,12 +10,18 @@ import { Hono } from 'hono';
  * turn.
  */
 
-const pty = vi.hoisted(() => ({ writes: [] as string[] }));
+const pty = vi.hoisted(() => ({
+  writes: [] as string[],
+  // What the PTY host answers to Dirigent's typing (prompt-gate.ts): typed, or why not.
+  answer: { typed: true } as { typed: true } | { typed: false; why: string },
+}));
 vi.mock('../../../src/core/pty/pty-pool.js', () => ({
   peekPty: () => true,
-  writeToPty: async (_id: string, text: string) => {
-    pty.writes.push(text);
-    return true;
+  ptyPids: () => new Set<number>(),
+  // The host types the text, then Enter — or refuses and types nothing.
+  typeInPty: async (_id: string, text: string) => {
+    if (pty.answer.typed) pty.writes.push(text, '\r');
+    return pty.answer;
   },
 }));
 vi.mock('../../../src/core/sessions/web-state.js', () => ({
@@ -27,12 +33,7 @@ vi.mock('../../../src/core/sessions/web-state.js', () => ({
         : undefined,
 }));
 
-import {
-  mountSessionCommentRoutes,
-  recheckLater,
-  SUBMIT_DELAY_MS,
-  typeAndSubmit,
-} from '../../../src/server/routes/session-comment-routes.js';
+import { deliverNote, mountSessionCommentRoutes, recheckLater } from '../../../src/server/routes/session-comment-routes.js';
 import { clearCommentStoreCache } from '../../../src/core/comments/comment-file-store.js';
 import { formatPendingForPrompt, NOTE_NUDGE, readPendingForSession } from '../../../src/core/comments/pending-delivery.js';
 import { recordStatusEvent } from '../../../src/core/status/session-status.js';
@@ -47,6 +48,7 @@ beforeEach(() => {
   vi.spyOn(os, 'homedir').mockReturnValue(home);
   clearCommentStoreCache();
   pty.writes.length = 0;
+  pty.answer = { typed: true };
   app = new Hono();
   scopeNotes.length = 0;
   mountSessionCommentRoutes(app, { broadcast: () => {}, notifyScope: (data) => void scopeNotes.push({ hash: data.scopeHash, data }) });
@@ -111,54 +113,81 @@ describe('a Claude mid-turn', () => {
   });
 });
 
-describe('a note left for a turn end that never comes (recheckLater)', () => {
-  it('is typed in once the agent is idle, looked at again until then; stops when it was handed over', async () => {
-    const answers: Array<'typed' | 'next-turn' | null> = ['next-turn', 'typed'];
-    const typed: string[] = [];
-    recheckLater('r1', 'user', { after: [5, 5, 5], decide: () => answers.shift() ?? null, type: async (id) => void typed.push(id) });
-    await vi.waitFor(() => expect(typed).toEqual(['r1']), { timeout: 2000 });
-    expect(answers).toEqual([]);
-    // Two notes left mid-turn: one chain, so the nudge is typed once.
-    const once: string[] = [];
-    let calls = 0;
-    const decide = () => (++calls < 2 ? 'next-turn' : 'typed') as 'typed' | 'next-turn';
-    recheckLater('r3', 'user', { after: [5, 5, 5], decide, type: async (id) => void once.push(id) });
-    recheckLater('r3', 'user', { after: [5, 5, 5], decide, type: async (id) => void once.push(id) });
-    await new Promise((r) => setTimeout(r, 80));
-    expect(once).toEqual(['r3']);
-    const gone: string[] = [];
-    recheckLater('r2', 'user', { after: [5, 5], decide: () => null, type: async (id) => void gone.push(id) });
-    await new Promise((r) => setTimeout(r, 60));
-    expect(gone).toEqual([]);
+describe('a note to an idle Claude whose prompt is not free (you are typing, or a draft is there)', () => {
+  it('is not typed; the sender is told it is held and why, and the note stays pending', async () => {
+    pty.answer = { typed: false, why: 'draft' };
+    const res = await post('/api/sessions/s1/comments', { side: 'general', body: 'run the tests', status: 'published' });
+    expect(await res.json()).toMatchObject({ delivery: 'held', held: 'draft' });
+    expect(pty.writes).toEqual([]);
+    expect(readPendingForSession('s1').map((c) => c.body)).toEqual(['run the tests']);
+  });
+
+  it('Dirigent typed into it a moment ago: that turn carries this one (next-turn); a terminal gone: null', async () => {
+    pty.answer = { typed: false, why: 'dirigent' };
+    const a = await post('/api/sessions/s1/comments', { side: 'general', body: 'a', status: 'published' });
+    expect(await a.json()).toMatchObject({ delivery: 'next-turn' });
+    pty.answer = { typed: false, why: 'gone' };
+    const b = await post('/api/sessions/s1/comments', { side: 'general', body: 'b', status: 'published' });
+    expect(await b.json()).toMatchObject({ delivery: null });
   });
 });
 
-describe('typeAndSubmit', () => {
-  it('types the text, waits, then presses Enter (\\r) in a separate write', async () => {
-    const writes: string[] = [];
-    const waits: number[] = [];
-    const ok = await typeAndSubmit(
-      's1',
-      'line one\nline two',
-      async (_id, d) => (writes.push(d), true),
-      async (ms) => void waits.push(ms),
-    );
-    expect(ok).toBe(true);
-    expect(writes).toEqual(['line one\nline two', '\r']);
-    expect(waits).toEqual([SUBMIT_DELAY_MS]);
+describe('a note that waits is watched until it is delivered (recheckLater)', () => {
+  type Answer = { typed: true } | { typed: false; why: 'typing' | 'draft' | 'unreadable' | 'dirigent' | 'gone' | 'old-host' };
+  const io = (answers: Answer[], decide: () => 'typed' | 'next-turn' | null = () => 'typed') => {
+    const tries: string[] = [];
+    const waits: string[] = [];
+    return {
+      tries,
+      waits,
+      io: {
+        decide,
+        type: async (id: string) => (tries.push(id), answers.shift() ?? ({ typed: false, why: 'draft' } as const)),
+        wait: (kind: 'next-turn' | 'held', n: number) => (waits.push(`${kind}${n}`), 2),
+      },
+    };
+  };
+
+  it('a held note is typed once the prompt is free, however long that takes (no cap)', async () => {
+    const answers: Answer[] = [...Array.from({ length: 12 }, () => ({ typed: false, why: 'draft' }) as const), { typed: true }];
+    const h = io(answers);
+    expect(await deliverNote('h1', 'user', h.io)).toEqual({ delivery: 'held', held: 'draft' });
+    await vi.waitFor(() => expect(answers).toEqual([]), { timeout: 3000 });
+    await new Promise((r) => setTimeout(r, 30));
+    expect(h.tries).toHaveLength(13);
+    expect(h.waits.slice(0, 3)).toEqual(['held0', 'held1', 'held2']);
+    // Typed: the chain ends — nothing more is tried.
+    await new Promise((r) => setTimeout(r, 30));
+    expect(h.tries).toHaveLength(13);
   });
 
-  it("doesn't press Enter when the text couldn't be written", async () => {
-    const writes: string[] = [];
-    expect(
-      await typeAndSubmit(
-        's1',
-        'x',
-        async (_id, d) => (writes.push(d), false),
-        async () => {},
-      ),
-    ).toBe(false);
-    expect(writes).toEqual(['x']);
+  it('stops once nothing is pending (handed over with your message) or the terminal is gone', async () => {
+    let state: 'typed' | 'next-turn' | null = 'typed';
+    const h = io(
+      [
+        { typed: false, why: 'typing' },
+        { typed: false, why: 'typing' },
+      ],
+      () => state,
+    );
+    await deliverNote('h2', 'user', h.io);
+    await vi.waitFor(() => expect(h.tries.length).toBeGreaterThanOrEqual(2), { timeout: 2000 });
+    state = null;
+    await new Promise((r) => setTimeout(r, 40));
+    const settled = h.waits.length;
+    await new Promise((r) => setTimeout(r, 40));
+    expect(h.waits.length).toBe(settled);
+  });
+
+  it('a note left for a turn end is typed once the agent is idle; one chain per session', async () => {
+    const states: Array<'typed' | 'next-turn'> = ['next-turn', 'next-turn', 'typed'];
+    const h = io([{ typed: true }], () => states.shift() ?? 'typed');
+    await deliverNote('h3', 'user', h.io);
+    recheckLater('h3', 'user', h.io); // a second note meanwhile: the chain under way covers it
+    await vi.waitFor(() => expect(h.tries).toEqual(['h3']), { timeout: 2000 });
+    expect(h.waits.slice(0, 2)).toEqual(['next-turn0', 'next-turn1']);
+    await new Promise((r) => setTimeout(r, 40));
+    expect(h.tries).toEqual(['h3']);
   });
 });
 
@@ -239,9 +268,9 @@ describe("noteThroughComments (dirigent web's way to tell a session's Claude)", 
   it('noteThroughCommentsDelivered says whether it was typed into its agent now, or waits for its next turn', async () => {
     const { noteThroughCommentsDelivered } = await import('../../../src/server/session-note.js');
     const note = noteThroughCommentsDelivered(app);
-    expect(await note('s1', 'Approved: build it.')).toEqual({ delivered: true }); // an idle host Claude
+    expect(await note('s1', 'Approved: build it.')).toEqual({ delivery: 'typed' }); // an idle host Claude
     await recordStatusEvent('s1', { kind: 'prompt' }); // working: the Stop hook delivers it
-    expect(await note('s1', 'One more thing.')).toEqual({ delivered: false });
+    expect(await note('s1', 'One more thing.')).toEqual({ delivery: 'next-turn' });
     await expect(note('nope', 'x')).rejects.toThrow(/posting the note failed: 4\d\d/);
   });
 });

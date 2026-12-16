@@ -102,3 +102,20 @@ describe('checkDialog', () => {
     expect(checkDialog(screen.replace(/export\.ts/g, 'routes.ts'), edit)).toEqual({ ok: false, reason: 'other-request' });
   });
 });
+
+describe('checkDialog: a message you started typing while it asked (measured on 2.1.345)', () => {
+  it('is refused as `draft`: Enter there sends your message, not Yes', () => {
+    const screen = [
+      ' Bash command',
+      '   touch made-by-probe.txt',
+      ' Do you want to proceed?',
+      '   1. Yes',
+      '   4. No',
+      '  Send or clear your message to answer · ctrl+s to stash',
+      '────────',
+      '❯ my dra',
+      '────────',
+    ].join('\n');
+    expect(checkDialog(screen, { tool: 'Bash', detail: 'touch made-by-probe.txt' })).toEqual({ ok: false, reason: 'draft' });
+  });
+});

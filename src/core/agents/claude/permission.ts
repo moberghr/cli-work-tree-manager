@@ -52,6 +52,11 @@ export function pendingToolUse(entries: TranscriptEntry[]): PermissionRequest | 
  *  numbered menu whose first option is Yes. */
 const QUESTION_RE = /Do you want to\b/;
 const YES_SELECTED_RE = /❯\s*1\.\s*Yes\b/;
+/**
+ * A message you started typing while it asked: the dialog loses the keys to your prompt, says so, and Enter there sends
+ * your message (measured on 2.1.345: "Send or clear your message to answer · ctrl+s to stash", `1. Yes` not selected).
+ */
+export const DRAFT_OVER_DIALOG_RE = /Send or clear your message to answer/;
 
 /** Whitespace and box-drawing borders go: the dialog is drawn in a box,
  *  so a wrapped command reads "…permission-│\n│   request.ts…". */
@@ -79,6 +84,7 @@ export function checkDialog(screen: string, req: PermissionRequest): DialogCheck
   if (!QUESTION_RE.test(screen)) return { ok: false, reason: 'no-dialog' };
   const anchor = screenAnchor(req);
   if (anchor && !squash(screen).includes(anchor)) return { ok: false, reason: 'other-request' };
+  if (DRAFT_OVER_DIALOG_RE.test(screen)) return { ok: false, reason: 'draft' };
   if (!YES_SELECTED_RE.test(screen)) return { ok: false, reason: 'not-default' };
   return { ok: true };
 }

@@ -39,6 +39,8 @@ const MENU_REFUSALS = {
   'no-menu': 'The question is no longer on screen — it was answered already.',
   'other-menu': 'The menu on screen is another question now, or was partly answered in its terminal. Look again before answering.',
   'multi-select': 'A question there takes several options: answer it in its terminal.',
+  draft:
+    'Its terminal holds a message you haven’t sent, and Enter there would send that instead. Send or clear it in its terminal, then answer.',
 } as const;
 
 const sameQuestions = (a: unknown, b: SessionQuestion[]) => JSON.stringify(a) === JSON.stringify(b);
@@ -50,6 +52,8 @@ const DIALOG_REFUSALS = {
   'no-dialog': 'The permission prompt is no longer on screen — it was answered already.',
   'other-request': 'The prompt on screen is about something else now. Look again before answering.',
   'not-default': '"Yes" is not the highlighted choice on screen (someone moved it in the terminal). Answer it there.',
+  draft:
+    'Its terminal holds a message you haven’t sent, and Enter there would send that instead. Send or clear it in its terminal, then answer.',
 } as const;
 
 /**

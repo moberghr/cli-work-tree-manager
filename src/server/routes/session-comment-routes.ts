@@ -1,16 +1,16 @@
 import { Hono } from 'hono';
-import { agentOf } from '../../core/agents/index.js';
 import { zValidator } from '@hono/zod-validator';
 import { getCommentFileStore } from '../../core/comments/comment-file-store.js';
 import { findSession } from '../../core/sessions/web-state.js';
-import { peekPty, ptyPids, writeToPty } from '../../core/pty/pty-pool.js';
+import { peekPty, ptyPids, typeInPty, type TypeInResult } from '../../core/pty/pty-pool.js';
+import { report } from '../../core/platform/report.js';
 import { liveAgents } from '../../core/agents/index.js';
 import { agentsBySession } from '../../core/sessions/live-agents.js';
 import { sessionStatusView } from '../../core/status/turn-activity.js';
 import { readStatus } from '../../core/status/session-status.js';
 import { readSessionActivity } from '../../core/sessions/session-activity.js';
 import { bestEffort } from '../../core/platform/best-effort.js';
-import { noteDelivery, RECHECK_AFTER_MS, type NoteDelivery } from '../../core/comments/note-delivery.js';
+import { noteDelivery, outcomeOf, recheckAfter, type NoteDelivery, type NoteOutcome } from '../../core/comments/note-delivery.js';
 import { NOTE_NUDGE, readPendingForSession, readPendingForWorktree } from '../../core/comments/pending-delivery.js';
 import { commentInputSchema, resolveSchema, submitReviewSchema } from '../../core/comments/comment-schemas.js';
 import {
@@ -68,7 +68,7 @@ export function mountSessionCommentRoutes(app: Hono, opts: MountOptions): void {
     return c.json({ comments: listFor(ctx) });
   });
 
-  app.post('/api/sessions/:id/comments', zValidator('json', commentInputSchema), (c) => {
+  app.post('/api/sessions/:id/comments', zValidator('json', commentInputSchema), async (c) => {
     const id = c.req.param('id');
     const ctx = context(id);
     if (!ctx) return c.json({ error: 'unknown session' }, 404);
@@ -80,16 +80,12 @@ export function mountSessionCommentRoutes(app: Hono, opts: MountOptions): void {
       // Published there: the other view's drafts aren't listed here, so a draft reply would vanish.
       const comment = store.post(home === id ? input : { ...input, status: 'published' });
       changed(ctx, home, { id: comment.id });
-      // If a Claude is sitting in OUR own PTY (the Terminal tab is open
-      // for this session), nudge it immediately by writing the pending
-      // comments to stdin. The Stop / UserPromptSubmit hooks already
-      // cover the cases where Claude is mid-turn or the user types; this
-      // closes the "idle in our PTY, user not typing" case.
+      // If a Claude is sitting idle in OUR own PTY, nudge it now (deliverNote) — unless its prompt isn't free (you are
+      // typing there, or a draft is): then held, and typed in once it is. The Stop / UserPromptSubmit hooks cover the
+      // cases where Claude is mid-turn or the user sends something; the answer says which happened.
       // A draft goes nowhere yet (it reaches Claude when the review is submitted).
-      const delivery = comment.status === 'published' ? ownedPtyDelivery(id, comment.author) : null;
-      if (delivery === 'typed') void typeAndSubmit(id, NOTE_NUDGE).catch(() => false);
-      if (delivery === 'next-turn') recheckLater(id, comment.author);
-      return c.json({ comment, comments: listFor(ctx), delivery });
+      const outcome: NoteOutcome = comment.status === 'published' ? await deliverNote(id, comment.author) : { delivery: null };
+      return c.json({ comment, comments: listFor(ctx), ...outcome });
     } catch (err) {
       return c.json({ error: (err as Error).message }, 400);
     }
@@ -122,7 +118,7 @@ export function mountSessionCommentRoutes(app: Hono, opts: MountOptions): void {
     changed(ctx, id, { submittedCount: result.drafts.length });
     // The whole review goes to Claude as one message: an idle Claude in
     // our own PTY gets it now, not on its next turn.
-    if (result.drafts.length > 0) void deliverViaOwnedPty(id, 'user');
+    if (result.drafts.length > 0) void deliverNote(id, 'user');
     return c.json({
       count: result.drafts.length,
       comments: listFor(ctx),
@@ -152,22 +148,45 @@ export function mountSessionCommentRoutes(app: Hono, opts: MountOptions): void {
  * while the note was already marked delivered. Now nothing is claimed here,
  * so a failed nudge loses nothing: the hook sends it on the next turn.
  *
+ * Never over what you are writing in its prompt (reported: a half-typed message was cut and sent joined with the
+ * nudge): the PTY host types only when nobody is typing there and the prompt is empty, the check and the typing one step
+ * (core/pty/prompt-gate.ts). Otherwise the note is held — the sender is told so — and looked at again until it can be
+ * typed, or is handed over by the hook with the message you send (recheckLater).
+ *
  * Mid-turn, nothing is typed: the Stop hook delivers at the end of the turn
  * (a line typed now would arrive after that, with nothing attached). Only
  * for user-authored comments (Claude's own replies aren't for Claude), and
- * never spawns a PTY (`peekPty` / `writeToPty` don't).
+ * never spawns a PTY (`peekPty` / `typeInPty` don't).
  */
-export async function deliverViaOwnedPty(sessionId: string, author: string): Promise<void> {
-  if (ownedPtyDelivery(sessionId, author) !== 'typed') return;
-  await typeAndSubmit(sessionId, NOTE_NUDGE).catch(() => false);
+export interface DeliverIo {
+  /** What to do now: type, leave for the turn's end, or nothing (ownedPtyDelivery). */
+  decide?: (sessionId: string, author: string) => NoteDelivery;
+  /** Type the nudge (the PTY host checks its prompt is free first: typeInPty). */
+  type?: (sessionId: string) => Promise<TypeInResult>;
+  /** When to look again (recheckAfter). */
+  wait?: (kind: 'next-turn' | 'held', n: number) => number;
+}
+
+/** One look: type it in if the agent is idle and its prompt free; else what waits for what. */
+async function attempt(sessionId: string, author: string, io: DeliverIo): Promise<NoteOutcome> {
+  const decide = io.decide ?? ownedPtyDelivery;
+  const d = bestEffort('decide a note', () => decide(sessionId, author), null) ?? null;
+  if (d !== 'typed') return { delivery: d };
+  const type = io.type ?? ((id: string) => typeInPty(id, NOTE_NUDGE));
+  return outcomeOf(await type(sessionId).catch(() => ({ typed: false as const, why: 'gone' as const })));
+}
+
+/** Deliver a note just posted: typed in now when it can be, else watched until it is (recheckLater). What happened, for its sender. */
+export async function deliverNote(sessionId: string, author: string, io: DeliverIo = {}): Promise<NoteOutcome> {
+  const outcome = await attempt(sessionId, author, io);
+  if (outcome.delivery === 'next-turn' || outcome.delivery === 'held') recheckLater(sessionId, author, io, outcome);
+  return outcome;
 }
 
 /**
- * What deliverViaOwnedPty will do with a note just posted, decided now (the
- * typing itself follows in the background): typed into an idle Claude the
- * PTY host runs, left for the end of the turn when it is working, or null
- * (no host terminal: the prompt hook hands it over on its next turn). The
- * comment route answers with it, so a sender is told what happened.
+ * What deliverNote does with a note, by the agent's state: type it into an idle Claude the PTY host runs (if its prompt
+ * is free), leave it for the end of the turn when it is working, or null (no host terminal, nothing pending: the prompt
+ * hook hands it over on its next turn).
  */
 export function ownedPtyDelivery(sessionId: string, author: string): NoteDelivery {
   if (author !== 'user' || !peekPty(sessionId)) return null;
@@ -199,45 +218,49 @@ export function ownedPtyDelivery(sessionId: string, author: string): NoteDeliver
 }
 
 /**
- * A note left for the end of a turn is looked at again a few times (RECHECK_AFTER_MS): if it is still waiting and the
- * agent is idle by then — the turn ended without a Stop hook, or it was never mid-turn — it is typed in then.
+ * A note that couldn't be typed in yet — left for a turn's end, or held because its prompt isn't free — is looked at
+ * again (recheckAfter) for as long as it waits: typed in once the agent is idle and its prompt free; done once nothing is
+ * pending (the prompt hook handed it over with your message, or the Stop hook at a turn's end) or its terminal is gone.
  */
-/** Sessions with a recheck under way: one chain each, so two notes left mid-turn don't each type the nudge. */
+/** Sessions with a recheck under way: one chain each, so two waiting notes don't each type the nudge. */
 const rechecking = new Set<string>();
+/** Held this long with its prompt unreadable while idle: said in the log once (a screen Dirigent no longer knows?). */
+const UNREADABLE_WARN_MS = 10 * 60_000;
 
-export function recheckLater(
-  sessionId: string,
-  author: string,
-  o: { after?: readonly number[]; decide?: typeof ownedPtyDelivery; type?: (id: string) => Promise<unknown> } = {},
-): void {
+export function recheckLater(sessionId: string, author: string, io: DeliverIo = {}, first: NoteOutcome = { delivery: 'next-turn' }): void {
   // The chain under way looks at every pending note, this one included.
   if (rechecking.has(sessionId)) return;
   rechecking.add(sessionId);
-  const decide = o.decide ?? ownedPtyDelivery;
-  const type = o.type ?? ((id: string) => typeAndSubmit(id, NOTE_NUDGE));
-  const step = (after: readonly number[]) => {
-    const [next, ...rest] = after;
-    if (next === undefined) return void rechecking.delete(sessionId);
-    setTimeout(() => {
-      const d = bestEffort('recheck a waiting note', () => decide(sessionId, author), null);
-      if (d === 'next-turn') return step(rest);
-      rechecking.delete(sessionId);
-      if (d === 'typed') void type(sessionId).catch(() => false);
-      // null: handed over meanwhile (nothing pending), or its terminal is gone.
-    }, next).unref?.();
+  const wait = io.wait ?? recheckAfter;
+  let kind: 'next-turn' | 'held' = 'next-turn';
+  let n = 0;
+  let unreadableSince: number | null = null;
+  const step = (outcome: NoteOutcome) => {
+    if (outcome.delivery !== 'next-turn' && outcome.delivery !== 'held') return void rechecking.delete(sessionId);
+    if (outcome.delivery !== kind) n = 0;
+    kind = outcome.delivery;
+    if (outcome.delivery === 'held' && outcome.held === 'unreadable') {
+      unreadableSince ??= Date.now();
+      if (Date.now() - unreadableSince >= UNREADABLE_WARN_MS) {
+        report(
+          'warn',
+          `[notes] ${sessionId}: a note has waited ${UNREADABLE_WARN_MS / 60_000} min for its prompt, which Dirigent can't find on its screen`,
+        );
+        unreadableSince = Infinity;
+      }
+    } else if (unreadableSince !== Infinity) unreadableSince = null;
+    setTimeout(
+      () => {
+        void attempt(sessionId, author, io).then(step, () => step(outcome));
+      },
+      wait(kind, n++),
+    ).unref?.();
   };
-  step(o.after ?? RECHECK_AFTER_MS);
+  step(first);
 }
 
-export { SUBMIT_DELAY_MS } from '../../core/agents/typing.js';
-
-/** Type `text` into the session's agent's prompt and submit it — the way its agent takes input (agents/: `input.submit`). */
-export async function typeAndSubmit(
-  sessionId: string,
-  text: string,
-  write: (id: string, data: string) => Promise<boolean> = writeToPty,
-  wait?: (ms: number) => Promise<void>,
-): Promise<boolean> {
-  const agent = agentOf(findSession(sessionId));
-  return agent.input.submit((data) => write(sessionId, data), text, wait);
+/** After dirigent web starts: notes still waiting for its host terminals (a chain the last one had going) are watched again. */
+export function watchWaitingNotes(sessionIds: readonly string[], io: DeliverIo = {}): void {
+  // Looked at soon (as a held one is): one with nothing pending ends at its first look.
+  for (const id of sessionIds) recheckLater(id, 'user', io, { delivery: 'held', held: 'unreadable' });
 }

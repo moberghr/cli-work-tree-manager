@@ -27,7 +27,7 @@ const REPLY = '## Done\n\nThe build passes.';
 function app(over: Partial<ControlDeps> = {}) {
   const events: string[] = [];
   const deps: Partial<ControlDeps> = {
-    post: vi.fn(async () => null),
+    post: vi.fn(async () => ({ delivery: null })),
     hostRuns: () => false,
     runningOutside: () => false,
     start: vi.fn(async () => true),
@@ -49,7 +49,7 @@ const post = (a: Hono, url: string, body: unknown = {}) =>
 describe('POST /api/sessions/:id/send', () => {
   it('queues the message, says how it went, and tells the dashboard', async () => {
     saveHistory([s]);
-    const { a, deps, events } = app({ hostRuns: () => true, post: vi.fn(async () => 'typed' as const) });
+    const { a, deps, events } = app({ hostRuns: () => true, post: vi.fn(async () => ({ delivery: 'typed' as const })) });
     const res = await post(a, `/api/sessions/${id}/send`, { text: 'Run the tests' });
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ how: 'typed', sentAt: expect.any(String) });

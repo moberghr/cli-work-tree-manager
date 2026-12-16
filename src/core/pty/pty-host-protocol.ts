@@ -22,10 +22,11 @@ export const PROTOCOL_VERSION = 2;
 
 /**
  * What this host can do beyond PROTOCOL_VERSION, answered by `/health` (additive: a host from before answers none).
- * `agentEnv`: it applies a spawn's / restart's / resume's `agentEnv` (a session's Claude account); `halt`: halt / resume.
+ * `agentEnv`: it applies a spawn's / restart's / resume's `agentEnv` (a session's Claude account); `halt`: halt / resume;
+ * `type`: `POST /ptys/:id/type`, Dirigent's own typing, refused over your draft or while you type (prompt-gate.ts).
  * A client asks before sending something an older host would silently drop (pty-pool.ts).
  */
-export const HOST_FEATURES = ['agentEnv', 'halt', 'tickets'] as const;
+export const HOST_FEATURES = ['agentEnv', 'halt', 'tickets', 'type'] as const;
 export type HostFeature = (typeof HOST_FEATURES)[number];
 
 /** Discovery file: where the running host listens and its auth token. */

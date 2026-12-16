@@ -6,6 +6,7 @@ import { agentsBySession } from '../../core/sessions/live-agents.js';
 import { liveAgents } from '../../core/agents/index.js';
 import { markAgentStopped, readStatus } from '../../core/status/session-status.js';
 import { NOTE_NUDGE } from '../../core/comments/pending-delivery.js';
+import { outcomeFromWire } from '../../core/comments/note-delivery.js';
 import { archivedRefusal, sendToSession, type SendDeps } from '../../core/sessions/session-control.js';
 import { legacyUnsafeCheck } from '../../core/sessions/legacy-unsafe-io.js';
 import type { AgentControlWire, BackgroundStopWire, LastReplyWire, ScreenWire, SendWire } from '../../core/api-types.js';
@@ -50,8 +51,7 @@ function realDeps(app: Hono): ControlDeps {
         body: JSON.stringify({ side: 'general', status: 'published', body }),
       });
       if (!res.ok) throw new Error(`queueing the message failed (${res.status})`);
-      const delivery = ((await res.json().catch(() => null)) as { delivery?: unknown } | null)?.delivery;
-      return delivery === 'typed' || delivery === 'next-turn' ? delivery : null;
+      return outcomeFromWire(await res.json().catch(() => null));
     },
     hostRuns: peekPty,
     runningOutside: outside,
@@ -105,7 +105,7 @@ export function mountSessionControlRoutes(
     }));
     if (!r.ok) return c.json({ error: r.error }, r.status);
     opts.broadcast('sessions-changed', { ts: Date.now() });
-    return c.json({ how: r.how, sentAt: r.sentAt } satisfies SendWire);
+    return c.json({ how: r.how, ...(r.held ? { held: r.held } : {}), sentAt: r.sentAt } satisfies SendWire);
   });
 
   app.post('/api/sessions/:id/agent/start', async (c) => {

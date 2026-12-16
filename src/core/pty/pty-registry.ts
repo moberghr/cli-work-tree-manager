@@ -15,6 +15,7 @@ import { logSwallowed, swallow } from '../platform/best-effort.js';
 import { report } from '../platform/report.js';
 import { TerminalColors } from './terminal-colors.js';
 import type { ReplyPart } from './terminal-replies.js';
+import type { TypeOutcome } from './prompt-gate.js';
 import { OutputPacer, realTimers, type PacerTimers, type PtyFlow } from './output-pacer.js';
 import type { SnapshotOptions } from './screen-mirror.js';
 import type { StreamSignal } from './stream-status.js';
@@ -62,6 +63,11 @@ export interface PtyLike {
   onExit?: (code: number) => void;
   setOutputHandler(h?: (data: string) => void): void;
   write(data: string): void;
+  /** Someone's input from an attached terminal (PtySession.input: counted as typing, held while Dirigent types). Optional: a fake writes it. */
+  input?(data: string): void;
+  /** Type into its prompt and submit, unless you are typing or a draft is there (PtySession.typeIn, prompt-gate.ts). Optional: a fake's
+   *  text goes through its agent's submit unchecked. */
+  typeIn?(text: string): Promise<TypeOutcome>;
   resize(cols: number, rows: number): void;
   dispose(): void;
   /** Serialized screen state (see PtySession.serialize); null when it couldn't be taken. Optional so test
@@ -531,6 +537,28 @@ export class PtyRegistry {
     if (!e || e.pty.exited) return false;
     e.pty.write(data);
     return true;
+  }
+
+  /** Someone typed in an attached terminal: to the PTY, counted as typing and held while Dirigent types (prompt-gate.ts). */
+  input(id: string, data: string): boolean {
+    const e = this.entries.get(id);
+    if (!e || e.pty.exited) return false;
+    if (e.pty.input) e.pty.input(data);
+    else e.pty.write(data);
+    return true;
+  }
+
+  /**
+   * Dirigent types `text` into its agent's prompt and submits it — only when nobody is typing there and the prompt is
+   * empty, the check and the typing one step (prompt-gate.ts). `gone`: no live terminal (halted, restarting, ended).
+   */
+  async typeIn(id: string, text: string): Promise<TypeOutcome> {
+    const e = this.entries.get(id);
+    if (!e || e.pty.exited || e.restarting || e.halted) return { typed: false, why: 'gone' };
+    if (e.pty.typeIn) return e.pty.typeIn(text);
+    const pty = e.pty;
+    const done = agentById(e.spec.tool.cmd).input.submit((d) => Promise.resolve(!pty.exited && (pty.write(d), true)), text);
+    return { typed: true, done };
   }
 
   /** Last writer wins — with several clients attached (browser + a real

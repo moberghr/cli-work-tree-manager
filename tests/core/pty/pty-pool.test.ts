@@ -46,6 +46,11 @@ const host = {
   /** How many times a PTY was looked up (`get`), and how many lookups in a row answer nothing (a stale client). */
   gets: 0,
   getsMissing: 0,
+  /** Dirigent's typing (a host with `type`): what it answers. */
+  typeAnswer: { typed: true } as { typed: true } | { typed: false; why: string },
+  /** Its screen as plain text, and the terminals attached to it (a host from before `type`: what decides). */
+  screen: null as string | null,
+  clients: 0,
 };
 let hostRunning = false;
 const ensureHost = vi.fn(async () => {
@@ -105,7 +110,7 @@ vi.mock('../../../src/core/pty/pty-host-client.js', () => ({
         host.getsMissing--;
         return null;
       }
-      return host.live.has(id) ? { id, exited: host.exited.has(id) } : null;
+      return host.live.has(id) ? { id, exited: host.exited.has(id), clients: host.clients } : null;
     }
     async list() {
       if (host.listFails) throw new Error('fetch failed');
@@ -123,6 +128,12 @@ vi.mock('../../../src/core/pty/pty-host-client.js', () => ({
     }
     async features() {
       return host.features;
+    }
+    async typeIn() {
+      return host.features?.includes('type') ? host.typeAnswer : { typed: false, why: 'unsupported' };
+    }
+    async screen() {
+      return host.screen;
     }
     async workVersion() {
       return host.workVersion;
@@ -193,6 +204,9 @@ beforeEach(() => {
   host.signals = new Map();
   host.gets = 0;
   host.getsMissing = 0;
+  host.typeAnswer = { typed: true };
+  host.screen = null;
+  host.clients = 0;
   hostRunning = false;
   ensureHost.mockClear();
   findHost.mockClear();
@@ -785,5 +799,45 @@ describe('stopSessionPty (CLI removal)', () => {
     await pool.stopSessionPty('api', 'feat/x');
     expect(restore.list).toEqual({ other: { cwd: '/y' } });
     expect(ensureHost).not.toHaveBeenCalled(); // never starts a host
+  });
+});
+
+describe('typeInPty: Dirigent typing into a session’s prompt (prompt-gate.ts)', () => {
+  const RULE = '─'.repeat(20);
+  const box = (inside: string) => ['', RULE, inside, RULE, '  ? for shortcuts'].join('\n');
+
+  it('a host with the check: its answer, nothing typed by the pool itself', async () => {
+    const pool = await freshPool();
+    host.features = ['agentEnv', 'halt', 'type'];
+    await pool.ensurePty('single');
+    host.typeAnswer = { typed: false, why: 'draft' };
+    expect(await pool.typeInPty('single', 'NOTE')).toEqual({ typed: false, why: 'draft' });
+    host.typeAnswer = { typed: true };
+    expect(await pool.typeInPty('single', 'NOTE')).toEqual({ typed: true });
+    expect(host.written).toEqual([]);
+    expect(await pool.typeInPty('nope', 'NOTE')).toEqual({ typed: false, why: 'gone' });
+  });
+
+  it('a host from before it: typed only with nobody attached and a provably empty prompt, else held (old-host)', async () => {
+    const pool = await freshPool();
+    host.features = ['agentEnv', 'halt'];
+    await pool.ensurePty('single');
+    host.screen = box('❯ ');
+    host.clients = 1; // someone has it open: they may be typing
+    expect(await pool.typeInPty('single', 'NOTE')).toEqual({ typed: false, why: 'old-host' });
+    host.clients = 0;
+    host.screen = box('❯ Try "how do I log an error?"'); // a dim placeholder can't be told from a draft in plain text
+    expect(await pool.typeInPty('single', 'NOTE')).toEqual({ typed: false, why: 'old-host' });
+    host.screen = box('❯ half a message');
+    expect(await pool.typeInPty('single', 'NOTE')).toEqual({ typed: false, why: 'old-host' });
+    host.screen = null; // its screen can't be read
+    expect(await pool.typeInPty('single', 'NOTE')).toEqual({ typed: false, why: 'old-host' });
+    expect(host.written).toEqual([]);
+    host.screen = box('❯ ');
+    expect(await pool.typeInPty('single', 'NOTE')).toEqual({ typed: true });
+    expect(host.written).toEqual([
+      ['single', 'NOTE'],
+      ['single', '\r'],
+    ]);
   });
 });

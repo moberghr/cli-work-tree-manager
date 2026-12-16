@@ -18,9 +18,10 @@ import { gridFromParams, validGrid, windowsPtyFor } from './terminal-size.js';
 import { resumeFromParams } from './resume.js';
 import { carryOn, doneInterrupted, pendingInterrupted } from './restart-carry-on.js';
 import { agentById } from '../agents/index.js';
+import { typeWhenFree } from './prompt-gate.js';
 
 const ATTACH_PATH = /^\/ptys\/([^/?]+)\/attach(?:\?|$)/;
-const PTY_PATH = /^\/ptys\/([^/?]+)(\/write|\/screen|\/restart|\/halt|\/resume)?$/;
+const PTY_PATH = /^\/ptys\/([^/?]+)(\/write|\/type|\/screen|\/restart|\/halt|\/resume)?$/;
 const MAX_BODY = 1024 * 1024;
 
 export interface PtyHostHandle {
@@ -137,6 +138,14 @@ export async function startPtyHost(opts: { registry?: PtyRegistry; restore?: boo
           const body = (await readBody(req).catch(() => ({}))) as { agentEnv?: unknown };
           const info = await registry.resume(id, isEnvDelta(body.agentEnv) ? body.agentEnv : undefined);
           return info ? send(res, 200, info) : send(res, 409, { error: 'not halted' });
+        }
+        // Additive (HOST_FEATURES `type`): Dirigent's own typing, refused over your draft or while you type (prompt-gate.ts).
+        // Answered once it is decided — typed (the Enter follows within a moment) or why not.
+        if (m[2] === '/type' && req.method === 'POST') {
+          const body = (await readBody(req)) as { text?: unknown };
+          if (typeof body.text !== 'string' || !body.text) return send(res, 400, { error: 'text required' });
+          const r = await registry.typeIn(id, body.text);
+          return send(res, 200, r.typed ? { typed: true } : { typed: false, why: r.why });
         }
         if (m[2] === '/write' && req.method === 'POST') {
           const body = (await readBody(req)) as { data?: unknown };
@@ -276,7 +285,7 @@ export async function startPtyHost(opts: { registry?: PtyRegistry; restore?: boo
           // client's grid first (a no-op when it is), and it answers the agent from now on.
           attached.lead();
           if (size) registry.resize(id, size.cols, size.rows);
-          registry.write(id, msg.data);
+          registry.input(id, msg.data);
         } else if (msg.type === 'resize') {
           // Only a grid the PTY would take is this client's size, and makes it the one used last.
           const asked = validGrid(msg.cols, msg.rows);
@@ -323,24 +332,30 @@ export async function startPtyHost(opts: { registry?: PtyRegistry; restore?: boo
       const interrupted = bestEffort('read the interrupted sessions', () => pendingInterrupted(), []) ?? [];
       if (interrupted.length) {
         report('info', `[pty-host] ${interrupted.length} session(s) were mid-turn when the last host stopped: telling them to continue`);
+        const idleIn = (id: string, pid: number) => {
+          const tool = registry.get(id)?.tool ?? 'claude';
+          return (
+            agentById(tool)
+              .live?.running()
+              .some((a) => a.pid === pid && a.state === 'idle') ?? false
+          );
+        };
         void carryOn(interrupted, {
           // Not restored, or its terminal ended meanwhile: nothing to wait for.
           pidOf: (id) => {
             const p = registry.get(id);
             return p && !p.exited ? p.pid : null;
           },
-          ready: (id, pid) => {
-            const tool = registry.get(id)?.tool ?? 'claude';
-            return (
-              agentById(tool)
-                .live?.running()
-                .some((a) => a.pid === pid && a.state === 'idle') ?? false
-            );
-          },
-          submit: (id, text) => {
-            const tool = registry.get(id)?.tool ?? 'claude';
-            return agentById(tool).input.submit((data) => Promise.resolve(registry.write(id, data)), text);
-          },
+          ready: (id, pid) => idleIn(id, pid),
+          // Never over what you started typing in it meanwhile (prompt-gate.ts): looked at again until it is free, and
+          // not at all once its agent is at work again (you sent something of your own).
+          submit: (id, text) =>
+            typeWhenFree((t) => registry.typeIn(id, t), text, {
+              ready: () => {
+                const p = registry.get(id);
+                return !!p && !p.exited && idleIn(id, p.pid);
+              },
+            }),
           done: (id) => bestEffort(`mark ${id} carried on`, () => doneInterrupted(id)),
         }).then(
           (out) =>

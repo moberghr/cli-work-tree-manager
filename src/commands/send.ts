@@ -54,7 +54,7 @@ export const sendCommand: CommandModule = {
       process.exitCode = 1;
       return;
     }
-    console.error(chalk.gray(`${s.target} · ${s.branch}: ${sendHowText(r.body.how)}`));
+    console.error(chalk.gray(`${s.target} · ${s.branch}: ${sendHowText(r.body.how, r.body.held)}`));
     if (!argv.wait) return;
 
     console.error(chalk.gray('Waiting for its turn to end…'));

@@ -31,7 +31,7 @@ const pty = vi.hoisted(() => ({ owned: new Set<string>(), writes: [] as string[]
 vi.mock('../../../src/core/pty/pty-pool.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../src/core/pty/pty-pool.js')>()),
   peekPty: (id: string) => pty.owned.has(id),
-  writeToPty: async (_id: string, text: string) => (pty.writes.push(text), true),
+  typeInPty: async (_id: string, text: string) => (pty.writes.push(text, '\r'), { typed: true }),
 }));
 
 let tmpHome: string;

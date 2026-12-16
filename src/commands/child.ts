@@ -132,7 +132,7 @@ export const childCommand: CommandModule = {
         text: coordinatorMessage(me.title?.trim() || label(me), msg),
       });
       if (!r.ok) return fail(r.error);
-      console.log(`${label(child)}: ${sendHowText(r.body.how)}`);
+      console.log(`${label(child)}: ${sendHowText(r.body.how, r.body.held)}`);
       return;
     }
 
