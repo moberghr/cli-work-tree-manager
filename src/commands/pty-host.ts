@@ -55,7 +55,7 @@ export const ptyHostCommand: CommandModule = {
       .option('force', {
         type: 'boolean',
         default: false,
-        describe: "With --stop/--restart: also stop a host that doesn't answer (hung), once it proves to be work's PTY host.",
+        describe: "With --stop/--restart: also stop a host that doesn't answer (hung), once it proves to be Dirigent's PTY host.",
       }),
   handler: async (argv) => {
     if (argv.status) {
@@ -71,7 +71,7 @@ export const ptyHostCommand: CommandModule = {
             'not-running': 'No PTY host running.',
             'stale-file': 'No PTY host running (removed a stale discovery file; nothing was killed).',
             unresponsive: argv.force
-              ? "The PTY host is not responding, and its process doesn't look like work's PTY host: nothing was stopped."
+              ? "The PTY host is not responding, and its process doesn't look like Dirigent's PTY host: nothing was stopped."
               : 'The PTY host is not responding (busy, or hung). Nothing was stopped — try again in a moment, or add --force to stop a hung one.',
             failed: 'Could not stop the PTY host.',
           }[outcome],

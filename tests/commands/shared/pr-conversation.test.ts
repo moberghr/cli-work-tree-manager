@@ -97,7 +97,7 @@ describe('dirigent pr comments', () => {
     h.session = null;
     await run(prCommentsCommand, 'comments');
     expect(process.exitCode).toBe(1);
-    expect(err.join()).toMatch(/Not inside a work session/);
+    expect(err.join()).toMatch(/Not inside a Dirigent session/);
     process.exitCode = 0;
     await run(prCommentsCommand, 'comments', 'api', 'x');
     expect(process.exitCode).toBe(1);

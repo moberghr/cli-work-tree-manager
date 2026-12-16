@@ -19,7 +19,7 @@ export const startCommand: CommandModule = {
     sessionPositionals(yargs).option('force', {
       type: 'boolean',
       default: false,
-      describe: 'Start one even though it runs in a terminal outside work (two would share one conversation)',
+      describe: 'Start one even though it runs in a terminal outside Dirigent (two would share one conversation)',
     }),
   handler: async (argv) => {
     const s = sessionFromArgs(argv);

@@ -254,7 +254,7 @@ describe('createUpdates', () => {
     expect(changed).toHaveBeenCalledTimes(1);
     releases = [note('2.1.0'), note('2.0.0')];
     await lookForUpdates(u, run, changed);
-    expect(run.done).toHaveBeenLastCalledWith('work 2.1.0 is out (this is 2.0.0)');
+    expect(run.done).toHaveBeenLastCalledWith('Dirigent 2.1.0 is out (this is 2.0.0)');
     expect(changed).toHaveBeenCalledTimes(2);
   });
 });

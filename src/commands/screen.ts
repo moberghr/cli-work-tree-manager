@@ -23,7 +23,7 @@ export const screenCommand: CommandModule = {
     if (r.body.text === null) {
       console.error(
         chalk.yellow(
-          `${s.target} · ${s.branch} has no terminal in the PTY host (not running, or started outside work). \`dirigent read\` shows its conversation.`,
+          `${s.target} · ${s.branch} has no terminal in the PTY host (not running, or started outside Dirigent). \`dirigent read\` shows its conversation.`,
         ),
       );
       process.exitCode = 1;

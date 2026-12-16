@@ -20,11 +20,11 @@ const loadAsker = async (): Promise<Asker> => (asker ??= await import('./usage-a
 export function restoreMessage(o: UnwrapOutcome, saved = '~/.work/statusline.json'): string {
   switch (o) {
     case 'restored':
-      return 'Your own status line is back (work no longer reads the plan limits from it).';
+      return 'Your own status line is back (Dirigent no longer reads the plan limits from it).';
     case 'not-ours':
-      return "Its status line isn't work's: left as it is.";
+      return "Its status line isn't Dirigent's: left as it is.";
     case 'kept':
-      return `work's status line left in place: the copy of yours (${saved}) is missing or damaged. Set yours again with /statusline in Claude Code.`;
+      return `Dirigent's status line left in place: the copy of yours (${saved}) is missing or damaged. Set yours again with /statusline in Claude Code.`;
     case 'failed':
       return "Its settings couldn't be changed (see above).";
   }
@@ -62,8 +62,8 @@ export const claudeUsage: AgentUsageSource = {
     const done = await (await loadInstaller()).unwrapAllStatusLines();
     const restored = done.filter((d) => d.outcome === 'restored').map((d) => d.account);
     return restored.length > 0
-      ? `your own status line given back in ${restored.join(', ')} (work's Claudes carry their own now)`
-      : "status line: nothing of work's in your settings";
+      ? `your own status line given back in ${restored.join(', ')} (Dirigent's Claudes carry their own now)`
+      : "status line: nothing of Dirigent's in your settings";
   },
   async restore() {
     const done = await (await loadInstaller()).unwrapAllStatusLines();

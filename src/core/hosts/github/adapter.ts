@@ -32,7 +32,7 @@ export const github: GitHost = {
     label: 'GitHub CLI',
     checkArgs: ['auth', 'status'],
     missing: 'Optional: install gh to see your pull requests, CI and review comments.',
-    failing: 'Optional: run `gh auth login` so work can see your pull requests.',
+    failing: 'Optional: run `gh auth login` so Dirigent can see your pull requests.',
   },
   matches: onGithub,
   repoId: githubRepoId,

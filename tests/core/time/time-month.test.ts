@@ -212,8 +212,8 @@ describe("a day's rows say how they got their hours (dayWireOf why)", () => {
         { key: 'APP-9', hours: 5.5 },
       ],
     });
-    expect(w.why['APP-1']).toMatch(/^Your hours\. work suggested: 51 min of Claude/);
-    expect(w.why['APP-9']).toBe('Your hours (work suggested none for it).');
+    expect(w.why['APP-1']).toMatch(/^Your hours\. Dirigent suggested: 51 min of Claude/);
+    expect(w.why['APP-9']).toBe('Your hours (Dirigent suggested none for it).');
   });
 
   it("the Month view's days carry it, for the grid's cells", () => {

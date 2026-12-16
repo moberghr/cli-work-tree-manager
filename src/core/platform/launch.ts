@@ -36,7 +36,7 @@ const JETBRAINS = /^(idea|rider|webstorm|pycharm|goland|clion|phpstorm|rubymine|
 const SUBLIME = /^(subl|sublime_text)$/i;
 
 /**
- * The arguments that open `folder` in `editor`, or a file in it at a line. An editor work doesn't know how to send
+ * The arguments that open `folder` in `editor`, or a file in it at a line. An editor Dirigent doesn't know how to send
  * to a line gets the file alone (it opens at the top); with no file, the folder, as before.
  */
 export function editorArgs(editor: string, folder: string, file?: { path: string; line?: number }): string[] {

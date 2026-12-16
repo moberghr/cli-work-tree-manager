@@ -45,7 +45,7 @@ export const forkCommand: CommandModule = {
     const parent = target && from ? findSession(history, target, from) : findSessionForCwd(process.cwd(), history);
     if (!parent) {
       console.error(
-        chalk.red(target ? `No session for ${target} ${from}.` : 'This folder is not inside a work session: pass --target and --from.'),
+        chalk.red(target ? `No session for ${target} ${from}.` : 'This folder is not inside a Dirigent session: pass --target and --from.'),
       );
       process.exitCode = 1;
       return;

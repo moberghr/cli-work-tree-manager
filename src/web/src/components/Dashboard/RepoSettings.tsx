@@ -148,7 +148,7 @@ export function RepoSettings({
                 onSave={save('archiveScript')}
               />
             </div>
-            <p className="wd-setting-help">Runs before work removes a worktree of it (Archive, Remove, Cleanup).</p>
+            <p className="wd-setting-help">Runs before Dirigent removes a worktree of it (Archive, Remove, Cleanup).</p>
           </div>
 
           <div className="wd-setting">

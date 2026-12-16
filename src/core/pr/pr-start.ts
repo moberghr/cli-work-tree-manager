@@ -60,7 +60,10 @@ export async function resolvePrToStart(
   }
   const { host, id: repoId } = repoOf(alias);
   if (!repoId) {
-    return { ok: false, error: `${alias}'s origin isn't a ${host.name} repo work can read: it can only look up PRs on a host it knows.` };
+    return {
+      ok: false,
+      error: `${alias}'s origin isn't a ${host.name} repo Dirigent can read: it can only look up PRs on a host it knows.`,
+    };
   }
 
   const view = await host.prByNumber(run, config.repos[alias], repoId, ref.number);

@@ -63,7 +63,7 @@ export function mountAccountRoutes(
 
   /** Why nothing may be changed here, or null. */
   const cantManage = (accounts: AgentAccounts | undefined): string | null =>
-    opts.lookOnly ?? (accounts?.admin ? null : 'its accounts are not managed by work');
+    opts.lookOnly ?? (accounts?.admin ? null : 'its accounts are not managed by Dirigent');
 
   /** A refusal as the page reads it: a removal's sessions with whether they can be forced past. */
   const refused = (c: Context, e: unknown) => {

@@ -121,7 +121,7 @@ export function ownWorkDirOnce(): string | null {
     try {
       cached = { dir: ownWorkDir() };
     } catch (err) {
-      debugLog('WARN', "putting this work's own folder on the agents' PATH failed:", err);
+      debugLog('WARN', "putting this Dirigent's own folder on the agents' PATH failed:", err);
       cached = { dir: null };
     }
   }

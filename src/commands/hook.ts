@@ -552,7 +552,7 @@ export async function assistantViewNow(): Promise<string | null> {
       return await read();
     } catch (err) {
       logSwallowed(`assistant context: ${what}`, err);
-      return `(work couldn't read ${what} now: ${(err as Error).message})`;
+      return `(Dirigent couldn't read ${what} now: ${(err as Error).message})`;
     }
   };
   if (month) return said(`the month ${month}`, async () => (await import('../core/time/time-actions.js')).describeMonthNow(month));

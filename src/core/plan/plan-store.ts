@@ -17,7 +17,7 @@ import type { PlanRecord } from './plan-types.js';
 type Row = { data: string };
 
 /** What every front-end says of a plan record this work can't read. */
-export const UNREADABLE_PLAN = 'This plan record cannot be read by this version of work (written by a newer one?).';
+export const UNREADABLE_PLAN = 'This plan record cannot be read by this version of Dirigent (written by a newer one?).';
 
 /** The session's plan row is there but isn't a plan record this work can read (§5.5): never treated as none. */
 export class UnreadablePlanError extends Error {

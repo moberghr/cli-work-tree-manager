@@ -139,7 +139,7 @@ function isPendingFor(delivered: Set<string>) {
  * transcript.
  */
 export const NOTE_NUDGE =
-  'work has new notes for you (review feedback, CI results or comments); they are attached to this message. Work through them now.';
+  'Dirigent has new notes for you (review feedback, CI results or comments); they are attached to this message. Work through them now.';
 
 export function readPendingForSession(sessionId: string): Comment[] {
   const delivered = withDb((d) => deliveredIds(d, sessionId));

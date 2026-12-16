@@ -73,7 +73,7 @@ export const claudeAgent: AgentAdapter = {
     // The session's account (null: work's own runs, on the configured default).
     env: (session) => accountEnv(session ? sessionAccount(session) : defaultAccountName()),
     // `--settings ~/.work/claude-settings.json`: work's hooks and status line for this Claude alone.
-    // (`write: false`: the dev server names the file the installed work wrote, never its own build.)
+    // (`write: false`: the dev server names the file the installed Dirigent wrote, never its own build.)
     sessionTool: (tool, o) => withSessionSettings(tool, sessionSettingsFile(o)),
     startedWithSessionHooks: startedWithSessionSettings,
     // Its folder marked trusted on the session's account (`projects[<cwd>].hasTrustDialogAccepted`).

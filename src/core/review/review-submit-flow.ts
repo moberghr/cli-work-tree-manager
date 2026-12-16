@@ -175,7 +175,7 @@ export function tidyLeftOverSubmits(
   if (!done.length) return;
   const run = activity?.start('reviews', 'Submits left mid-way');
   for (const r of done) {
-    run?.note(`${r.repo} #${r.number}: work stopped while submitting your review — look at the PR and say whether it went`, {
+    run?.note(`${r.repo} #${r.number}: Dirigent stopped while submitting your review — look at the PR and say whether it went`, {
       level: 'warn',
     });
     changed(r);

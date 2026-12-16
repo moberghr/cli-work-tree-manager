@@ -57,7 +57,7 @@ describe('POST /api/pty-host/restart (the banner button)', () => {
     expect(((await res.json()) as { error: string }).error).toBe("couldn't stop it (spawn EACCES)");
   });
 
-  it('the dev server refuses, and restarts nothing (the installed work owns the host)', async () => {
+  it('the dev server refuses, and restarts nothing (the installed Dirigent owns the host)', async () => {
     const { post, restart } = setup({ dev: true });
     expect((await post()).status).toBe(409);
     expect(restart).not.toHaveBeenCalled();

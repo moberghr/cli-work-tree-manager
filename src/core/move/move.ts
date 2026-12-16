@@ -97,7 +97,7 @@ export function exportBundle(dest: string, now = new Date()): ExportResult {
   if (exists(dest) && fs.readdirSync(dest).length) throw new MoveError(`${dest} isn't empty: give a new folder`);
   const home = getConfigDir();
   const config = loadConfig();
-  if (!config) throw new MoveError('nothing to move: work has no config here');
+  if (!config) throw new MoveError('nothing to move: Dirigent has no config here');
   fs.mkdirSync(dest, { recursive: true });
   snapshotDb(path.join(dest, 'state.db'));
   fs.copyFileSync(getConfigPath(), path.join(dest, 'config.json'));
@@ -223,12 +223,12 @@ export function readManifest(dir: string): MoveManifest {
   try {
     raw = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf-8'));
   } catch {
-    throw new MoveError(`${dir} isn't a work bundle (no manifest.json): make one with \`dirigent move export\``);
+    throw new MoveError(`${dir} isn't a Dirigent bundle (no manifest.json): make one with \`dirigent move export\``);
   }
   const m = raw as MoveManifest;
   if (!m || typeof m !== 'object' || typeof m.from?.home !== 'string' || typeof m.repos !== 'object')
-    throw new MoveError(`${dir}/manifest.json isn't one work can read`);
-  if (m.version > BUNDLE_VERSION) throw new MoveError(`this bundle is from a newer work (v${m.version}): update work first`);
+    throw new MoveError(`${dir}/manifest.json isn't one Dirigent can read`);
+  if (m.version > BUNDLE_VERSION) throw new MoveError(`this bundle is from a newer Dirigent (v${m.version}): update Dirigent first`);
   if (!exists(path.join(dir, 'state.db')) || !exists(path.join(dir, 'config.json')))
     throw new MoveError(`${dir} is missing state.db or config.json`);
   return m;
@@ -269,7 +269,7 @@ const defaultImportDeps = (): ImportDeps => ({
 export async function importBundle(dir: string, opts: ImportOptions = {}, deps: ImportDeps = defaultImportDeps()): Promise<ImportReport> {
   const m = readManifest(dir);
   if (!opts.force && exists(getConfigPath()) && loadHistory().length)
-    throw new MoveError('work here has sessions already; importing replaces them (--force to do it anyway)');
+    throw new MoveError('Dirigent here has sessions already; importing replaces them (--force to do it anyway)');
   const caseless = m.from.platform === 'win32';
   const rules = remapRules(m, opts, os.homedir());
   const move = (p: string) => remapPath(p, rules, caseless);

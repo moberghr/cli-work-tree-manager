@@ -66,7 +66,7 @@ describe('useDesktop (the app tells its window, the window asks the app)', () =>
     send({ appVersion: '2.0.2', state: 'checking' });
     expect(seen!.note).toBeNull();
     send({ appVersion: '2.0.2', state: 'current' });
-    expect(seen!.note).toBe('You have the newest work (2.0.2).');
+    expect(seen!.note).toBe('You have the newest Dirigent (2.0.2).');
   });
 
   it("a Check asked during a download is answered by the check, not by the download's progress", () => {

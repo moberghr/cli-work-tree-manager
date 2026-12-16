@@ -161,7 +161,7 @@ export function JiraTab({ sessions, onPickIssue, onOpenSession, loadJira = fetch
         <div className="wd-start-watch">
           <label
             className="wd-jira-watch-switch"
-            title="When an issue is assigned to you and one of your rules for it says (auto) (Settings → Issues → Issues start in), work starts a session on it (feat/<KEY>) in that rule's project. Any other new issue is listed here with the project it would go in, for you to start. Issues assigned before you turned it on are left alone."
+            title="When an issue is assigned to you and one of your rules for it says (auto) (Settings → Issues → Issues start in), Dirigent starts a session on it (feat/<KEY>) in that rule's project. Any other new issue is listed here with the project it would go in, for you to start. Issues assigned before you turned it on are left alone."
           >
             <input type="checkbox" checked={watch.settings.enabled} disabled={switching} onChange={(e) => toggle(e.target.checked)} /> Start
             newly assigned Jira issues by themselves

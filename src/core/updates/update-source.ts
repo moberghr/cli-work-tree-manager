@@ -213,6 +213,6 @@ export async function lookForUpdates(
   await updates.refresh();
   const w = updates.wire();
   if (w.checkError) run.fail(w.checkError);
-  else run.done(w.available ? `work ${w.available.version} is out (this is ${w.running})` : `up to date (${w.running})`);
+  else run.done(w.available ? `Dirigent ${w.available.version} is out (this is ${w.running})` : `up to date (${w.running})`);
   if (w.latest !== before) changed();
 }

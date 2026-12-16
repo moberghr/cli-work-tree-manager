@@ -199,6 +199,6 @@ describe('moving to another computer (real git, two homes)', () => {
 
   it('refuses to import over sessions already here, unless forced; a folder that is no bundle says so', async () => {
     await expect(importBundle(bundle)).rejects.toThrow(/sessions already/);
-    expect(() => readManifest(root)).toThrow(/isn't a work bundle/);
+    expect(() => readManifest(root)).toThrow(/isn't a Dirigent bundle/);
   });
 });

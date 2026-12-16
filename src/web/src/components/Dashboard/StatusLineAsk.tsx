@@ -54,7 +54,7 @@ export function StatusLineAsk({
         </button>
       </span>
       <span className="wd-update-sub">
-        The model and how full its context is, the account, the folder and the branch — drawn by work, nothing to install. Change it any
+        The model and how full its context is, the account, the folder and the branch — drawn by Dirigent, nothing to install. Change it any
         time in Settings.
       </span>
       {error && (

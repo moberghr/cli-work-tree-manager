@@ -78,7 +78,7 @@ describe('a submit claim left over', () => {
     expect(changed).toHaveBeenCalledTimes(1);
     const notes = activity.snapshot().recent.flatMap((r) => r.notes);
     expect(notes).toEqual([
-      expect.objectContaining({ level: 'warn', text: expect.stringContaining('api #231: work stopped while submitting') }),
+      expect.objectContaining({ level: 'warn', text: expect.stringContaining('api #231: Dirigent stopped while submitting') }),
     ]);
     // Nothing left over: nothing done, nothing said.
     expect(settleLeftOverClaims(gone.deps)).toEqual([]);

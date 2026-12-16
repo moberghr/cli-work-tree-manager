@@ -167,7 +167,7 @@ export function resolveFromCwd(
   if (!match) {
     const aliases = Object.keys(config.repos).join(', ');
     return {
-      error: `Current directory does not belong to any configured work repo or group. Configured repos: ${aliases}`,
+      error: `Current directory does not belong to any configured Dirigent repo or group. Configured repos: ${aliases}`,
     };
   }
 

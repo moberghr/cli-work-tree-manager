@@ -129,7 +129,7 @@ export const DISPLAY_MEANING: Record<DisplayKind, string> = {
     'Its Claude finished its turn, and something it started is still at work: a background agent, or a background command (a build, tests, a dev server). Its prompt is free: you can talk to it. The result comes back as a new turn.',
   asleep:
     'Its Claude was stopped to free memory: idle for a while, nothing attached, nothing of it still running. Opening the session starts it again, where it left off.',
-  gone: "Its folder isn't on disk any more (removed outside work, or on a drive that isn't there now), so its Claude can't start. Put the folder back, or forget the session from its Terminal tab.",
+  gone: "Its folder isn't on disk any more (removed outside Dirigent, or on a drive that isn't there now), so its Claude can't start. Put the folder back, or forget the session from its Terminal tab.",
   quiet: "Its Claude finished, and you've seen it. Nothing to do.",
   active: "Its Claude wrote in the last 30 seconds (it isn't reporting its status, so this is from its transcript).",
   open: 'Its Claude wrote in the last 5 minutes, or is open and idle at its prompt.',

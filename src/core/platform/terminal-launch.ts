@@ -153,11 +153,11 @@ export async function openTerminal(job: TerminalJob): Promise<string | null> {
   const configured = loadConfig()?.terminalApp;
   const terminal = pickTerminal(configured);
   if (!terminal) {
-    return `no terminal found (tried ${LINUX_TERMINALS.join(', ')}) — set "terminalApp" in work's config, or run \`dirigent attach\` in the worktree`;
+    return `no terminal found (tried ${LINUX_TERMINALS.join(', ')}) — set "terminalApp" in Dirigent's config, or run \`dirigent attach\` in the worktree`;
   }
   const launch = terminalLaunch(terminal, job);
   if (!launch) {
-    return `work doesn't know how to start ${terminal} in a folder — set "terminalApp" in work's config to one of: ${Object.keys(TERMINALS).join(', ')}`;
+    return `Dirigent doesn't know how to start ${terminal} in a folder — set "terminalApp" in Dirigent's config to one of: ${Object.keys(TERMINALS).join(', ')}`;
   }
   if (terminalName(launch.cmd) === 'wt' && job.cwd.includes(';')) return 'worktree path contains ";", which wt.exe cannot take';
   let child: ReturnType<typeof spawn>;

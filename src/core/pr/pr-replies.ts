@@ -159,7 +159,7 @@ export function saveDraft(sessionId: string, threadId: string, body: string, now
     if (!cur)
       return {
         ok: false,
-        error: `thread ${threadId} isn't an open review thread of this session's pull requests (as work last checked them)`,
+        error: `thread ${threadId} isn't an open review thread of this session's pull requests (as Dirigent last checked them)`,
       } as const;
     if (cur.status === 'posted') return { ok: false, error: 'a reply to this thread was already posted' } as const;
     const next: PrReply = { ...cur, status: 'draft', draft: text, draftedAt: now.toISOString() };
@@ -436,7 +436,7 @@ export async function draftReply(
   const known = saveDraft(sessionId, threadId, body, now);
   if (known.ok || !ASK_GITHUB.test(known.error)) return known;
   const live = await liveOpenThread(threadId, io.repos(), io.run, now);
-  if ('error' in live) return { ok: false, error: `${live.error} (work's last check didn't list it either)` };
+  if ('error' in live) return { ok: false, error: `${live.error} (Dirigent's last check didn't list it either)` };
   return saveDraft(sessionId, threadId, body, now, { live: live.reply });
 }
 

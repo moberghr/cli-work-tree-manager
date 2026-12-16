@@ -62,8 +62,8 @@ describe('accountLoginSpec', () => {
     );
     expect(accountLoginSpec('default', none, path.join(home, 'l')).agentEnv).toBeUndefined();
     expect(() => accountLoginSpec('nope', accounts(false), path.join(home, 'l'))).toThrow(AccountAdminError);
-    expect(() => accountLoginSpec('work', undefined)).toThrow('not managed by work');
-    expect(() => accountLoginSpec('work', { has: () => true }, path.join(home, 'l'))).toThrow('not managed by work');
+    expect(() => accountLoginSpec('work', undefined)).toThrow('not managed by Dirigent');
+    expect(() => accountLoginSpec('work', { has: () => true }, path.join(home, 'l'))).toThrow('not managed by Dirigent');
   });
 
   it("lives under work's own folder", () => {

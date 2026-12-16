@@ -185,7 +185,7 @@ export function mountStatusRoutes(app: Hono, opts: StatusRoutesOptions): { notif
       if (!checked.ok) return c.json({ error: checked.error }, 400);
       const agent = agentOf(findSession(id));
       const menu = agent.input.questionMenu;
-      if (!menu) return c.json({ error: `work can't answer ${agent.name}'s questions from here: answer it in its terminal.` }, 409);
+      if (!menu) return c.json({ error: `Dirigent can't answer ${agent.name}'s questions from here: answer it in its terminal.` }, 409);
       const screen = await pty.screen(id);
       if (screen === null)
         return c.json({ error: `This ${agent.name} is not running in the PTY host, so it can only be answered in its own terminal.` }, 409);
@@ -213,7 +213,7 @@ export function mountStatusRoutes(app: Hono, opts: StatusRoutesOptions): { notif
     // Its agent's dialog: what it looks like on screen, and which keys answer it.
     const agent = agentOf(findSession(id));
     const dialog = agent.input.permissionDialog;
-    if (!dialog) return c.json({ error: `work can't answer ${agent.name}'s prompts from here: answer it in its terminal.` }, 409);
+    if (!dialog) return c.json({ error: `Dirigent can't answer ${agent.name}'s prompts from here: answer it in its terminal.` }, 409);
     const screen = await pty.screen(id);
     if (screen === null) {
       return c.json({ error: `This ${agent.name} is not running in the PTY host, so it can only be answered in its own terminal.` }, 409);

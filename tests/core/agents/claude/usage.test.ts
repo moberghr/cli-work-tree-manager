@@ -53,7 +53,7 @@ describe("Claude's usage source", () => {
 
   it('setup gives back a status line an older dirigent web wrapped; settings with none of it are left alone', async () => {
     writeSettings({ statusLine: { type: 'command', command: 'echo mine' } });
-    expect(await claudeUsage.setup!({ enabled: true, lean: false })).toBe("status line: nothing of work's in your settings");
+    expect(await claudeUsage.setup!({ enabled: true, lean: false })).toBe("status line: nothing of Dirigent's in your settings");
     expect(statusLine()).toEqual({ type: 'command', command: 'echo mine' });
     oldWrap();
     expect(await claudeUsage.setup!({ enabled: true, lean: true })).toMatch(/given back in default/);
@@ -80,7 +80,7 @@ describe("Claude's usage source", () => {
 describe('restoreMessage', () => {
   it('says what happened for each outcome', () => {
     expect(restoreMessage('restored')).toContain('Your own status line is back');
-    expect(restoreMessage('not-ours')).toContain("isn't work's");
+    expect(restoreMessage('not-ours')).toContain("isn't Dirigent's");
     expect(restoreMessage('kept')).toContain('statusline.json');
     expect(restoreMessage('kept')).toContain('/statusline');
     expect(restoreMessage('failed')).toContain("couldn't be changed");

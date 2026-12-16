@@ -65,7 +65,7 @@ export function useDesktop(go: (url: string) => void = (url) => window.location.
       update.state === 'failed'
         ? `Couldn't check: ${update.error ?? 'unknown'}`
         : update.state === 'current'
-          ? `You have the newest work (${update.appVersion}).`
+          ? `You have the newest Dirigent (${update.appVersion}).`
           : update.target
             ? `work ${update.target} is out.`
             : null,

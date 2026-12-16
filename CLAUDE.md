@@ -40,7 +40,7 @@ For framework-specific guidance, see `.claude/skills/tech-stack-typescript/SKILL
 The highest-impact rules. Full standards in `.claude/rules/`.
 
 - **§0.1** YOU MUST suffix relative imports with `.js` even though sources are `.ts` (`npm run typecheck` rejects one without: NodeNext resolution). Extensionless relative imports break at runtime under Node ESM (136 `.js` imports, 0 extensionless). See `.claude/rules/architecture.md` §2.5.
-- **§0.2** Session state lives in `~/.work/state.db` (SQLite, `src/core/platform/db.ts`). WHEN reading-then-writing it, do it inside one `tx()` — concurrent `work` processes (CLI, hooks, work web, PTY host) otherwise lose updates. Files that stay files (`config.json`, `~/.claude/settings.json` edits) keep `withFileLock` + `atomicWriteFile`. See `.claude/rules/data-layer.md` §5.
+- **§0.2** Session state lives in `~/.work/state.db` (SQLite, `src/core/platform/db.ts`). WHEN reading-then-writing it, do it inside one `tx()` — concurrent `dirigent` processes (CLI, hooks, dirigent web, PTY host) otherwise lose updates. Files that stay files (`config.json`, `~/.claude/settings.json` edits) keep `withFileLock` + `atomicWriteFile`. See `.claude/rules/data-layer.md` §5.
 - **§0.3** React belongs to the browser SPA (`src/web/`) only; nothing imports Ink (the terminal dashboard was retired in 2.0). See `.claude/rules/architecture.md` §2.3.
 - **§0.4** WHEN building git/shell commands, use `cross-spawn` with an argv array — DO NOT interpolate branch names or paths into a shell string (command-injection risk). See `.claude/rules/security.md` §1.1.
 
@@ -48,7 +48,7 @@ The highest-impact rules. Full standards in `.claude/rules/`.
 
 ## Project Profile
 
-- **Type:** Cross-platform Git worktree manager CLI; npm package with two binaries (`work`, `wd`)
+- **Type:** Cross-platform Git worktree manager CLI; npm package with two binaries (`dirigent`, `dg`)
 - **Framework:** yargs commands → core logic; Ink/React terminal UI; node-pty terminal sessions
 - **Data layer:** session state in SQLite at `~/.work/state.db` (`src/core/platform/db.ts`, transactions); `config.json` and discovery files stay JSON
 - **Build tool:** tsup (ESM, node22 target — Node 22.13 is the supported floor (`engines`: yargs 18 and @inquirer/prompts 8 need it); dev/CI on Node 24); dev via tsx
@@ -85,7 +85,7 @@ Full reference docs (read on-demand by skills and review agents):
 
 ## What This Is
 
-A cross-platform TypeScript CLI (`work`) for managing git worktrees across multiple repositories. Supports single-repo and multi-repo "group" worktrees with automatic Claude Code launching. Installed globally via `npm link`.
+A cross-platform TypeScript CLI (`dirigent`) for managing git worktrees across multiple repositories. Supports single-repo and multi-repo "group" worktrees with automatic Claude Code launching. Installed globally via `npm link`.
 
 ## Development
 
@@ -97,7 +97,7 @@ npm run test:watch     # Watch mode
 npx vitest run tests/core/resolve.test.ts  # Single test file
 ```
 
-After building, `work` is available globally (via `npm link`). Rebuild after source changes.
+After building, `dirigent` is available globally (via `npm link`). Rebuild after source changes.
 
 ## Reference
 
@@ -113,7 +113,7 @@ How each part of work is built, and its rules (the `§` lines), is in `.claude/r
 | Sessions | `session-tracking.md` (identity, branches, repos, Add a repo), `re-entering-a-worktree.md`, `session-navigation.md` (top bar, shortcuts, session page, rail, fork, stacks, time, notes), `start-from-a-ticket-or-pr.md`, `repo-scripts.md` (setup and archive scripts), `saved-prompts.md`, `driving-a-session-from-outside-its-terminal.md` |
 | Terminals and agents | `pty-host.md` (the host, idle sleep, latency, restarts), `agents.md` (the agent interface, accounts), `the-ctrl-k-assistant.md`, `dev-server-preview.md`, `terminal-rendering.md` (the screen mirror, what a client attaching is sent) |
 | Status | `attention-inbox.md` (hooks, status, Inbox, snooze, search, context), `activity.md`, `usage.md`, `today.md` |
-| Diffs | `diff-review.md` (`wd`), `the-diff-tab.md`, `checkpoint-trigger-reload-loop-guard.md`, `revert-batched-review.md` |
+| Diffs | `diff-review.md` (`dg`), `the-diff-tab.md`, `checkpoint-trigger-reload-loop-guard.md`, `revert-batched-review.md` |
 | Pull requests | `git-hosts.md`, `pr-watch.md`, `ship-archive.md` (Ship, Archive, Restore), `reviews.md` |
 | Plans | `plan-review.md` (plan review mode: the format, the record, the edit gate, the critic, the Plan tab) |
 | Other pages | `time.md`, `issues.md` (the Issues tab, which project an issue starts in), `jira-watch.md`, `repos-page.md`, `settings.md` |

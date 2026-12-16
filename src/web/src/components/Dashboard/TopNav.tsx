@@ -103,7 +103,10 @@ export function TopNav({
         dirigent
       </button>
       {dev && (
-        <span className="wd-dash-dev" title="This checkout's build on your real sessions (dirigent web --dev), beside the installed work">
+        <span
+          className="wd-dash-dev"
+          title="This checkout's build on your real sessions (dirigent web --dev), beside the installed Dirigent"
+        >
           DEV
         </span>
       )}

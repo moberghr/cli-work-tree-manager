@@ -52,7 +52,7 @@ export const usageCommand: CommandModule = {
       .option('restore', {
         type: 'boolean',
         describe:
-          'Give each agent back the setting work reads its limits from (Claude Code: its own status line). dirigent web sets it up again unless config usage.statusLine is false',
+          'Give each agent back the setting Dirigent reads its limits from (Claude Code: its own status line). dirigent web sets it up again unless config usage.statusLine is false',
       })
       // Its first name, from before it covered every agent.
       .option('restore-statusline', { type: 'boolean', hidden: true }),

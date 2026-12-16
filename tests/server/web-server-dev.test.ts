@@ -130,7 +130,7 @@ describe.skipIf(!hasBuild)('dirigent web --dev (startWebServer dev)', () => {
     expect(rowOf(LEFT_ID)).not.toHaveProperty('pendingStart');
     expect(startsOf(LEFT_ID)).toHaveLength(1);
     const prompt = (startsOf(LEFT_ID)[0][1] as { initialPrompt: string }).initialPrompt;
-    expect(prompt).toMatch(/^fix it\n\nNote from work: this worktree's setup script failed \(work stopped while it ran\)/);
+    expect(prompt).toMatch(/^fix it\n\nNote from Dirigent: this worktree's setup script failed \(Dirigent stopped while it ran\)/);
     await new Promise((r) => setTimeout(r, 200));
     expect(startsOf(LEFT_ID)).toHaveLength(1);
   }, 60_000);

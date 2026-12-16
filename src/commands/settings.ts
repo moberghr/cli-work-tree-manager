@@ -105,7 +105,7 @@ function show(w: SettingsWire): void {
 
 export const settingsCommand: CommandModule = {
   command: 'settings',
-  describe: "work's settings, as the dashboard's Settings page shows them; --set / --unset change one",
+  describe: "Dirigent's settings, as the dashboard's Settings page shows them; --set / --unset change one",
   builder: (yargs) =>
     yargs
       .option('set', {

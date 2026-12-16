@@ -43,7 +43,7 @@ const SOURCE_WORDS: Record<PlanWire['mode']['source'], string> = {
   session: 'this session',
   repo: 'repo setting',
   global: 'global setting',
-  default: 'work’s default',
+  default: 'Dirigent’s default',
 };
 
 /**

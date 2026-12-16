@@ -75,7 +75,7 @@ export function sessionPrTarget(prs: SessionPrRecord[], repos: SessionRepoRef[])
     const repo = repos.find((r) => r.github && p.repoId && r.github.toLowerCase() === p.repoId.toLowerCase());
     return repo ? [{ repo, number: p.number }] : [];
   });
-  if (open.length === 0) return { error: 'This session has no open pull request work knows of: name it, <repo> <number>.' };
+  if (open.length === 0) return { error: 'This session has no open pull request Dirigent knows of: name it, <repo> <number>.' };
   if (open.length > 1)
     return {
       error: `This session has ${open.length} open pull requests: name one (${open.map((o) => `${o.repo.name} ${o.number}`).join(', ')}).`,

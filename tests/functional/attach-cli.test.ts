@@ -278,6 +278,6 @@ describe.skipIf(!hasBuild)('dirigent attach (built binary, isolated HOME)', { ti
   it('fails clearly outside any session', () => {
     const r = spawnSync(process.execPath, [BIN, 'attach'], { cwd: home, env, encoding: 'utf-8', timeout: 20_000 });
     expect(r.status).toBe(1);
-    expect(r.stderr).toContain('not inside a work session');
+    expect(r.stderr).toContain('not inside a Dirigent session');
   });
 });

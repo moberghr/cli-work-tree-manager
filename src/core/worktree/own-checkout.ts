@@ -22,8 +22,8 @@ export function isOwnCheckout(s: Pick<WorktreeSession, 'paths'>, repos: Record<s
 export function ownCheckoutNote(s: Pick<WorktreeSession, 'target' | 'branch'>): string {
   const branch = s.branch || 'its branch';
   return (
-    `[dirigent] This folder is ${s.target}'s own checkout, which work keeps on ${branch}. ` +
-    `Don't create, switch or check out branches here, and don't open pull requests from it — work manages branches. ` +
+    `[dirigent] This folder is ${s.target}'s own checkout, which Dirigent keeps on ${branch}. ` +
+    `Don't create, switch or check out branches here, and don't open pull requests from it — Dirigent manages branches. ` +
     `If the task needs a branch of its own, say so and ask the user to start a worktree for it (\`dirigent tree ${s.target} <branch>\`).`
   );
 }

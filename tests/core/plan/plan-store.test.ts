@@ -47,7 +47,7 @@ describe('the stored plan', () => {
       expect(() => readPlan(s)).toThrow(UnreadablePlanError);
       expect(() => readPlan(s)).toThrow(UNREADABLE_PLAN);
     }
-    expect(UNREADABLE_PLAN).toBe('This plan record cannot be read by this version of work (written by a newer one?).');
+    expect(UNREADABLE_PLAN).toBe('This plan record cannot be read by this version of Dirigent (written by a newer one?).');
   });
 
   it('updatePlan never writes over an unreadable row: it throws, fn is not run, the row is as it was', () => {

@@ -333,7 +333,7 @@ export const webCommand: CommandModule = {
 };
 
 /**
- * `dirigent web --dev`: this checkout's build beside the installed work, on the
+ * `dirigent web --dev`: this checkout's build beside the installed Dirigent, on the
  * same state.db and PTY host — the latest code on your real sessions. Not
  * the singleton: its own discovery files (web-dev.url, which only the dev
  * app reads), no Claude hooks, and none of the jobs that act
@@ -359,14 +359,16 @@ async function runDev(open: boolean): Promise<void> {
   }
   if (pending?.from === 0) {
     info(
-      chalk.red("There's no state.db yet: the installed work makes it. Start it (its app or `dirigent web`) once, then the dev server."),
+      chalk.red(
+        "There's no state.db yet: the installed Dirigent makes it. Start it (its app or `dirigent web`) once, then the dev server.",
+      ),
     );
     process.exit(1);
   }
   if (pending) {
     info(
       chalk.red(
-        `This build would move state.db from schema v${pending.from} to v${pending.to}, and the installed work would then read a database newer than it knows. ` +
+        `This build would move state.db from schema v${pending.from} to v${pending.to}, and the installed Dirigent would then read a database newer than it knows. ` +
           "Try it on the demo (npm run app:demo), or stop the installed app's dirigent web and run `dirigent web` from this checkout.",
       ),
     );
@@ -379,7 +381,7 @@ async function runDev(open: boolean): Promise<void> {
   info(chalk.cyan(`dirigent web DEV at ${handle.url}`));
   info(
     chalk.gray(
-      "This checkout's build on your real sessions, beside the installed work. Claude hooks, notifications and background jobs stay with the real dirigent web.",
+      "This checkout's build on your real sessions, beside the installed Dirigent. Claude hooks, notifications and background jobs stay with the real dirigent web.",
     ),
   );
   if (open) openUrl(handle.url);

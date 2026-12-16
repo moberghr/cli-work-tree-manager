@@ -1,15 +1,15 @@
 ---
 name: work-plan
-description: Write a plan for the user to review in work's Plan tab before you build, and carry out the review loop (`dirigent plan submit`, comments, approval). Use when (a) work says this session plans first, or an edit was refused with "work holds this edit" / "plan first"; (b) the user asks for a plan to review in work, or says "plan this before building"; (c) you are about to change a data model (migrations, schema, entities, DbContext) in a work session whose plan mode is on. NOT for Claude Code's own plan mode, and NOT for a plan the user wants as plain text in the chat.
+description: Write a plan for the user to review in Dirigent's Plan tab before you build, and carry out the review loop (`dirigent plan submit`, comments, approval). Use when (a) work says this session plans first, or an edit was refused with "Dirigent holds this edit" / "plan first"; (b) the user asks for a plan to review in work, or says "plan this before building"; (c) you are about to change a data model (migrations, schema, entities, DbContext) in a Dirigent session whose plan mode is on. NOT for Claude Code's own plan mode, and NOT for a plan the user wants as plain text in the chat.
 ---
 
-# A plan the user can approve in work's Plan tab
+# A plan the user can approve in Dirigent's Plan tab
 
 ## When, and the loop
 
 The commands below are `dirigent …`. If `dirigent` isn't found (an older install), run the same command as `work`.
 
-The session's plan mode (set by the user) makes work hold your file edits until the user approves a plan. The plan is structured JSON; the user reviews it in the Plan tab: the data model first, then the code, then the decisions. The plan is the main thing they review, so it is worth the time.
+The session's plan mode (set by the user) makes Dirigent hold your file edits until the user approves a plan. The plan is structured JSON; the user reviews it in the Plan tab: the data model first, then the code, then the decisions. The plan is the main thing they review, so it is worth the time.
 
 1. **Explore.** Read the code the change touches. Derive the plan from it; don't guess.
 2. **Write the plan JSON outside the session's folders** (your scratch/temp folder). A file inside them would be refused by the gate.

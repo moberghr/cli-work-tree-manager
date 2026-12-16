@@ -178,7 +178,7 @@ describe("a repo's own checkout: its Claude stays on its branch", () => {
       { cwd: own.paths[0] },
       { write: write(out), post: async () => {}, ownCheckoutNote: () => ownCheckoutNote(own) },
     );
-    expect(out.join('')).toContain("This folder is repo's own checkout, which work keeps on main");
+    expect(out.join('')).toContain("This folder is repo's own checkout, which Dirigent keeps on main");
     expect(out.join('')).toContain('`dirigent tree repo <branch>`');
     const end: string[] = [];
     await runTurnHook(
@@ -266,7 +266,7 @@ describe("the assistant's view, as it is at this prompt (assistantViewNow)", () 
     }));
     try {
       writeAssistantContext('The user is on the Reviews tab.', Date.now(), undefined, undefined, { repo: 'api', number: 231 });
-      expect(await assistantViewNow()).toBe("(work couldn't read the review of api PR #231 now: no such table: pr_reviews)");
+      expect(await assistantViewNow()).toBe("(Dirigent couldn't read the review of api PR #231 now: no such table: pr_reviews)");
     } finally {
       vi.doUnmock('../../src/core/review/review-now.js');
     }

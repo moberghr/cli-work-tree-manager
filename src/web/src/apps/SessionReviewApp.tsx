@@ -19,7 +19,7 @@ export function SessionReviewApp({ sessionId }: { sessionId: string }) {
         if (cancelled) return;
         const found = all.find((s) => s.id === sessionId);
         if (found) setSession(found);
-        else setError('This session is not one of work’s (it may have been removed).');
+        else setError('This session is not one of Dirigent’s (it may have been removed).');
       },
       (e: Error) => {
         if (!cancelled) setError(e.message);

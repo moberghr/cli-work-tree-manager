@@ -49,9 +49,9 @@ describe('HelpMenu (the top bar)', () => {
     expect(panel()).toBeNull();
     // The version is on the top bar itself.
     expect(helpButton().textContent).toBe('v2.0.0');
-    expect(helpButton().getAttribute('aria-label')).toBe('Help: work v2.0.0');
+    expect(helpButton().getAttribute('aria-label')).toBe('Help: Dirigent v2.0.0');
     act(() => helpButton().click());
-    expect(container.querySelector('.wd-help-version')!.textContent).toBe('work v2.0.0');
+    expect(container.querySelector('.wd-help-version')!.textContent).toBe('Dirigent v2.0.0');
     expect(panel()!.textContent).toContain('You have the newest work (2.0.0).');
     act(() => item('Check for updates')!.click());
     expect(onCheck).toHaveBeenCalled();
@@ -69,9 +69,9 @@ describe('HelpMenu (the top bar)', () => {
     const onRestart = vi.fn();
     act(() => root.render(createElement(HelpMenu, { updates: wire({ available: { version: '2.1.0', how: 'restart' } }), onRestart })));
     expect(helpButton().classList.contains('wd-help-btn-update')).toBe(true);
-    expect(helpButton().getAttribute('aria-label')).toBe('Help: work v2.0.0, 2.1.0 is ready to install');
+    expect(helpButton().getAttribute('aria-label')).toBe('Help: Dirigent v2.0.0, 2.1.0 is ready to install');
     act(() => helpButton().click());
-    expect(container.querySelector('.wd-help-version')!.textContent).toBe('work v2.0.0 · 2.1.0 is ready to install');
+    expect(container.querySelector('.wd-help-version')!.textContent).toBe('Dirigent v2.0.0 · 2.1.0 is ready to install');
     act(() => item('Restart to update')!.click());
     expect(onRestart).toHaveBeenCalled();
   });
@@ -81,7 +81,7 @@ describe('HelpMenu (the top bar)', () => {
       root.render(createElement(HelpMenu, { updates: wire({ available: { version: '2.0.3', how: 'downloading', progress: 45 } }) })),
     );
     act(() => helpButton().click());
-    expect(container.querySelector('.wd-help-version')!.textContent).toBe('work v2.0.0 · downloading 2.0.3 (45%)');
+    expect(container.querySelector('.wd-help-version')!.textContent).toBe('Dirigent v2.0.0 · downloading 2.0.3 (45%)');
     expect(panel()!.querySelector('[role="progressbar"]')!.getAttribute('aria-valuenow')).toBe('45');
   });
 
@@ -120,7 +120,7 @@ describe('HelpMenu (the top bar)', () => {
     expect(helpButton().querySelector('.wd-help-mismatch')!.textContent).toBe('⚠');
     expect(helpButton().textContent).toBe('⚠v2.0.10');
     expect(helpButton().title).toContain('this window shows dirigent web v2.0.9-dev.17+9913d67');
-    expect(helpButton().getAttribute('aria-label')).toBe('Help: work v2.0.10, dirigent web is v2.0.9-dev.17+9913d67');
+    expect(helpButton().getAttribute('aria-label')).toBe('Help: Dirigent v2.0.10, dirigent web is v2.0.9-dev.17+9913d67');
     act(() => helpButton().click());
     expect(container.querySelector('.wd-help-mismatch-note')!.textContent).toContain('Quit and reopen the app');
   });

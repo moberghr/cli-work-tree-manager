@@ -9,7 +9,7 @@
  *   `#/start`                         → Start: new worktree and PRs to start from
  *   `#/issues`                       → Issues: what is assigned to you (Jira today), to start from
  *   `#/accounts`                      → Claude accounts: add, log in, the default, remove
- *   `#/settings`                      → Settings: work's settings (config.json), by section
+ *   `#/settings`                      → Settings: Dirigent's settings (config.json), by section
  *   `#/repos/<alias>`                 → Repos, with that repo's settings open
  *   `#/prs`                           → (old) Start, which has them now
  *   `#/jira`                          → (old) Issues

@@ -86,7 +86,7 @@ describe('add / default', () => {
     await setDefaultAgentAccount(accounts, 'spare');
     expect(accounts.admin!.setDefault).toHaveBeenCalledWith('spare');
     await expect(addAgentAccount(echoAccounts({}, false), 'w')).rejects.toThrow(AccountAdminError);
-    await expect(setDefaultAgentAccount(undefined, 'w')).rejects.toThrow('not managed by work');
+    await expect(setDefaultAgentAccount(undefined, 'w')).rejects.toThrow('not managed by Dirigent');
   });
 });
 

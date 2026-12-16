@@ -51,7 +51,7 @@ function target(argv: Record<string, unknown>): PrTarget | null {
     return 'error' in t ? fail(t.error) : t;
   }
   const s = findSessionForCwd(process.cwd());
-  if (!s) return fail('Not inside a work session: name the PR, <repo> <number>.');
+  if (!s) return fail('Not inside a Dirigent session: name the PR, <repo> <number>.');
   const t = sessionPrTarget(readSessionPrs(sessionIdFor(s))?.prs ?? [], sessionRepoRefs(s));
   return 'error' in t ? fail(t.error) : t;
 }

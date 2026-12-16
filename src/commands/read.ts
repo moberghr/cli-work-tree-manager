@@ -17,7 +17,7 @@ export const readCommand: CommandModule = {
     if (!s) return;
     const agent = agentOf(s);
     if (!agent.conversation) {
-      console.error(chalk.red(`work can't read ${agent.name}'s conversations yet.`));
+      console.error(chalk.red(`Dirigent can't read ${agent.name}'s conversations yet.`));
       process.exitCode = 1;
       return;
     }

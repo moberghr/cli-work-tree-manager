@@ -13,7 +13,7 @@ import { chooseWorktreesRoot } from '../core/worktree/worktrees-root.js';
 
 export const initCommand: CommandModule = {
   command: 'init',
-  describe: 'Set up work configuration interactively',
+  describe: 'Set up Dirigent interactively',
   handler: async () => {
     console.log('');
     console.log(chalk.cyan('Welcome to Work - Git Worktree Manager'));

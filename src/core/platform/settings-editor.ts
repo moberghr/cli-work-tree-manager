@@ -96,7 +96,7 @@ function applyEdit(file: string, mutate: (s: SettingsFile) => void): boolean {
   if (read.kind === 'unreadable') {
     report(
       'error',
-      `[dirigent] ${file} is not valid JSON (${read.error}) — left it alone; work's Claude hooks were not updated. Fix the file and restart dirigent web.`,
+      `[dirigent] ${file} is not valid JSON (${read.error}) — left it alone; Dirigent's Claude hooks were not updated. Fix the file and restart dirigent web.`,
     );
     return false;
   }

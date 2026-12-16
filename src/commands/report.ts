@@ -28,7 +28,7 @@ export const reportCommand: CommandModule = {
       process.exitCode = 1;
     };
     const me = findSessionForCwd(process.cwd(), loadHistory());
-    if (!me) return fail('This folder is not inside a work session.');
+    if (!me) return fail('This folder is not inside a Dirigent session.');
     const link = parentOf(sessionIdFor(me));
     const parent = link ? findSessionById(link.parentId) : null;
     if (!link) return fail('This session was not started by another one (`dirigent child spawn`): there is no one to report to.');

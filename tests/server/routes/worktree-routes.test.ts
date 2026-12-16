@@ -255,7 +255,7 @@ setTimeout(() => process.exit(9), 30000);`,
       await vi.waitFor(() => expect(ensurePty).toHaveBeenCalledTimes(1), { timeout: 10_000 });
       const [id, spec] = ensurePty.mock.calls[0] as unknown as [string, { initialPrompt: string }];
       expect(id).toBe(newId());
-      expect(spec.initialPrompt).toMatch(/^go\n\nNote from work: this worktree's setup script failed \(repo: exited with code 4\)/);
+      expect(spec.initialPrompt).toMatch(/^go\n\nNote from Dirigent: this worktree's setup script failed \(repo: exited with code 4\)/);
     } finally {
       fs.writeFileSync(release, '');
       await vi.waitFor(() => expect(isSettingUp(newId())).toBe(false), { timeout: 10_000 });

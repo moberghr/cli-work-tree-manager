@@ -359,7 +359,7 @@ async function foregroundSetup(session: WorktreeSession, config: WorkConfig, onl
   try {
     const run = await runSetup(session, config, { only, onOutput: (text) => void process.stdout.write(text) });
     if (run.state === 'failed') console.error(chalk.yellow(`The setup script failed: starting the agent anyway. Its log: ${run.log}`));
-    else if (run.state === 'running') console.error(chalk.yellow('Its setup script is running in another work process.'));
+    else if (run.state === 'running') console.error(chalk.yellow('Its setup script is running in another Dirigent process.'));
     else console.log(chalk.green('Setup done.'));
     return run;
   } catch (err) {

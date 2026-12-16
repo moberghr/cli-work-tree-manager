@@ -30,7 +30,7 @@ export const attachCommand: CommandModule = {
         chalk.red(
           target
             ? `No session for ${target}${branch ? ` ${branch}` : ' (base checkout)'}. Create it with \`dirigent tree ${target}${branch ? ` ${branch}` : ''}\`.`
-            : 'The current directory is not inside a work session. Pass <target> [branch].',
+            : 'The current directory is not inside a Dirigent session. Pass <target> [branch].',
         ),
       );
       process.exit(1);

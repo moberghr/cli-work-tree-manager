@@ -22,7 +22,7 @@ import { spawnDetachedWork } from '../core/platform/process.js';
 import { existingWebDecision, readWebUrl, webUrlPath } from '../core/platform/web-discovery.js';
 
 /** Write an informational message to stderr. Keeps stdout clean so it can
- *  be piped or captured by callers (notably `wd -c` review mode, where
+ *  be piped or captured by callers (notably `dg -c` review mode, where
  *  stdout carries the comments markdown payload). */
 function info(message: string): void {
   process.stderr.write(message + '\n');
@@ -30,7 +30,7 @@ function info(message: string): void {
 
 /** Per-scope stable filesystem stem under ~/.work/diffs/. Used by the
  *  static-render path to pick its output filename and (legacy) by the
- *  `wd -c` comment-server fallback. */
+ *  `dg -c` comment-server fallback. */
 function scopePathStem(repoSpecs: RepoSpec[]): string {
   return stableDiffPath(repoSpecs.map((r) => r.root));
 }
@@ -48,7 +48,7 @@ interface RenderContext {
 }
 
 /**
- * `wd --stop`: de-register this scope from the running dirigent web. The
+ * `dg --stop`: de-register this scope from the running dirigent web. The
  * dirigent web process itself keeps running — it's a singleton serving
  * every scope, so killing the server because one user stopped one
  * review would punish every other open tab. Use `dirigent web --stop`
@@ -88,13 +88,13 @@ export { webServerResponds } from '../core/platform/web-discovery.js';
 
 /**
  * Spawn a detached, lean `dirigent web` instance and wait for its url file
- * to appear. Used when `wd` runs with no existing dirigent web — instead of
+ * to appear. Used when `dg` runs with no existing dirigent web — instead of
  * starting a per-scope standalone daemon, we boot a single shared
  * server in "lean" mode (skips the Claude activity watcher + hook
- * installation) and route every subsequent `wd` invocation through it.
+ * installation) and route every subsequent `dg` invocation through it.
  *
  * Returns the discovered URL on success, null on timeout. Safe against
- * a concurrent `wd` racing to do the same thing: the second `dirigent web`
+ * a concurrent `dg` racing to do the same thing: the second `dirigent web`
  * detects the singleton via the pid file and exits cleanly; the first
  * winner's url file is what both invocations end up reading.
  */
@@ -119,7 +119,7 @@ async function ensureWorkWebRunning(): Promise<string | null> {
 
   // Spawn `node <work-bin> web --lean --no-open` detached. We're
   // running as either `dist/bin.js` (the `dirigent` binary) or
-  // `dist/wd-bin.js` (the `wd` shim). The `web` subcommand only
+  // `dist/wd-bin.js` (the `dg` shim). The `web` subcommand only
   // lives on the `dirigent` binary; `resolveWorkBinPath` does the sibling
   // swap when we're the shim.
   const workBin = resolveWorkBinPath(process.argv[1]);
@@ -161,7 +161,7 @@ async function tryRegisterWithWorkWeb(ctx: RenderContext, routeKind: 'diff' | 'r
 
 /** Foreground launcher: opens a diff in the browser via `dirigent web`. When
  *  no dirigent web is running, we auto-start a lean one (`tryRegisterWithWorkWeb`
- *  handles the spawn + wait) — a single server backs every `wd` invocation
+ *  handles the spawn + wait) — a single server backs every `dg` invocation
  *  across all worktrees, no per-scope daemon class. */
 async function runLauncher(ctx: RenderContext): Promise<void> {
   const webRouteUrl = await tryRegisterWithWorkWeb(ctx, 'diff');
@@ -181,14 +181,14 @@ async function runLauncher(ctx: RenderContext): Promise<void> {
 }
 
 /**
- * Static-file mode (the default for `wd`). Renders the React SPA shell
+ * Static-file mode (the default for `dg`). Renders the React SPA shell
  * with the diff data inlined, writes it to ~/.work/diffs/<hash>.html,
  * opens the browser at file://…, and exits. No server, no daemon, no
  * port — the file works forever (modulo your filesystem). Same React
  * components and screens as the live server: file tree, scrollspy,
  * viewed checkboxes, syntax highlighting, intra-line diff.
  *
- * Trade-off: no live reload, no comments. Use `wd --server` (or `wd -c`
+ * Trade-off: no live reload, no comments. Use `dg --server` (or `dg -c`
  * for review mode) when you need those.
  */
 function runStatic(ctx: RenderContext, initialBranch: boolean): void {
@@ -221,7 +221,7 @@ function runStatic(ctx: RenderContext, initialBranch: boolean): void {
           resolvedBase: parent,
         };
 
-  // Don't write a file when both views are empty — `wd` is a viewer,
+  // Don't write a file when both views are empty — `dg` is a viewer,
   // not a generator of empty pages.
   const uncommittedTotal = uncommitted.reduce((s, r) => s + computeDiff({ root: r.root, diffArg: r.diffArg }).length, 0);
   const branchTotal = branch ? branch.specs.reduce((s, r) => s + computeDiff({ root: r.root, diffArg: r.diffArg }).length, 0) : 0;
@@ -260,7 +260,7 @@ function waitForUrlFile(filePath: string, timeoutMs: number): Promise<string | n
 }
 
 /**
- * Try to route `wd -c` through a running `dirigent web`. Registers the scope
+ * Try to route `dg -c` through a running `dirigent web`. Registers the scope
  * as a reviewable view, opens the browser at /review/<hash>, then polls
  * the scope's comments and proxies them to stdout as the markers the
  * `wd-review` skill consumes (`--- review started ---`,
@@ -393,7 +393,7 @@ async function runReview(ctx: RenderContext): Promise<void> {
   }
 
   // Prefer dirigent web when it's running — same consolidation pattern as
-  // `wd` (read-only). The CLI proxies the marker stream so the
+  // `dg` (read-only). The CLI proxies the marker stream so the
   // wd-review skill flow is unchanged. Falls back to a standalone
   // comment-server when dirigent web isn't up.
   if (await tryReviewViaWorkWeb(ctx)) return;
@@ -514,13 +514,13 @@ export const diffCommand: CommandModule = {
     const repoSpecs = buildRepoSpecs(scope, base);
     const scopeStem = scopePathStem(repoSpecs);
 
-    // `wd --stop` doesn't need the full ctx — it only needs the repo
+    // `dg --stop` doesn't need the full ctx — it only needs the repo
     // specs to derive the scope hash. Short-circuit before the
     // status-message block so a stop call stays quiet.
     if (argv.stop) return runStop(repoSpecs);
 
     // Use stderr for status messages so review mode's stdout stays clean
-    // (the comments markdown is the only data wd writes to stdout).
+    // (the comments markdown is the only data dg writes to stdout).
     if (base === 'HEAD') {
       info(chalk.gray('Showing uncommitted changes vs HEAD.'));
     } else {

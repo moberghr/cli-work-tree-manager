@@ -63,7 +63,7 @@ export const devCommand: CommandModule = {
     if (action === 'stop') {
       const r = await callWorkWeb<{ ok: true; stopped: boolean }>('POST', `/api/sessions/${id}/dev/stop`, {});
       if (!r.ok) return fail(r.error);
-      return void console.log(`${name}: ${r.body.stopped ? 'dev server stopped' : 'no dev server of work’s was running'}`);
+      return void console.log(`${name}: ${r.body.stopped ? 'dev server stopped' : 'no dev server of Dirigent’s was running'}`);
     }
     const r = await callWorkWeb<DevServerState>('GET', `/api/sessions/${id}/dev`);
     if (!r.ok) return fail(r.error);

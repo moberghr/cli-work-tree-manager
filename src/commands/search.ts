@@ -5,7 +5,7 @@ import { searchConversations, syncConversations } from '../core/conversations/co
 
 export const searchCommand: CommandModule = {
   command: 'search <query..>',
-  describe: "Search every session's conversation, live and archived (work keeps them past Claude Code's 30 days); --json",
+  describe: "Search every session's conversation, live and archived (Dirigent keeps them past Claude Code's 30 days); --json",
   builder: (yargs) =>
     yargs
       .positional('query', { type: 'string', array: true, describe: 'Words that must all appear in one message' })

@@ -88,7 +88,7 @@ describe('sendToSession', () => {
   it('says how in a line', () => {
     expect(sendHowText('typed')).toContain('typed into its terminal');
     expect(sendHowText('started')).toContain('started');
-    expect(sendHowText('outside')).toContain('outside work');
+    expect(sendHowText('outside')).toContain('outside Dirigent');
     expect(sendHowText('next-turn')).toContain('when the turn ends');
   });
 });

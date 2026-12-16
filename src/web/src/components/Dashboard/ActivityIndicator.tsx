@@ -75,7 +75,7 @@ export function ActivityIndicator({ onOpenSession, load = fetchActivity }: Props
         aria-expanded={open}
         aria-label={`Background jobs: ${line}`}
         title={`Background jobs: ${line}
-Click for what work does in the background, and what it decided`}
+Click for what Dirigent does in the background, and what it decided`}
         onClick={() => setOpen((o) => !o)}
       >
         <span className={'wd-activity-dot' + (running.length ? ' wd-activity-dot-busy' : '')} aria-hidden />

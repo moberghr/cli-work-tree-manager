@@ -1662,7 +1662,7 @@ export interface AccountsWire {
   accounts: AccountWire[];
   /** The name new sessions use. */
   default: string;
-  /** Accounts can be added, removed and logged in to from the dashboard (the agent's accounts are managed by work, and
+  /** Accounts can be added, removed and logged in to from the dashboard (the agent's accounts are managed by Dirigent, and
    *  this server acts: not the dev server). Absent from an older server: the page then only lists them. */
   canManage?: boolean;
   /** Why they can't (the dev server's, or the agent's), when `canManage` is false. */
@@ -1698,7 +1698,7 @@ export interface AccountSwitchWire {
   moved?: number;
   /** Its Claude was working or waiting on you: that turn was stopped (a switch doesn't wait), so tell it to continue. */
   interrupted?: boolean;
-  /** The turn it interrupted is continued: work tells it to continue once it is up. */
+  /** The turn it interrupted is continued: Dirigent tells it to continue once it is up. */
   continued?: boolean;
 }
 
@@ -1892,7 +1892,7 @@ export interface PrDiscussionReviewWire extends PrDiscussionCommentWire {
 /**
  * The PR's discussion as its host has it (#64): the review threads on its lines, the submitted reviews, the
  * conversation comments. Read when the review is prepared, refreshed when the PR moves (`updatedAt`) or on open;
- * shown read only, given to the AI step as data. work never answers or resolves anything here.
+ * shown read only, given to the AI step as data. Dirigent never answers or resolves anything here.
  */
 export interface PrDiscussionWire {
   /** When it was read (ISO). */

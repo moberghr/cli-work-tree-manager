@@ -6,7 +6,7 @@ describe('archivedLine', () => {
 
   it('when, and who when it was recorded', () => {
     expect(archivedLine({ archivedAt: at, archive: { by: 'pr-merged' } })).toBe(
-      `Archived ${archivedWhen(at)} — its pull request merged, so work archived it.`,
+      `Archived ${archivedWhen(at)} — its pull request merged, so Dirigent archived it.`,
     );
     expect(archivedLine({ archivedAt: at, archive: { by: 'you' } })).toBe(`Archived ${archivedWhen(at)} — you archived it.`);
     expect(archivedLine({ archivedAt: at })).toBe(`Archived ${archivedWhen(at)}.`);

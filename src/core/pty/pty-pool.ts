@@ -61,7 +61,7 @@ export function configurePtyPool(opts: { workBin: string; startHost?: boolean })
   workBin = opts.workBin;
   // The dev server (`dirigent web --dev`) uses the host that runs and never starts one: started
   // from a checkout's build, the long-lived host that owns every Claude would outlive it,
-  // and the installed work would become a client of the checkout's code.
+  // and the installed Dirigent would become a client of the checkout's code.
   mayStartHost = opts.startHost ?? true;
 }
 
@@ -79,7 +79,7 @@ async function getClient(spawnIfMissing: boolean): Promise<PtyHostClient | null>
   const info = spawnIfMissing && mayStartHost ? await ensureHost(workBin) : await findHost();
   if (!info && spawnIfMissing && !mayStartHost)
     throw new Error(
-      "No PTY host is running, and the dev server doesn't start one: start the installed work (its app or `dirigent web`) first.",
+      "No PTY host is running, and the dev server doesn't start one: start the installed Dirigent (its app or `dirigent web`) first.",
     );
   if (!info) return null;
   client = new PtyHostClient(info);
@@ -218,7 +218,7 @@ export function spawnSpecFor(session: WorktreeSession): SpawnSpec | null {
   const agentEnv = launch.env?.(session);
   // Its hooks in the spec itself (`--settings`, agents/session-hooks.ts), so a PTY host from before this build — it
   // outlives updates — starts it with them too; a current host replaces the flag with its own, never twice. The dev
-  // server names the file the installed work wrote, never its own build (`write: false`).
+  // server names the file the installed Dirigent wrote, never its own build (`write: false`).
   // A child session reads and writes its coordinator's scratch folders as its own (the task files are there, and what
   // they hand each other): otherwise every read there stops at "read outside the working directories?", which its
   // coordinator may not answer (reported: a child of grunnur's main session sat at that question).

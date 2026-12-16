@@ -92,7 +92,7 @@ describe('dirigent snooze', () => {
   it('outside a session, without naming one: says so', async () => {
     vi.spyOn(process, 'cwd').mockReturnValue(os.tmpdir());
     await run('snooze', 'snoozeCommand', {});
-    expect(errors.join('\n')).toContain('not inside a work session');
+    expect(errors.join('\n')).toContain('not inside a Dirigent session');
   });
 });
 
