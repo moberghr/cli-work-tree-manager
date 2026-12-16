@@ -23,10 +23,13 @@ const {
   accountName,
   accountRow,
   canSwitchAccount,
+  COPY_NOTE,
+  copyNote,
   currentAccount,
   hasMultipleAccounts,
   loggedInAsText,
   loginText,
+  moveAllCopies,
   noSwitchText,
   sameLoginNote,
   showsAccountChip,
@@ -184,6 +187,29 @@ describe('account helpers', () => {
     expect(accountRow({ ...mac, identity: who }, 'default')).toEqual(accountRow(mac, 'default'));
     expect(accountRow({ ...spare, identity: who }, 'default')).toEqual(accountRow(spare, 'default'));
     expect(accountRow({ ...spare, identity: who }, 'default').disabled).toBe(true);
+  });
+
+  it('a switch between two different logins says Claude Code asks to copy, and Dirigent answers Copy', () => {
+    const who = { email: 'ana@example.com', organization: 'Acme' };
+    const list = [
+      { name: 'default', identity: who },
+      { name: 'kvika', identity: { email: 'ANA@example.com', organization: 'acme' } },
+      { name: 'admin', identity: { email: 'adm@example.com', organization: 'Acme' } },
+      { name: 'new' },
+    ];
+    expect(copyNote('default', 'admin', list)).toBe(COPY_NOTE);
+    expect(COPY_NOTE).toMatch(/Claude Code asks whether to copy the conversation.*Dirigent answers "Copy … and continue" for you/);
+    // The same login, an unknown one, or nothing picked: nothing said.
+    expect(copyNote('default', 'kvika', list)).toBe('');
+    expect(copyNote('default', 'new', list)).toBe('');
+    expect(copyNote('default', null, list)).toBe('');
+    const data = (live: Record<string, number>) =>
+      ({
+        accounts: list.map((a) => ({ ...a, liveSessions: Array.from({ length: live[a.name] ?? 0 }, (_, i) => `s${i}`) })),
+      }) as unknown as AccountsWire;
+    expect(moveAllCopies(data({ default: 2 }), 'admin')).toBe(true);
+    expect(moveAllCopies(data({ kvika: 2 }), 'default')).toBe(false);
+    expect(moveAllCopies(data({ admin: 1 }), 'admin')).toBe(false);
   });
 
   it('who an account is, and the note for two accounts that are one login', () => {

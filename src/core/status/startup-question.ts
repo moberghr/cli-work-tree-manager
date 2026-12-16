@@ -24,6 +24,9 @@ export interface StartupTerminal {
   lastOutputAt?: string;
   /** When a hook last recorded anything for its session (ms; 0: never). */
   turnAt: number;
+  /** Read after a turn too: a session a switch just moved to another login, whose agent may ask whose its
+   *  conversation is at its first message (account-switch-owner.ts). */
+  watch?: boolean;
 }
 
 export function createStartupQuestions(deps: {
@@ -54,7 +57,7 @@ export function createStartupQuestions(deps: {
       for (const t of terminals) {
         const was = read.get(t.id);
         // A turn since it started: it is past any question it had before one. Its screen is never read again.
-        if (t.turnAt >= (Date.parse(t.startedAt) || 0)) {
+        if (!t.watch && t.turnAt >= (Date.parse(t.startedAt) || 0)) {
           if (was?.found) changed = true;
           read.set(t.id, { key: 'turn', found: null });
           continue;

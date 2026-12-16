@@ -1,6 +1,7 @@
 import { checkQuestionMenu, questionMenuKeys } from './questions.js';
 import { keepClaudeUpdated, updateCheckText } from './tool-update.js';
 import { claudeStartupQuestion } from './startup-question.js';
+import { claudeOwnerQuestion } from './owner-question.js';
 import { sessionTempFolders } from './temp-folders.js';
 import { trustSessionFolder } from './folder-trust.js';
 import { claudeToolShell } from './tool-shell.js';
@@ -117,6 +118,8 @@ export const claudeAgent: AgentAdapter = {
     submit: typeThenEnter,
     // Before its first turn in a folder it wasn't told to trust: its own question, which no hook reports.
     startupQuestion: claudeStartupQuestion,
+    // Resumed on another login than the one that started it: "Copy to <login> and continue", answered only after a switch.
+    ownerQuestion: claudeOwnerQuestion,
     // Its dialog: "Do you want to …?" over a menu with "❯ 1. Yes"; Enter takes Yes, Esc is "No, and tell Claude what to do differently".
     permissionDialog: { check: checkDialog, keys: { allow: ANSWER_KEYS.allow, deny: ANSWER_KEYS.deny } },
     questionMenu: { check: checkQuestionMenu, keys: questionMenuKeys },

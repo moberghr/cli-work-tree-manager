@@ -166,12 +166,18 @@ import { mountAccountRoutes } from './routes/account-routes.js';
 import { defaultAccountLogins } from '../core/sessions/account-login-deps.js';
 import {
   accountSwitchNote,
-  continueWhenReady,
   createAccountSwitcher,
+  followUpNotes,
   interruptedBySwitch,
   restartedReady,
 } from '../core/sessions/account-switch.js';
-import { defaultAccountSwitchDeps } from '../core/sessions/account-switch-deps.js';
+import {
+  defaultAccountSwitchDeps,
+  defaultOwnerAnswers,
+  grantOwnerAnswer,
+  ownerQuestionShows,
+} from '../core/sessions/account-switch-deps.js';
+import { followSwitch, OWNER_NOT_SHOWN } from '../core/sessions/account-switch-owner.js';
 import { createAccountSwitchLink } from '../core/sessions/account-switch-link.js';
 import { hostHealth, type HostHealth } from '../core/pty/host-health.js';
 import { restartHost } from '../core/pty/host-control.js';
@@ -701,6 +707,15 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
   });
   // Moving a session to another Claude account (account-switch.ts): at once, working or not (`busy` only says whether a
   // turn was interrupted). Not in the dev server, which acts on nothing.
+  const switchNote = accountSwitchNote(activity, (id) => {
+    const s = findSession(id);
+    return s ? `${s.target} ${s.branch}` : null;
+  });
+  // Claude Code's "This session belongs to another account" after a switch to another login: answered Copy … and continue
+  // for the session a switch just moved, and only then (account-switch-owner.ts).
+  const ownerAnswers = defaultOwnerAnswers();
+  /** Sessions whose switch follow-up runs now: the screen watch leaves their question to it. */
+  const following = new Set<string>();
   const accountSwitcher = createAccountSwitcher(
     defaultAccountSwitchDeps({
       // What the agent and its status say, never its terminal printing (`interruptedBySwitch`): an idle Claude prints
@@ -709,28 +724,35 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
         const session = findSession(id);
         return interruptedBySwitch(session ? shownState(session) : null, liveStateOf(id));
       },
-      note: accountSwitchNote(activity, (id) => {
-        const s = findSession(id);
-        return s ? `${s.target} ${s.branch}` : null;
-      }),
+      note: switchNote,
       changed: () => broadcast('sessions-changed', { ts: Date.now() }),
       cancelRestart: accountLink.cancelRestart,
-      // The turn a switch interrupted is continued once its Claude is up (an idle session is left alone).
-      carryOn: (id, since) =>
-        continueWhenReady(id, {
-          // Up: the host's own Claude for it, started after the switch stopped the old one, says it is at its prompt
-          // (Claude Code's state file, as a note's delivery asks; `restartedReady`).
-          ready: (sid) => restartedReady(agentsBySession(liveAgents(), loadHistory()).get(sid) ?? [], ptyPids(), since),
-          // As `dirigent send`: a published note, typed in now that it is idle.
-          send: async (sid, text) => {
-            const res = await app.request(`/api/sessions/${encodeURIComponent(sid)}/comments`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ side: 'general', status: 'published', body: text }),
-            });
-            if (!res.ok) throw new Error(`queueing it failed (${res.status})`);
+      consent: (id, to) => grantOwnerAnswer(ownerAnswers, id, to),
+      // After the restart: its "whose conversation" question answered, and the turn a switch interrupted continued once
+      // its Claude is up (an idle session isn't told anything).
+      carryOn: (id, since, { interrupted }) => {
+        following.add(id);
+        return followSwitch(
+          id,
+          {
+            asks: ownerQuestionShows,
+            answer: (sid) => ownerAnswers.answer(sid),
+            // Up: the host's own Claude for it, started after the switch stopped the old one, says it is at its prompt
+            // (Claude Code's state file, as a note's delivery asks; `restartedReady`).
+            ready: (sid) => restartedReady(agentsBySession(liveAgents(), loadHistory()).get(sid) ?? [], ptyPids(), since),
+            // As `dirigent send`: a published note, typed in now that it is idle.
+            send: async (sid, text) => {
+              const res = await app.request(`/api/sessions/${encodeURIComponent(sid)}/comments`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ side: 'general', status: 'published', body: text }),
+              });
+              if (!res.ok) throw new Error(`queueing it failed (${res.status})`);
+            },
           },
-        }),
+          { interrupted },
+        ).finally(() => following.delete(id));
+      },
     }),
   );
   accountLink.connect(restarter, accountSwitcher);
@@ -789,9 +811,29 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
     if (lookingForQuestions) return;
     lookingForQuestions = true;
     const { changed, asked } = await startupQuestions
-      .check(ptyTerminals().map((t) => ({ ...t, turnAt: Date.parse(readStatus(t.id)?.updatedAt ?? '') || 0 })))
+      .check(
+        ptyTerminals().map((t) => ({
+          ...t,
+          turnAt: Date.parse(readStatus(t.id)?.updatedAt ?? '') || 0,
+          // Just switched to another login: its "whose conversation" question may come with its first message too.
+          ...(ownerAnswers.has(t.id) ? { watch: true } : {}),
+        })),
+      )
       .finally(() => (lookingForQuestions = false));
     if (changed) broadcast('sessions-changed', { ts: Date.now() });
+    // A session a switch moved shows Claude Code's "whose conversation" question after its follow-up (its first message,
+    // or its next start when it wasn't running): answered the same way, within the switch's window.
+    for (const id of asked)
+      if (ownerAnswers.has(id) && !following.has(id))
+        void ownerAnswers.answer(id).then((r) => {
+          if ('busy' in r) return;
+          // Not that question (the trust one, say): nothing to say.
+          if (!r.answered && r.why === OWNER_NOT_SHOWN) return;
+          const to = findSession(id)?.account ?? 'default';
+          const follow = r.answered ? { copied: true, continued: null } : { copied: false, continued: null, unanswered: r.why };
+          for (const [text, level] of followUpNotes(follow, to)) switchNote(id, text, level);
+          if (r.answered) broadcast('sessions-changed', { ts: Date.now() });
+        });
     for (const id of asked) {
       const session = findSession(id);
       const what = startupQuestions.for(id)?.what;

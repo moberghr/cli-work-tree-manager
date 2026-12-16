@@ -1,5 +1,5 @@
 import type { AccountsWire, AccountSwitchWire, AccountWire } from '../../../core/api-types.js';
-import { identityText, loginWord, sameLoginAs, type AccountIdentity } from '../../../core/sessions/account-identity.js';
+import { differentLogins, identityText, loginWord, sameLoginAs, type AccountIdentity } from '../../../core/sessions/account-identity.js';
 import { accountNameProblem } from '../../../core/sessions/account-names.js';
 import { usageText } from '../../../core/usage/usage.js';
 import type { SessionSummary } from '../api/client.js';
@@ -45,6 +45,22 @@ export const whoText = (a: Pick<AccountWire, 'identity'>): string => identityTex
 export function sameLoginNote(a: Pick<AccountWire, 'name'>, accounts: readonly Pick<AccountWire, 'name' | 'identity'>[]): string {
   const other = sameLoginAs(a.name, accounts);
   return other ? `same login as ${other}` : '';
+}
+
+/** Said where a switch goes from one login to another: Claude Code's question, and that Dirigent answers it. */
+export const COPY_NOTE =
+  'A different login: Claude Code asks whether to copy the conversation to it, and Dirigent answers "Copy … and continue" for you (the copy carries on; the original stays with the old login).';
+
+/** The dialog's note for a switch from `from` to `to`: `COPY_NOTE` when they are known to be different logins, else ''. */
+export function copyNote(from: string, to: string | null, accounts: readonly Pick<AccountWire, 'name' | 'identity'>[]): string {
+  const id = (n: string | null) => accounts.find((a) => a.name === n)?.identity;
+  return to && to !== from && differentLogins(id(from), id(to)) ? COPY_NOTE : '';
+}
+
+/** "Move all sessions here" on `name`: some of the sessions it would move are on a different login (`COPY_NOTE` applies). */
+export function moveAllCopies(data: AccountsWire, name: string): boolean {
+  const here = data.accounts.find((a) => a.name === name)?.identity;
+  return data.accounts.some((a) => a.name !== name && (a.liveSessions?.length ?? 0) > 0 && differentLogins(a.identity, here));
 }
 
 /** What a switch's outcome says in the toast. */

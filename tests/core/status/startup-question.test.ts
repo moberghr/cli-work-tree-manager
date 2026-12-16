@@ -130,6 +130,26 @@ describe('createStartupQuestions', () => {
     expect(reads.length).toBe(before);
   });
 
+  it('a session a switch just moved (`watch`): read after a turn too — its first message may bring the owner question', async () => {
+    const owner = [
+      'This session belongs to another account',
+      'Logged in as  ana@example.com (Acme)',
+      '❯ Exit Claude Code',
+      '  Change login',
+      '  Copy to ana@example.com (Acme) and continue',
+      'enter to confirm · esc to exit',
+    ].join('\n');
+    const { q, reads } = make({ s1: owner });
+    const afterTurn = { turnAt: Date.parse('2026-11-19T09:05:00Z'), lastOutputAt: '2026-11-19T09:06:00Z' };
+    expect(await q.check([term(afterTurn)])).toEqual({ changed: false, asked: [] });
+    expect(reads).toEqual([]);
+    expect(await q.check([term({ ...afterTurn, lastOutputAt: '2026-11-19T09:07:00Z', watch: true })])).toEqual({
+      changed: true,
+      asked: ['s1'],
+    });
+    expect(q.for('s1')?.what).toMatch(/copy this conversation/);
+  });
+
   it('a session that had a turn before this start is still looked at; a screen that can’t be read is tried again', async () => {
     const screens: Record<string, string | null> = { s1: null };
     const { q, reads } = make(screens);

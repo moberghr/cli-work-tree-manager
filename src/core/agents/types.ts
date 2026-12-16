@@ -149,6 +149,18 @@ export type DialogCheck = { ok: true } | { ok: false; reason: 'no-dialog' | 'oth
 /** Its question menu on screen: may it be answered by keystroke now. */
 export type MenuCheck = { ok: true } | { ok: false; reason: 'no-menu' | 'other-menu' | 'multi-select' };
 
+/** A step of the agent's question about a conversation another login started (`AgentInput.ownerQuestion`). */
+export interface OwnerQuestionScreen {
+  /** 'choose': exit, change login or carry it over; 'confirm': the carry-over's own "are you sure". */
+  step: 'choose' | 'confirm';
+  /** The login it would carry the conversation over to, as the screen names it ("ana@example.com (Acme)"). */
+  login: string;
+  /** The one key toward carrying it over: a cursor move, or Enter when the cursor is on that option. */
+  key: string;
+  /** `key` confirms the option under the cursor (Enter), rather than moving the cursor. */
+  submits: boolean;
+}
+
 /** Typing into its terminal. */
 export interface AgentInput {
   /** Type `text` into its prompt and submit it (`write`: the PTY; `wait`: a pause, for tests). */
@@ -158,6 +170,13 @@ export interface AgentInput {
    * folder?"): what it asks in a line, or null. Absent: it has none work knows. Never answered by work.
    */
   startupQuestion?(screen: string): string | null;
+  /**
+   * Its question when a conversation another login started is resumed on this one (Claude Code: "This session belongs
+   * to another account"), read from its screen: the step shown and the one key that goes toward carrying the
+   * conversation over to this login. Answered by work only right after a switch you asked for (account-switch-owner.ts).
+   * Absent: it has none work knows.
+   */
+  ownerQuestion?(screen: string): OwnerQuestionScreen | null;
   /** Its permission dialog on a terminal screen; absent: work can't answer its prompts by keystroke. */
   permissionDialog?: {
     check(screen: string, req: PermissionRequest): DialogCheck;

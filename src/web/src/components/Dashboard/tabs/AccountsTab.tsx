@@ -20,6 +20,8 @@ import {
   defaultAccountFolder,
   removeRefusal,
   sessionsElsewhere,
+  moveAllCopies,
+  COPY_NOTE,
   setupItemLine,
   setupSources,
 } from '../../../state/accounts.js';
@@ -378,7 +380,7 @@ export function AccountsTab({ api = httpAccounts, startAdding, onAddingShown, Lo
                         )
                       }
                       disabled={busy !== null}
-                      title={`Moves the ${elsewhere} session(s) on other accounts to this one, with their conversations: a running Claude restarts on it at once (a working one's turn is interrupted)`}
+                      title={`Moves the ${elsewhere} session(s) on other accounts to this one, with their conversations: a running Claude restarts on it at once (a working one's turn is interrupted)${moveAllCopies(data, r.name) ? `. ${COPY_NOTE}` : ''}`}
                     >
                       {busy === `moveall:${r.name}` ? 'Moving…' : 'Move all sessions here'}
                     </Button>

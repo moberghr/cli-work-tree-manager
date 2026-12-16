@@ -16,7 +16,9 @@ import { switchRefusal } from './account-switch-rules.js';
  * on you: the same, at once — its turn is interrupted (asked for: a switch that waited for the turn to end kept a session
  * whose limit ran out on the old account). The turn it interrupted is continued: once the restarted Claude is ready,
  * Dirigent tells it to (`carryOn`, asked for: "send continue after the switch is done", for the interrupted ones only); an
- * idle session is left alone. Without `carryOn` the answer and Activity say to tell it. An agent restart waiting
+ * idle session is not told anything. A switch to a different login brings the agent's "whose conversation" question
+ * (Claude Code: "This session belongs to another account"), which the same follow-up answers for that switch — Copy … and
+ * continue, under the rules in account-switch-owner.ts. Without `carryOn` the answer and Activity say to tell it. An agent restart waiting
  * for that turn is dropped (the switch restarts it), and one asked for meanwhile is folded into it (account-switch-link.ts).
  */
 
@@ -52,9 +54,14 @@ export interface AccountSwitchDeps {
   changed?: () => void;
   /** Drop an agent restart waiting for its turn (agent-restart.ts): the switch restarts it anyway. True when one was waiting. */
   cancelRestart?: (id: string) => boolean;
-  /** Tell its restarted Claude to continue, once it is ready for a prompt (`since`: when the switch stopped the old one,
-   *  whose word doesn't count — `restartedReady`). Resolves whether it was told. */
-  carryOn?: (id: string, since: number) => Promise<boolean>;
+  /** The follow-up of a restart on the new account (`followSwitch`, account-switch-owner.ts): answer the agent's "whose
+   *  conversation" question a switch to a different login brings (Copy … and continue: the switch is your say-so), and
+   *  — `interrupted` — tell the restarted Claude to continue once it is ready for a prompt (`since`: when the switch
+   *  stopped the old one, whose word doesn't count — `restartedReady`). Run for every restart, idle or not. */
+  carryOn?: (id: string, since: number, opts: { interrupted: boolean; to: string }) => Promise<FollowUp>;
+  /** The switch to `to` is done (recorded, and restarted when it ran): your say-so to answer that question for a while
+   *  (`OwnerAnswers.grant`) — at its restart, or at its next start when it wasn't running. */
+  consent?: (id: string, to: string) => void;
 }
 
 export type SwitchOutcome = 'switched' | 'recorded';
@@ -135,6 +142,7 @@ export function createAccountSwitcher(deps: AccountSwitchDeps) {
         );
         throw new Error(`stays on ${from}: ${msg(err)}${back}`, { cause: err });
       }
+      deps.consent?.(id, to);
       if (!halted) {
         deps.note?.(id, `moved to the ${to} account (${moved} entries moved; its next start uses it)`, 'action');
         return { moved, interrupted: false, continued: false };
@@ -146,15 +154,11 @@ export function createAccountSwitcher(deps: AccountSwitchDeps) {
         const continued = interrupted && !!deps.carryOn;
         const cut = continued ? CONTINUED : interrupted ? INTERRUPTED : '';
         deps.note?.(id, `moved to the ${to} account: its Claude restarted on it${how ? ` (${how})` : ''}${cut}`, 'action');
-        if (continued)
-          void deps.carryOn!(id, stoppedAt).then(
-            (told) =>
-              deps.note?.(
-                id,
-                told ? 'told it to continue' : "couldn't tell it to continue (it didn't get ready in time): send it a message to carry on",
-                told ? 'action' : 'warn',
-              ),
-            (err: unknown) => deps.note?.(id, `couldn't tell it to continue: ${msg(err)}`, 'warn'),
+        if (deps.carryOn)
+          void deps.carryOn(id, stoppedAt, { interrupted, to }).then(
+            (f) => followUpNotes(f, to).forEach(([text, level]) => deps.note?.(id, text, level)),
+            (err: unknown) =>
+              deps.note?.(id, `${interrupted ? "couldn't tell it to continue" : 'its follow-up failed'}: ${msg(err)}`, 'warn'),
           );
         return { moved, interrupted, continued };
       } catch (err) {
@@ -198,6 +202,7 @@ export function createAccountSwitcher(deps: AccountSwitchDeps) {
       // Nothing to stop: the files move and the account is recorded; the next start uses it.
       try {
         const moved = await moveAndRecord(s, to, acc.current);
+        deps.consent?.(id, to);
         deps.note?.(id, `${name(s)}: moved to the ${to} account (${moved} entries moved; its next start uses it)`, 'action');
         deps.changed?.();
         return { ok: true, outcome: 'recorded', moved };
@@ -234,6 +239,35 @@ export function createAccountSwitcher(deps: AccountSwitchDeps) {
 }
 
 export type AccountSwitcher = ReturnType<typeof createAccountSwitcher>;
+
+/** What a switch's follow-up did (`followSwitch`, account-switch-owner.ts). */
+export interface FollowUp {
+  /** The agent's "whose conversation" question was answered: carried over to the new login. */
+  copied: boolean;
+  /** Told to continue (an interrupted turn); null: not asked to (an idle session). */
+  continued: boolean | null;
+  /** Its question showed and wasn't answered: why. */
+  unanswered?: string;
+}
+
+/** What a switch's follow-up did, as Activity lines. Pure. */
+export function followUpNotes(f: FollowUp, to: string): Array<[string, 'action' | 'info' | 'warn']> {
+  const out: Array<[string, 'action' | 'info' | 'warn']> = [];
+  if (f.copied)
+    out.push([
+      `Claude Code asked whether to copy the conversation to the ${to} login: Dirigent answered "Copy … and continue" (you asked for the switch). The copy goes on; the original stays with the old login`,
+      'action',
+    ]);
+  if (f.unanswered)
+    out.push([
+      `Claude Code asks whether to copy the conversation to the ${to} login, and Dirigent didn't answer: ${f.unanswered}. Answer it in its terminal (Copy … and continue carries the conversation over)`,
+      'warn',
+    ]);
+  if (f.continued === true) out.push(['told it to continue', 'action']);
+  else if (f.continued === false && !f.unanswered)
+    out.push(["couldn't tell it to continue (it didn't get ready in time): send it a message to carry on", 'warn']);
+  return out;
+}
 
 /** What a switch types to carry on a turn it found cut short. */
 export const CONTINUE_TEXT = 'continue';

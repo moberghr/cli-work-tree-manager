@@ -402,9 +402,11 @@ describe('accountSwitchNote: the Activity panel (review W6)', () => {
 
 /** Asked for: "when switching a Claude account for a session, send continue after the switch is done". */
 describe('the turn a switch interrupted is continued after it', () => {
-  const carrying = (over: Parameters<typeof world>[0] & { told?: boolean | Error } = {}) => {
+  const carrying = (over: Parameters<typeof world>[0] & { told?: boolean | Error; copied?: boolean } = {}) => {
     const { w } = world(over);
     const told: string[] = [];
+    const follows: string[] = [];
+    const consents: string[] = [];
     const since: number[] = [];
     let haltedAt = 0;
     const sw = createAccountSwitcher({
@@ -426,14 +428,18 @@ describe('the turn a switch interrupted is continued after it', () => {
         w.log.push('resume');
       },
       note: (_id, text, level) => w.notes.push([level, text]),
-      carryOn: async (id, from) => {
+      // The follow-up runs after every restart; only an interrupted turn is told to continue.
+      carryOn: async (id, from, { interrupted, to }) => {
+        follows.push(`${id} to ${to}${interrupted ? ' interrupted' : ''}`);
+        if (!interrupted) return { copied: !!over.copied, continued: null };
         told.push(`${id} after ${w.log.join(',')}`);
         since.push(from);
         if (over.told instanceof Error) throw over.told;
-        return over.told ?? true;
+        return { copied: !!over.copied, continued: over.told ?? true };
       },
+      consent: (id, to) => consents.push(`${id} to ${to}`),
     });
-    return { w, sw, told, since: () => since, haltedAt: () => haltedAt };
+    return { w, sw, told, follows, consents, since: () => since, haltedAt: () => haltedAt };
   };
   const settle = () => new Promise((r) => setTimeout(r, 0));
 
@@ -454,18 +460,54 @@ describe('the turn a switch interrupted is continued after it', () => {
   });
 
   // Asked for: "dont continue every session, just interrupted ones".
-  it('idle (its turn done, or ended on its limit): nothing is sent', async () => {
-    const { sw, told } = carrying();
+  it('idle (its turn done, or ended on its limit): nothing is sent; the follow-up still watches for the owner question', async () => {
+    const { sw, told, follows, consents } = carrying();
     expect(await sw.switchAccount(ID, 'work')).toEqual({ ok: true, outcome: 'switched', moved: 1 });
     await settle();
     expect(told).toEqual([]);
+    expect(follows).toEqual([`${ID} to work`]);
+    expect(consents).toEqual([`${ID} to work`]);
   });
 
-  it('not running in the host (recorded for its next start): nothing is sent', async () => {
-    const { sw, told } = carrying({ running: false });
+  it('not running in the host (recorded for its next start): nothing is sent, the say-so is given for its next start', async () => {
+    const { sw, told, follows, consents } = carrying({ running: false });
     expect(await sw.switchAccount(ID, 'work')).toMatchObject({ ok: true, outcome: 'recorded' });
     await settle();
     expect(told).toEqual([]);
+    expect(follows).toEqual([]);
+    expect(consents).toEqual([`${ID} to work`]);
+  });
+
+  it('a switch that fails gives no say-so', async () => {
+    const { w } = world({ busy: true });
+    const consents: string[] = [];
+    const sw = createAccountSwitcher({
+      session: (id) => (w.s && id === ID ? w.s : null),
+      beingArchived: () => false,
+      accounts: (s) => ({ list: ACCOUNTS, current: s.account ?? 'default' }),
+      switchFiles: async () => {
+        throw new Error('EBUSY');
+      },
+      record: async () => {},
+      hostRuns: () => true,
+      runningOutside: () => false,
+      busy: () => false,
+      halt: async () => 'halted',
+      resume: async () => {},
+      consent: (id, to) => consents.push(`${id} to ${to}`),
+    });
+    expect(await sw.switchAccount(ID, 'work')).toMatchObject({ ok: false });
+    expect(consents).toEqual([]);
+  });
+
+  it('the owner question answered: Activity says Dirigent chose Copy and why', async () => {
+    const { w, sw } = carrying({ busy: true, copied: true });
+    await sw.switchAccount(ID, 'work');
+    await settle();
+    expect(w.notes.slice(1)).toEqual([
+      ['action', expect.stringContaining('Dirigent answered "Copy … and continue" (you asked for the switch)')],
+      ['action', 'told it to continue'],
+    ]);
   });
 
   it('never ready, or the send failed: a warning in Activity, saying what to do', async () => {
