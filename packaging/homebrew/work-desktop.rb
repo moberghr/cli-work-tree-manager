@@ -4,10 +4,10 @@ cask "work-desktop" do
   version "0.0.0"
   sha256 "0000000000000000000000000000000000000000000000000000000000000000"
 
-  url "https://github.com/moberghr/cli-work-tree-manager/releases/download/v#{version}/WorkDesktop-osx-Portable.zip"
+  url "https://github.com/moberghr/dirigent/releases/download/v#{version}/WorkDesktop-osx-Portable.zip"
   name "work"
   desc "Desktop app for the work Git worktree manager, with the work CLI inside"
-  homepage "https://github.com/moberghr/cli-work-tree-manager"
+  homepage "https://github.com/moberghr/dirigent"
 
   livecheck do
     url :url
