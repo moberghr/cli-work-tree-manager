@@ -3,8 +3,8 @@
 <plist version="1.0">
 <dict>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>work uses the microphone for dictation into your terminals.</string>
+	<string>Dirigent uses the microphone for dictation into your terminals.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>work uses speech recognition for dictation into your terminals.</string>
+	<string>Dirigent uses speech recognition for dictation into your terminals.</string>
 </dict>
 </plist>
