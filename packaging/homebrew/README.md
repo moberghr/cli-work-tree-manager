@@ -81,11 +81,11 @@ toolchain (Linux) is required, same caveat as the npm channel.
 End users:
 
 ```bash
-brew install --cask moberghr/dirigent/dirigent    # /Applications/work.app
+brew install --cask moberghr/dirigent/dirigent    # /Applications/Dirigent.app
 ```
 
 `dirigent.rb` here is the canonical cask. It installs the release's
-`WorkDesktop-osx-Portable.zip` (Velopack's `work.app`, with the CLI inside it).
+`WorkDesktop-osx-Portable.zip` (Velopack's `Dirigent.app`, with the CLI inside it).
 The release workflow's desktop job, on macOS, fills in the version and the
 sha256 of the zip it just uploaded and writes the result to the tap as
 `Casks/dirigent.rb` (created on the first release; the same

@@ -31,8 +31,8 @@ rebrand; the rename is done in layers.
   - What recognises an older build's hooks in a settings file (`MANAGED_HOOK_COMMANDS`: they were written as
     `work hook …`).
   - `~/.work`, the `WORK_*` environment
-    variables, and the desktop app's identity (`PACK_ID`, `PACK_TITLE`, the bundle
-    identifier, `work-desktop` executables; what the app itself shows says Dirigent: `desktop-app.md`). The desktop identity is permanent: changing it orphans every installed
+    variables, and the desktop app's identity (`PACK_ID`, the bundle
+    identifier, `work-desktop` executables; the app's name, installed and shown, is Dirigent: `desktop-app.md`). The desktop identity is permanent: changing it orphans every installed
     copy (`desktop/scripts/velopack.mjs`).
   - `.claude/rules/` and the dated documents under `docs/specs`, `docs/plans`, `docs/adr`.
 - **The mark**: a lowercase d drawn as a half note, its stem a tapered baton, the cue a coral point at its tip.

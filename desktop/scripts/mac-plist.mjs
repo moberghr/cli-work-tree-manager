@@ -58,13 +58,11 @@ export const shortVersion = (version) => version.split(/[-+]/)[0];
 /**
  * The bundle's Info.plist. The keys vpk 1.2.161 writes (PlistWriter, in its order) — CFBundleName, CFBundleIdentifier,
  * CFBundleVersion, CFBundlePackageType, CFBundleSignature, CFBundleExecutable, CFBundleIconFile,
- * CFBundleShortVersionString, NSPrincipalClass, NSHighResolutionCapable — then, with `fileName`, the three keys that
- * let the bundle be shown under another name than its file's (`localizedNameStrings`), then `extra` (the usage
- * descriptions).
+ * CFBundleShortVersionString, NSPrincipalClass, NSHighResolutionCapable — then `extra` (the usage descriptions).
  *
- * @param {{ name: string, bundleId: string, version: string, exe: string, iconFile: string, fileName?: string, extra?: Record<string, string> }} o
+ * @param {{ name: string, bundleId: string, version: string, exe: string, iconFile: string, extra?: Record<string, string> }} o
  */
-export function macInfoPlist({ name, bundleId, version, exe, iconFile, fileName, extra = {} }) {
+export function macInfoPlist({ name, bundleId, version, exe, iconFile, extra = {} }) {
   const strings = [
     ['CFBundleName', name],
     ['CFBundleIdentifier', bundleId],
@@ -83,59 +81,11 @@ export function macInfoPlist({ name, bundleId, version, exe, iconFile, fileName,
     '<plist version="1.0">\n<dict>\n' +
     strings.map(([k, v]) => entry(k, v)).join('') +
     '\t<key>NSHighResolutionCapable</key>\n\t<true/>\n' +
-    (fileName
-      ? entry('CFBundleDisplayName', fileName) +
-        entry('CFBundleDevelopmentRegion', NAME_LANGUAGE) +
-        '\t<key>LSHasLocalizedDisplayName</key>\n\t<true/>\n'
-      : '') +
     Object.entries(extra)
       .map(([k, v]) => entry(k, v))
       .join('') +
     '</dict>\n</plist>\n'
   );
-}
-
-/** The one language the shown name is written in; as the bundle's development region it serves every other too. */
-export const NAME_LANGUAGE = 'en';
-
-/**
- * `Contents/Resources/en.lproj/InfoPlist.strings`: the name the Dock, Finder and Launchpad show for a bundle whose
- * file is named otherwise (reported: the Dock said "work" under the Dirigent icon — the file is `work.app`, which an
- * update doesn't rename). § macOS shows it only while the file's name is the plist's own `CFBundleDisplayName` (so a
- * bundle you renamed yourself shows your name) and `LSHasLocalizedDisplayName` is set: `macInfoPlist`'s `fileName`
- * must be the bundle's file name without `.app`. Measured on macOS 27 (`NSFileManager displayNameAtPath`): `work.app`
- * with these reads "Dirigent" once Launch Services has seen it, with `CFBundleDisplayName` "Dirigent" it reads
- * "work"; one language is enough (a bundle with only `de.lproj`, its development region, read "Dirigent" for a user
- * with English and Croatian).
- *
- * @param {string} shown
- */
-export function localizedNameStrings(shown) {
-  const q = JSON.stringify(shown);
-  return `"CFBundleDisplayName" = ${q};\n"CFBundleName" = ${q};\n`;
-}
-
-/**
- * The shipped app's bundle, made here and handed to `vpk pack` whole (`--packDir <name>.app`): vpk makes a bundle
- * from a plain folder itself, but puts every file under `Contents/MacOS` and takes no other resource than the icon,
- * and the shown name is a file under `Contents/Resources`. Given a bundle, vpk 1.2.161 keeps its Info.plist and
- * Resources and adds its own files (`UpdateMac`, `sq.version`): measured, the package's files are the same as from
- * a folder plus the strings file.
- *
- * @param {{ appDir: string, packDir: string, icon: string, plist: string, shown: string }} o `packDir`: what goes
- *   beside the executable (it and the CLI's archive); `shown`: the name to show.
- * @returns {string} the bundle's folder
- */
-export function writeShippedBundle({ appDir, packDir, icon, plist, shown }) {
-  const contents = path.join(appDir, 'Contents');
-  const lproj = path.join(contents, 'Resources', `${NAME_LANGUAGE}.lproj`);
-  fs.rmSync(appDir, { recursive: true, force: true });
-  fs.mkdirSync(lproj, { recursive: true });
-  fs.cpSync(packDir, path.join(contents, 'MacOS'), { recursive: true });
-  fs.copyFileSync(icon, path.join(contents, 'Resources', path.basename(icon)));
-  fs.writeFileSync(path.join(lproj, 'InfoPlist.strings'), localizedNameStrings(shown));
-  fs.writeFileSync(path.join(contents, 'Info.plist'), plist);
-  return appDir;
 }
 
 /**

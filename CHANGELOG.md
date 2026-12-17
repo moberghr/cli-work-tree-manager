@@ -5,10 +5,10 @@ Notable changes per release. Releases up to 1.16.0 are described in the
 
 ## Unreleased
 
-- **The Dock says Dirigent.** On a Mac the app's label in the Dock, Finder and Launchpad said `work` under the Dirigent icon. It now says Dirigent; the file in Applications is still `work.app`, so updates and the Homebrew cask work as before.
 - **The skills say Dirigent too.** In Claude Code they were listed as `work-tree:work-plan`, `work-tree:work-sessions` and `work-tree:wd-review`; they are now `dirigent:dirigent-plan`, `dirigent:dirigent-sessions` and `dirigent:dg-review` (type `/dg-review` where you typed `/wd-review`). Dirigent installs the plugin under its new name by itself and then removes the old one.
 - **Homebrew says Dirigent too.** The desktop app is `brew install --cask moberghr/dirigent/dirigent` and the CLI `brew install moberghr/dirigent/dirigent-cli`. If you installed `work` or `work-desktop` from `moberghr/work-tree`, nothing to do: `brew upgrade` moves you to the new names.
-- **The desktop app says Dirigent in its menu and About box.** On a Mac the menu bar, "About", "Hide" and "Quit" said `work`, and About showed "Version 0.1.0" beside the real one. They now say Dirigent and the release's version. The app in your Applications folder and the Start menu shortcut are still named `work`: an update doesn't rename them.
+- **The desktop app is called Dirigent everywhere.** On a Mac the menu bar, "About", "Hide" and "Quit" said `work`, and the app in Applications was `work.app`. A new install is `Dirigent.app`; one you already have renames itself the first time it starts after this update, and opens again by itself. If you keep it in the Dock, it stays there. On Windows and Linux the Start menu shortcut and the launcher entry are named Dirigent too; an old one named `work` may be left beside it, and can be deleted.
+- **The About box says more (macOS).** The release's version (it showed "0.1.0" beside the real one), who made it, the licence, where to read more, and where your sessions and settings are kept.
 
 ## 3.0.2 — 2026-12-17
 
