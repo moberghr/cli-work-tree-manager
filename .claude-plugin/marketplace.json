@@ -1,16 +1,16 @@
 {
-  "name": "work-tree",
-  "description": "Claude Code skills shipped with the work-tree CLI (work / wd)",
+  "name": "dirigent",
+  "description": "Claude Code skills shipped with Dirigent (dirigent / dg)",
   "owner": {
     "name": "Moberg HR",
     "url": "https://github.com/moberghr"
   },
   "plugins": [
     {
-      "name": "work-tree",
-      "description": "Skills for the work-tree CLI — wd-review drives interactive `wd -c` browser diff reviews; work-plan writes a plan for review before building",
+      "name": "dirigent",
+      "description": "Skills for Dirigent — dg-review drives interactive `dg -c` browser diff reviews; dirigent-sessions reads and cleans up your sessions as data; dirigent-plan writes a plan for review in the Plan tab",
       "version": "1.10.0",
-      "source": "./plugins/work-tree",
+      "source": "./plugins/dirigent",
       "category": "productivity",
       "tags": ["git", "worktree", "diff", "review"]
     }

@@ -117,7 +117,7 @@ describe('git hosts', () => {
   });
 
   it('what every session is told by default names no host: the assistant, the saved prompts, the skills', () => {
-    const skillsDir = path.join(ROOT, 'plugins/work-tree/skills');
+    const skillsDir = path.join(ROOT, 'plugins/dirigent/skills');
     const skills = fs.readdirSync(skillsDir).map((d) => fs.readFileSync(path.join(skillsDir, d, 'SKILL.md'), 'utf8'));
     expect(skills.length).toBeGreaterThan(0);
     for (const text of [ASSISTANT_INSTRUCTIONS, ...DEFAULT_PROMPTS.map((p) => p.prompt), ...skills]) {

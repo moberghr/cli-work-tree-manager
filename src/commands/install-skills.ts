@@ -4,7 +4,7 @@ import { installSkills } from '../core/agents/skills.js';
 
 /** Give each agent work knows its skills (core/skills.ts) and say how it went, a line per agent. Best-effort: never throws. */
 export async function runInstallSkills(): Promise<void> {
-  for (const r of await installSkills()) console.log(`work-tree: ${r.agent}: ${r.ok ? r.message : chalk.yellow(r.message)}`);
+  for (const r of await installSkills()) console.log(`dirigent: ${r.agent}: ${r.ok ? r.message : chalk.yellow(r.message)}`);
 }
 
 /**

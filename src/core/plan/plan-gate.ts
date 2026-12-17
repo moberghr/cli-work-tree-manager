@@ -111,7 +111,7 @@ export function gateReason(d: { why: GateDenial; dataModel: boolean }, mode: Pla
     case 'no-plan':
       return (
         `${head} Write your plan as JSON in a file outside the session's folders (your scratch folder): ` +
-        '`dirigent plan schema` prints the format and an example, and the work-plan skill explains it. ' +
+        '`dirigent plan schema` prints the format and an example, and the dirigent-plan skill explains it. ' +
         "Then run `dirigent plan submit <file>`, end your turn and wait: the user reviews it in Dirigent's Plan tab. " +
         'Do not write these files by other means meanwhile.'
       );

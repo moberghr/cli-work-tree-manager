@@ -14,7 +14,7 @@ describe('what a conversation is told about work when it starts', () => {
   it('which session it is, what work is, and to reach other sessions through work, not its own messaging', () => {
     const t = workSessionIntro({ target: 'warp', branch: 'feat/issue-crunch', title: 'Issue crunch' });
     expect(t).toContain('"warp · feat/issue-crunch" (Issue crunch)');
-    expect(t).toContain('work-sessions skill');
+    expect(t).toContain('dirigent-sessions skill');
     expect(t).toContain('never your own messaging between sessions');
     expect(t).toContain('`dirigent send <repo> <branch> -m "…"`');
     expect(t).toContain('started when it is asleep');
@@ -29,7 +29,7 @@ describe('what a conversation is told about work when it starts', () => {
     expect(await sessionStartNote(path.join(os.homedir(), 'elsewhere'))).toBeNull();
   });
 
-  it('asked for: every session is given the work-sessions skill itself, not just told it exists', async () => {
+  it('asked for: every session is given the dirigent-sessions skill itself, not just told it exists', async () => {
     const skill = workSessionsSkillText();
     expect(skill).toContain('# The user');
     expect(skill).not.toMatch(/^---/); // no frontmatter

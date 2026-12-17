@@ -6,6 +6,7 @@ import {
   isInstalled,
   MARKETPLACE_NAME,
   MARKETPLACE_REPO,
+  OLD_PLUGIN_SPEC,
   PLUGIN_SPEC,
   pluginSpecs,
   type ClaudeRun,
@@ -27,6 +28,7 @@ function fakeClaude(answers: {
   list?: string;
   add?: boolean;
   install?: boolean;
+  uninstall?: boolean;
   installed?: string;
   installErr?: string;
 }): { run: ClaudeRun; calls: string[][] } {
@@ -38,6 +40,7 @@ function fakeClaude(answers: {
     if (args[1] === 'marketplace' && args[2] === 'add') return { ok: answers.add ?? true, stdout: '' };
     if (args[1] === 'install') return { ok: answers.install ?? true, stdout: '', stderr: answers.installErr ?? '' };
     if (args[1] === 'list') return { ok: true, stdout: answers.installed ?? '[]' };
+    if (args[1] === 'uninstall') return { ok: answers.uninstall ?? true, stdout: '' };
     return { ok: false, stdout: '' };
   };
   return { run, calls };
@@ -55,6 +58,7 @@ describe('Claude Code’s skills: its plugin marketplace', () => {
       ['plugin', 'marketplace', 'list'],
       ['plugin', 'marketplace', 'add', MARKETPLACE_REPO, '--scope', 'user', '--sparse', '.claude-plugin'],
       ['plugin', 'install', PLUGIN_SPEC, '--scope', 'user'],
+      ['plugin', 'list', '--json'], // is the plugin under its old name there?
     ]);
   });
 
@@ -84,9 +88,35 @@ describe('Claude Code’s skills: its plugin marketplace', () => {
     expect(r.message).toContain(`claude plugin install ${PLUGIN_SPEC} --scope user`);
   });
 
+  it('the plugin under its old name (work-tree) is removed once the new one is in, and only then', async () => {
+    const both = JSON.stringify([{ id: OLD_PLUGIN_SPEC }, { id: PLUGIN_SPEC }]);
+    const moved = fakeClaude({ list: MARKETPLACE_NAME, installed: both });
+    expect(await claudeSkillsWith(moved.run, undefined, ONLY_WORK).install({ skillsDir: null })).toEqual({
+      ok: true,
+      message: `installed the Claude Code plugin ${PLUGIN_SPEC}; removed the Claude Code plugin ${OLD_PLUGIN_SPEC} (its old name)`,
+    });
+    expect(moved.calls.at(-1)).toEqual(['plugin', 'uninstall', OLD_PLUGIN_SPEC, '--scope', 'user']);
+
+    // The marketplace doesn't list the new name yet: the old plugin stays, so the account keeps its skills.
+    const notYet = fakeClaude({ list: MARKETPLACE_NAME, install: false, installed: JSON.stringify([{ id: OLD_PLUGIN_SPEC }]) });
+    expect((await claudeSkillsWith(notYet.run, undefined, ONLY_WORK).install({ skillsDir: null })).ok).toBe(false);
+    expect(notYet.calls.some((c) => c[1] === 'uninstall')).toBe(false);
+
+    // Never there: nothing to remove.
+    const fresh = fakeClaude({ list: MARKETPLACE_NAME });
+    await claudeSkillsWith(fresh.run, undefined, ONLY_WORK).install({ skillsDir: null });
+    expect(fresh.calls.some((c) => c[1] === 'uninstall')).toBe(false);
+
+    // It can't be removed: said, with how to do it by hand.
+    const stuck = fakeClaude({ list: MARKETPLACE_NAME, installed: both, uninstall: false });
+    const r = await claudeSkillsWith(stuck.run, undefined, ONLY_WORK).install({ skillsDir: null });
+    expect(r.ok).toBe(false);
+    expect(r.message).toContain(`claude plugin uninstall ${OLD_PLUGIN_SPEC}`);
+  });
+
   it('reads `claude plugin list --json`', () => {
     expect(isInstalled(JSON.stringify([{ id: PLUGIN_SPEC }]))).toBe(true);
-    expect(isInstalled(JSON.stringify([{ id: 'work-tree@elsewhere' }]))).toBe(false);
+    expect(isInstalled(JSON.stringify([{ id: 'dirigent@elsewhere' }]))).toBe(false);
     expect(isInstalled('not json')).toBe(false);
     expect(isInstalled('{}')).toBe(false);
   });
@@ -112,8 +142,11 @@ describe('the Moberg toolkit shipped with work (asked for)', () => {
     expect(pluginSpecs(null)).toEqual([PLUGIN_SPEC, 'mtk@moberg-plugins']);
     expect(pluginSpecs({ claudePlugins: ['mtk', 'docume'] })).toEqual([PLUGIN_SPEC, 'mtk@moberg-plugins', 'docume@moberg-plugins']);
     expect(pluginSpecs({ claudePlugins: [] })).toEqual([PLUGIN_SPEC]);
-    // Never another marketplace, never a bad name, never work's own twice.
-    expect(pluginSpecs({ claudePlugins: ['evil@elsewhere', 'Bad Name', 'work-tree', 'mtk'] })).toEqual([PLUGIN_SPEC, 'mtk@moberg-plugins']);
+    // Never another marketplace, never a bad name, never Dirigent's own twice, nor under its old name.
+    expect(pluginSpecs({ claudePlugins: ['evil@elsewhere', 'Bad Name', 'work-tree', 'dirigent', 'mtk'] })).toEqual([
+      PLUGIN_SPEC,
+      'mtk@moberg-plugins',
+    ]);
     expect(SETTINGS.find((f) => f.path === 'claudePlugins')!.default).toEqual(['mtk']);
     expect(SETTING_PATTERNS.pluginName).toBe(PLUGIN_NAME_PATTERN);
   });
@@ -161,15 +194,15 @@ describe('installSkills: every agent that takes them, each its own way', () => {
   it('the shipped skills folder is found, with the three skills', () => {
     const dir = skillsDir();
     expect(dir).not.toBeNull();
-    expect(fs.existsSync(path.join(dir!, 'work-sessions', 'SKILL.md'))).toBe(true);
-    expect(fs.existsSync(path.join(dir!, 'wd-review', 'SKILL.md'))).toBe(true);
-    expect(fs.existsSync(path.join(dir!, 'work-plan', 'SKILL.md'))).toBe(true);
+    expect(fs.existsSync(path.join(dir!, 'dirigent-sessions', 'SKILL.md'))).toBe(true);
+    expect(fs.existsSync(path.join(dir!, 'dg-review', 'SKILL.md'))).toBe(true);
+    expect(fs.existsSync(path.join(dir!, 'dirigent-plan', 'SKILL.md'))).toBe(true);
     expect(claudeAgent.skills).toBeDefined();
   });
 
-  it('the work-plan skill is named, teaches the agent commands, and names only real `dirigent plan` subcommands', () => {
-    const text = fs.readFileSync(path.join(skillsDir()!, 'work-plan', 'SKILL.md'), 'utf8');
-    expect(text).toMatch(/^---\nname: work-plan\n/);
+  it('the dirigent-plan skill is named, teaches the agent commands, and names only real `dirigent plan` subcommands', () => {
+    const text = fs.readFileSync(path.join(skillsDir()!, 'dirigent-plan', 'SKILL.md'), 'utf8');
+    expect(text).toMatch(/^---\nname: dirigent-plan\n/);
     for (const c of ['submit', 'schema', 'status', 'reply', 'export']) expect(text).toContain(`dirigent plan ${c}`);
     const real = new Set(['submit', 'status', 'reply', 'schema', 'export', 'mode', 'approve', 'request-changes']);
     const planCommand = fs.readFileSync(path.resolve(__dirname, '../../../src/commands/plan.ts'), 'utf8');
@@ -197,9 +230,9 @@ describe('installSkills: every agent that takes them, each its own way', () => {
         }),
         agent('Late', { install: async () => ({ ok: true, message: 'linked' }) }),
       ],
-      '/pkg/plugins/work-tree/skills',
+      '/pkg/plugins/dirigent/skills',
     );
-    expect(got).toEqual(['/pkg/plugins/work-tree/skills']);
+    expect(got).toEqual(['/pkg/plugins/dirigent/skills']);
     expect(out).toEqual([
       { agent: 'Echo', ok: true, message: 'copied' },
       { agent: 'Broken', ok: false, message: 'disk full' },
@@ -220,7 +253,7 @@ describe('installSkills: every agent that takes them, each its own way', () => {
 describe('the skills speak to any agent', () => {
   it('no skill tells the agent it is Claude', () => {
     const dir = skillsDir()!;
-    for (const name of ['work-sessions', 'wd-review']) {
+    for (const name of ['dirigent-sessions', 'dg-review']) {
       const text = fs.readFileSync(path.join(dir, name, 'SKILL.md'), 'utf8').replace('(Claude Code, or another agent)', '');
       expect(text, name).not.toMatch(/Claude/);
     }

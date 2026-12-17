@@ -263,7 +263,7 @@ function waitForUrlFile(filePath: string, timeoutMs: number): Promise<string | n
  * Try to route `dg -c` through a running `dirigent web`. Registers the scope
  * as a reviewable view, opens the browser at /review/<hash>, then polls
  * the scope's comments and proxies them to stdout as the markers the
- * `wd-review` skill consumes (`--- review started ---`,
+ * `dg-review` skill consumes (`--- review started ---`,
  * `--- comment ---`, etc.). Returns true if dirigent web handled the review;
  * the caller falls back to a standalone server when this returns false.
  */
@@ -394,7 +394,7 @@ async function runReview(ctx: RenderContext): Promise<void> {
 
   // Prefer dirigent web when it's running — same consolidation pattern as
   // `dg` (read-only). The CLI proxies the marker stream so the
-  // wd-review skill flow is unchanged. Falls back to a standalone
+  // dg-review skill flow is unchanged. Falls back to a standalone
   // comment-server when dirigent web isn't up.
   if (await tryReviewViaWorkWeb(ctx)) return;
 
@@ -424,7 +424,7 @@ async function runReview(ctx: RenderContext): Promise<void> {
   });
 
   // URL discovery is intentionally not persisted to disk. The only
-  // consumer (Claude via the wd-review skill) reads it from the
+  // consumer (Claude via the dg-review skill) reads it from the
   // `--- review started ---` marker on stdout below. Skipping the
   // file write removes the only way a stale or wrong URL could leak
   // into a different Claude session.

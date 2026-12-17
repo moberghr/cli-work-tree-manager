@@ -32,7 +32,7 @@ Claude Code writes one JSONL line per content block of one API message, each car
 
 ## 2026-12-10 — repo scripts (setup and archive)
 - A new component on a page breaks every test whose module mock of `api/panes.js` lacks the calls it makes: run the page's own test file in the batch that adds the component.
-- `plugins/work-tree/skills/work-sessions/SKILL.md` has a 9,500-character guard test; shorten the text, never the limit.
+- `plugins/dirigent/skills/dirigent-sessions/SKILL.md` has a 9,500-character guard test; shorten the text, never the limit.
 - A feature that runs a command "in the session's folder" must exclude a repo's own checkout at the source (`isOwnCheckout`), not rely on the later teardown refusing.
 - A guard added to `ensurePty` does not cover `work attach` (it calls the host's spawn directly): check every direct `host.spawn` caller.
 - Take a queued item out of its row only after the thing it starts has settled; "delete, then hand over" loses it on a crash.

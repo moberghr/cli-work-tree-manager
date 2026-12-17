@@ -41,7 +41,7 @@ describe.skipIf(!hasBuild)('scripts/postinstall.mjs', () => {
       env: { ...env, HOME: home, USERPROFILE: home, NO_COLOR: '1', [pathKey]: `${fakeBin}${path.delimiter}${env[pathKey] ?? ''}` },
     });
     expect(r.status).toBe(0);
-    expect(r.stdout).toContain('work-tree: Claude Code: Claude Code (the `claude` CLI) is not installed');
+    expect(r.stdout).toContain('dirigent: Claude Code: Claude Code (the `claude` CLI) is not installed');
     expect(fs.existsSync(path.join(home, '.work'))).toBe(false);
   });
 

@@ -6,15 +6,22 @@ import type { AgentSkills } from '../types.js';
 
 /**
  * Claude Code's side of work's skills (types.ts `AgentSkills`): they ship as
- * a Claude Code plugin (`work-tree`, .claude-plugin/marketplace.json →
- * plugins/work-tree), so installing them is registering that marketplace and
+ * a Claude Code plugin (`dirigent`, .claude-plugin/marketplace.json →
+ * plugins/dirigent), so installing them is registering that marketplace and
  * installing the plugin, user-wide, with the `claude` CLI. Claude reads the
  * plugin from the marketplace, not from the local folder.
  */
 
 export const MARKETPLACE_REPO = 'moberghr/moberg-plugins';
 export const MARKETPLACE_NAME = 'moberg-plugins';
-export const PLUGIN_SPEC = 'work-tree@moberg-plugins';
+export const PLUGIN_SPEC = 'dirigent@moberg-plugins';
+/**
+ * The plugin's name before the rename (its skills were work-plan, work-sessions, wd-review). An account that has it is
+ * moved over: it is uninstalled once the plugin under the new name is in, never before, so no account is left without
+ * the skills (a marketplace that doesn't list the new name yet keeps the old one).
+ */
+export const OLD_PLUGIN_SPEC = 'work-tree@moberg-plugins';
+const OWN_PLUGIN_NAMES: readonly string[] = [PLUGIN_SPEC, OLD_PLUGIN_SPEC].map((s) => s.split('@')[0]!);
 /**
  * The other plugins of that marketplace work installs with its own (setting `claudePlugins`): by default the Moberg
  * toolkit, mtk (asked for: "can we make our moberg toolkit be shipped with work?"). Names in moberg-plugins only.
@@ -36,7 +43,7 @@ export function pluginSpecs(config: { claudePlugins?: unknown } | null | undefin
       PLUGIN_SPEC,
       ...names
         .map((n) => n.trim())
-        .filter((n) => ok.test(n) && n !== 'work-tree')
+        .filter((n) => ok.test(n) && !OWN_PLUGIN_NAMES.includes(n))
         .map((n) => `${n}@${MARKETPLACE_NAME}`),
     ]),
   ];
@@ -96,12 +103,14 @@ function installFor(
   const said: string[] = [];
   const failed: string[] = [];
   let listed: string | null = null;
+  let ownIn = false;
   for (const spec of specs) {
     const install = run(['plugin', 'install', spec, '--scope', 'user']);
     if (install.ok) {
       // `install` of one installed before succeeds and changes nothing: `update` brings it to the marketplace's newest.
       if (spec !== PLUGIN_SPEC) run(['plugin', 'update', spec]);
       said.push(`installed the Claude Code plugin ${spec}`);
+      ownIn ||= spec === PLUGIN_SPEC;
       continue;
     }
     // Installed before is fine (`claude plugin list --json` has it): then brought up to date; anything else (offline, a
@@ -110,12 +119,25 @@ function installFor(
     if (isInstalled(listed, spec)) {
       if (spec !== PLUGIN_SPEC) run(['plugin', 'update', spec]);
       said.push(`the Claude Code plugin ${spec} is installed`);
+      ownIn ||= spec === PLUGIN_SPEC;
       continue;
     }
     const why = lastLine(install);
     failed.push(
       `could not install the Claude Code plugin ${spec}${why ? ` (${why})` : ''}: run \`claude plugin install ${spec} --scope user\``,
     );
+  }
+  // The plugin under its old name goes once the new one is in (never before: see OLD_PLUGIN_SPEC).
+  if (ownIn) {
+    listed ??= run(['plugin', 'list', '--json']).stdout;
+    if (isInstalled(listed, OLD_PLUGIN_SPEC)) {
+      const gone = run(['plugin', 'uninstall', OLD_PLUGIN_SPEC, '--scope', 'user']);
+      if (gone.ok) said.push(`removed the Claude Code plugin ${OLD_PLUGIN_SPEC} (its old name)`);
+      else
+        failed.push(
+          `could not remove the Claude Code plugin ${OLD_PLUGIN_SPEC} (its old name): run \`claude plugin uninstall ${OLD_PLUGIN_SPEC}\``,
+        );
+    }
   }
   return failed.length ? { ok: false, message: [...failed, ...said].join('; ') } : { ok: true, message: said.join('; ') };
 }
