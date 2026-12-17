@@ -155,7 +155,7 @@ describe('PTY host', () => {
   });
 
   it('says what it supports on /health (the accounts agentEnv, halt / resume): clients ask before relying on them', async () => {
-    expect(await client.features()).toEqual(['agentEnv', 'halt', 'tickets', 'type', 'answer']);
+    expect(await client.features()).toEqual(['agentEnv', 'halt', 'tickets', 'type', 'answer', 'loginIds']);
   });
 
   it('says on /health which release it runs (it outlives updates: the dashboard says when it is older)', async () => {

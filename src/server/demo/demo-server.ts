@@ -48,6 +48,8 @@ import type {
   TourStartWire,
   TourWire,
 } from '../../core/api-types.js';
+import type { ConnectionsWire } from '../../core/connections/connection-types.js';
+import { DEMO_NO_LOGIN, demoConnections } from './demo-connections.js';
 import { demoUsage } from './demo-usage.js';
 import { dayKey } from '../../core/conversations/work-time-view.js';
 import { parsePoint } from '../../core/diff/diff-points.js';
@@ -1194,6 +1196,10 @@ export async function startDemoServer(opts: DemoServerOptions): Promise<DiffServ
     whatsNew: demoSeen === '2.1.0' ? null : '2.1.0',
   });
   app.get('/api/usage', (c) => c.json(demoUsage() satisfies UsageWire));
+  // Connections: everything connected, and no sign-in to open (demo-connections.ts).
+  app.get('/api/connections', (c) => c.json(demoConnections(scenario.clockMs()) satisfies ConnectionsWire));
+  app.post('/api/connections/:id/login', (c) => c.json({ error: DEMO_NO_LOGIN }, 409));
+  app.delete('/api/connections/:id/login', (c) => c.json({ error: DEMO_NO_LOGIN }, 409));
   // Claude accounts: two made-up logins; a switch just records it (demo-accounts.ts).
   app.get('/api/accounts', (c) => c.json(scenario.accounts.wire(scenario.accountUsers()) satisfies AccountsWire));
   // The Accounts page: add, choose the default, remove (sessions on it refuse it, as the real ones do), and a pretend login terminal.

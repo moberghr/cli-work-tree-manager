@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Hono } from 'hono';
 
 const jira = vi.hoisted(() => ({
+  /** Why acli can't be asked, as its probe said (an AcliDownError); null: an error of another kind. */
+  down: null as null | { state: 'signed-out' | 'not-installed'; detail: string },
   available: true,
   issues: [] as Array<{ key: string; summary: string; status: string; issuetype: string; priority: string; url: string }>,
 }));
@@ -13,11 +15,13 @@ vi.mock('../../../src/core/jira/jira.js', async (orig) => ({
   fetchJiraPane: async () => ({ available: jira.available, issues: jira.available ? jira.issues : [] }),
   fetchMyIssues: async () => jira.issues,
   fetchMyIssuesOrThrow: async () => {
+    if (!jira.available && jira.down) throw new AcliDownError(jira.down);
     if (!jira.available) throw new Error('acli is not available');
     return jira.issues;
   },
 }));
 
+const { AcliDownError } = await import('../../../src/core/jira/acli-state.js');
 const { mountJiraWatchRoutes, aboutRepo, watchTargets } = await import('../../../src/server/routes/jira-watch-routes.js');
 const { readDecision, saveDecision } = await import('../../../src/core/jira/jira-watch.js');
 
@@ -30,6 +34,7 @@ beforeEach(() => {
   fs.mkdirSync(path.join(home, '.work'), { recursive: true });
   vi.spyOn(os, 'homedir').mockReturnValue(home);
   jira.available = true;
+  jira.down = null;
   jira.issues = [{ key: 'APP-1', summary: 'Old one', status: 'New', issuetype: 'Task', priority: 'Low', url: 'u1' }];
   events = [];
   app = new Hono();
@@ -91,6 +96,23 @@ describe('Jira watch routes', () => {
     expect(res.status).toBe(409);
     expect(await res.json()).toMatchObject({ error: expect.stringContaining('acli') });
     expect((await req('PUT', '/api/jira/watch', { enabled: 'yes' })).status).toBe(400);
+  });
+
+  it('says which way Jira is down, with its fix beside the reason for the page to offer', async () => {
+    jira.available = false;
+    jira.down = { state: 'signed-out', detail: 'signed out' };
+    const res = await req('PUT', '/api/jira/watch', { enabled: true });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({
+      error: "Jira is signed out: can't tell new issues from the ones you have",
+      state: 'signed-out',
+      fix: { command: 'acli jira auth login --web', login: true },
+    });
+    jira.down = { state: 'not-installed', detail: 'acli is not installed' };
+    expect(await (await req('PUT', '/api/jira/watch', { enabled: true })).json()).toMatchObject({
+      error: "Jira is acli is not installed: can't tell new issues from the ones you have",
+      state: 'not-installed',
+    });
   });
 
   it('dismiss marks a suggestion done with; start refuses a project that is not yours', async () => {

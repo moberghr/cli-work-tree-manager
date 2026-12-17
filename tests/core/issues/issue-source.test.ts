@@ -173,7 +173,13 @@ describe('listIssues', () => {
   it('a connector that can’t be asked, or throws, is said; the others are still listed', async () => {
     const r = await listIssues(
       [
-        fake('jira', 'Jira', async () => ({ available: false, issues: [] })),
+        fake('jira', 'Jira', async () => ({
+          available: false,
+          issues: [],
+          state: 'signed-out',
+          detail: 'signed out',
+          fix: { command: 'acli jira auth login --web', login: true },
+        })),
         fake('github', 'GitHub', async () => {
           throw new Error('gh is not signed in');
         }),
@@ -182,8 +188,17 @@ describe('listIssues', () => {
       null,
     );
     expect(r.sources).toEqual([
-      { id: 'jira', name: 'Jira', available: false },
-      { id: 'github', name: 'GitHub', available: false, error: 'gh is not signed in' },
+      // Which way it is down and what puts it right, as the connector said (the Issues tab's notice).
+      {
+        id: 'jira',
+        name: 'Jira',
+        available: false,
+        state: 'signed-out',
+        detail: 'signed out',
+        fix: { command: 'acli jira auth login --web', login: true },
+      },
+      // One that throws: failed, with what it said.
+      { id: 'github', name: 'GitHub', available: false, error: 'gh is not signed in', state: 'failed', detail: 'gh is not signed in' },
       { id: 'azure', name: 'Azure DevOps', available: true },
     ]);
     expect(r.issues.map((t) => t.key)).toEqual(['AB-7']);

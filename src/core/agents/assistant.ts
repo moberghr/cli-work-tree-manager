@@ -77,7 +77,7 @@ The user opens you with Ctrl+K in \`dirigent web\`, the dashboard over all their
 
 ## Getting the data
 
-Use the \`work\` CLI with \`--json\` (see the work-sessions skill) and parse it; don't guess from the filesystem:
+Use the \`work\` CLI with \`--json\` (see the dirigent-sessions skill) and parse it; don't guess from the filesystem:
 
 - \`dirigent sessions --json\` — every session: status (\`view.label\`), age, last active, context usage, archive state. \`--changes\` adds +N −M and same-file overlaps; \`--all\` adds older and archived ones.
 - \`dirigent digest --json --since today|yesterday|week\` — what each session did (prompts, turns, PRs).

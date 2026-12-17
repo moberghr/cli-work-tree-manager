@@ -19,7 +19,7 @@ export function planModeParagraph(plan: { mode: Exclude<PlanMode, 'off'>; label:
  * clear, a compaction): that it runs in a work session, which one, and how to reach the others.
  *
  * Asked for: a session told "use work to talk to the perf runner" asked whether "work" meant the desktop app, Slack
- * or GitHub. It had the work-sessions skill listed but nothing said it ran inside work, so it went on with its own
+ * or GitHub. It had the dirigent-sessions skill listed but nothing said it ran inside work, so it went on with its own
  * cross-session messaging (SendMessage) — whose inbox an idle session never reads by itself, and which loses a session
  * work put to sleep (restarted, it is listed under another name). work's commands name a session by repo and branch,
  * which a restart doesn't change, and type into an idle one or start a sleeping one. `plan`: the plan mode that holds
@@ -33,7 +33,7 @@ export function workSessionIntro(
   const name = `${s.target} · ${s.branch}`;
   return [
     `[dirigent] This conversation runs in a dirigent session: "${name}"${s.title?.trim() ? ` (${s.title.trim()})` : ''}. ` +
-      "`dirigent` is the CLI that manages the user's git worktrees and the agent session in each; the work-sessions skill has its commands.",
+      "`dirigent` is the CLI that manages the user's git worktrees and the agent session in each; the dirigent-sessions skill has its commands.",
     'To talk to another dirigent session use dirigent, never your own messaging between sessions (such as a SendMessage tool): ' +
       '`dirigent sessions --json` lists them, `dirigent send <repo> <branch> -m "…"` reaches one by its repo and branch — typed in when it is idle, ' +
       'started when it is asleep — and `dirigent read <repo> <branch>` reads its answer. A session you start for a task: `dirigent child spawn`, never `dirigent tree`; ' +
@@ -43,6 +43,6 @@ export function workSessionIntro(
     // The whole skill, so the commands are known without the agent deciding to read it (it is the same text). Claude
     // Code shows only a preview of hook output over 10,000 characters (measured on 2.1.x), so the skill stays short:
     // work-intro.test.ts keeps the whole note under 9,500.
-    ...(skill ? ['', 'The work-sessions skill, given to every dirigent session:', '', skill] : []),
+    ...(skill ? ['', 'The dirigent-sessions skill, given to every dirigent session:', '', skill] : []),
   ].join('\n');
 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Best-effort: give each agent work knows its skills (work-sessions,
-// wd-review) — src/core/skills.ts, where each agent's adapter does it its own
-// way (Claude Code: register the work-tree plugin marketplace and install the
+// Best-effort: give each agent work knows its skills (dirigent-sessions,
+// dg-review) — src/core/skills.ts, where each agent's adapter does it its own
+// way (Claude Code: register the moberg-plugins marketplace and install the
 // plugin). It runs dist/install-skills-bin.js, only that: the whole CLI would
 // write ~/.work during the install. Never fails the npm install — every step
 // is optional.

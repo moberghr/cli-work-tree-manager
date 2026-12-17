@@ -5,7 +5,7 @@ import type { TempoConnectDeps } from '../../../src/core/time/tempo-connect.js';
 import { DEFAULT_TIME_SETTINGS } from '../../../src/core/time/allocate.js';
 import type { TimeDeps } from '../../../src/core/time/time-days.js';
 import type { TimeDaysWire, TimeDayWire, TimeGraphWire, TimeMonthWire, TimePostWire } from '../../../src/core/api-types.js';
-import type { GraphAccess } from '../../../src/server/routes/time-routes.js';
+import type { GraphAccess } from '../../../src/core/time/time-access.js';
 import type { TempoApi, TempoWorklog } from '../../../src/core/time/tempo.js';
 import type { WorktreeSession } from '../../../src/core/sessions/session-types.js';
 

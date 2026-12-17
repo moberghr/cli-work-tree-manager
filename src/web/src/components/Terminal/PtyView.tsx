@@ -75,6 +75,8 @@ interface Props {
   /** It runs the session's agent, not a plain shell: dictated text is marked for it (dictation.ts `DICTATED_MARKER`,
    *  setting `dictation.marker`). A shell would take the marker as a command. */
   agent?: boolean;
+  /** What runs in it has ended — its exit, or a start refused for good (`final`): a login panel says so (LoginTerminalPanel). */
+  onEnded?: () => void;
 }
 
 /** After a Send's text, its Enter waits this long: a write of its own, after the paste has landed. */
@@ -216,8 +218,11 @@ const ago = (ms: number | null) => {
  * Lifecycle: mounts xterm + FitAddon, opens WS, attaches keyboard input.
  * On unmount: closes WS and disposes xterm. The server-side PTY survives.
  */
-export function PtyView({ sessionId, target, branch, active = true, dictation = false, agent = false }: Props) {
+export function PtyView({ sessionId, target, branch, active = true, dictation = false, agent = false, onEnded }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
+  // Read through a ref: a new callback never reconnects the terminal.
+  const endedRef = useRef(onEnded);
+  endedRef.current = onEnded;
   const activeRef = useRef(active);
   activeRef.current = active;
   // Settings → Theme: the terminal is built with it (read through the ref, so a change never reconnects) and an
@@ -861,10 +866,12 @@ export function PtyView({ sessionId, target, branch, active = true, dictation = 
         else done();
       } else if (msg.type === 'exit') {
         exited = true;
+        endedRef.current?.();
         term.write(`\r\n\x1b[33m[session exited${msg.code ? ` with code ${msg.code}` : ''} — press Enter to start it again]\x1b[0m\r\n`);
       } else if (msg.type === 'error') {
         failReason = msg.message ?? null;
         failFinal = msg.final === true;
+        if (failFinal) endedRef.current?.();
         // A reconnect in place writes nothing on the screen it kept: if it doesn't get through, that is said once.
         if (!resuming) term.write(`\r\n\x1b[31m[${msg.message ?? 'error'}]\x1b[0m\r\n`);
       } else if (msg.type === 'elsewhere') {

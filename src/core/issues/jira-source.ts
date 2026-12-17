@@ -1,3 +1,4 @@
+import { jiraFix } from '../jira/acli-state.js';
 import { fetchIssueDetail, fetchJiraPane, fetchMyIssuesOrThrow, type JiraIssue } from '../jira/jira.js';
 import { branchFor, jiraPrompt } from '../jira/jira-prompt.js';
 import type { Issue, IssueSource } from './issue-source.js';
@@ -38,7 +39,14 @@ export function jiraSource(
     name: 'Jira',
     async mine() {
       const r = await pane();
-      return { available: r.available, issues: r.issues.map(jiraAsIssue) };
+      const fix = r.state ? jiraFix(r.state) : undefined;
+      return {
+        available: r.available,
+        issues: r.issues.map(jiraAsIssue),
+        ...(r.state ? { state: r.state } : {}),
+        ...(r.detail ? { detail: r.detail } : {}),
+        ...(fix ? { fix } : {}),
+      };
     },
     async mineOrThrow() {
       return (await all()).map(jiraAsIssue);

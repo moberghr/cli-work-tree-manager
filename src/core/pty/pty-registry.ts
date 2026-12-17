@@ -4,7 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { agentById, sessionToolFor } from '../agents/index.js';
 import type { AiToolSpec } from '../platform/ai-launcher.js';
 import { ASSISTANT_ID } from '../agents/assistant.js';
-import { isAccountLoginId } from './account-login-id.js';
+import { isLoginId } from './account-login-id.js';
 import { loadConfig } from '../platform/config.js';
 import { PtySession } from './pty-session.js';
 import { atomicWriteFile, ensureFile, withFileLockSync } from '../platform/fs-safe.js';
@@ -149,14 +149,20 @@ const definedEnv = (env: Record<string, string | undefined>): Record<string, str
 export type PtySpawner = (spec: SpawnSpec & { resume: boolean }) => PtyLike;
 
 export const defaultSpawner: PtySpawner = (spec) =>
-  new PtySession(spec.cwd, spec.cols ?? DEFAULT_GRID.cols, spec.rows ?? DEFAULT_GRID.rows, undefined, {
-    tool: spec.tool,
-    resume: spec.resume,
-    port: spec.port,
-    initialPrompt: spec.initialPrompt,
-    pasteImages: spec.pasteImages,
-    env: spec.env,
-  });
+  spec.plain
+    ? // A plain command (a connection's login terminal): yours to type in, no agent's launch or prompt.
+      new PtySession(spec.cwd, spec.cols ?? DEFAULT_GRID.cols, spec.rows ?? DEFAULT_GRID.rows, {
+        cmd: spec.tool.cmd,
+        args: spec.tool.baseArgs,
+      })
+    : new PtySession(spec.cwd, spec.cols ?? DEFAULT_GRID.cols, spec.rows ?? DEFAULT_GRID.rows, undefined, {
+        tool: spec.tool,
+        resume: spec.resume,
+        port: spec.port,
+        initialPrompt: spec.initialPrompt,
+        pasteImages: spec.pasteImages,
+        env: spec.env,
+      });
 
 /** The grid most of `grids` are (the first of those tied), or null when none is a grid. */
 function mostCommonGrid(grids: Array<Grid | null>): Grid | null {
@@ -378,7 +384,8 @@ export class PtyRegistry {
     const { unsafeFlag: _retired, ...tool } = spec.tool as typeof spec.tool & { unsafeFlag?: unknown };
     // Started — and recorded for a restore — with work's hooks for this process (`--settings`, a restore entry from
     // before gets it too), never the user's settings' (agents/session-hooks.ts).
-    spec = { ...spec, tool: this.sessionTool(tool) };
+    // A plain command is no agent: its command line is its own (no hooks' `--settings` on a service's login command).
+    spec = { ...spec, tool: spec.plain ? tool : this.sessionTool(tool) };
 
     // A spawn from a shell keeps the variables config `hostEnv` names; a
     // restore — or a respawn without a shell (the Terminal tab) — runs with
@@ -403,7 +410,7 @@ export class PtyRegistry {
       rows,
       // `--continue` hard-errors in a directory Claude never ran in;
       // `--fresh` opts out even when one exists.
-      resume: !spec.fresh && this.hasConversation(spec.cwd, spec.tool.cmd, spec.env ?? process.env),
+      resume: !spec.plain && !spec.fresh && this.hasConversation(spec.cwd, spec.tool.cmd, spec.env ?? process.env),
     });
     // The one that holds the PTY (may pause it) is the one that answers the agent: the client used last, else the first attached.
     const pacer = new OutputPacer<Client>({ flow: null, holder: () => this.pick(entry), timers: this.timers });
@@ -419,6 +426,7 @@ export class PtyRegistry {
         port: spec.port,
         ...(kept ? { keptEnv: kept } : {}),
         ...(agentEnv ? { agentEnv } : {}),
+        ...(spec.plain ? { plain: true as const } : {}),
       },
       env: spec.env as Record<string, string> | undefined,
       pty,
@@ -948,6 +956,9 @@ export class PtyRegistry {
    * session is now, not on what it was.
    */
   restart(id: string, timeoutMs = 3000, agentEnv?: EnvDelta): Promise<PtyInfo | null> {
+    // A login terminal (an account's, a connection's) is never restarted, whoever asks (`dirigent restart --all`
+    // names every terminal): it would run the sign-in again without your click. As if nothing ran.
+    if (isLoginId(id)) return Promise.resolve(null);
     const e = this.entries.get(id);
     if (!e) return Promise.resolve(null);
     // Asked twice (two windows, the CLI): both get the one restart's outcome, failure included.
@@ -1110,15 +1121,16 @@ export class PtyRegistry {
    * Respawn everything in the persisted list. Called once at host startup.
    * Worktrees that no longer exist are dropped, and so is the Ctrl+K
    * assistant: it starts when you open it (its conversation resumes then) —
-   * restored, one opened once ran for good, a Claude nobody used. Nor is an
-   * account's login terminal (account-login.ts): it is the Accounts page's,
-   * for as long as its panel is open.
+   * restored, one opened once ran for good, a Claude nobody used. Nor is a
+   * login terminal (an account's, a connection's: `isLoginId`): it is its
+   * page's, for as long as its panel is open — and `persist` never writes
+   * one, so this only meets an entry an older host left.
    */
   async restore(): Promise<string[]> {
     const saved = this.readPersisted();
     const restored: string[] = [];
     for (const [id, entry] of Object.entries(saved)) {
-      if (id === ASSISTANT_ID || isAccountLoginId(id) || !this.cwdExists(entry.cwd)) continue;
+      if (id === ASSISTANT_ID || isLoginId(id) || !this.cwdExists(entry.cwd)) continue;
       try {
         this.spawn(id, entry, true);
         restored.push(id);
@@ -1186,6 +1198,9 @@ export class PtyRegistry {
     // Exited entries still lingering (see FORGET_EXITED_MS) are kept on
     // purpose — dropping them on an unrelated write would defeat the delay.
     for (const e of this.entries.values()) {
+      // A login terminal is never written: a host that replaces this one (an older build sharing ~/.work, whose restore
+      // skips only what it knows) must find nothing to start — a sign-in is started by a click alone.
+      if (isLoginId(e.id)) continue;
       // Its grid too: a restore after a reboot starts it at the size it was used at last.
       snapshot[e.id] = { ...e.spec, cols: e.cols, rows: e.rows, startedAt: e.startedAt };
     }

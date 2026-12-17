@@ -10,10 +10,16 @@ rebrand; the rename is done in layers.
   `write_launchers`), the scripts put first on every agent's PATH (`own-work-path.ts`, `CLI_NAMES` / `DIFF_NAMES`),
   shell completions (`completion.ts`), and what an agent may run without asking (`SESSION_ALLOW`,
   `ASSISTANT_ALLOW`: each rule under both names, nothing more). Help, messages and the docs say `dirigent`.
-- **What agents are told** says `dirigent` too: the session intro (`work-intro.ts`) and the work-sessions skill, which
+- **What agents are told** says `dirigent` too: the session intro (`work-intro.ts`) and the dirigent-sessions skill, which
   is the intro's bulk. Claude Code shows only a preview of hook output over 10,000 characters
   (`work-intro.test.ts` keeps the note under 9,500), so the skill was cut from 9,482 to 7,130 characters when it was
   renamed: per-flag detail went (`dirigent <command> --help` has it); every rule about asking the user first stayed.
+- **The Claude Code plugin** is `dirigent` (`plugins/dirigent`, installed as `dirigent@moberg-plugins`), its skills
+  `dirigent-plan`, `dirigent-sessions` and `dg-review` — they were `work-tree`, `work-plan`, `work-sessions` and
+  `wd-review` (reported: "the plan skill is still called work-tree:work-plan"). The moberg-plugins marketplace
+  (another repo) must list `dirigent` with the path `plugins/dirigent`; until it does the install fails and says
+  so, and an account keeps the old plugin. One that has the old plugin is moved over by the install
+  (`agents/claude/skills.ts`, `OLD_PLUGIN_SPEC`).
 - **The npm package** is `@moberg_hr/dirigent` (it was `@moberg_hr/work-tree`; `packageRoot` still knows a copy under
   the old name as ours). A release publishes under the new name, so before one the package's Trusted Publisher must
   be set on npmjs.com (`release.yml`'s header). The old package gets no more versions: deprecate it there, pointing
@@ -25,7 +31,7 @@ rebrand; the rename is done in layers.
   - What recognises an older build's hooks in a settings file (`MANAGED_HOOK_COMMANDS`: they were written as
     `work hook …`).
   - `~/.work`, the `WORK_*` environment
-    variables, the plugin and skill names, and the desktop app's identity (`PACK_ID`, the bundle
+    variables, and the desktop app's identity (`PACK_ID`, the bundle
     identifier, `work-desktop` executables; the app's name, installed and shown, is Dirigent: `desktop-app.md`). The desktop identity is permanent: changing it orphans every installed
     copy (`desktop/scripts/velopack.mjs`).
   - `.claude/rules/` and the dated documents under `docs/specs`, `docs/plans`, `docs/adr`.

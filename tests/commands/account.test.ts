@@ -87,7 +87,7 @@ describe('dirigent account', () => {
     const calls = spawnSync.mock.calls as Array<[string, string[], { stdio?: string; env?: Record<string, string> }]>;
     expect(calls[0][2].stdio).toBe('inherit'); // the login first
     const rest = calls.slice(1);
-    expect(rest.map((c) => c[1].join(' '))).toContain('plugin install work-tree@moberg-plugins --scope user');
+    expect(rest.map((c) => c[1].join(' '))).toContain('plugin install dirigent@moberg-plugins --scope user');
     expect(rest.every((c) => c[0] === 'claude' && c[2].env?.CLAUDE_CONFIG_DIR === dir && c[2].stdio === 'pipe')).toBe(true);
     expect(text()).toContain('installed the Claude Code plugin');
   });
@@ -98,7 +98,7 @@ describe('dirigent account', () => {
     await run({ action: 'skills', name: 'work' });
     const dir = path.join(home, '.claude-work');
     const calls = spawnSync.mock.calls as Array<[string, string[], { stdio?: string; env?: Record<string, string> }]>;
-    expect(calls.map((c) => c[1].join(' '))).toContain('plugin install work-tree@moberg-plugins --scope user');
+    expect(calls.map((c) => c[1].join(' '))).toContain('plugin install dirigent@moberg-plugins --scope user');
     expect(calls.every((c) => c[2].env?.CLAUDE_CONFIG_DIR === dir && c[2].stdio === 'pipe')).toBe(true);
     expect(process.exitCode).toBeUndefined();
     out = [];

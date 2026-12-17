@@ -8,21 +8,21 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 describe('claude plugin packaging', () => {
   const marketplace = JSON.parse(readFileSync(join(root, '.claude-plugin', 'marketplace.json'), 'utf8'));
 
-  it('marketplace manifest names the work-tree marketplace and plugin', () => {
-    expect(marketplace.name).toBe('work-tree');
+  it('marketplace manifest names the dirigent marketplace and plugin', () => {
+    expect(marketplace.name).toBe('dirigent');
     expect(marketplace.plugins).toHaveLength(1);
-    expect(marketplace.plugins[0].name).toBe('work-tree');
+    expect(marketplace.plugins[0].name).toBe('dirigent');
   });
 
   it('marketplace plugin source directory exists with a valid plugin manifest', () => {
     const pluginDir = join(root, marketplace.plugins[0].source);
     const plugin = JSON.parse(readFileSync(join(pluginDir, '.claude-plugin', 'plugin.json'), 'utf8'));
-    expect(plugin.name).toBe('work-tree');
+    expect(plugin.name).toBe('dirigent');
   });
 
-  it('plugin ships the wd-review skill', () => {
-    const skill = readFileSync(join(root, marketplace.plugins[0].source, 'skills', 'wd-review', 'SKILL.md'), 'utf8');
-    expect(skill).toContain('name: wd-review');
+  it('plugin ships the dg-review skill', () => {
+    const skill = readFileSync(join(root, marketplace.plugins[0].source, 'skills', 'dg-review', 'SKILL.md'), 'utf8');
+    expect(skill).toContain('name: dg-review');
   });
 
   it('npm package ships the postinstall script and plugin files', () => {

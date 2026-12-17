@@ -17,10 +17,10 @@ const pty = (id: string, startedAt: string, tool = 'claude'): PtyInfo => ({
   tool,
 });
 
-function setup(lookOnly?: string) {
+function setup(lookOnly?: string, more: PtyInfo[] = []) {
   const restarted: string[] = [];
   const busy = new Set(['b']);
-  const ptys = [pty('a', '2026-10-08T09:00:00Z'), pty('b', '2026-10-08T09:00:00Z'), pty('c', '2026-10-12T09:00:00Z')];
+  const ptys = [pty('a', '2026-10-08T09:00:00Z'), pty('b', '2026-10-08T09:00:00Z'), pty('c', '2026-10-12T09:00:00Z'), ...more];
   const restarter = createRestarter({
     restart: async (id) => void restarted.push(id),
     busy: (id) => busy.has(id),
@@ -53,6 +53,18 @@ describe('GET /api/agents', () => {
 });
 
 describe('POST /api/agents/restart', () => {
+  it('a login terminal is never restarted — not by all (it would run the sign-in again without a click), not by name', async () => {
+    const logins = [pty('connection-login:jira', '2026-10-08T09:00:00Z', 'acli'), pty('account-login:work', '2026-10-08T09:00:00Z')];
+    const { post, restarted } = setup(undefined, logins);
+    const all = (await (await post({ all: true })).json()) as RestartWire;
+    expect([...all.now, ...all.later].sort()).toEqual(['a', 'b', 'c']);
+    expect(restarted).not.toContain('connection-login:jira');
+    expect(restarted).not.toContain('account-login:work');
+    const named = await post({ ids: ['a', 'connection-login:jira'] });
+    expect(named.status).toBe(409);
+    expect(await named.json()).toEqual({ error: 'a login terminal is never restarted: close it and sign in again' });
+  });
+
   it('outdated: restarts the idle one now, the busy one after its turn (then listed as queued)', async () => {
     const { app, post, restarted } = setup();
     const r = (await (await post({ outdated: true })).json()) as RestartWire;

@@ -16,6 +16,7 @@ import type { ActivityLog } from '../../core/platform/activity.js';
 
 /** How long the open-PR list is reused before a background refresh. */
 export const PRS_TTL_MS = 120_000;
+import { stateLabel } from '../../core/connections/connection-types.js';
 import { fetchJiraPane, type JiraIssue } from '../../core/jira/jira.js';
 import { addTask, completeTask, editTask, getTasks, removeTask, uncompleteTask } from '../../core/tasks.js';
 
@@ -119,12 +120,12 @@ export function mountPanesRoutes(app: Hono, opts: PanesMountOptions): void {
       try {
         const r = await listIssues(issueSources(), loadConfig());
         const down = r.sources.filter((s) => !s.available);
-        if (down.length && down.length === r.sources.length)
-          run?.fail(`${down.map((s) => s.name).join(', ')}: not available or not signed in`);
-        else
-          run?.done(
-            `${r.issues.length} issue${r.issues.length === 1 ? '' : 's'}${down.length ? ` · ${down.map((s) => s.name).join(', ')} not available` : ''}`,
-          );
+        // Each with its reason ("Jira: signed out"), when its connector says which way it is down.
+        const why = down
+          .map((s) => `${s.name}: ${s.detail ?? (s.state ? stateLabel(s.state) : 'not available or not signed in')}`)
+          .join(', ');
+        if (down.length && down.length === r.sources.length) run?.fail(why);
+        else run?.done(`${r.issues.length} issue${r.issues.length === 1 ? '' : 's'}${down.length ? ` · ${why}` : ''}`);
         return r;
       } catch (err) {
         run?.fail((err as Error).message);

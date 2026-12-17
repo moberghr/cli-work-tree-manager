@@ -34,3 +34,5 @@ The Settings page takes exactly the lines the parser reads (`SETTING_PATTERNS.is
 **API.** `GET /api/issues` → `IssuesWire` (`{sources: [{id, name, available, error?}], issues}`); the watch under `/api/issues/watch…`. The page's old routes (`/api/jira`, `/api/jira/watch…`) answer as before, for an app from before the rename: one handler under both names (`app.on(method, [paths])`), and the demo answers both.
 
 **Not yet**: the watch still sweeps Jira alone (it goes over every connector when a second exists). The other connectors: #86, #87. Posting hours as Jira worklogs (the Time tab) stays Jira's own, and reads a session's key as a Jira key.
+
+**When a connector is down** the tab says which way and offers the fix (`ConnectionNotice`: the reason, the command, Sign in for Jira, Check again), from `state`, `detail` and `fix` on each source of `/api/issues` — see `connections.md`.

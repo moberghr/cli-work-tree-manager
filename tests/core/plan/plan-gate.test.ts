@@ -162,7 +162,7 @@ describe('what the agent is told', () => {
     const r = gateReason({ why: 'no-plan', dataModel: false }, 'always');
     expect(r).toContain('`dirigent plan schema`');
     expect(r).toContain('`dirigent plan submit <file>`');
-    expect(r).toContain('work-plan skill');
+    expect(r).toContain('dirigent-plan skill');
     expect(r).toContain('outside the session');
     expect(r).toContain('end your turn and wait');
     expect(r).toContain('Plan tab');

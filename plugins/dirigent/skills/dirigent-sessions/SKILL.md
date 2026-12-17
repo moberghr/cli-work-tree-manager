@@ -1,5 +1,5 @@
 ---
-name: work-sessions
+name: dirigent-sessions
 description: Look up and act on the user's `dirigent` worktree sessions — which sessions exist and what state they're in (needs input, working, idle, stale), what each did today, which two sessions change the same files, which worktrees can be cleaned up — and talk to another session's agent (read its conversation or screen, send it a message, wait for its answer, start or stop it, answer its permission prompt). Use when the user asks about their sessions, worktrees or branches across repos ("what's running", "what did I do today", "which sessions touch payments.ts", "clean up old worktrees", "is anything waiting on me", "ask the payments session to rerun the tests", "what did the API session say"), or when you need that data to answer them. Not for the current repo's own git state — use git for that.
 ---
 

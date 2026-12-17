@@ -8,7 +8,7 @@ import { shQuote, workInvocation, type WorkInvocationDeps } from './work-command
 
 /**
  * The folder whose `dirigent`, `dg`, `work` and `wd` are THIS work, put first on the PATH of every agent work starts,
- * so a plain `dirigent …` or `work …` (the name before the rename, kept) the agent types (the work-sessions skill, the session intro) runs this work, not whatever PATH finds first.
+ * so a plain `dirigent …` or `work …` (the name before the rename, kept) the agent types (the dirigent-sessions skill, the session intro) runs this work, not whatever PATH finds first.
  *
  * Reported (macOS): a session's agent ran `work review session prepare` and got "Unknown argument". Its PATH had
  * /opt/homebrew/bin first, where Homebrew's `work` was 2.20.2; the desktop app's launcher (~/.work/bin/work, 2.28)

@@ -213,6 +213,43 @@ describe('PtyRegistry', () => {
     expect(Object.keys(readSaved())).toEqual(['a']);
   });
 
+  it("a connection's login terminal (Jira's Sign in): the plain command, never written to the restore list, never restored", async () => {
+    const first = makeRegistry(() => true);
+    first.spawn('a', { cwd: '/x', tool });
+    const login = {
+      cmd: '/opt/bin/acli',
+      baseArgs: ['jira', 'auth', 'login', '--web'],
+      resumeFlag: '',
+      promptFileFlag: '',
+      promptFlag: '',
+    };
+    first.spawn('connection-login:jira', {
+      cwd: '/home/.work/connection-login',
+      tool: login as unknown as AiToolSpec,
+      fresh: true,
+      plain: true,
+    });
+    // As it is: the program and its arguments, nothing of an agent's (no settings, no resume), though a conversation "exists".
+    expect(spawned[1].spec).toMatchObject({ plain: true, resume: false });
+    expect(spawned[1].spec.tool).toEqual(login);
+    // Never restarted, whoever asks: the sign-in is not run a second time.
+    expect(await first.restart('connection-login:jira')).toBeNull();
+    expect(spawned).toHaveLength(2);
+    expect(spawned[1].pty.disposed).toBe(false);
+    await first.flush();
+    expect(Object.keys(readSaved())).toEqual(['a']); // not on the list even while it runs
+    first.disposeAllKeepingState();
+    await first.flush();
+    const second = makeRegistry(() => true);
+    expect(await second.restore()).toEqual(['a']);
+    expect(second.get('connection-login:jira')).toBeNull();
+    // One a host from before wrote there is dropped, not started: a sign-in never runs by itself.
+    fs.writeFileSync(sessionsPath, JSON.stringify({ 'connection-login:jira': { cwd: '/x', tool: login, startedAt: '' } }));
+    const third = makeRegistry(() => true);
+    expect(await third.restore()).toEqual([]);
+    expect(third.get('connection-login:jira')).toBeNull();
+  });
+
   it('does not restore sessions whose worktree is gone', async () => {
     fs.writeFileSync(sessionsPath, JSON.stringify({ a: { cwd: '/gone', tool, startedAt: '' } }));
     const reg = new PtyRegistry({ spawner, hasConversation: () => false, sessionsPath, cwdExists: () => false });

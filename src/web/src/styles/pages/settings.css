@@ -104,3 +104,68 @@
     grid-column: 1;
   }
 }
+
+/* Connections (ConnectionsSettings): a card per outside service, before the settings. Its notice (the reason and
+   the fix: ConnectionNotice) is laid out here once, for this page and the Issues page. */
+.wd-connections-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border);
+}
+.wd-connections-head h2 {
+  border-bottom: 0;
+}
+.wd-connections-check {
+  font-size: 12px;
+  font-weight: 400;
+}
+.wd-connection {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+.wd-connection:last-child {
+  border-bottom: 0;
+}
+.wd-connection-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.wd-connection-name {
+  font-weight: 600;
+}
+.wd-connection-who {
+  font-size: 12px;
+}
+.wd-connection-checked {
+  margin-left: auto;
+  font-size: 11px;
+}
+.wd-connection-used,
+.wd-connection-detail {
+  margin: 2px 0 0;
+  font-size: 12px;
+}
+.wd-connection-notice {
+  margin-top: 6px;
+  font-size: 13px;
+}
+.wd-connection-why {
+  margin: 0 0 6px;
+}
+.wd-connection-fix {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.wd-connection-command {
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 12px;
+  user-select: all;
+}

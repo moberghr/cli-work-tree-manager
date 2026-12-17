@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
 import { explainNotOnPath, programPath } from '../platform/program-path.js';
+import { AcliDownError, acliState, type AcliProbe } from './acli-state.js';
 
 export interface JiraIssue {
   key: string;
@@ -27,20 +28,60 @@ function execAsync(cmd: string, args: string[], timeout: number): Promise<string
   });
 }
 
-/** Run `acli jira auth status` once and parse it for both availability
- *  AND the site URL. Replaces the previous two-call pattern where
- *  `isAcliAvailable` and `getJiraSiteUrl` each shelled out independently. */
-async function probeAcli(): Promise<{ available: boolean; siteUrl: string }> {
-  try {
-    const stdout = await execAsync('acli', ['jira', 'auth', 'status'], 5000);
-    const match = stdout.match(/Site:\s+(\S+)/);
-    return {
-      available: true,
-      siteUrl: match ? `https://${match[1]}` : '',
-    };
-  } catch {
-    return { available: false, siteUrl: '' };
-  }
+/** What the last probe said, and when: the one copy every reader shares (the Issues tab, the watch, Settings' card). */
+let last: { at: number; probe: AcliProbe } | null = null;
+let probing: Promise<AcliProbe> | null = null;
+let stateListener: ((probe: AcliProbe) => void) | null = null;
+
+/**
+ * Told when a probe's state differs from the one before (the first probe too). One listener: dirigent web's, which
+ * tells its pages (`connections-changed`) — core itself tells nobody. `null` takes it off.
+ */
+export function onAcliState(listener: ((probe: AcliProbe) => void) | null): void {
+  stateListener = listener;
+}
+
+/**
+ * Run `acli jira auth status` once and read it: whether Jira can be asked, as whom and where, and when not, which
+ * of the four things is wrong (acli-state.ts). Every answer is kept as the last probe (`lastAcliProbe`), whoever
+ * asked. Probes under way are shared.
+ */
+export function probeAcli(): Promise<AcliProbe> {
+  probing ??= new Promise<AcliProbe>((resolve) => {
+    execFile(
+      programPath('acli'),
+      ['jira', 'auth', 'status'],
+      { encoding: 'utf-8', timeout: 5000, windowsHide: true },
+      (err, stdout, stderr) => resolve(acliState({ err: err ? explainNotOnPath(err) : null, stdout: stdout ?? '', stderr: stderr ?? '' })),
+    );
+  }).then((probe) => {
+    const before = last?.probe.state;
+    last = { at: Date.now(), probe };
+    probing = null;
+    if (before !== probe.state) {
+      try {
+        stateListener?.(probe);
+      } catch {
+        /* a listener's own failure is not the probe's */
+      }
+    }
+    return probe;
+  });
+  return probing;
+}
+
+/** The last probe when it is at most `maxAgeMs` old, else a new one: what Settings' card reads, so it never disagrees with the Issues tab. */
+export function lastAcliProbe(maxAgeMs: number): Promise<AcliProbe> {
+  return last && Date.now() - last.at <= maxAgeMs ? Promise.resolve(last.probe) : probeAcli();
+}
+
+/** When the last probe was made (ms), or null: none yet. */
+export const lastAcliProbeAt = (): number | null => last?.at ?? null;
+
+/** Forget the last probe (a test's). */
+export function resetAcliProbe(): void {
+  last = null;
+  probing = null;
 }
 
 /** The fields of `acli jira workitem search --json` this reads; all optional — it is someone else's output. */
@@ -97,11 +138,13 @@ async function searchMyIssues(siteUrl: string): Promise<JiraIssue[]> {
  * Your open issues, or a throw when acli can't list them (not there, signed
  * out, offline) — for the Jira watch, where "none" and "couldn't ask" must
  * differ: an empty list taken for the truth would use up the one-time
- * adoption of issues the list newly shows (`adoptListChange`).
+ * adoption of issues the list newly shows (`adoptListChange`). When the probe
+ * says why, the throw is an `AcliDownError`: its message the reason alone, its
+ * state and fix beside it (each caller words its own line).
  */
 export async function fetchMyIssuesOrThrow(): Promise<JiraIssue[]> {
   const probe = await probeAcli();
-  if (!probe.available) throw new Error('acli is not available (installed and signed in?)');
+  if (!probe.available) throw new AcliDownError(probe);
   // All of them, not the 50 most recently updated: one the watch never saw would look newly assigned once it's updated.
   const stdout = await execAsync('acli', ['jira', 'workitem', 'search', '--jql', MY_ISSUES_JQL, '--json', '--paginate'], 60_000);
   return stdout ? parseIssuesJson(stdout, probe.siteUrl) : [];
@@ -182,11 +225,14 @@ export async function searchIssuesOrThrow(jql: string, limit = 50): Promise<Jira
 export async function fetchJiraPane(): Promise<{
   available: boolean;
   issues: JiraIssue[];
+  /** What the probe said (acli-state.ts): why not, when not available. */
+  state?: AcliProbe['state'];
+  detail?: string;
 }> {
   const probe = await probeAcli();
-  if (!probe.available) return { available: false, issues: [] };
+  if (!probe.available) return { available: false, issues: [], state: probe.state, ...(probe.detail ? { detail: probe.detail } : {}) };
   const issues = await searchMyIssues(probe.siteUrl);
-  return { available: true, issues };
+  return { available: true, issues, state: probe.state };
 }
 
 /** What the Jira watch reads to decide where an issue belongs. */

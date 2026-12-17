@@ -12,8 +12,24 @@ export interface RunResult {
   stdout: string;
   stderr: string;
 }
-/** `env`: variables set for this run, over the process's own (a runner that can't set them ignores them). */
-export type CommandRunner = (cmd: string, args: string[], cwd: string, env?: Record<string, string>) => Promise<RunResult>;
+/** What a run may be told beyond its command. `timeoutMs`: stop the command then (default: a minute). */
+export interface RunOptions {
+  timeoutMs?: number;
+}
+/** How long a command may run when nobody says. */
+export const RUN_TIMEOUT_MS = 60_000;
+/**
+ * `env`: variables set for this run, over the process's own (a runner that can't set them ignores them). `opts`:
+ * the run's deadline — the runner ends the command at it, so a caller never gives up on an answer while the
+ * command lives on.
+ */
+export type CommandRunner = (
+  cmd: string,
+  args: string[],
+  cwd: string,
+  env?: Record<string, string>,
+  opts?: RunOptions,
+) => Promise<RunResult>;
 
 /** The exit code a run that timed out reports (as coreutils' `timeout` does): what it was doing may have happened. */
 export const RUN_TIMED_OUT = 124;
@@ -30,7 +46,7 @@ export const RUN_TIMED_OUT = 124;
  * or Node shim (`az.cmd`, npm's) is skipped for its interpreter, any other
  * refuses such an argument (exit 1, said why).
  */
-export const defaultRunner: CommandRunner = (cmd, args, cwd, env) =>
+export const defaultRunner: CommandRunner = (cmd, args, cwd, env, opts) =>
   new Promise((resolve) => {
     const launch = launchFor(cmd, args);
     if ('refused' in launch) {
@@ -50,7 +66,7 @@ export const defaultRunner: CommandRunner = (cmd, args, cwd, env) =>
     const timer = setTimeout(() => {
       child.kill();
       done({ code: RUN_TIMED_OUT, stdout, stderr: stderr || `${cmd} timed out` });
-    }, 60_000);
+    }, opts?.timeoutMs ?? RUN_TIMEOUT_MS);
     child.stdout?.on('data', (d: Buffer) => {
       stdout += d.toString();
     });

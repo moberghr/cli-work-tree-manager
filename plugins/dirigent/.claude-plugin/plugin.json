@@ -1,0 +1,11 @@
+{
+  "name": "dirigent",
+  "description": "Skills for Dirigent — dg-review drives interactive `dg -c` browser diff reviews; dirigent-sessions reads and cleans up your sessions as data; dirigent-plan writes a plan for review in the Plan tab",
+  "version": "1.10.0",
+  "author": {
+    "name": "Moberg HR",
+    "url": "https://github.com/moberghr"
+  },
+  "homepage": "https://github.com/moberghr/dirigent",
+  "strict": false
+}

@@ -85,9 +85,17 @@ describe('the Settings page', () => {
       else values[path] = value;
       return wire(values);
     });
-    await act(async () => root.render(createElement(SettingsTab, { api: { fetchSettings: async () => wire(values), saveSetting } })));
+    const fetchConnections = async () => ({
+      connections: [
+        { id: 'jira', name: 'Jira', usedFor: 'Your issues.', state: 'connected' as const, checkedAt: new Date().toISOString() },
+      ],
+    });
+    await act(async () =>
+      root.render(createElement(SettingsTab, { api: { fetchSettings: async () => wire(values), saveSetting, fetchConnections } })),
+    );
     await flush();
     expect([...host.querySelectorAll('h2')].map((h) => h.textContent)).toEqual([
+      'Connections', // what Dirigent is connected to, before config.json's settings
       'General',
       'Agents & terminals',
       'Theme',
