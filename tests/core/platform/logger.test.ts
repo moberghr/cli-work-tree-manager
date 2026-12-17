@@ -47,7 +47,7 @@ describe('dirigent hook (built binary)', () => {
       const env = { ...process.env, HOME: home, USERPROFILE: home };
       spawnSync(process.execPath, [BIN, 'hook', 'checkpoint'], { env, input: '{}', timeout: 20_000 });
       spawnSync(process.execPath, [BIN, 'todo'], { env, timeout: 20_000 });
-      const log = fs.readFileSync(path.join(home, '.work', 'debug.log'), 'utf-8');
+      const log = fs.readFileSync(path.join(home, '.dirigent', 'debug.log'), 'utf-8');
       expect(log).not.toContain('work started hook');
       expect(log).toContain('--- work started todo ---');
     } finally {
