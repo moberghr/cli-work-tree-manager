@@ -1,7 +1,12 @@
 # Distribution
 
-Three install channels. `work.rb` and `work-desktop.rb` here are the **canonical source** of the
+Three install channels. `dirigent-cli.rb` and `dirigent.rb` here are the **canonical source** of the
 Homebrew formula and cask — the tap repo holds copies.
+
+Through 3.0.0 the tap was `moberghr/work-tree`, the formula `work` and the cask `work-desktop`.
+The tap repo was renamed (GitHub redirects the old address, so a tapped copy keeps updating),
+and `formula_renames.json` / `cask_renames.json` here, copied to the tap's root by the release
+workflow, move an installed `work` or `work-desktop` to the new name on `brew upgrade`.
 
 ## 1. npm (baseline)
 
@@ -29,19 +34,19 @@ the web SPA), `README.md`, and `LICENSE` ship — verify with
 End users:
 
 ```bash
-brew install moberghr/work-tree/work    # provides `work` and `wd`
+brew install moberghr/dirigent/dirigent-cli    # provides `dirigent` and `dg` (and `work`, `wd`)
 ```
 
 ### One-time: create the tap repo
 
-The tap must be a GitHub repo named `homebrew-work-tree` under the `moberghr`
+The tap must be a GitHub repo named `homebrew-dirigent` under the `moberghr`
 org (the `homebrew-` prefix is required; `brew` strips it).
 
 ```bash
-gh repo create moberghr/homebrew-work-tree --public
-git clone https://github.com/moberghr/homebrew-work-tree
-mkdir -p homebrew-work-tree/Formula
-cp packaging/homebrew/work.rb homebrew-work-tree/Formula/work.rb
+gh repo create moberghr/homebrew-dirigent --public
+git clone https://github.com/moberghr/homebrew-dirigent
+mkdir -p homebrew-dirigent/Formula
+cp packaging/homebrew/dirigent-cli.rb homebrew-dirigent/Formula/dirigent-cli.rb
 ```
 
 ### Each release: publish to npm, then update the formula
@@ -60,11 +65,11 @@ SHA=$(curl -sL "$URL" | shasum -a 256 | cut -d' ' -f1)
 echo "url $URL"
 echo "sha256 $SHA"
 
-# 3. edit Formula/work.rb in the tap with the new url + sha256, commit, push.
+# 3. edit Formula/dirigent-cli.rb in the tap with the new url + sha256, commit, push.
 # 4. verify:
-brew install --build-from-source moberghr/work-tree/work
-brew test work
-brew audit --strict --online work
+brew install --build-from-source moberghr/dirigent/dirigent-cli
+brew test dirigent-cli
+brew audit --strict --online dirigent-cli
 ```
 
 Because the formula `depends_on "node"` and `npm install` compiles `node-pty`,
@@ -76,14 +81,14 @@ toolchain (Linux) is required, same caveat as the npm channel.
 End users:
 
 ```bash
-brew install --cask moberghr/work-tree/work-desktop    # /Applications/work.app
+brew install --cask moberghr/dirigent/dirigent    # /Applications/work.app
 ```
 
-`work-desktop.rb` here is the canonical cask. It installs the release's
+`dirigent.rb` here is the canonical cask. It installs the release's
 `WorkDesktop-osx-Portable.zip` (Velopack's `work.app`, with the CLI inside it).
 The release workflow's desktop job, on macOS, fills in the version and the
 sha256 of the zip it just uploaded and writes the result to the tap as
-`Casks/work-desktop.rb` (created on the first release; the same
+`Casks/dirigent.rb` (created on the first release; the same
 `HOMEBREW_TAP_TOKEN`). Nothing to edit by hand per release.
 
 - `auto_updates true`: Velopack updates the app itself, so `brew upgrade`
@@ -103,8 +108,8 @@ brew tap-new --no-git you/test
 T="$(brew --repository)/Library/Taps/you/homebrew-test"; mkdir -p "$T/Casks"
 # a copy with a published version + the sha256 of its WorkDesktop-osx-Portable.zip
 sed -E -e 's#^( *version )".*"#\1"2.0.0"#' -e 's#^( *sha256 )".*"#\1"<sha>"#' \
-  packaging/homebrew/work-desktop.rb > "$T/Casks/work-desktop.rb"
-brew style --cask you/test/work-desktop
-brew install --cask you/test/work-desktop
-brew uninstall --cask you/test/work-desktop && brew untap you/test
+  packaging/homebrew/dirigent.rb > "$T/Casks/dirigent.rb"
+brew style --cask you/test/dirigent
+brew install --cask you/test/dirigent
+brew uninstall --cask you/test/dirigent && brew untap you/test
 ```
