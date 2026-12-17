@@ -33,11 +33,10 @@ const REPO_URL = 'https://github.com/moberghr/dirigent';
 // Not "work": the Windows installer owns %LocalAppData%\<packId> and deletes
 // it on uninstall; the user's state lives in ~/.work, which it never touches.
 export const PACK_ID = 'WorkDesktop';
-const PACK_TITLE = 'work';
-// The name the app shows: the menu bar and the About box on macOS (CFBundleName, and Tauri's productName for the
-// menu's own items). PACK_TITLE stays: it names the installed files (work.app, the Start menu shortcut, the Linux
-// launcher entry), and an update doesn't rename those.
-const APP_NAME = 'Dirigent';
+// The name of what is installed: Dirigent.app, the Start menu shortcut, the Linux launcher entry — and the macOS
+// menu bar and About box (CFBundleName; Tauri's productName for the menu's own items). It was 'work' through 3.0.3:
+// an update keeps the bundle it finds, so an installed work.app renames itself on its next start (app_name.rs).
+const PACK_TITLE = 'Dirigent';
 const PACK_AUTHORS = 'Moberg';
 const BUNDLE_ID = 'hr.moberg.work-desktop'; // = tauri.conf.json identifier; permanent on macOS too
 
@@ -61,7 +60,7 @@ export function target(platform = process.platform, arch = process.arch) {
 /** The shipped .app's Info.plist (vpk copies it as is): its keys, the icon vpk copies under its own name, why it asks. */
 export function osxInfoPlist(t, version) {
   return macInfoPlist({
-    name: APP_NAME,
+    name: PACK_TITLE,
     bundleId: BUNDLE_ID,
     version,
     exe: t.exe,

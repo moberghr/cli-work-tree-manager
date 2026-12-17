@@ -20,6 +20,8 @@
 //! `WORK_DESKTOP_URL` points it at a specific server instead (the latency
 //! script uses a throwaway one).
 
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+mod app_name;
 mod badge;
 #[cfg(target_os = "macos")]
 mod frame_rate;
@@ -70,6 +72,36 @@ fn work_dir() -> Option<PathBuf> {
     std::env::var_os("USERPROFILE")
         .or_else(|| std::env::var_os("HOME"))
         .map(|h| PathBuf::from(h).join(".work"))
+}
+
+/// Tauri's default menu, with the About item's details filled in: the version once (not "3.0.4 (3.0.4)"), who made
+/// it and its licence, where to read more and where your data is.
+#[cfg(target_os = "macos")]
+fn fill_about(app: &tauri::AppHandle) -> tauri::Result<()> {
+    use tauri::menu::{AboutMetadata, MenuItemKind, PredefinedMenuItem};
+    let Some(menu) = app.menu() else {
+        log("no menu to fill the About box in");
+        return Ok(());
+    };
+    // The app's own submenu is the first; About is its first item (tauri's Menu::default).
+    let Some(MenuItemKind::Submenu(own)) = menu.items()?.into_iter().next() else { return Ok(()) };
+    let info = app.package_info();
+    let about = AboutMetadata {
+        name: Some(info.name.clone()),
+        version: Some(info.version.to_string()),
+        // The panel's "(build)" after the version: ours are the same number.
+        short_version: Some(String::new()),
+        copyright: Some("Made by Moberg.".into()),
+        credits: Some(app_name::about_credits(work_dir().as_deref())),
+        ..Default::default()
+    };
+    let item = PredefinedMenuItem::about(app, None, Some(about))?;
+    own.remove_at(0)?;
+    own.insert(&item, 0)?;
+    if DEV {
+        log("the About box is filled in");
+    }
+    Ok(())
 }
 
 /// Where the app (and so all it starts) works from: ~/.work, or the home
@@ -472,6 +504,9 @@ fn main() {
             });
     }
     app.run();
+    // An app installed as work.app takes its new name, once (app_name.rs); it starts again from there.
+    #[cfg(target_os = "macos")]
+    app_name::rename_installed(log);
     }
     // Out of the install folder: what this app starts (dirigent web, the plugin
     // setup, opened links) inherits its working directory, and on Windows a
@@ -504,6 +539,11 @@ fn main() {
     };
     builder
         .setup(move |app| {
+            // The About box: more than the name and version Tauri's own gives it (app_name.rs).
+            #[cfg(target_os = "macos")]
+            if let Err(e) = fill_about(app.handle()) {
+                log(&format!("the About box keeps its default: {e}"));
+            }
             let mut builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .title(if DEV { "Dirigent (dev)" } else { "Dirigent" })
                 .inner_size(1480.0, 940.0)
