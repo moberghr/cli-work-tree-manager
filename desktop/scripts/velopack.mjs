@@ -34,6 +34,10 @@ const REPO_URL = 'https://github.com/moberghr/dirigent';
 // it on uninstall; the user's state lives in ~/.work, which it never touches.
 export const PACK_ID = 'WorkDesktop';
 const PACK_TITLE = 'work';
+// The name the app shows: the menu bar and the About box on macOS (CFBundleName, and Tauri's productName for the
+// menu's own items). PACK_TITLE stays: it names the installed files (work.app, the Start menu shortcut, the Linux
+// launcher entry), and an update doesn't rename those.
+const APP_NAME = 'Dirigent';
 const PACK_AUTHORS = 'Moberg';
 const BUNDLE_ID = 'hr.moberg.work-desktop'; // = tauri.conf.json identifier; permanent on macOS too
 
@@ -57,7 +61,7 @@ export function target(platform = process.platform, arch = process.arch) {
 /** The shipped .app's Info.plist (vpk copies it as is): its keys, the icon vpk copies under its own name, why it asks. */
 export function osxInfoPlist(t, version) {
   return macInfoPlist({
-    name: PACK_TITLE,
+    name: APP_NAME,
     bundleId: BUNDLE_ID,
     version,
     exe: t.exe,
@@ -98,7 +102,11 @@ function main() {
   if (!process.env.SKIP_BUILD) {
     run('npm', ['run', 'build'], { cwd: ROOT });
     run('npm', ['ci'], { cwd: DESKTOP });
-    run('npx', ['tauri', 'build', '--no-bundle'], { cwd: DESKTOP });
+    // The release's version in the binary (the About box says it); tauri.conf.json keeps a placeholder, like package.json.
+    fs.mkdirSync(work, { recursive: true });
+    const versionConf = path.join(work, 'tauri.version.json');
+    fs.writeFileSync(versionConf, JSON.stringify({ version }));
+    run('npx', ['tauri', 'build', '--no-bundle', '--config', versionConf], { cwd: DESKTOP });
   }
 
   // The app, and the CLI beside it as one cli.zip (+ cli.version): runtime.rs unpacks it next to ~/.work.
@@ -165,7 +173,7 @@ function main() {
   ]);
 
   if (process.env.PUBLISH !== '1') {
-    console.log(`\nPacked work ${version} (${t.rid}) in ${releases}. Not published (PUBLISH=1 uploads to ${tag}).`);
+    console.log(`\nPacked Dirigent ${version} (${t.rid}) in ${releases}. Not published (PUBLISH=1 uploads to ${tag}).`);
     return;
   }
   if (!token) throw new Error('PUBLISH=1 needs a GitHub token (GITHUB_TOKEN, or `gh auth login`)');
@@ -184,7 +192,7 @@ function main() {
     '--publish',
     '--merge',
     '--releaseName',
-    `work ${version}`,
+    `Dirigent ${version}`,
     '--tag',
     tag,
   ]);
@@ -203,7 +211,7 @@ function main() {
   ]).split(' ');
   const missing = requiredAssets(t, version).filter((a) => !assets.includes(a));
   if (missing.length) throw new Error(`the release ${tag} is missing ${missing.join(', ')}: re-run the upload before calling it released`);
-  console.log(`\nPublished work ${version} (${t.rid}) to ${tag}.`);
+  console.log(`\nPublished Dirigent ${version} (${t.rid}) to ${tag}.`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

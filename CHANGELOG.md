@@ -3,6 +3,11 @@
 Notable changes per release. Releases up to 1.16.0 are described in the
 [GitHub Releases](https://github.com/moberghr/dirigent/releases).
 
+## Unreleased
+
+- **Homebrew says Dirigent too.** The desktop app is `brew install --cask moberghr/dirigent/dirigent` and the CLI `brew install moberghr/dirigent/dirigent-cli`. If you installed `work` or `work-desktop` from `moberghr/work-tree`, nothing to do: `brew upgrade` moves you to the new names.
+- **The desktop app says Dirigent in its menu and About box.** On a Mac the menu bar, "About", "Hide" and "Quit" said `work`, and About showed "Version 0.1.0" beside the real one. They now say Dirigent and the release's version. The app in your Applications folder and the Start menu shortcut are still named `work`: an update doesn't rename them.
+
 ## 3.0.2 — 2026-12-17
 
 - **Dirigent no longer types into a message you are writing.** A note for a session (a comment, `dirigent send`, a child's report, the PR watch, a plan note, `continue` after a restart or an account switch) was typed into its terminal whenever its agent was idle. If you were halfway through a message there, your text was cut and sent joined with "Dirigent has new notes for you (…)". Now Dirigent types only when nobody has typed in that terminal for two seconds and its prompt is empty. It reads Claude Code's prompt box on screen, so its dim suggestion text doesn't count as a draft. Your keys are held while it types and go in right after its Enter, so nothing of yours is merged or sent with it. Otherwise the note waits: it goes in once you clear the prompt, or rides along with the message you send, however long that takes. The sender is told so: `dirigent send` and the plan tab say it is waiting for unsent text in the terminal, not "typed". Answering a permission prompt from the dashboard while a message of yours sits in that terminal is refused with the reason, because Enter there would send your message. **Restart the terminal host once after updating** (`dirigent pty-host --restart`; your sessions carry on): until then Dirigent types a note only when no terminal has the session open and its prompt is plainly empty, and holds it otherwise, and Allow / Deny from the dashboard works only while no terminal has that session open.
@@ -12,10 +17,6 @@ Notable changes per release. Releases up to 1.16.0 are described in the
 ## 3.0.1 — 2026-12-16
 
 - **Switching a session to another login no longer stops it at Claude Code's "This session belongs to another account".** Claude Code asks this when a conversation started on one login is resumed on another. It asks as soon as the conversation resumes, with the cursor on Exit Claude Code, so the session just sat there and the turn the switch interrupted never carried on. A switch you ask for (one session, `dirigent account switch --all`, or Move all sessions here) now counts as your yes to carry the conversation over: Dirigent picks **Copy to <login> and continue** for that session, and only within ten minutes of the switch. Claude Code then carries on in a copy of the conversation on the new login, the original stays with the old one, and later restarts resume the copy. Dirigent never picks Exit or Change login. If the login on screen isn't the account it switched to, or the screen doesn't look exactly like that question, the session shows as needing you in the Inbox and Activity says why. The switch dialog says so when the two accounts are different logins.
-
-## Unreleased
-
-- **Homebrew says Dirigent too.** The desktop app is `brew install --cask moberghr/dirigent/dirigent` and the CLI `brew install moberghr/dirigent/dirigent-cli`. If you installed `work` or `work-desktop` from `moberghr/work-tree`, nothing to do: `brew upgrade` moves you to the new names.
 
 ## 3.0.0 — 2026-12-16
 

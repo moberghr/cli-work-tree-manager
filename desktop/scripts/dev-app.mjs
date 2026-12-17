@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// The dev app — "work dev", with the DEV icon — beside the installed one:
+// The dev app — "Dirigent dev", with the DEV icon — beside the installed one:
 //
 //   npm run app:dev    this checkout's build on your real sessions: the app
 //                      shows the dev server (`work web --dev`), which it starts
 //   npm run app:demo   the demo (`work web --demo`), started here and stopped
 //                      with the app
-//   … -- --app         (macOS) as "work dev.app", opened with `open`: what
+//   … -- --app         (macOS) as "Dirigent dev.app", opened with `open`: what
 //                      dictation needs (the microphone, speech recognition)
 //
 // Builds the checkout first (dist/ is what the dev server and the demo
@@ -97,14 +97,14 @@ const app = asApp
       stdio: 'inherit',
     });
 
-/** --app: the debug build wrapped in "work dev.app", ad-hoc signed, opened with `open -W` (waits until it quits). */
+/** --app: the debug build wrapped in "Dirigent dev.app", ad-hoc signed, opened with `open -W` (waits until it quits). */
 function openAsApp() {
   run('npx', ['tauri', 'build', '--debug', '--no-bundle', '--config', 'src-tauri/tauri.dev.conf.json', '--features', 'dev'], {
     cwd: DESKTOP,
     env,
   });
   const targetDir = env.CARGO_TARGET_DIR ?? path.join(DESKTOP, 'src-tauri', 'target');
-  const appDir = path.join(targetDir, 'debug', 'work dev.app');
+  const appDir = path.join(targetDir, 'debug', 'Dirigent dev.app');
   fs.rmSync(appDir, { recursive: true, force: true });
   writeDevAppBundle({
     binary: path.join(targetDir, 'debug', 'work-desktop'),

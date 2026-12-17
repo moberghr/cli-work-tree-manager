@@ -26,7 +26,7 @@ rebrand; the rename is done in layers.
     `work hook …`).
   - `~/.work`, the `WORK_*` environment
     variables, the plugin and skill names, and the desktop app's identity (`PACK_ID`, `PACK_TITLE`, the bundle
-    identifier, `work-desktop` executables). The desktop identity is permanent: changing it orphans every installed
+    identifier, `work-desktop` executables; what the app itself shows says Dirigent: `desktop-app.md`). The desktop identity is permanent: changing it orphans every installed
     copy (`desktop/scripts/velopack.mjs`).
   - `.claude/rules/` and the dated documents under `docs/specs`, `docs/plans`, `docs/adr`.
 - **The mark**: a lowercase d drawn as a half note, its stem a tapered baton, the cue a coral point at its tip.

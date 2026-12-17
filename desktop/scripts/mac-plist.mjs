@@ -108,7 +108,7 @@ export function writeDevAppBundle({ binary, appDir, icon, version }) {
   fs.writeFileSync(
     path.join(contents, 'Info.plist'),
     macInfoPlist({
-      name: 'work dev',
+      name: 'Dirigent dev',
       // = tauri.dev.conf.json's identifier: its own WebView profile and privacy settings, beside the installed app.
       bundleId: 'hr.moberg.work-desktop.dev',
       version,
