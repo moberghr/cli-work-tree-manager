@@ -105,7 +105,9 @@ export function PromptsMenu({ session, loadPrompts = fetchPrompts, send = sendPr
           {list === null ? (
             <li className="wd-prompts-empty">Loading…</li>
           ) : list.length === 0 ? (
-            <li className="wd-prompts-empty">No prompts for this repo. Add some under "prompts" in ~/.work/config.json.</li>
+            <li className="wd-prompts-empty">
+              No prompts for this repo. Add some under "prompts" in Dirigent's config.json (dirigent config edit).
+            </li>
           ) : (
             list.map((p) => (
               <li key={p.label} role="none">

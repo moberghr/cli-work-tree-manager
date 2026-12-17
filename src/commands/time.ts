@@ -1,4 +1,5 @@
 import chalk from 'chalk';
+import { configDirShown } from '../core/platform/config-dir.js';
 import type { CommandModule } from 'yargs';
 import { loadConfig } from '../core/platform/config.js';
 import { loadHistory } from '../core/sessions/history.js';
@@ -63,7 +64,9 @@ export const timeCommand: CommandModule = {
       if (!settings) {
         console.error(
           chalk.red(
-            'Jira worklogs are not set up: add jiraWorklog { site, email } to ~/.work/config.json and put an API token in JIRA_API_TOKEN.',
+            'Jira worklogs are not set up: add jiraWorklog { site, email } to ' +
+              configDirShown() +
+              '/config.json and put an API token in JIRA_API_TOKEN.',
           ),
         );
         process.exitCode = 1;

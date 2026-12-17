@@ -39,9 +39,9 @@ async function session(branch: string) {
 }
 
 function config(plan: object | null): void {
-  fs.mkdirSync(path.join(os.homedir(), '.work'), { recursive: true });
+  fs.mkdirSync(path.join(os.homedir(), '.dirigent'), { recursive: true });
   fs.writeFileSync(
-    path.join(os.homedir(), '.work', 'config.json'),
+    path.join(os.homedir(), '.dirigent', 'config.json'),
     JSON.stringify({ worktreesRoot: os.homedir(), ...(plan ? { plan } : {}) }),
   );
 }

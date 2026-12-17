@@ -133,7 +133,7 @@ describe('config group remove', () => {
 
   it('deletes the group claude.md file', () => {
     seedConfig({ groups: { fullstack: ['api', 'web'] } });
-    const claudeMdPath = path.join(tmpDir, '.work', 'fullstack.claude.md');
+    const claudeMdPath = path.join(tmpDir, '.dirigent', 'fullstack.claude.md');
     fs.writeFileSync(claudeMdPath, '# test');
 
     run('remove', 'fullstack');

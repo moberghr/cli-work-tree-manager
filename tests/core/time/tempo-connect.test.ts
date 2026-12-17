@@ -89,7 +89,7 @@ describe('setting Tempo up from the app', () => {
   it.skipIf(process.platform === 'win32')('kept in ~/.work for you alone (0600), read back, forgotten', () => {
     expect(readStoredTempoToken()).toBeNull();
     storeTempoToken('kept-token');
-    const file = path.join(os.homedir(), '.work', 'tempo-token.json');
+    const file = path.join(os.homedir(), '.dirigent', 'tempo-token.json');
     expect(fs.statSync(file).mode & 0o777).toBe(0o600);
     expect(readStoredTempoToken()).toBe('kept-token');
     forgetTempoToken();

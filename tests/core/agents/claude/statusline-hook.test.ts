@@ -35,7 +35,7 @@ function setOriginal(command: string | null): void {
 
 describe('runStatusLineHook', () => {
   beforeEach(() => {
-    fs.rmSync(path.join(os.homedir(), '.work'), { recursive: true, force: true });
+    fs.rmSync(path.join(os.homedir(), '.dirigent'), { recursive: true, force: true });
     fs.rmSync(path.join(os.homedir(), '.claude'), { recursive: true, force: true });
     logged.length = 0;
   });
@@ -94,7 +94,7 @@ describe('runStatusLineHook', () => {
 
   it('settings still wrapped by an older dirigent web with a damaged saved line: logged, and nothing is printed', async () => {
     setOriginal('dirigent hook statusline || (echo mine)');
-    const file = path.join(os.homedir(), '.work', 'statusline.json');
+    const file = path.join(os.homedir(), '.dirigent', 'statusline.json');
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, '{broken');
     expect(await run(input)).toBe('');
@@ -103,7 +103,7 @@ describe('runStatusLineHook', () => {
 
   it("with work's line chosen (config claudeStatusLine), draws it and runs nothing of the user's; still records", async () => {
     setOriginal('echo mine');
-    const config = path.join(os.homedir(), '.work', 'config.json');
+    const config = path.join(os.homedir(), '.dirigent', 'config.json');
     fs.mkdirSync(path.dirname(config), { recursive: true });
     fs.writeFileSync(config, JSON.stringify({ claudeStatusLine: 'work', claudeAccounts: { admin: path.join(os.tmpdir(), 'adm') } }));
     const out = await run(JSON.stringify({ ...JSON.parse(input), model: { display_name: 'Opus' } }), {

@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { isPidAlive } from '../../../../src/core/platform/process.js';
 import { isOurs, originalStatusLine, runStatusLineCommand, shellFor } from '../../../../src/core/agents/claude/statusline-run.js';
 
-const savedFile = () => path.join(os.homedir(), '.work', 'statusline.json');
+const savedFile = () => path.join(os.homedir(), '.dirigent', 'statusline.json');
 
 /** Poll until `cond` holds or `ms` pass. */
 async function waitFor(cond: () => boolean, ms = 5000): Promise<boolean> {

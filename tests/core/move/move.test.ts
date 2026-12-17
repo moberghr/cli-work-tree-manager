@@ -81,7 +81,7 @@ describe('moving to another computer (real git, two homes)', () => {
     newHome = path.join(root, 'new');
     bundle = path.join(root, 'bundle');
     origin = path.join(root, 'origin.git');
-    fs.mkdirSync(path.join(oldHome, '.work'), { recursive: true });
+    fs.mkdirSync(path.join(oldHome, '.dirigent'), { recursive: true });
     fs.mkdirSync(newHome, { recursive: true });
     home = vi.spyOn(os, 'homedir').mockReturnValue(oldHome);
 
@@ -135,8 +135,8 @@ describe('moving to another computer (real git, two homes)', () => {
     const projects = path.join(claudeProjectsRoot(), encodeProjectDir(wt));
     fs.mkdirSync(projects, { recursive: true });
     fs.writeFileSync(path.join(projects, 'conv.jsonl'), '{"type":"user","message":{"content":"build it"}}\n');
-    fs.mkdirSync(path.join(oldHome, '.work', 'conversations', sessionIdFor(session)), { recursive: true });
-    fs.writeFileSync(path.join(oldHome, '.work', 'conversations', sessionIdFor(session), 'conv.jsonl'), 'copy\n');
+    fs.mkdirSync(path.join(oldHome, '.dirigent', 'conversations', sessionIdFor(session)), { recursive: true });
+    fs.writeFileSync(path.join(oldHome, '.dirigent', 'conversations', sessionIdFor(session), 'conv.jsonl'), 'copy\n');
   }, 120_000); // real git: repos, a clone, a worktree, pushes — slow on a CI runner
   afterAll(() => {
     home.mockRestore();
@@ -156,7 +156,7 @@ describe('moving to another computer (real git, two homes)', () => {
 
   it('exports a bundle: database, config, conversations, transcripts, and each repo with its origin', () => {
     // An archive's copied local settings (they can hold secrets) stay on this computer; the rest of it goes.
-    const archived = path.join(oldHome, '.work', 'archive', 'a1');
+    const archived = path.join(oldHome, '.dirigent', 'archive', 'a1');
     fs.mkdirSync(path.join(archived, 'ignored', 'api'), { recursive: true });
     fs.writeFileSync(path.join(archived, 'ignored', 'api', '.env.local'), 'TOKEN=secret');
     fs.writeFileSync(path.join(archived, 'archive.json'), '{}');
@@ -187,7 +187,7 @@ describe('moving to another computer (real git, two homes)', () => {
     expect(s.repos).toEqual(['api']); // its own repo list travels with it
     expect(fs.readFileSync(path.join(s.paths[0], 'feature.txt'), 'utf8')).toBe('the feature');
     expect(fs.existsSync(path.join(claudeProjectsRoot(), encodeProjectDir(s.paths[0]), 'conv.jsonl'))).toBe(true);
-    expect(fs.existsSync(path.join(newHome, '.work', 'conversations', sessionIdFor(s), 'conv.jsonl'))).toBe(true);
+    expect(fs.existsSync(path.join(newHome, '.dirigent', 'conversations', sessionIdFor(s), 'conv.jsonl'))).toBe(true);
     expect(withDb((d) => (d.prepare('SELECT COUNT(*) AS n FROM pty_sessions').get() as { n: number }).n)).toBe(0);
     // Claude accounts' folders moved to the new home like the rest; the report names them to log in to again.
     expect(config.claudeAccounts).toEqual({ work: path.join(newHome, '.claude-work'), spare: path.join(newHome, '.claude-spare') });

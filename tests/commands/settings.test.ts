@@ -46,7 +46,7 @@ afterEach(() => {
 
 const run = (argv: Record<string, unknown> = {}) =>
   (settingsCommand.handler as (a: unknown) => Promise<void>)({ _: ['settings'], ...argv });
-const raw = () => JSON.parse(fs.readFileSync(path.join(home, '.work', 'config.json'), 'utf8')) as Record<string, unknown>;
+const raw = () => JSON.parse(fs.readFileSync(path.join(home, '.dirigent', 'config.json'), 'utf8')) as Record<string, unknown>;
 
 describe('parseSetting', () => {
   it('reads a value as its kind takes it', () => {

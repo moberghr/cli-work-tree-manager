@@ -21,12 +21,12 @@ afterEach(() => {
 describe('getConfigDir', () => {
   it('creates .work directory if missing', () => {
     const dir = getConfigDir();
-    expect(dir).toBe(path.join(tmpDir, '.work'));
+    expect(dir).toBe(path.join(tmpDir, '.dirigent'));
     expect(fs.existsSync(dir)).toBe(true);
   });
 
   it('returns existing .work directory', () => {
-    fs.mkdirSync(path.join(tmpDir, '.work'));
+    fs.mkdirSync(path.join(tmpDir, '.dirigent'));
     const dir = getConfigDir();
     expect(fs.existsSync(dir)).toBe(true);
   });
@@ -38,7 +38,7 @@ describe('loadConfig', () => {
   });
 
   it('loads and parses valid config', () => {
-    const configDir = path.join(tmpDir, '.work');
+    const configDir = path.join(tmpDir, '.dirigent');
     fs.mkdirSync(configDir, { recursive: true });
 
     const data: WorkConfig = {
@@ -56,7 +56,7 @@ describe('loadConfig', () => {
   });
 
   it('prWatch.fixConflicts is on unless set to false (asking Claude to resolve a merge conflict)', () => {
-    const configDir = path.join(tmpDir, '.work');
+    const configDir = path.join(tmpDir, '.dirigent');
     fs.mkdirSync(configDir, { recursive: true });
     const write = (prWatch: unknown) =>
       fs.writeFileSync(path.join(configDir, 'config.json'), JSON.stringify({ worktreesRoot: '/wt', prWatch }));
@@ -67,7 +67,7 @@ describe('loadConfig', () => {
   });
 
   it('loads launchViaHost only as a real boolean, so an absent key keeps the default (host)', () => {
-    const configDir = path.join(tmpDir, '.work');
+    const configDir = path.join(tmpDir, '.dirigent');
     fs.mkdirSync(configDir, { recursive: true });
     const write = (v: unknown) =>
       fs.writeFileSync(path.join(configDir, 'config.json'), JSON.stringify({ worktreesRoot: '/wt', launchViaHost: v }));
@@ -84,7 +84,7 @@ describe('loadConfig', () => {
   });
 
   it('loads claudeStatusLine only as work or own', () => {
-    const configDir = path.join(tmpDir, '.work');
+    const configDir = path.join(tmpDir, '.dirigent');
     fs.mkdirSync(configDir, { recursive: true });
     const write = (claudeStatusLine: unknown) =>
       fs.writeFileSync(path.join(configDir, 'config.json'), JSON.stringify({ worktreesRoot: '/wt', claudeStatusLine }));
@@ -97,7 +97,7 @@ describe('loadConfig', () => {
   });
 
   it('loads usage.statusLine: off only for false, on for anything else in a usage object', () => {
-    const configDir = path.join(tmpDir, '.work');
+    const configDir = path.join(tmpDir, '.dirigent');
     fs.mkdirSync(configDir, { recursive: true });
     const write = (usage: unknown) =>
       fs.writeFileSync(path.join(configDir, 'config.json'), JSON.stringify({ worktreesRoot: '/wt', usage }));
@@ -114,7 +114,7 @@ describe('loadConfig', () => {
   });
 
   it('loads sessionFolders only as a real boolean (the switch is off unless it is true)', () => {
-    const configDir = path.join(tmpDir, '.work');
+    const configDir = path.join(tmpDir, '.dirigent');
     fs.mkdirSync(configDir, { recursive: true });
     const write = (v: unknown) =>
       fs.writeFileSync(path.join(configDir, 'config.json'), JSON.stringify({ worktreesRoot: '/wt', sessionFolders: v }));
@@ -129,14 +129,14 @@ describe('loadConfig', () => {
   });
 
   it('loads the opt-in notifications flag', () => {
-    const configDir = path.join(tmpDir, '.work');
+    const configDir = path.join(tmpDir, '.dirigent');
     fs.mkdirSync(configDir, { recursive: true });
     fs.writeFileSync(path.join(configDir, 'config.json'), JSON.stringify({ worktreesRoot: '/wt', notifications: true }));
     expect(loadConfig()?.notifications).toBe(true);
   });
 
   it('reads terminalApp (a name) beside terminal (how work’s own terminals look), keeping both', () => {
-    const configDir = path.join(tmpDir, '.work');
+    const configDir = path.join(tmpDir, '.dirigent');
     fs.mkdirSync(configDir, { recursive: true });
     const terminal = { theme: 'dracula', fontSize: 14 };
     fs.writeFileSync(path.join(configDir, 'config.json'), JSON.stringify({ worktreesRoot: '/wt', terminalApp: 'kitty', terminal }));
@@ -148,14 +148,14 @@ describe('loadConfig', () => {
   });
 
   it('coerces notifications to false when absent (opt-in default off)', () => {
-    const configDir = path.join(tmpDir, '.work');
+    const configDir = path.join(tmpDir, '.dirigent');
     fs.mkdirSync(configDir, { recursive: true });
     fs.writeFileSync(path.join(configDir, 'config.json'), JSON.stringify({ worktreesRoot: '/wt' }));
     expect(loadConfig()?.notifications).toBe(false);
   });
 
   it('coerces a truthy non-boolean notifications value to false (only true enables)', () => {
-    const configDir = path.join(tmpDir, '.work');
+    const configDir = path.join(tmpDir, '.dirigent');
     fs.mkdirSync(configDir, { recursive: true });
     fs.writeFileSync(path.join(configDir, 'config.json'), JSON.stringify({ worktreesRoot: '/wt', notifications: 'yes' }));
     const loaded = loadConfig();
@@ -164,14 +164,14 @@ describe('loadConfig', () => {
   });
 
   it('coerces notifications: 1 to a real boolean false', () => {
-    const configDir = path.join(tmpDir, '.work');
+    const configDir = path.join(tmpDir, '.dirigent');
     fs.mkdirSync(configDir, { recursive: true });
     fs.writeFileSync(path.join(configDir, 'config.json'), JSON.stringify({ worktreesRoot: '/wt', notifications: 1 }));
     expect(loadConfig()?.notifications).toBe(false);
   });
 
   it('returns null for invalid JSON', () => {
-    const configDir = path.join(tmpDir, '.work');
+    const configDir = path.join(tmpDir, '.dirigent');
     fs.mkdirSync(configDir, { recursive: true });
     fs.writeFileSync(path.join(configDir, 'config.json'), '{bad json');
 
@@ -179,7 +179,7 @@ describe('loadConfig', () => {
   });
 
   it('fills in missing fields with defaults', () => {
-    const configDir = path.join(tmpDir, '.work');
+    const configDir = path.join(tmpDir, '.dirigent');
     fs.mkdirSync(configDir, { recursive: true });
     fs.writeFileSync(path.join(configDir, 'config.json'), JSON.stringify({ worktreesRoot: '/wt' }));
 
@@ -196,21 +196,21 @@ describe('loadConfig', () => {
   });
 
   it('accepts a valid portRange', () => {
-    const configDir = path.join(tmpDir, '.work');
+    const configDir = path.join(tmpDir, '.dirigent');
     fs.mkdirSync(configDir, { recursive: true });
     fs.writeFileSync(path.join(configDir, 'config.json'), JSON.stringify({ worktreesRoot: '/wt', portRange: { start: 4000, end: 4099 } }));
     expect(loadConfig()?.portRange).toEqual({ start: 4000, end: 4099 });
   });
 
   it('drops an invalid portRange (privileged port) to undefined', () => {
-    const configDir = path.join(tmpDir, '.work');
+    const configDir = path.join(tmpDir, '.dirigent');
     fs.mkdirSync(configDir, { recursive: true });
     fs.writeFileSync(path.join(configDir, 'config.json'), JSON.stringify({ worktreesRoot: '/wt', portRange: { start: 80, end: 4000 } }));
     expect(loadConfig()?.portRange).toBeUndefined();
   });
 
   it('preserves a valid statusHooks array', () => {
-    const configDir = path.join(tmpDir, '.work');
+    const configDir = path.join(tmpDir, '.dirigent');
     fs.mkdirSync(configDir, { recursive: true });
     fs.writeFileSync(
       path.join(configDir, 'config.json'),
@@ -223,7 +223,7 @@ describe('loadConfig', () => {
   });
 
   it('coerces a non-array statusHooks value to an empty array', () => {
-    const configDir = path.join(tmpDir, '.work');
+    const configDir = path.join(tmpDir, '.dirigent');
     fs.mkdirSync(configDir, { recursive: true });
     fs.writeFileSync(path.join(configDir, 'config.json'), JSON.stringify({ worktreesRoot: '/wt', statusHooks: { on: 'idle' } }));
     const loaded = loadConfig();
@@ -234,8 +234,8 @@ describe('loadConfig', () => {
 
 describe('keys loadConfig does not model', () => {
   it("kept as written through a load and a save: the Settings page's theme and terminal, even a value no list knows, and anything else", () => {
-    fs.mkdirSync(path.join(tmpDir, '.work'), { recursive: true });
-    const file = path.join(tmpDir, '.work', 'config.json');
+    fs.mkdirSync(path.join(tmpDir, '.dirigent'), { recursive: true });
+    const file = path.join(tmpDir, '.dirigent', 'config.json');
     const written = {
       theme: 'solarized',
       terminal: { theme: 'midnight', fontSize: 15, colors: { background: '#101014', cursor: 'red', nope: '#fff' } },
@@ -247,8 +247,8 @@ describe('keys loadConfig does not model', () => {
   });
 
   it('a key it models is still checked: a bad value goes', () => {
-    fs.mkdirSync(path.join(tmpDir, '.work'), { recursive: true });
-    const file = path.join(tmpDir, '.work', 'config.json');
+    fs.mkdirSync(path.join(tmpDir, '.dirigent'), { recursive: true });
+    const file = path.join(tmpDir, '.dirigent', 'config.json');
     fs.writeFileSync(file, JSON.stringify({ worktreesRoot: '/w', repos: {}, launchViaHost: 'yes', notifications: 'on' }));
     expect(loadConfig()).toMatchObject({ launchViaHost: undefined, notifications: false });
     saveConfig(loadConfig()!);
@@ -258,17 +258,17 @@ describe('keys loadConfig does not model', () => {
   });
 
   it('a file that is not an object adds nothing', () => {
-    fs.mkdirSync(path.join(tmpDir, '.work'), { recursive: true });
-    fs.writeFileSync(path.join(tmpDir, '.work', 'config.json'), JSON.stringify(['a']));
+    fs.mkdirSync(path.join(tmpDir, '.dirigent'), { recursive: true });
+    fs.writeFileSync(path.join(tmpDir, '.dirigent', 'config.json'), JSON.stringify(['a']));
     expect(Object.keys(loadConfig()!)).not.toContain('0');
   });
 });
 
 describe("the Time tab's settings (time)", () => {
   it('kept when loaded (reported: they were dropped, so a gap ticket never applied); a bad value is left to its default', () => {
-    fs.mkdirSync(path.join(tmpDir, '.work'), { recursive: true });
+    fs.mkdirSync(path.join(tmpDir, '.dirigent'), { recursive: true });
     fs.writeFileSync(
-      path.join(tmpDir, '.work', 'config.json'),
+      path.join(tmpDir, '.dirigent', 'config.json'),
       JSON.stringify({
         worktreesRoot: '/w',
         repos: {},
@@ -295,9 +295,9 @@ describe("the Time tab's settings (time)", () => {
   });
 
   it('what the timesheet tool had: effort, vacation days, how far back, hints (a real key and words that mean it; else dropped)', () => {
-    fs.mkdirSync(path.join(tmpDir, '.work'), { recursive: true });
+    fs.mkdirSync(path.join(tmpDir, '.dirigent'), { recursive: true });
     fs.writeFileSync(
-      path.join(tmpDir, '.work', 'config.json'),
+      path.join(tmpDir, '.dirigent', 'config.json'),
       JSON.stringify({
         worktreesRoot: '/w',
         repos: {},
@@ -371,7 +371,7 @@ describe('saveConfig', () => {
 
     saveConfig(data);
 
-    const configPath = path.join(tmpDir, '.work', 'config.json');
+    const configPath = path.join(tmpDir, '.dirigent', 'config.json');
     expect(fs.existsSync(configPath)).toBe(true);
 
     const raw = fs.readFileSync(configPath, 'utf-8');
@@ -405,7 +405,7 @@ describe('saveConfig', () => {
 
 describe('claudeAccounts / claudeAccount', () => {
   const load = (cfg: Record<string, unknown>) => {
-    const configDir = path.join(tmpDir, '.work');
+    const configDir = path.join(tmpDir, '.dirigent');
     fs.mkdirSync(configDir, { recursive: true });
     fs.writeFileSync(path.join(configDir, 'config.json'), JSON.stringify({ worktreesRoot: '/wt', ...cfg }));
     return loadConfig();

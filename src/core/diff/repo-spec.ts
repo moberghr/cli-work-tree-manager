@@ -1,6 +1,6 @@
 import fs from 'node:fs';
+import { configDirPath } from '../platform/config-dir.js';
 import path from 'node:path';
-import os from 'node:os';
 import crypto from 'node:crypto';
 
 export interface RepoSpec {
@@ -26,7 +26,7 @@ export function scopeHashFor(keyPaths: string[]): string {
  *  single repo, all roots (sorted) for a group. The hash gives each scope
  *  its own stem; callers append `.pid`, `.url`, `.log` as needed. */
 export function stableDiffPath(keyPaths: string[]): string {
-  const dir = path.join(os.homedir(), '.work', 'diffs');
+  const dir = path.join(configDirPath(), 'diffs');
   fs.mkdirSync(dir, { recursive: true });
   return path.join(dir, scopeHashFor(keyPaths));
 }

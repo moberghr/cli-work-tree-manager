@@ -67,13 +67,24 @@ fn dev_server_command() -> Command {
 }
 
 fn work_dir() -> Option<PathBuf> {
-    std::env::var_os("USERPROFILE")
-        .or_else(|| std::env::var_os("HOME"))
-        .map(|h| PathBuf::from(h).join(".work"))
+    std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")).map(|h| home_folder(Path::new(&h)))
 }
 
-/// Where the app (and so all it starts) works from: ~/.work, or the home
-/// folder before ~/.work exists — never the install folder Velopack replaces.
+/// Dirigent's folder in this home: `~/.dirigent` when it is there; else `~/.work` when that is there (whoever used
+/// work keeps the folder they have); else `~/.dirigent`, which a first install makes. The CLI decides the same way
+/// (`configDirPath`, src/core/platform/config-dir.ts): the two must agree, or the app and the CLI would keep their
+/// state in two places.
+fn home_folder(home: &Path) -> PathBuf {
+    let (now, old) = (home.join(".dirigent"), home.join(".work"));
+    if !now.exists() && old.exists() {
+        old
+    } else {
+        now
+    }
+}
+
+/// Where the app (and so all it starts) works from: Dirigent's folder, or the home
+/// folder before that exists — never the install folder Velopack replaces.
 fn neutral_dir(work: Option<PathBuf>) -> Option<PathBuf> {
     let work = work?;
     if work.is_dir() {
@@ -82,7 +93,7 @@ fn neutral_dir(work: Option<PathBuf>) -> Option<PathBuf> {
     work.parent().filter(|h| h.is_dir()).map(Path::to_path_buf)
 }
 
-/// One line to ~/.work/desktop.log (release builds have no console).
+/// One line to desktop.log in Dirigent's folder (release builds have no console).
 fn log(msg: &str) {
     let Some(dir) = work_dir() else { return };
     let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
@@ -716,6 +727,22 @@ fn watch_page(window: tauri::WebviewWindow) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_folder_is_the_one_you_have_or_the_new_name() {
+        let base = std::env::temp_dir().join(format!("dirigent-home-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        // A first install: nothing there yet.
+        assert_eq!(home_folder(&base), base.join(".dirigent"));
+        // Someone who used work keeps ~/.work.
+        std::fs::create_dir_all(base.join(".work")).unwrap();
+        assert_eq!(home_folder(&base), base.join(".work"));
+        // The new name wins once it is there, whatever makes a ~/.work later.
+        std::fs::create_dir_all(base.join(".dirigent")).unwrap();
+        assert_eq!(home_folder(&base), base.join(".dirigent"));
+        let _ = std::fs::remove_dir_all(&base);
+    }
 
     #[test]
     fn the_microphone_only_for_work_web_the_camera_never_the_rest_as_the_webview_would() {

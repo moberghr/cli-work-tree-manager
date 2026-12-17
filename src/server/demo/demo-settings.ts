@@ -45,7 +45,7 @@ export function createDemoSettings(repoPathOf: (alias: string) => string | null)
   const read = (): SettingsWire => ({
     values: { ...values },
     ...(keys ? { keys: checkKeys(keys).config } : {}),
-    configPath: '~/.work/config.json (demo: kept in memory)',
+    configPath: '~/.dirigent/config.json (demo: kept in memory)',
   });
   const readRepo = (alias: string): RepoSettingsWire => {
     const p = repoPathOf(alias);

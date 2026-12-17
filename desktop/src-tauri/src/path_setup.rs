@@ -45,13 +45,18 @@ pub fn without_entry(path: &str, dir: &str, sep: char) -> Option<String> {
     (next != path).then_some(next)
 }
 
-/// A profile's text with the PATH line added, or None when it has it.
+/// The name of Dirigent's folder (`.work` or `.dirigent`), from its `bin` folder.
+pub fn folder_name(bin: &Path) -> String {
+    bin.parent().and_then(Path::file_name).map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| ".dirigent".into())
+}
+
+/// A profile's text with the PATH line added, or None when it has it. `folder`: Dirigent's folder, by name.
 #[cfg_attr(windows, allow(dead_code))]
-pub fn with_profile_line(text: &str) -> Option<String> {
+pub fn with_profile_line(text: &str, folder: &str) -> Option<String> {
     if text.contains(PROFILE_MARK) {
         return None;
     }
-    let line = format!("export PATH=\"$PATH:$HOME/.work/bin\" {PROFILE_MARK}\n");
+    let line = format!("export PATH=\"$PATH:$HOME/{folder}/bin\" {PROFILE_MARK}\n");
     Some(if text.is_empty() || text.ends_with('\n') { format!("{text}{line}") } else { format!("{text}\n{line}") })
 }
 
@@ -106,7 +111,7 @@ pub fn add(bin: &Path) -> bool {
     #[cfg(not(windows))]
     {
         let _ = dir;
-        add_to_profiles()
+        add_to_profiles(&folder_name(bin))
     }
 }
 
@@ -126,7 +131,7 @@ pub fn remove(bin: &Path) -> bool {
 }
 
 #[cfg(not(windows))]
-fn add_to_profiles() -> bool {
+fn add_to_profiles(folder: &str) -> bool {
     use std::fs;
     let Some(home) = std::env::var_os("HOME").map(std::path::PathBuf::from) else { return false };
     // The shell's own startup files that exist, plus the default one for the platform.
@@ -138,7 +143,7 @@ fn add_to_profiles() -> bool {
             continue;
         }
         let text = fs::read_to_string(&file).unwrap_or_default();
-        if let Some(next) = with_profile_line(&text) {
+        if let Some(next) = with_profile_line(&text, folder) {
             changed |= fs::write(&file, next).is_ok();
         }
     }
@@ -165,9 +170,12 @@ mod tests {
 
     #[test]
     fn profile_line_once() {
-        let once = with_profile_line("alias ll='ls -l'").unwrap();
+        let once = with_profile_line("alias ll='ls -l'", ".work").unwrap();
         assert!(once.starts_with("alias ll='ls -l'\nexport PATH=\"$PATH:$HOME/.work/bin\""));
-        assert_eq!(with_profile_line(&once), None);
-        assert!(with_profile_line("").unwrap().starts_with("export PATH"));
+        assert_eq!(with_profile_line(&once, ".work"), None);
+        // A first install's folder; and a profile that has the line keeps it, whatever the folder.
+        assert!(with_profile_line("", ".dirigent").unwrap().contains("$HOME/.dirigent/bin"));
+        assert_eq!(with_profile_line(&once, ".dirigent"), None);
+        assert!(with_profile_line("", ".work").unwrap().starts_with("export PATH"));
     }
 }

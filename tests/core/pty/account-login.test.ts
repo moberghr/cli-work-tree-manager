@@ -67,7 +67,7 @@ describe('accountLoginSpec', () => {
   });
 
   it("lives under work's own folder", () => {
-    expect(accountLoginDir()).toBe(path.join(home, '.work', 'account-login'));
+    expect(accountLoginDir()).toBe(path.join(home, '.dirigent', 'account-login'));
   });
 });
 

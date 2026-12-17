@@ -173,6 +173,6 @@ describe('config.json writes are atomic (§5.3)', () => {
   it('writes via temp + rename and leaves no temp file', () => {
     saveConfig({ worktreesRoot: '/wt', repos: { a: '/a' }, groups: {}, copyFiles: [] });
     expect(loadConfig()?.repos).toEqual({ a: '/a' });
-    expect(fs.readdirSync(path.join(home, '.work')).filter((f) => f.includes('.tmp-'))).toEqual([]);
+    expect(fs.readdirSync(path.join(home, '.dirigent')).filter((f) => f.includes('.tmp-'))).toEqual([]);
   });
 });

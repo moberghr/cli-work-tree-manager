@@ -154,7 +154,7 @@ export const webCommand: CommandModule = {
         type: 'boolean',
         default: false,
         describe:
-          'Run the dashboard against a simulated, in-memory world (no repos, agents or ~/.work touched) — for screenshots, UI work and demos. Runs beside a real dirigent web.',
+          'Run the dashboard against a simulated, in-memory world (no repos, agents or settings of yours touched) — for screenshots, UI work and demos. Runs beside a real dirigent web.',
       })
       .option('tour', {
         type: 'boolean',
@@ -445,7 +445,7 @@ async function runDemo(open: boolean, tour = false): Promise<void> {
   // --tour: the page starts the guided tour (guided-tour.md); it runs in place and ends there.
   const page = tour ? `${handle.url}?tour=1` : handle.url;
   info(chalk.cyan(`dirigent web DEMO at ${page}`));
-  info(chalk.gray('Simulated data only: nothing here touches your repos, agents or ~/.work. Ctrl+C to stop.'));
+  info(chalk.gray('Simulated data only: nothing here touches your repos, agents or settings. Ctrl+C to stop.'));
   if (open) openUrl(page);
   const stop = () => {
     void handle.stop().finally(() => process.exit(0));
