@@ -70,6 +70,11 @@ rebrand; the rename is done in layers.
   the pointer. All of it sits behind `prefers-reduced-motion: no-preference` (CSS) and `calm` (script): with
   reduced motion the page is complete and still — every step shown, the sentence written, the list with one
   session asking. WHEN adding motion there, keep both gates, and give any loop a way to stop it.
+- **On a Mac the website puts Homebrew first** (the page's script, `os === 'mac'`): the command beside the two
+  Download buttons is the cask's, the Homebrew line sits above the downloads, and the command-line block leads
+  with the formula and names npm second. The page's HTML keeps npm first, so that is what everyone else and a
+  visitor without scripts sees. The viewer's caption is given the height of its longest text (`room()`), so
+  changing view never moves the page.
 - **In messages the product is Dirigent** ("Dirigent can't read…", "in Dirigent's Plan tab", "a Dirigent session"),
   capitalised as in prose; a command is `dirigent …`. Left as they are on purpose: the marker the desktop app
   writes into shell profiles (`# added by the work app`, `path_setup.rs`: it is matched to find the line again),

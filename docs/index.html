@@ -411,6 +411,24 @@
   .term-box button { position: absolute; top: 30px; right: 10px; font: 500 13px/1 var(--font-body); color: #e6edf3; background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 6px; padding: 8px 11px; cursor: pointer; min-width: 62px; }
   .term-box button:hover { background: rgba(255, 255, 255, 0.2); border-color: rgba(255, 255, 255, 0.5); }
 
+  /* A little more of the brand's two colours: the newest note, the six reasons, the dark card, the questions */
+  .news li:first-child { background: var(--accent-dim); }
+  .news li:first-child .tag { color: #fff; background: var(--accent); }
+  .why dt { display: flex; align-items: baseline; gap: 12px; }
+  .why dt::before { content: ""; flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--accent-light); transform: translateY(-1px); }
+  .why div:first-child dt::before { background: #ff7a5c; }
+  .why dd { padding-left: 21px; }
+  .yours { background: linear-gradient(150deg, #1c0a5e 0%, #121212 46%); }
+  .yours h2::after { content: ""; display: block; width: 12px; height: 12px; margin-top: 22px; border-radius: 50%; background: #ff7a5c; }
+  .yours li b { display: flex; align-items: baseline; gap: 10px; }
+  .yours li b::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: #9d8bff; transform: translateY(-2px); }
+  .qa summary::after { color: var(--accent-light); }
+  .qa details[open] summary { color: var(--accent-light); }
+  .tile { border-top: 3px solid var(--accent-light); }
+  .term-box .term .me, .term .me { color: #ff7a5c; }
+  .brew-first { margin-bottom: 14px; }
+  .get.brew .get-or { display: none; }
+
   /* Everything that moves, only for a visitor who hasn't asked for less of it */
   @media (prefers-reduced-motion: no-preference) {
     .live-rows li[data-s="work"] .st { animation: live-spin 1.5s linear infinite; }
@@ -774,14 +792,14 @@
         <li><a data-os="mac" href="https://github.com/moberghr/dirigent/releases/latest/download/WorkDesktop-osx-Setup.pkg"><b>macOS</b><small>Apple silicon · .pkg</small></a></li>
         <li><a data-os="linux" href="https://github.com/moberghr/dirigent/releases/latest/download/WorkDesktop.AppImage"><b>Linux</b><small>AppImage</small></a></li>
       </ul>
-      <p>On a Mac with Homebrew: <code>brew install --cask moberghr/dirigent/dirigent</code></p>
+      <p id="brew-app">On a Mac with Homebrew: <code>brew install --cask moberghr/dirigent/dirigent</code></p>
     </div>
     <div>
       <h3>Or the command line</h3>
       <p>The same dashboard, in your browser. Needs Node 22.13 or newer.</p>
-<div class="term-box"><button type="button" data-copy-text="npm install -g @moberg_hr/dirigent" aria-label="Copy the npm install command">Copy</button>
-<pre class="term"><span class="me">$</span> npm install -g @moberg_hr/dirigent
-<span class="dim"># or: brew install moberghr/dirigent/dirigent-cli</span>
+<div class="term-box"><button type="button" data-copy="cli-1" aria-label="Copy the install command">Copy</button>
+<pre class="term"><span class="me">$</span> <span id="cli-1">npm install -g @moberg_hr/dirigent</span>
+<span class="dim"># or: <span id="cli-2">brew install moberghr/dirigent/dirigent-cli</span></span>
 <span class="me">$</span> dirigent web
 
 <span class="dim"># look around first, on a made-up world</span>
@@ -970,7 +988,19 @@
       select(tabs[(to + tabs.length) % tabs.length], true);
     });
   });
+  // Every view's line of text gets the room of the longest, so changing view never moves the page.
+  const room = () => {
+    const now = line.innerHTML;
+    line.style.minHeight = '';
+    let most = 0;
+    for (const id in says) { line.innerHTML = says[id]; most = Math.max(most, line.offsetHeight); }
+    line.innerHTML = now;
+    line.style.minHeight = most + 'px';
+  };
   line.innerHTML = says['v-session'];
+  room();
+  addEventListener('resize', room);
+  if (document.fonts) void document.fonts.ready.then(room);
   if (auto) {
     line.setAttribute('aria-live', 'off');
     seen(viewer, (on) => viewer.classList.toggle('away', !on));
@@ -1089,12 +1119,25 @@
     }
     mine.classList.add('mine');
   }
+  // On a Mac, Homebrew comes first: the command beside the button, above the downloads, and in the command-line block.
+  if (os === 'mac') {
+    const app = document.getElementById('brew-app');
+    for (const id of ['npm-cmd', 'npm-cmd-2']) {
+      const cmd = document.getElementById(id);
+      cmd.textContent = app.querySelector('code').textContent;
+      cmd.closest('.get').classList.add('brew');
+    }
+    app.classList.add('brew-first');
+    app.parentElement.insertBefore(app, app.parentElement.querySelector('.dl'));
+    const [one, two] = [document.getElementById('cli-1'), document.getElementById('cli-2')];
+    [one.textContent, two.textContent] = [two.textContent, one.textContent];
+  }
 
   // Copy a command.
-  for (const b of document.querySelectorAll('[data-copy], [data-copy-text]')) {
+  for (const b of document.querySelectorAll('[data-copy]')) {
     b.addEventListener('click', async () => {
       try {
-        await navigator.clipboard.writeText(b.dataset.copyText || document.getElementById(b.dataset.copy).textContent);
+        await navigator.clipboard.writeText(document.getElementById(b.dataset.copy).textContent);
         b.textContent = 'Copied';
       } catch { b.textContent = 'Select it'; }
       setTimeout(() => { b.textContent = 'Copy'; }, 1600);
