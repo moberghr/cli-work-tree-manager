@@ -19,12 +19,12 @@ cask "dirigent" do
   depends_on arch: :arm64
   depends_on :macos
 
-  app "work.app"
+  app "Dirigent.app"
 
   # Not notarized yet (no Developer ID): without this, Gatekeeper refuses to
   # open the app Homebrew quarantined. Installing from this tap is the trust.
   postflight_steps do
-    run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{appdir}}/work.app"]
+    run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{appdir}}/Dirigent.app"]
   end
 
   uninstall quit: "hr.moberg.work-desktop"

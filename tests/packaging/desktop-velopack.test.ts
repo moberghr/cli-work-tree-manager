@@ -92,4 +92,14 @@ describe('desktop: the Velopack package per platform', () => {
     expect(conf.identifier).toBe('hr.moberg.work-desktop');
     expect(fs.readFileSync(path.join(ROOT, 'desktop', 'scripts', 'velopack.mjs'), 'utf8')).toContain(`BUNDLE_ID = '${conf.identifier}'`);
   });
+
+  it('the installed app has one name: the pack title, the Homebrew cask’s app, and what an old work.app renames itself to', () => {
+    const title = /PACK_TITLE = '([^']+)'/.exec(fs.readFileSync(path.join(ROOT, 'desktop', 'scripts', 'velopack.mjs'), 'utf8'))?.[1];
+    expect(title).toBe('Dirigent');
+    const cask = fs.readFileSync(path.join(ROOT, 'packaging', 'homebrew', 'dirigent.rb'), 'utf8');
+    expect(cask).toContain(`app "${title}.app"`);
+    expect(cask).toContain(`{{appdir}}/${title}.app`);
+    const rust = fs.readFileSync(path.join(ROOT, 'desktop', 'src-tauri', 'src', 'app_name.rs'), 'utf8');
+    expect(rust).toContain(`NEW_BUNDLE: &str = "${title}.app"`);
+  });
 });
