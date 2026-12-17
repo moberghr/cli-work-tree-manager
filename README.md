@@ -48,13 +48,13 @@ Dirigent runs on your machine, with the agent and the logins you already have. T
 | | |
 |:---|:---|
 | **Windows** | [WorkDesktop-win-Setup.exe](https://github.com/moberghr/dirigent/releases/latest/download/WorkDesktop-win-Setup.exe) |
-| **macOS** (Apple silicon) | [WorkDesktop-osx-Setup.pkg](https://github.com/moberghr/dirigent/releases/latest/download/WorkDesktop-osx-Setup.pkg), or `brew install --cask moberghr/dirigent/dirigent-desktop` |
+| **macOS** (Apple silicon) | [WorkDesktop-osx-Setup.pkg](https://github.com/moberghr/dirigent/releases/latest/download/WorkDesktop-osx-Setup.pkg), or `brew install --cask moberghr/dirigent/dirigent` |
 | **Linux** | [WorkDesktop.AppImage](https://github.com/moberghr/dirigent/releases/latest/download/WorkDesktop.AppImage) |
 
 **Or the command line**, with the same dashboard in your browser (Node 22.13 or newer):
 
 ```bash
-npm install -g @moberg_hr/dirigent     # or: brew install moberghr/dirigent/dirigent
+npm install -g @moberg_hr/dirigent     # or: brew install moberghr/dirigent/dirigent-cli
 dirigent web
 ```
 

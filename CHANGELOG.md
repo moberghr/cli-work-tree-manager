@@ -15,7 +15,7 @@ Notable changes per release. Releases up to 1.16.0 are described in the
 
 ## Unreleased
 
-- **Homebrew says Dirigent too.** The desktop app is `brew install --cask moberghr/dirigent/dirigent-desktop` and the CLI `brew install moberghr/dirigent/dirigent`. If you installed `work` or `work-desktop` from `moberghr/work-tree`, nothing to do: `brew upgrade` moves you to the new names.
+- **Homebrew says Dirigent too.** The desktop app is `brew install --cask moberghr/dirigent/dirigent` and the CLI `brew install moberghr/dirigent/dirigent-cli`. If you installed `work` or `work-desktop` from `moberghr/work-tree`, nothing to do: `brew upgrade` moves you to the new names.
 
 ## 3.0.0 — 2026-12-16
 

@@ -18,8 +18,8 @@ rebrand; the rename is done in layers.
   the old name as ours). A release publishes under the new name, so before one the package's Trusted Publisher must
   be set on npmjs.com (`release.yml`'s header). The old package gets no more versions: deprecate it there, pointing
   to the new one. Someone moving over uninstalls the old one first — both install `work` and `wd`.
-- **Homebrew**: the tap is `moberghr/dirigent` (repo `homebrew-dirigent`), the formula `dirigent`, the cask
-  `dirigent-desktop`. Through 3.0.0 they were `moberghr/work-tree`, `work` and `work-desktop`; the tap's
+- **Homebrew**: the tap is `moberghr/dirigent` (repo `homebrew-dirigent`), the formula `dirigent-cli`, the cask
+  `dirigent`. Through 3.0.0 they were `moberghr/work-tree`, `work` and `work-desktop`; the tap's
   `formula_renames.json` and `cask_renames.json` move an installed one over (`packaging/homebrew/`).
 - **What still says `work`, on purpose**:
   - What recognises an older build's hooks in a settings file (`MANAGED_HOOK_COMMANDS`: they were written as

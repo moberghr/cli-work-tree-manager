@@ -1,22 +1,50 @@
-class Dirigent < Formula
-  desc "Runs coding agents in git worktrees and shows which one needs you"
+cask "dirigent" do
+  # The release workflow (release.yml, the desktop job on macOS) fills in the
+  # version and sha256 and pushes this file to the tap as Casks/dirigent.rb.
+  version "0.0.0"
+  sha256 "0000000000000000000000000000000000000000000000000000000000000000"
+
+  url "https://github.com/moberghr/dirigent/releases/download/v#{version}/WorkDesktop-osx-Portable.zip"
+  name "Dirigent"
+  desc "Desktop app for Dirigent, with the dirigent CLI inside"
   homepage "https://github.com/moberghr/dirigent"
-  # Points at the published npm tarball. After `npm publish`, update both the
-  # version in the URL and the sha256 (see packaging/homebrew/README.md).
-  url "https://registry.npmjs.org/@moberg_hr/dirigent/-/dirigent-1.5.1.tgz"
-  sha256 "3b1080a6f37a84797ada92e757d383bcdfa2ae4f7fecb6bef3d759edfa125492"
-  license "MIT"
 
-  depends_on "node"
-
-  def install
-    # npm >= 11.19 skips dependency install scripts unless allow-listed, which
-    # leaves better-sqlite3 unbuilt and node-pty's spawn-helper non-executable.
-    system "npm", "install", *std_npm_args, "--allow-scripts=better-sqlite3,node-pty"
-    bin.install_symlink Dir["#{libexec}/bin/*"]
+  livecheck do
+    url :url
+    strategy :github_latest
   end
 
-  test do
-    assert_match version.to_s, shell_output("#{bin}/dirigent --version")
+  # Velopack updates the app in place; `brew upgrade` leaves it to that.
+  auto_updates true
+  depends_on arch: :arm64
+  depends_on :macos
+
+  app "work.app"
+
+  # Not notarized yet (no Developer ID): without this, Gatekeeper refuses to
+  # open the app Homebrew quarantined. Installing from this tap is the trust.
+  postflight_steps do
+    run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{appdir}}/work.app"]
   end
+
+  uninstall quit: "hr.moberg.work-desktop"
+
+  # Only what the app itself writes. ~/.work also holds the CLI's state
+  # (state.db, config.json, conversations), which the `dirigent-cli` formula shares.
+  # The PATH line the app adds to ~/.zshrc etc. ("# added by the work app")
+  # stays; with ~/.work/bin gone it finds nothing.
+  zap trash: [
+    "~/.work/bin",
+    "~/.work/desktop-request.json",
+    "~/.work/desktop-update.json",
+    "~/.work/desktop.log",
+    "~/.work/runtime",
+    "~/Library/Application Support/hr.moberg.work-desktop",
+    "~/Library/Caches/hr.moberg.work-desktop",
+    "~/Library/Caches/velopack/WorkDesktop",
+    "~/Library/HTTPStorages/hr.moberg.work-desktop",
+    "~/Library/Logs/velopack_WorkDesktop.log",
+    "~/Library/Saved Application State/hr.moberg.work-desktop.savedState",
+    "~/Library/WebKit/hr.moberg.work-desktop",
+  ]
 end
