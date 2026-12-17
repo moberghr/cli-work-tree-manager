@@ -1,12 +1,12 @@
-cask "work-desktop" do
+cask "dirigent-desktop" do
   # The release workflow (release.yml, the desktop job on macOS) fills in the
-  # version and sha256 and pushes this file to the tap as Casks/work-desktop.rb.
+  # version and sha256 and pushes this file to the tap as Casks/dirigent-desktop.rb.
   version "0.0.0"
   sha256 "0000000000000000000000000000000000000000000000000000000000000000"
 
   url "https://github.com/moberghr/dirigent/releases/download/v#{version}/WorkDesktop-osx-Portable.zip"
-  name "work"
-  desc "Desktop app for the work Git worktree manager, with the work CLI inside"
+  name "Dirigent"
+  desc "Desktop app for Dirigent, with the dirigent CLI inside"
   homepage "https://github.com/moberghr/dirigent"
 
   livecheck do
@@ -30,7 +30,7 @@ cask "work-desktop" do
   uninstall quit: "hr.moberg.work-desktop"
 
   # Only what the app itself writes. ~/.work also holds the CLI's state
-  # (state.db, config.json, conversations), which the `work` formula shares.
+  # (state.db, config.json, conversations), which the `dirigent` formula shares.
   # The PATH line the app adds to ~/.zshrc etc. ("# added by the work app")
   # stays; with ~/.work/bin gone it finds nothing.
   zap trash: [

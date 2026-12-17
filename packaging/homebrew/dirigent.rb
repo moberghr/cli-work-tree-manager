@@ -1,5 +1,5 @@
-class Work < Formula
-  desc "Cross-platform Git worktree manager for multiple repositories"
+class Dirigent < Formula
+  desc "Runs coding agents in git worktrees and shows which one needs you"
   homepage "https://github.com/moberghr/dirigent"
   # Points at the published npm tarball. After `npm publish`, update both the
   # version in the URL and the sha256 (see packaging/homebrew/README.md).
@@ -17,6 +17,6 @@ class Work < Formula
   end
 
   test do
-    assert_match version.to_s, shell_output("#{bin}/work --version")
+    assert_match version.to_s, shell_output("#{bin}/dirigent --version")
   end
 end

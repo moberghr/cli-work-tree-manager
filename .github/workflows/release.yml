@@ -8,16 +8,16 @@
 # so there is no global npm install step to drift out of sync with the runner.
 #
 # Required repository secrets:
-#   HOMEBREW_TAP_TOKEN - PAT (contents:write) on moberghr/homebrew-work-tree
+#   HOMEBREW_TAP_TOKEN - PAT (contents:write) on moberghr/homebrew-dirigent
 #
 # Release flow: create a GitHub Release tagged vX.Y.Z on main — the tag is the
 # version (scripts/version.mjs; package.json keeps 0.0.0-dev, nothing to bump).
 # This workflow sets the version from the tag in each job before anything is
 # built, publishes the exact packed tarball to npm, then points the tap's
-# Formula/work.rb at the new url + sha256.
+# Formula/dirigent.rb at the new url + sha256.
 # Then the desktop job packs the app for Windows, macOS (arm64) and Linux and
 # uploads each installer + update feed to the same release; the macOS one
-# also writes the tap's Casks/work-desktop.rb for that zip.
+# also writes the tap's Casks/dirigent-desktop.rb for that zip.
 name: Release
 
 on:
@@ -81,22 +81,26 @@ jobs:
         env:
           TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
         run: |
-          git clone "https://x-access-token:${TAP_TOKEN}@github.com/moberghr/homebrew-work-tree.git" tap
-          FORMULA="tap/Formula/work.rb"
+          git clone "https://x-access-token:${TAP_TOKEN}@github.com/moberghr/homebrew-dirigent.git" tap
+          mkdir -p tap/Formula
+          FORMULA="tap/Formula/dirigent.rb"
           URL="https://registry.npmjs.org/@moberg_hr/dirigent/-/dirigent-${VERSION}.tgz"
           # Written from the canonical formula, so changes to it reach the tap.
           sed -E -e "s#^( *url )\".*\"#\1\"${URL}\"#" -e "s#^( *sha256 )\".*\"#\1\"${SHA256}\"#" \
-            packaging/homebrew/work.rb > "$FORMULA"
+            packaging/homebrew/dirigent.rb > "$FORMULA"
+          # The formula was `work` through 3.0.0: the rename file moves an installed one over.
+          cp packaging/homebrew/formula_renames.json tap/formula_renames.json
 
           cd tap
-          if git diff --quiet; then
+          git rm -q --ignore-unmatch Formula/work.rb
+          git add Formula/dirigent.rb formula_renames.json
+          if git diff --cached --quiet; then
             echo "Formula already up to date for ${VERSION} — nothing to push."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add Formula/work.rb
-          git commit -m "work ${VERSION}"
+          git commit -m "dirigent ${VERSION}"
           git push
 
   # The desktop app (desktop/), with the work CLI inside it, as a Velopack
@@ -161,8 +165,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node desktop/scripts/velopack.mjs
 
-      # `brew install --cask moberghr/work-tree/work-desktop`: the canonical cask
-      # (packaging/homebrew/work-desktop.rb) with this release's version and the
+      # `brew install --cask moberghr/dirigent/dirigent-desktop`: the canonical cask
+      # (packaging/homebrew/dirigent-desktop.rb) with this release's version and the
       # sha256 of the zip just uploaded, written to the tap's Casks/.
       - name: Update Homebrew tap cask
         if: runner.os == 'macOS'
@@ -172,19 +176,22 @@ jobs:
           VERSION="$(node -p "require('./package.json').version")"
           ZIP="desktop/artifacts/velopack/osx-arm64/releases/WorkDesktop-osx-Portable.zip"
           SHA256="$(shasum -a 256 "$ZIP" | cut -d' ' -f1)"
-          git clone "https://x-access-token:${TAP_TOKEN}@github.com/moberghr/homebrew-work-tree.git" tap
+          git clone "https://x-access-token:${TAP_TOKEN}@github.com/moberghr/homebrew-dirigent.git" tap
           mkdir -p tap/Casks
-          CASK="tap/Casks/work-desktop.rb"
+          CASK="tap/Casks/dirigent-desktop.rb"
           sed -E -e "s#^( *version )\".*\"#\1\"${VERSION}\"#" -e "s#^( *sha256 )\".*\"#\1\"${SHA256}\"#" \
-            packaging/homebrew/work-desktop.rb > "$CASK"
+            packaging/homebrew/dirigent-desktop.rb > "$CASK"
+          # The cask was `work-desktop` through 3.0.0.
+          cp packaging/homebrew/cask_renames.json tap/cask_renames.json
 
           cd tap
-          git add Casks/work-desktop.rb
+          git rm -q --ignore-unmatch Casks/work-desktop.rb
+          git add Casks/dirigent-desktop.rb cask_renames.json
           if git diff --cached --quiet; then
             echo "Cask already up to date for ${VERSION} — nothing to push."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "work-desktop ${VERSION}"
+          git commit -m "dirigent-desktop ${VERSION}"
           git push
