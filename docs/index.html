@@ -300,6 +300,9 @@
   .last .get-or { color: rgba(255, 255, 255, 0.7); }
   .last .btn-primary { background: #fff; color: #2a068f; font-weight: 600; padding: 16px 26px; }
   .last .btn-primary:hover { background: #ece8ff; color: #2a068f; }
+  /* On the blue the button is white in the dark theme too (the dark theme's own button rule is more specific) */
+  :root[data-theme="dark"] .hero .btn-primary, :root[data-theme="dark"] .last .btn-primary { background: #fff; }
+  :root[data-theme="dark"] .hero .btn-primary:hover, :root[data-theme="dark"] .last .btn-primary:hover { background: #ece8ff; }
   .last :focus-visible { outline-color: #fff; }
   .last .cmd { background: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.28); color: #fff; }
   .last .cmd span::before { color: rgba(255, 255, 255, 0.6); }
