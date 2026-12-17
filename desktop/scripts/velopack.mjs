@@ -22,7 +22,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import spawn from 'cross-spawn';
 import { packCliArchive, smokeTest, stageCli } from './stage-cli.mjs';
-import { macInfoPlist, usageDescriptions } from './mac-plist.mjs';
+import { macInfoPlist, usageDescriptions, writeShippedBundle } from './mac-plist.mjs';
 import { workVersion } from '../../scripts/version.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -35,8 +35,9 @@ const REPO_URL = 'https://github.com/moberghr/dirigent';
 export const PACK_ID = 'WorkDesktop';
 const PACK_TITLE = 'work';
 // The name the app shows: the menu bar and the About box on macOS (CFBundleName, and Tauri's productName for the
-// menu's own items). PACK_TITLE stays: it names the installed files (work.app, the Start menu shortcut, the Linux
-// launcher entry), and an update doesn't rename those.
+// menu's own items), and what the Dock and Finder show for work.app (the bundle's localized name, mac-plist.mjs).
+// PACK_TITLE stays: it names the installed files (work.app, the Start menu shortcut, the Linux launcher entry), and
+// an update doesn't rename those.
 const APP_NAME = 'Dirigent';
 const PACK_AUTHORS = 'Moberg';
 const BUNDLE_ID = 'hr.moberg.work-desktop'; // = tauri.conf.json identifier; permanent on macOS too
@@ -58,7 +59,7 @@ export function target(platform = process.platform, arch = process.arch) {
   throw new Error(`no desktop package for ${platform}-${arch} (win-x64, osx-arm64 and linux-x64 are built)`);
 }
 
-/** The shipped .app's Info.plist (vpk copies it as is): its keys, the icon vpk copies under its own name, why it asks. */
+/** The shipped .app's Info.plist (vpk keeps it as is): its keys, the icon, the file's name (shown as APP_NAME), why it asks. */
 export function osxInfoPlist(t, version) {
   return macInfoPlist({
     name: APP_NAME,
@@ -66,6 +67,7 @@ export function osxInfoPlist(t, version) {
     version,
     exe: t.exe,
     iconFile: path.basename(t.icon),
+    fileName: PACK_TITLE,
     extra: usageDescriptions(),
   });
 }
@@ -133,14 +135,20 @@ function main() {
   if (dl.status !== 0) console.log('  no previous release found (or unreachable): this one ships as a full package only.');
 
   const extra = [];
+  let bundle = null;
   if (t.channel === 'win') extra.push('--shortcuts', 'StartMenuRoot');
   if (t.channel === 'linux') extra.push('--categories', 'Development');
   if (t.channel === 'osx') {
-    // Our Info.plist, not vpk's (it can't take the microphone's and speech recognition's usage keys, without which
-    // macOS kills the app when dictation starts): mac-plist.mjs. --plist and --bundleId are exclusive; the id is in it.
-    const plist = path.join(work, 'Info.plist');
-    fs.writeFileSync(plist, osxInfoPlist(t, version));
-    extra.push('--plist', plist);
+    // Our bundle, not vpk's: its Info.plist (vpk's can't take the microphone's and speech recognition's usage keys,
+    // without which macOS kills the app when dictation starts) and the name it is shown under, a file in its
+    // Resources, where vpk puts nothing of ours: mac-plist.mjs. The bundle id is in the plist (no --bundleId).
+    bundle = writeShippedBundle({
+      appDir: path.join(work, 'bundle', `${PACK_TITLE}.app`),
+      packDir,
+      icon: path.join(DESKTOP, t.icon),
+      plist: osxInfoPlist(t, version),
+      shown: APP_NAME,
+    });
     // Unsigned unless these are set (no Developer ID yet): one Gatekeeper step for the user.
     if (process.env.SIGN_APP_IDENTITY) extra.push('--signAppIdentity', process.env.SIGN_APP_IDENTITY);
     if (process.env.SIGN_INSTALL_IDENTITY) extra.push('--signInstallIdentity', process.env.SIGN_INSTALL_IDENTITY);
@@ -158,7 +166,7 @@ function main() {
     '--packVersion',
     version,
     '--packDir',
-    packDir,
+    bundle ?? packDir,
     '--mainExe',
     t.exe,
     '--icon',
