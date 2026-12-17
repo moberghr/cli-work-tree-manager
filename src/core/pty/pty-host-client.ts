@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { configDirShown } from '../platform/config-dir.js';
 import { isAnswerRefusal, type AnswerOutcome, type AnswerSpec } from './answer-keys.js';
 import { spawnDetachedWork } from '../platform/process.js';
 import { getConfigDir } from '../platform/config.js';
@@ -184,7 +185,7 @@ async function waitForHost(timeoutMs: number): Promise<HostInfo> {
     if (found) return found;
     await new Promise((r) => setTimeout(r, 100));
   }
-  throw new Error('PTY host did not start (see ~/.work/pty-host.log)');
+  throw new Error(`PTY host did not start (see ${configDirShown()}/pty-host.log)`);
 }
 
 export class PtyHostClient {

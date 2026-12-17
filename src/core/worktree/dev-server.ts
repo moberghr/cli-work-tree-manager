@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { configDirShown } from '../platform/config-dir.js';
 import net from 'node:net';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
@@ -146,7 +147,7 @@ export function startDev(
 ): DevStartOutcome {
   if (session.port === undefined) return { ok: false, status: 400, error: 'this worktree has no port — recreate it with dirigent tree' };
   const cmd = devCommandFor(session, config);
-  if (!cmd) return { ok: false, status: 400, error: 'no dev command — set devCommands in ~/.work/config.json' };
+  if (!cmd) return { ok: false, status: 400, error: `no dev command — set devCommands in ${configDirShown()}/config.json` };
   if (!fs.existsSync(cmd.cwd)) return { ok: false, status: 400, error: `worktree is gone: ${cmd.cwd}` };
   const running = readRun(id);
   if (running) return { ok: false, status: 409, error: `already running (pid ${running.pid})` };

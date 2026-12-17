@@ -64,8 +64,8 @@ beforeEach(() => {
   config = configWith(true);
   saveConfig(config);
   // A group summary as `dirigent config group add` would have written it: never copied into a session folder.
-  fs.mkdirSync(path.join(tmp, '.work'), { recursive: true });
-  fs.writeFileSync(path.join(tmp, '.work', 'shop.claude.md'), 'GROUP SUMMARY\n');
+  fs.mkdirSync(path.join(tmp, '.dirigent'), { recursive: true });
+  fs.writeFileSync(path.join(tmp, '.dirigent', 'shop.claude.md'), 'GROUP SUMMARY\n');
   vi.mocked(runInternal).mockClear();
   vi.mocked(generateGroupInstructions).mockClear();
 });

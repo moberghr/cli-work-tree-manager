@@ -49,7 +49,7 @@ describe.skipIf(!hasBuild)('dirigent hook statusline (built binary)', { timeout:
     const js = 'require("fs").writeFileSync(process.argv[1], String(process.pid)); setTimeout(() => {}, 30000)';
     // A long-lived child holding the line's stdout (`cmd &`), then the line itself.
     const original = `'${node}' -e '${js}' '${pidFile.replace(/\\/g, '/')}' & echo hi`;
-    fs.mkdirSync(path.join(home, '.work'), { recursive: true });
+    fs.mkdirSync(path.join(home, '.dirigent'), { recursive: true });
     // The user's own line, in their settings: what the hook runs after recording the limits.
     fs.mkdirSync(path.join(home, '.claude'), { recursive: true });
     fs.writeFileSync(path.join(home, '.claude', 'settings.json'), JSON.stringify({ statusLine: { type: 'command', command: original } }));
@@ -61,7 +61,7 @@ describe.skipIf(!hasBuild)('dirigent hook statusline (built binary)', { timeout:
     // Far under the child's 30 s: it didn't wait for it. Not 3 s: starting the built binary alone took longer than
     // that in a full run on a loaded machine.
     expect(r.ms).toBeLessThan(15_000);
-    const reading = JSON.parse(fs.readFileSync(path.join(home, '.work', 'usage', 'claude-default.json'), 'utf-8')) as {
+    const reading = JSON.parse(fs.readFileSync(path.join(home, '.dirigent', 'usage', 'claude-default.json'), 'utf-8')) as {
       windows: Array<{ id: string; usedPercent: number }>;
     };
     expect(reading.windows).toEqual([expect.objectContaining({ id: 'five_hour', usedPercent: 42 })]);
@@ -71,6 +71,6 @@ describe.skipIf(!hasBuild)('dirigent hook statusline (built binary)', { timeout:
     const r = await hook({ cwd: home, rate_limits: { seven_day: { used_percentage: 7 } } });
     expect(r.code).toBe(0);
     expect(r.stdout).toBe('');
-    expect(fs.existsSync(path.join(home, '.work', 'usage', 'claude-default.json'))).toBe(true);
+    expect(fs.existsSync(path.join(home, '.dirigent', 'usage', 'claude-default.json'))).toBe(true);
   });
 });

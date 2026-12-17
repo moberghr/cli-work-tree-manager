@@ -1,4 +1,5 @@
 import { readReadings } from '../../usage/usage-store.js';
+import { configDirShown } from '../../platform/config-dir.js';
 import { claudeAccounts } from './accounts.js';
 import { accountOf } from './rate-limits.js';
 import { savedPath, userStatusLine } from './statusline-run.js';
@@ -17,7 +18,7 @@ let asker: Asker | undefined;
 const loadAsker = async (): Promise<Asker> => (asker ??= await import('./usage-ask.js'));
 
 /** What `dirigent usage --restore` says it did for Claude (`saved`: where the copy of the user's line is, when it isn't ~/.work/statusline.json). */
-export function restoreMessage(o: UnwrapOutcome, saved = '~/.work/statusline.json'): string {
+export function restoreMessage(o: UnwrapOutcome, saved = `${configDirShown()}/statusline.json`): string {
   switch (o) {
     case 'restored':
       return 'Your own status line is back (Dirigent no longer reads the plan limits from it).';

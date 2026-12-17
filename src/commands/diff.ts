@@ -1,6 +1,6 @@
 import { resolveWorkBinPath } from '../core/platform/work-bin.js';
+import { configDirPath, configDirShown } from '../core/platform/config-dir.js';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import chalk from 'chalk';
 import type { CommandModule } from 'yargs';
@@ -123,7 +123,7 @@ async function ensureWorkWebRunning(): Promise<string | null> {
   // lives on the `dirigent` binary; `resolveWorkBinPath` does the sibling
   // swap when we're the shim.
   const workBin = resolveWorkBinPath(process.argv[1]);
-  spawnDetachedWork(workBin, ['web', '--lean', '--no-open'], path.join(os.homedir(), '.work', 'web-autostart.log'));
+  spawnDetachedWork(workBin, ['web', '--lean', '--no-open'], path.join(configDirPath(), 'web-autostart.log'));
 
   // Poll the url file. Generous-ish timeout because cold startup
   // includes resolving the SPA dist + binding a port + writing the
@@ -175,7 +175,9 @@ async function runLauncher(ctx: RenderContext): Promise<void> {
   // falling back to a per-scope process the user would then leak.
   console.error(chalk.red('Could not start or reach dirigent web.'));
   console.error(
-    chalk.gray(`Tail ~/.work/web-autostart.log for diagnostics, or run \`dirigent web\` in another shell to inspect startup directly.`),
+    chalk.gray(
+      `Tail ${configDirShown()}/web-autostart.log for diagnostics, or run \`dirigent web\` in another shell to inspect startup directly.`,
+    ),
   );
   process.exitCode = 1;
 }

@@ -29,11 +29,17 @@ cask "dirigent" do
 
   uninstall quit: "hr.moberg.work-desktop"
 
-  # Only what the app itself writes. ~/.work also holds the CLI's state
+  # Only what the app itself writes, in whichever folder is Dirigent's (~/.dirigent, or ~/.work for whoever
+  # used work). It also holds the CLI's state
   # (state.db, config.json, conversations), which the `dirigent-cli` formula shares.
   # The PATH line the app adds to ~/.zshrc etc. ("# added by the work app")
   # stays; with ~/.work/bin gone it finds nothing.
   zap trash: [
+    "~/.dirigent/bin",
+    "~/.dirigent/desktop-request.json",
+    "~/.dirigent/desktop-update.json",
+    "~/.dirigent/desktop.log",
+    "~/.dirigent/runtime",
     "~/.work/bin",
     "~/.work/desktop-request.json",
     "~/.work/desktop-update.json",

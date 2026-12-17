@@ -16,6 +16,7 @@
  */
 
 import { checkedOutBranch } from '../git/git-head.js';
+import { configDirShown } from '../platform/config-dir.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadHistory, type WorktreeSession } from '../sessions/history.js';
@@ -319,7 +320,9 @@ export function formatPendingForPrompt(pending: Comment[]): string {
   }
 
   lines.push(
-    'Address them as part of your next response. You can reply via the same review UI by posting back to the latest review URL at `~/.work/web.url` + `/api/sessions/<id>/comments` with `author: "claude"`.',
+    'Address them as part of your next response. You can reply via the same review UI by posting back to the latest review URL at `' +
+      configDirShown() +
+      '/web.url` + `/api/sessions/<id>/comments` with `author: "claude"`.',
   );
   lines.push('</system-reminder>');
   const out = lines.join('\n');

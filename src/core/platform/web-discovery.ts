@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import os from 'node:os';
+import { configDirPath } from './config-dir.js';
 import path from 'node:path';
 import { isPidAlive } from './process.js';
 
@@ -13,11 +13,11 @@ import { isPidAlive } from './process.js';
  * itself, and it answers /api/context with its own pid.
  */
 
-// os.homedir() per call (not getConfigDir, which creates the dir): tests
-// mock homedir, and readers must not create ~/.work as a side effect.
+// configDirPath() per call (not getConfigDir, which creates the dir): tests
+// mock homedir, and readers must not create the folder as a side effect.
 // One pair of files per server: `web` (the real one) or `web-dev` (the dev server).
 type Stem = 'web' | 'web-dev';
-const fileOf = (stem: Stem, ext: 'url' | 'pid') => path.join(os.homedir(), '.work', `${stem}.${ext}`);
+const fileOf = (stem: Stem, ext: 'url' | 'pid') => path.join(configDirPath(), `${stem}.${ext}`);
 
 function readUrl(stem: Stem): string | null {
   try {

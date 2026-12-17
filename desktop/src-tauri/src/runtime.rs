@@ -139,25 +139,26 @@ fn write_if_changed(path: &Path, text: &str) -> std::io::Result<()> {
 }
 
 /// `dirigent` and `dg` (and `work` and `wd`, their names before the rename), each running the copy
-/// `runtime/current` names.
-pub fn launcher(script: &str) -> String {
+/// `runtime/current` names. `folder`: Dirigent's folder in the home folder, by name (`.work` or `.dirigent`).
+pub fn launcher(script: &str, folder: &str) -> String {
     if cfg!(windows) {
-        // %USERPROFILE% is where `dirigent` keeps ~/.work (os.homedir()).
+        // %USERPROFILE% is where `dirigent` keeps its folder (os.homedir()).
         format!(
-            "@echo off\r\nsetlocal\r\nset \"RT=%USERPROFILE%\\.work\\runtime\"\r\nset \"V=\"\r\nif exist \"%RT%\\current\" set /p V=<\"%RT%\\current\"\r\nif \"%V%\"==\"\" goto missing\r\nif not exist \"%RT%\\%V%\\dist\\{script}\" goto missing\r\n\"%RT%\\%V%\\node.exe\" \"%RT%\\%V%\\dist\\{script}\" %*\r\nexit /b\r\n:missing\r\necho dirigent: no CLI at %RT%\\%V% - start the Dirigent app once to put it there. 1>&2\r\nexit /b 1\r\n"
+            "@echo off\r\nsetlocal\r\nset \"RT=%USERPROFILE%\\{folder}\\runtime\"\r\nset \"V=\"\r\nif exist \"%RT%\\current\" set /p V=<\"%RT%\\current\"\r\nif \"%V%\"==\"\" goto missing\r\nif not exist \"%RT%\\%V%\\dist\\{script}\" goto missing\r\n\"%RT%\\%V%\\node.exe\" \"%RT%\\%V%\\dist\\{script}\" %*\r\nexit /b\r\n:missing\r\necho dirigent: no CLI at %RT%\\%V% - start the Dirigent app once to put it there. 1>&2\r\nexit /b 1\r\n"
         )
     } else {
         format!(
-            "#!/bin/sh\nRT=\"$HOME/.work/runtime\"\nV=\"$(cat \"$RT/current\" 2>/dev/null)\"\nif [ -z \"$V\" ] || [ ! -f \"$RT/$V/dist/{script}\" ]; then\n  echo \"dirigent: no CLI at $RT/$V - start the Dirigent app once to put it there.\" >&2\n  exit 1\nfi\nexec \"$RT/$V/node\" \"$RT/$V/dist/{script}\" \"$@\"\n"
+            "#!/bin/sh\nRT=\"$HOME/{folder}/runtime\"\nV=\"$(cat \"$RT/current\" 2>/dev/null)\"\nif [ -z \"$V\" ] || [ ! -f \"$RT/$V/dist/{script}\" ]; then\n  echo \"dirigent: no CLI at $RT/$V - start the Dirigent app once to put it there.\" >&2\n  exit 1\nfi\nexec \"$RT/$V/node\" \"$RT/$V/dist/{script}\" \"$@\"\n"
         )
     }
 }
 
 fn write_launchers(bin: &Path) -> std::io::Result<()> {
     fs::create_dir_all(bin)?;
+    let folder = crate::path_setup::folder_name(bin);
     for (name, script) in [("dirigent", "bin.js"), ("dg", "wd-bin.js"), ("work", "bin.js"), ("wd", "wd-bin.js")] {
         let file = bin.join(if cfg!(windows) { format!("{name}.cmd") } else { name.to_string() });
-        write_if_changed(&file, &launcher(script))?;
+        write_if_changed(&file, &launcher(script, &folder))?;
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
@@ -339,11 +340,13 @@ mod tests {
 
     #[test]
     fn launchers_run_the_current_copy() {
-        let l = launcher("bin.js");
+        let l = launcher("bin.js", ".dirigent");
+        assert!(l.contains(".dirigent") && !l.contains(".work"));
+        assert!(launcher("bin.js", ".work").contains(".work"));
         assert!(l.contains("runtime"));
         assert!(l.contains("current"));
         assert!(l.contains("dist") && l.contains("bin.js"));
-        assert!(launcher("wd-bin.js").contains("wd-bin.js"));
+        assert!(launcher("wd-bin.js", ".work").contains("wd-bin.js"));
     }
 
     /// A temp folder of its own per test.
@@ -373,7 +376,7 @@ mod tests {
         for (name, script) in [("dirigent", "bin.js"), ("dg", "wd-bin.js"), ("work", "bin.js"), ("wd", "wd-bin.js")] {
             let file = if cfg!(windows) { format!("{name}.cmd") } else { name.to_string() };
             let text = fs::read_to_string(work.join("bin").join(file)).unwrap();
-            assert_eq!(text, launcher(script), "{name}");
+            assert_eq!(text, launcher(script, ".work"), "{name}");
         }
         // Once there, a start leaves it as it is (nothing unpacked again).
         fs::write(dest.join("marker"), "kept").unwrap();

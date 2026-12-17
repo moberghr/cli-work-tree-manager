@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { configDirShown } from '../core/platform/config-dir.js';
 import chalk from 'chalk';
 import type { CommandModule } from 'yargs';
 import { exportLegacyState, stateSummary } from '../core/platform/db-export.js';
@@ -9,7 +10,7 @@ import { exportLegacyState, stateSummary } from '../core/platform/db-export.js';
  */
 export const stateCommand: CommandModule = {
   command: 'state',
-  describe: 'Show what ~/.work/state.db holds, or export it as JSON files',
+  describe: "Show what Dirigent's state.db holds, or export it as JSON files",
   builder: (y) =>
     y.option('export', {
       type: 'string',
@@ -21,7 +22,9 @@ export const stateCommand: CommandModule = {
       const out = path.resolve(dir);
       const files = exportLegacyState(out);
       console.log(chalk.green(`Exported ${files.length} file(s) to ${out}`));
-      console.log(chalk.gray('To run an older work on them: stop dirigent web and the PTY host, then copy them into ~/.work.'));
+      console.log(
+        chalk.gray('To run an older work on them: stop dirigent web and the PTY host, then copy them into ' + configDirShown() + '.'),
+      );
       return;
     }
     const s = stateSummary();

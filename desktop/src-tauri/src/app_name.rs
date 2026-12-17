@@ -4,8 +4,8 @@
 //! but an update replaces what is inside the bundle it runs from and never renames it (Velopack finds its root by
 //! the `.app` in the running executable's path), so a copy installed before would be `work.app` for good. On its
 //! first start after the update it renames its own bundle and starts again from there. Once: after it, the bundle
-//! is no longer `work.app`. Nothing else names the bundle's path — the CLI runs from ~/.work/runtime, PATH has
-//! ~/.work/bin — and the bundle id, which is what macOS knows the app by, is unchanged.
+//! is no longer `work.app`. Nothing else names the bundle's path — the CLI and PATH use Dirigent's folder — and the
+//! bundle id, which is what macOS knows the app by, is unchanged.
 
 use std::path::{Path, PathBuf};
 
@@ -52,7 +52,7 @@ pub fn rename_installed(log: fn(&str)) {
 
 /// What the About box says under the name and version (macOS; the other systems have no About box of the app's).
 pub fn about_credits(home: Option<&Path>) -> String {
-    let data = home.map(|h| h.display().to_string()).unwrap_or_else(|| "~/.work".into());
+    let data = home.map(|h| h.display().to_string()).unwrap_or_else(|| "Dirigent's folder".into());
     format!(
         "Your coding agents side by side, each in its own git worktree.\n\n\
          Free and open source, MIT licensed.\n\
@@ -96,6 +96,7 @@ mod tests {
         let c = about_credits(Some(Path::new("/Users/a/.work")));
         assert!(c.contains("/Users/a/.work"));
         assert!(c.contains("MIT"));
-        assert!(about_credits(None).contains("~/.work"));
+        assert!(about_credits(Some(Path::new("/Users/a/.dirigent"))).contains("/Users/a/.dirigent"));
+        assert!(about_credits(None).contains("Dirigent's folder"));
     }
 }

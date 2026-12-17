@@ -34,7 +34,7 @@
  */
 
 import fs from 'node:fs';
-import os from 'node:os';
+import { configDirPath } from '../platform/config-dir.js';
 import path from 'node:path';
 import spawn from '../platform/spawn.js';
 import { atomicWriteFile, ensureFile, withFileLock } from '../platform/fs-safe.js';
@@ -75,7 +75,7 @@ export interface CheckpointManifest {
 
 /** Where this scope's manifest lives on disk. */
 export function manifestPath(scopeHash: string): string {
-  const dir = path.join(os.homedir(), '.work', 'diffs');
+  const dir = path.join(configDirPath(), 'diffs');
   fs.mkdirSync(dir, { recursive: true });
   return path.join(dir, `${scopeHash}.checkpoints.json`);
 }

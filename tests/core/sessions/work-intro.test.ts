@@ -85,11 +85,11 @@ describe('a session that plans before it builds is told so when its conversation
 
   it('the session-start hook says it when a mode holds for the session (its own, its repo’s or the global one), not when off', async () => {
     const config = (plan: object) =>
-      fs.writeFileSync(path.join(os.homedir(), '.work', 'config.json'), JSON.stringify({ worktreesRoot: os.homedir(), plan }));
+      fs.writeFileSync(path.join(os.homedir(), '.dirigent', 'config.json'), JSON.stringify({ worktreesRoot: os.homedir(), plan }));
     const wt = path.join(os.homedir(), 'wt', 'warp', 'plan');
     fs.mkdirSync(wt, { recursive: true });
     await upsertSession('warp', false, 'feat/plan', [wt]);
-    fs.mkdirSync(path.join(os.homedir(), '.work'), { recursive: true });
+    fs.mkdirSync(path.join(os.homedir(), '.dirigent'), { recursive: true });
     const said = async () => (await sessionStartNote(wt)) ?? '';
 
     config({});

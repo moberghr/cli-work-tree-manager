@@ -127,7 +127,7 @@ describe('account admin', () => {
     await expect(addAccount('a', path.join(wt, 'x'))).rejects.toThrow(/inside/);
     await expect(addAccount('b', wt)).rejects.toThrow(/inside/);
     await expect(addAccount('c', path.join(repo, '.claude'))).rejects.toThrow(/inside/);
-    await expect(addAccount('d', path.join(home, '.work', 'acc'))).rejects.toThrow(/inside/);
+    await expect(addAccount('d', path.join(home, '.dirigent', 'acc'))).rejects.toThrow(/inside/);
     expect(raw().claudeAccounts).toBeUndefined();
     expect(fs.existsSync(path.join(wt, 'x'))).toBe(false);
     expect(await addAccount('e', path.join(home, 'src', 'api2'))).toBe(path.join(home, 'src', 'api2'));
@@ -283,7 +283,7 @@ describe('the account rules, applied where config is read (A3)', () => {
         root: wt,
         inwt: path.join(wt, 'feat-x', '.claude'),
         inrepo: path.join(repo, '.claude-r'),
-        work: path.join(home, '.work', 'claude'),
+        work: path.join(home, '.dirigent', 'claude'),
         beside: dir('repos/api-other'),
       },
     });

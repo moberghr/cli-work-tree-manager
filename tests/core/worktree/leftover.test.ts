@@ -137,7 +137,7 @@ describe('making it again goes wrong, or the branch moved (reviewed)', () => {
     // The archive recorded that tip; the branch moves on afterwards.
     const id = sessionIdFor({ target: 'api', branch: 'feat/x' });
     write(
-      path.join(tmp, '.work', 'archive', id, 'archive.json'),
+      path.join(tmp, '.dirigent', 'archive', id, 'archive.json'),
       JSON.stringify({
         sessionId: id,
         target: 'api',

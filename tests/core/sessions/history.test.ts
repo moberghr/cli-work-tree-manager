@@ -38,7 +38,7 @@ describe('loadHistory', () => {
   });
 
   it('loads valid history', () => {
-    const historyDir = path.join(tmpDir, '.work');
+    const historyDir = path.join(tmpDir, '.dirigent');
     fs.mkdirSync(historyDir, { recursive: true });
 
     const sessions: WorktreeSession[] = [
@@ -57,7 +57,7 @@ describe('loadHistory', () => {
   });
 
   it('a session from before issues had a name of their own: its jiraKey is read as its issue’s key, Jira’s (no migration)', () => {
-    const historyDir = path.join(tmpDir, '.work');
+    const historyDir = path.join(tmpDir, '.dirigent');
     fs.mkdirSync(historyDir, { recursive: true });
     const old = {
       target: 'api',
@@ -93,7 +93,7 @@ describe('loadHistory', () => {
   });
 
   it('returns empty array for invalid JSON', () => {
-    const historyDir = path.join(tmpDir, '.work');
+    const historyDir = path.join(tmpDir, '.dirigent');
     fs.mkdirSync(historyDir, { recursive: true });
     fs.writeFileSync(path.join(historyDir, 'history.json'), '{bad}');
 
@@ -102,7 +102,7 @@ describe('loadHistory', () => {
   });
 
   it('a corrupt history.json imports as empty and is kept, not overwritten', () => {
-    const historyDir = path.join(tmpDir, '.work');
+    const historyDir = path.join(tmpDir, '.dirigent');
     fs.mkdirSync(historyDir, { recursive: true });
     fs.writeFileSync(path.join(historyDir, 'history.json'), '{bad}');
 
@@ -114,7 +114,7 @@ describe('loadHistory', () => {
   });
 
   it('returns empty array for non-array JSON', () => {
-    const historyDir = path.join(tmpDir, '.work');
+    const historyDir = path.join(tmpDir, '.dirigent');
     fs.mkdirSync(historyDir, { recursive: true });
     fs.writeFileSync(path.join(historyDir, 'history.json'), JSON.stringify({ not: 'an array' }));
 
@@ -135,7 +135,7 @@ describe('saveHistory', () => {
     };
     saveHistory([one, { ...one, paths: ['/tmp/other'] }, { ...one, branch: 'dev' }]);
     expect(loadHistory()).toEqual([one, { ...one, branch: 'dev' }]);
-    expect(fs.existsSync(path.join(tmpDir, '.work', 'state.db'))).toBe(true);
+    expect(fs.existsSync(path.join(tmpDir, '.dirigent', 'state.db'))).toBe(true);
   });
 });
 
@@ -172,9 +172,9 @@ describe('the agent a session runs', () => {
   it('is recorded when it is created (the default then), and kept when the default changes', async () => {
     await upsertSession('api', false, 'feat/a', ['/tmp/a']);
     expect(findSession(loadHistory(), 'api', 'feat/a')?.agent).toBe('claude');
-    fs.mkdirSync(path.join(tmpDir, '.work'), { recursive: true });
+    fs.mkdirSync(path.join(tmpDir, '.dirigent'), { recursive: true });
     fs.writeFileSync(
-      path.join(tmpDir, '.work', 'config.json'),
+      path.join(tmpDir, '.dirigent', 'config.json'),
       JSON.stringify({ worktreesRoot: '/w', repos: {}, groups: {}, copyFiles: [], aiCommand: 'opencode' }),
     );
     await upsertSession('api', false, 'feat/a', ['/tmp/a']); // coming back to it

@@ -141,7 +141,9 @@ jobs:
           dg --help | grep -i diff
           work todo add "smoke test"
           work todo | grep "smoke test"
-          test -f "$HOME/.work/state.db"
+          # A first install keeps its files in ~/.dirigent, and makes no ~/.work.
+          test -f "$HOME/.dirigent/state.db"
+          test ! -e "$HOME/.work"
           # Each binary and the lazily imported command chunks load
           # (tsup code-splitting): the PTY-host client, attach, and wd.
           work pty-host --status

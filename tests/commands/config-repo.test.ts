@@ -43,7 +43,7 @@ type Raw = {
   ignoredRepos?: unknown;
   scanRoots: string[];
 };
-const raw = () => JSON.parse(fs.readFileSync(path.join(home, '.work', 'config.json'), 'utf8')) as Raw;
+const raw = () => JSON.parse(fs.readFileSync(path.join(home, '.dirigent', 'config.json'), 'utf8')) as Raw;
 
 describe('dirigent config repo', () => {
   it('shows its settings; --json gives them', async () => {

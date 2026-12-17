@@ -6,7 +6,7 @@ import { claudeUsage, restoreMessage } from '../../../../src/core/agents/claude/
 import { recordReading } from '../../../../src/core/usage/usage-store.js';
 
 const settingsFile = () => path.join(os.homedir(), '.claude', 'settings.json');
-const savedFile = () => path.join(os.homedir(), '.work', 'statusline.json');
+const savedFile = () => path.join(os.homedir(), '.dirigent', 'statusline.json');
 const writeSettings = (s: unknown) => {
   fs.mkdirSync(path.dirname(settingsFile()), { recursive: true });
   fs.writeFileSync(settingsFile(), JSON.stringify(s));
@@ -14,7 +14,7 @@ const writeSettings = (s: unknown) => {
 const statusLine = () => (JSON.parse(fs.readFileSync(settingsFile(), 'utf-8')) as { statusLine?: { command?: string } }).statusLine;
 
 beforeEach(() => {
-  fs.rmSync(path.join(os.homedir(), '.work'), { recursive: true, force: true });
+  fs.rmSync(path.join(os.homedir(), '.dirigent'), { recursive: true, force: true });
   fs.rmSync(path.join(os.homedir(), '.claude'), { recursive: true, force: true });
 });
 
@@ -43,9 +43,9 @@ describe("Claude's usage source", () => {
     const other = path.join(os.homedir(), '.claude-admin');
     fs.mkdirSync(other, { recursive: true });
     fs.writeFileSync(path.join(other, 'settings.json'), JSON.stringify({ statusLine: { type: 'command', command: 'echo admin' } }));
-    fs.mkdirSync(path.join(os.homedir(), '.work'), { recursive: true });
+    fs.mkdirSync(path.join(os.homedir(), '.dirigent'), { recursive: true });
     fs.writeFileSync(
-      path.join(os.homedir(), '.work', 'config.json'),
+      path.join(os.homedir(), '.dirigent', 'config.json'),
       JSON.stringify({ worktreesRoot: path.join(os.homedir(), 'worktrees'), claudeAccounts: { admin: other } }),
     );
     expect(claudeUsage.ownStatusLine!()).toBe(true);

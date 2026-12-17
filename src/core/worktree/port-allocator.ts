@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { configDirShown } from '../platform/config-dir.js';
 import net from 'node:net';
 import type { WorkConfig } from '../platform/config.js';
 import type { WorktreeSession } from '../sessions/session-types.js';
@@ -16,7 +17,7 @@ export class PortRangeExhaustedError extends Error {
   constructor(start: number, end: number) {
     super(
       `No free dev-server port available in range ${start}-${end} ` +
-        `(all ${end - start + 1} in use). Widen "portRange" in ~/.work/config.json.`,
+        `(all ${end - start + 1} in use). Widen "portRange" in ${configDirShown()}/config.json.`,
     );
     this.name = 'PortRangeExhaustedError';
     this.start = start;

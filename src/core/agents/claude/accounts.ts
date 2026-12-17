@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { configDirPath, configDirShown } from '../../platform/config-dir.js';
 import os from 'node:os';
 import path from 'node:path';
 import { DEFAULT_ACCOUNT, type WorkConfig } from '../../platform/config.js';
@@ -58,14 +59,15 @@ export function accountProblem(name: string, dir: string, taken: Iterable<string
   for (const t of taken) if (accountDirKey(t) === key) return `${dir} is already another account's folder`;
   for (const r of roots) {
     if (!r || !path.isAbsolute(r)) continue;
-    if (sameOrInside(key, accountDirKey(r))) return `${dir} is inside ${r}: an account's folder can't be in a worktree, a repo or ~/.work`;
+    if (sameOrInside(key, accountDirKey(r)))
+      return `${dir} is inside ${r}: an account's folder can't be in a worktree, a repo or ${configDirShown()}`;
   }
   return null;
 }
 
 /** The folders an account's can't be in: the worktrees root, each repo, work's own folder (`~/.work`, not made by asking). */
 export function accountForbiddenRoots(config: Record<string, unknown> | null | undefined): string[] {
-  const roots: string[] = [path.join(os.homedir(), '.work')];
+  const roots: string[] = [configDirPath()];
   if (!config) return roots;
   if (typeof config.worktreesRoot === 'string' && config.worktreesRoot) roots.push(config.worktreesRoot);
   if (config.repos && typeof config.repos === 'object' && !Array.isArray(config.repos))

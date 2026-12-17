@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { configDirShown } from '../platform/config-dir.js';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -32,7 +33,7 @@ export function makeFolder(dir: string, mkdir: (p: string) => void = (p) => fs.m
 
 /** What to tell someone whose worktree folder couldn't be made: what, why, and where the setting is. */
 export function worktreeFolderMessage(dir: string, worktreesRoot: string, why: string): string {
-  const fix = `Set worktreesRoot (now ${worktreesRoot}) to a folder you own, e.g. ${path.join(os.homedir(), 'worktrees')}: \`dirigent config edit\`, or ~/.work/config.json.`;
+  const fix = `Set worktreesRoot (now ${worktreesRoot}) to a folder you own, e.g. ${path.join(os.homedir(), 'worktrees')}: \`dirigent config edit\`, or ${configDirShown()}/config.json.`;
   return `Can't create the worktree folder ${dir}: ${why.replace(/^can't create .*?: /, '')}. ${fix}`;
 }
 

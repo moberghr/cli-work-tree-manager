@@ -43,7 +43,8 @@ export class ErrorBoundary extends Component<Props, State> {
         <h1>This page stopped working</h1>
         <p>
           Something failed while it was drawn. Your sessions and their terminals are not affected: they run in Dirigent, not in this page.
-          Reload brings the page back. What failed is written to Dirigent&apos;s debug log (<code>~/.work/debug.log</code>).
+          Reload brings the page back. What failed is written to <code>debug.log</code> in Dirigent&apos;s folder (<code>~/.dirigent</code>,
+          or <code>~/.work</code> if you had work).
         </p>
         <pre className="wd-page-crash-message">{error.message}</pre>
         {(error.stack || error.componentStack) && (

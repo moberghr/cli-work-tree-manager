@@ -178,7 +178,7 @@ describe('findDevWeb (dirigent web --dev: start, reuse, stop)', () => {
 
   it("a leaving server clears only files that name it — not a newer one's whose pid can't be read yet", () => {
     setup();
-    fs.unlinkSync(path.join(home, '.work', 'web-dev.pid'));
+    fs.unlinkSync(path.join(home, '.dirigent', 'web-dev.pid'));
     clearDevWebDiscovery(1);
     expect(fs.existsSync(devWebUrlPath())).toBe(true);
   });

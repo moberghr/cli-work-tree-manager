@@ -91,7 +91,8 @@ test('the real dashboard runs on simulated data, and nothing real is touched', a
   await expect(panel).toContainText('✓ merged');
 
   // Nothing but the startup debug log was written into this HOME.
-  const created = fs.existsSync(path.join(home, '.work')) ? fs.readdirSync(path.join(home, '.work')) : [];
+  // (A first install's folder is ~/.dirigent; ~/.work is looked at too, so neither name hides a write.)
+  const created = ['.dirigent', '.work'].flatMap((d) => (fs.existsSync(path.join(home, d)) ? fs.readdirSync(path.join(home, d)) : []));
   expect(created.filter((f) => !f.startsWith('debug.log'))).toEqual([]);
   expect(fs.existsSync(path.join(home, '.claude'))).toBe(false);
 });
