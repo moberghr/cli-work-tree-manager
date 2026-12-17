@@ -157,21 +157,6 @@
   h3 { font-weight: 600; font-size: 22px; line-height: 1.25; letter-spacing: -0.005em; }
   .lead { margin-top: 18px; max-width: 62ch; font-size: 19px; color: var(--text-muted); }
 
-  /* What's new: the last releases, as the changelog has them */
-  .news { padding-block: 72px 0; }
-  .news-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; }
-  .news-head h2 { font-size: 22px; letter-spacing: 0; max-width: none; }
-  .news-head a { font-size: 15px; }
-  .news ol { margin: 22px 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
-  .news li { padding: 22px 24px 24px; border-left: 1px solid var(--border); }
-  .news li:first-child { border-left: 0; }
-  .news .when { display: flex; align-items: center; gap: 10px; font: 12px/1 var(--font-mono); color: var(--text-dim); }
-  .news .tag { font: 600 12px/1 var(--font-mono); color: var(--accent-light); background: var(--accent-dim); border-radius: 20px; padding: 5px 10px; }
-  .news b { display: block; margin-top: 14px; font-weight: 600; font-size: 17px; line-height: 1.3; }
-  .news p { margin-top: 6px; font-size: 15px; line-height: 1.5; color: var(--text-muted); }
-  @media (max-width: 980px) { .news ol { grid-template-columns: repeat(2, minmax(0, 1fr)); } .news li:nth-child(3) { border-left: 0; } .news li:nth-child(n+3) { border-top: 1px solid var(--border); } }
-  @media (max-width: 560px) { .news ol { grid-template-columns: 1fr; } .news li { border-left: 0; } .news li + li { border-top: 1px solid var(--border); } }
-
   /* Why */
   .why { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 56px 72px; align-items: start; }
   .why dl { margin: 0; display: grid; gap: 26px; }
@@ -414,9 +399,7 @@
   .term-box button { position: absolute; top: 30px; right: 10px; font: 500 13px/1 var(--font-body); color: #e6edf3; background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 6px; padding: 8px 11px; cursor: pointer; min-width: 62px; }
   .term-box button:hover { background: rgba(255, 255, 255, 0.2); border-color: rgba(255, 255, 255, 0.5); }
 
-  /* A little more of the brand's two colours: the newest note, the six reasons, the dark card, the questions */
-  .news li:first-child { background: var(--accent-dim); }
-  .news li:first-child .tag { color: #fff; background: var(--accent); }
+  /* A little more of the brand's two colours: the six reasons, the dark card, the questions */
   .why dt { display: flex; align-items: baseline; gap: 12px; }
   .why dt::before { content: ""; flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--accent-light); transform: translateY(-1px); }
   .why div:first-child dt::before { background: #ff7a5c; }
@@ -552,19 +535,6 @@
   </div>
   </div>
 </div>
-
-<section class="wrap news" id="new" aria-labelledby="new-h">
-  <div class="news-head">
-    <h2 id="new-h">What's new</h2>
-    <a href="https://github.com/moberghr/dirigent/blob/main/CHANGELOG.md">The whole changelog</a>
-  </div>
-  <ol>
-    <li><span class="when"><span class="tag">2.28</span>13 Dec 2026</span><b>Plan before building</b><p>The agent hands in a plan. You approve it, with the data model drawn, before it edits a file.</p></li>
-    <li><span class="when"><span class="tag">2.28</span>13 Dec 2026</span><b>Keys that work from the terminal</b><p>Every shortcut fires from inside a terminal now, a command palette lists them, and each one can be changed.</p></li>
-    <li><span class="when"><span class="tag">2.28</span>13 Dec 2026</span><b>Setup and archive scripts</b><p>A command per repo for every new worktree, and one for when a worktree goes.</p></li>
-    <li><span class="when"><span class="tag">2.27</span>8 Dec 2026</span><b>A guided tour</b><p>Two minutes through the real app on a made-up day of work. Nothing of yours is touched.</p></li>
-  </ol>
-</section>
 
 <section class="wrap" id="why">
   <div class="why">
