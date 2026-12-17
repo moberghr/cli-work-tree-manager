@@ -42,6 +42,7 @@ src/
                             (plan-notes), what the page, the row and the agent are given (plan-wire), the routes' request
                             bodies and the export (plan-requests), modes and the edit gate's decision (plan-mode, plan-gate),
                             the critic, plan against result (plan-result), Markdown; plan-types.ts is what the SPA imports
+    connections/            what Dirigent is connected to, as one list (connections.md)
     jira/                   acli issues, the Jira watch, worklogs, the board
     pty/                    the PTY host (server, registry, client, protocol), the pool, idle sleep;
                             pty-session.ts: PtySession (node-pty + its screen-mirror.ts), the PTY host's only

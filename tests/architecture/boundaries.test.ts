@@ -66,6 +66,7 @@ const SPA_SHARED = new Set([
   'src/core/conversations/digest-view.js',
   'src/core/sessions/session-view.js',
   'src/core/rail/session-order.js',
+  'src/core/connections/connection-types.js', // pure, import-free: a connection on the wire, its states and their labels
   'src/core/jira/jira-board.js',
   'src/core/jira/jira-prompt.js',
   'src/core/rail/snooze.js',

@@ -198,6 +198,8 @@ export async function fetchIssueList(): Promise<{
   error?: string;
   /** The connectors asked, by name (the tab says where its list is from). */
   from?: string[];
+  /** The connectors that couldn't be asked, each with which way it is down and what puts it right (ConnectionNotice). */
+  down?: DownSource[];
 }> {
   const r = await getJson<import('../../../core/api-types.js').IssuesWire>('/api/issues');
   const down = r.sources.filter((s) => !s.available);
@@ -206,10 +208,26 @@ export async function fetchIssueList(): Promise<{
     available: r.sources.length === 0 || down.length < r.sources.length,
     from: r.sources.filter((s) => s.available).map((s) => s.name),
     ...(down.length
-      ? { error: `${down.map((s) => s.name).join(', ')}: not available or not signed in${down[0].error ? ` (${down[0].error})` : ''}` }
+      ? {
+          // Each with its reason ("Jira: signed out"); a server from before says only that it couldn't.
+          error: down.map((s) => `${s.name}: ${s.detail ?? s.error ?? 'not available or not signed in'}`).join(', '),
+          down: down.map((s) => ({
+            id: s.id,
+            name: s.name,
+            state: s.state ?? 'failed',
+            ...((s.detail ?? s.error) ? { detail: s.detail ?? s.error } : {}),
+            ...(s.fix ? { fix: s.fix } : {}),
+          })),
+        }
       : {}),
   };
 }
+
+/** A connector that couldn't be asked, as ConnectionNotice takes it. */
+export type DownSource = Pick<
+  import('../../../core/connections/connection-types.js').ConnectionWire,
+  'id' | 'name' | 'state' | 'detail' | 'fix'
+>;
 
 /** The page's old route: Jira's issues alone (kept for callers from before Issues). */
 export function fetchJira(): Promise<{

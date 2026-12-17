@@ -152,6 +152,8 @@ import {
   readPtyScreen,
   ptyPid,
   restartPty,
+  startConnectionLogin,
+  stopConnectionLogin,
   terminalTicketUrl,
 } from '../core/pty/pty-pool.js';
 import {
@@ -164,6 +166,7 @@ import {
 } from '../core/pty/agent-restart.js';
 import { mountAgentRestartRoutes } from './routes/agent-restart-routes.js';
 import { mountAccountRoutes } from './routes/account-routes.js';
+import { mountConnectionRoutes } from './routes/connection-routes.js';
 import { defaultAccountLogins } from '../core/sessions/account-login-deps.js';
 import {
   accountSwitchNote,
@@ -1286,6 +1289,13 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
       sessionBranches.invalidate(id);
     },
     note: noteThroughComments(app),
+  });
+
+  // Connections (Settings → Connections): what is connected, and Jira's sign-in terminal in the PTY host (not the
+  // dev server's: it starts nothing there).
+  mountConnectionRoutes(app, {
+    broadcast,
+    logins: dev ? undefined : { start: startConnectionLogin, stop: stopConnectionLogin },
   });
 
   // The Time tab (core/time): each day's hours per ticket, kept current as you go.

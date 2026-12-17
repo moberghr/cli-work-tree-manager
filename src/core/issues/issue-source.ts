@@ -1,3 +1,4 @@
+import type { ConnectionFix, ConnectionState } from '../connections/connection-types.js';
 import type { WorkConfig } from '../platform/config.js';
 import { ISSUE_SOURCES, placeIssue, ruleText, issueRules, type PlacedIssue } from './issue-place.js';
 
@@ -48,9 +49,10 @@ export interface IssueSource {
   name: string;
   /**
    * The issues assigned to you that aren't done. `available: false`: the connector can't reach its system (its
-   * tool missing, not signed in) — said on the tab, never shown as "none".
+   * tool missing, not signed in) — said on the tab, never shown as "none". `state`, `detail` and `fix` say which
+   * it is and what puts it right (connection-types.ts), when the connector can tell.
    */
-  mine(): Promise<{ available: boolean; issues: Issue[] }>;
+  mine(): Promise<{ available: boolean; issues: Issue[]; state?: ConnectionState; detail?: string; fix?: ConnectionFix }>;
   /** All of them, or it throws: for a reader that must tell "none" from "couldn't ask" (the watch's baseline). */
   mineOrThrow(): Promise<Issue[]>;
   /** One issue's scope, facets and text; null when it can't be read. */
@@ -135,7 +137,17 @@ export function placeBySource(
 
 /** What the Issues tab is given: each connector and whether it could be asked, and every issue of the ones that could. */
 export interface IssuesList {
-  sources: Array<{ id: string; name: string; available: boolean; error?: string }>;
+  sources: Array<{
+    id: string;
+    name: string;
+    available: boolean;
+    /** A connector that threw: its message. */
+    error?: string;
+    /** Which way it is down, why in one line, and what puts it right (an app from before reads only `available` and `error`). */
+    state?: ConnectionState;
+    detail?: string;
+    fix?: ConnectionFix;
+  }>;
   issues: Issue[];
 }
 
@@ -151,13 +163,21 @@ export async function listIssues(
   for (const source of sources) {
     try {
       const r = await source.mine();
-      out.sources.push({ id: source.id, name: source.name, available: r.available });
+      out.sources.push({
+        id: source.id,
+        name: source.name,
+        available: r.available,
+        ...(r.state ? { state: r.state } : {}),
+        ...(r.detail ? { detail: r.detail } : {}),
+        ...(r.fix ? { fix: r.fix } : {}),
+      });
       for (const t of r.issues) {
         const placed = placeBySource(source, t.key, undefined, cfg);
         out.issues.push(placed?.target ? { ...t, startsIn: placed.target } : t);
       }
     } catch (err) {
-      out.sources.push({ id: source.id, name: source.name, available: false, error: err instanceof Error ? err.message : String(err) });
+      const message = err instanceof Error ? err.message : String(err);
+      out.sources.push({ id: source.id, name: source.name, available: false, error: message, state: 'failed', detail: message });
     }
   }
   return out;

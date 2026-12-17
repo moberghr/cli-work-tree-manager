@@ -533,6 +533,23 @@ async function accountCall<T>(method: 'POST' | 'DELETE', url: string, body?: unk
   return b;
 }
 
+/** GET /api/connections: what Dirigent is connected to (Settings → Connections). `fresh`: ask each again now. */
+export async function fetchConnections(fresh = false): Promise<import('../../../core/connections/connection-types.js').ConnectionsWire> {
+  const res = await fetch(`/api/connections${fresh ? '?fresh=1' : ''}`);
+  if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
+  return (await res.json()) as import('../../../core/connections/connection-types.js').ConnectionsWire;
+}
+async function connectionLogin(method: 'POST' | 'DELETE', id: string): Promise<{ id?: string }> {
+  const res = await fetch(`/api/connections/${encodeURIComponent(id)}/login`, { method, headers: { 'Content-Type': 'application/json' } });
+  const b = (await res.json().catch(() => ({}))) as { id?: string; error?: string };
+  if (!res.ok) throw new Error(b.error || `${res.status} ${res.statusText}`);
+  return b;
+}
+/** Start a connection's login terminal in the PTY host (Jira's Sign in); its id, for the terminal. */
+export const startConnectionLogin = (id: string) => connectionLogin('POST', id).then((r) => r.id ?? '');
+/** Stop it; the connection is asked again. */
+export const stopConnectionLogin = (id: string) => connectionLogin('DELETE', id).then(() => undefined);
+
 const accountPath = (name: string) => `/api/accounts/${encodeURIComponent(name)}`;
 
 /** Record a new account (POST /api/accounts); its folder defaults to ~/.claude-<name>. */

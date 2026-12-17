@@ -15,6 +15,7 @@ import { VERSION } from './version.js';
 export const COMMANDS: Array<{ names: string[]; load: () => Promise<CommandModule> }> = [
   { names: ['init'], load: async () => (await import('./commands/init.js')).initCommand },
   { names: ['setup'], load: async () => (await import('./commands/setup.js')).setupCommand },
+  { names: ['connections'], load: async () => (await import('./commands/connections.js')).connectionsCommand },
   { names: ['config'], load: async () => (await import('./commands/config.js')).configCommand },
   { names: ['settings'], load: async () => (await import('./commands/settings.js')).settingsCommand },
   { names: ['updates'], load: async () => (await import('./commands/updates.js')).updatesCommand },

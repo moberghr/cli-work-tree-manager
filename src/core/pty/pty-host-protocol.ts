@@ -25,9 +25,12 @@ export const PROTOCOL_VERSION = 2;
  * `agentEnv`: it applies a spawn's / restart's / resume's `agentEnv` (a session's Claude account); `halt`: halt / resume;
  * `type`: `POST /ptys/:id/type`, Dirigent's own typing, refused over your draft or while you type (prompt-gate.ts);
  * `answer`: `POST /ptys/:id/answer`, a permission prompt / question menu answered behind the same gate (answer-keys.ts).
+ * `loginIds`: a login terminal (account-login-id.ts `isLoginId`) is never written to the restore list nor restored, and
+ * a `plain` spawn is started as the command it is, not as an agent — a host without it would start a connection's
+ * sign-in again at its next start, so none is started in one (pty-pool.ts `startConnectionLogin`).
  * A client asks before sending something an older host would silently drop (pty-pool.ts).
  */
-export const HOST_FEATURES = ['agentEnv', 'halt', 'tickets', 'type', 'answer'] as const;
+export const HOST_FEATURES = ['agentEnv', 'halt', 'tickets', 'type', 'answer', 'loginIds'] as const;
 export type HostFeature = (typeof HOST_FEATURES)[number];
 
 /** Discovery file: where the running host listens and its auth token. */
@@ -77,6 +80,12 @@ export interface SpawnSpec {
    * it and starts the agent on the environment it inherits (`dirigent pty-host --restart` after upgrading).
    */
   agentEnv?: EnvDelta;
+  /**
+   * Not an agent: `tool.cmd` with `tool.baseArgs` is started as the plain command it is — none of Dirigent's hooks on
+   * its command line, nothing resumed, no prompt (a connection's login terminal, connection-login.ts). Additive, but
+   * sent only to a host with the `loginIds` feature: one from before would start it as an agent.
+   */
+  plain?: true;
 }
 
 /** One entry of the host's restore list: how to respawn a session. The

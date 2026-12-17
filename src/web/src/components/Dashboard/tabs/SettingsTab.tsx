@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import type { SettingsWire } from '../../../../../core/api-types.js';
 import { SETTINGS_ELSEWHERE } from '../../../../../core/settings/settings-schema.js';
 import { fetchSettings, saveKeys, saveSetting } from '../../../api/panes.js';
+import type { fetchConnections } from '../../../api/client.js';
+import { ConnectionsSettings } from '../ConnectionsSettings.js';
 import { KeyboardSettings } from '../KeyboardSettings.js';
 import { keyboardGroups } from '../../../state/keyboard-settings.js';
 import { useSse } from '../../../api/events.js';
@@ -17,8 +19,16 @@ import { Button, Input, PageHeader } from '../../../ui/index.js';
 export function SettingsTab({
   api = { fetchSettings, saveSetting, saveKeys },
 }: {
-  api?: { fetchSettings: typeof fetchSettings; saveSetting: typeof saveSetting; saveKeys?: typeof saveKeys };
+  api?: {
+    fetchSettings: typeof fetchSettings;
+    saveSetting: typeof saveSetting;
+    saveKeys?: typeof saveKeys;
+    /** The Connections section's list (default: GET /api/connections). */
+    fetchConnections?: typeof fetchConnections;
+  };
 }) {
+  /** How many Connections cards the filter keeps: with none, and no setting, "No setting matches". */
+  const [connectionsShown, setConnectionsShown] = useState(0);
   const [data, setData] = useState<SettingsWire | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState('');
@@ -69,7 +79,9 @@ export function SettingsTab({
         Saved to <code>{data.configPath}</code> as you change them. A repo&apos;s own settings — which checks count, its dev command, its
         reviews — are on the <a href="#/repos">Repos page</a> (Settings… on its row).
       </p>
-      {sections.length === 0 && keyboardGroups(filter).length === 0 && (
+      {/* What Dirigent is connected to (connections.md): not config.json's, so it stands before the settings. */}
+      <ConnectionsSettings filter={filter} load={api.fetchConnections} onShown={setConnectionsShown} />
+      {sections.length === 0 && keyboardGroups(filter).length === 0 && connectionsShown === 0 && (
         <p className="wd-web-muted wd-settings-empty">No setting matches “{filter}”.</p>
       )}
       {sections.map(({ section, fields }) => (

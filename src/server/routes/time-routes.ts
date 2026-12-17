@@ -1,30 +1,16 @@
 import type { Hono } from 'hono';
 import type { TimeDaysWire, TimeDayWire, TimeGraphWire, TimeMonthWire, TimePostWire, TimeTempoWire } from '../../core/api-types.js';
-import {
-  finishDeviceLogin,
-  graphAccount,
-  graphApp,
-  graphProblem,
-  signOutGraph,
-  startDeviceLogin,
-  type DeviceLogin,
-  type GraphApp,
-} from '../../core/time/graph.js';
+import type { DeviceLogin } from '../../core/time/graph.js';
+import { graphAccess, tempoAccess, type GraphAccess, type TempoAccess } from '../../core/time/time-access.js';
 import { buildDay, dayWire, daysWire, monthWire, type TimeDeps } from '../../core/time/time-days.js';
 import { createMonthGather } from '../../core/time/month-gather.js';
 import { isMonth, monthRange } from '../../core/time/time-month.js';
 import { dayChange, DEFAULT_CATCH_UP_DAYS, isDay, localDay, timeRange } from '../../core/time/time-view.js';
 import { updateDay } from '../../core/time/time-store.js';
-import { tempoClient, tempoSetup, type TempoApi } from '../../core/time/tempo.js';
+import { tempoClient } from '../../core/time/tempo.js';
 import { postStoredDay } from '../../core/time/time-actions.js';
 import { loadConfig } from '../../core/platform/config.js';
-import {
-  connectTempo,
-  forgetTempoToken,
-  readStoredTempoToken,
-  storeTempoToken,
-  type TempoConnectDeps,
-} from '../../core/time/tempo-connect.js';
+import { connectTempo, forgetTempoToken, storeTempoToken, type TempoConnectDeps } from '../../core/time/tempo-connect.js';
 import { myAccountId } from '../../core/jira/jira.js';
 import { writeSetting } from '../../core/settings/settings-admin.js';
 
@@ -48,14 +34,6 @@ import { writeSetting } from '../../core/settings/settings-admin.js';
  * Each change broadcasts `time-changed`.
  */
 
-/** How to reach Tempo now, or why not: the token from the environment or the app's, never sent to the browser. */
-export type TempoAccess = () => { api: TempoApi; accountId: string; fromApp?: boolean } | { why: string };
-
-const realTempo: TempoAccess = () => {
-  const s = tempoSetup(loadConfig()?.time?.tempo, process.env, readStoredTempoToken());
-  return s.ready ? { api: tempoClient(s.token), accountId: s.accountId, fromApp: s.fromApp } : { why: s.why };
-};
-
 /** Setting Tempo up from the app (tempo-connect.ts), passed in for tests. */
 const realConnect: TempoConnectDeps = {
   configured: () => loadConfig()?.time?.tempo?.accountId?.trim() || process.env.JIRA_ACCOUNT_ID?.trim() || null,
@@ -64,27 +42,6 @@ const realConnect: TempoConnectDeps = {
   store: storeTempoToken,
   saveAccountId: async (id) => void (await writeSetting('time.tempo.accountId', id)),
   today: () => localDay(),
-};
-
-/** Microsoft Graph sign-in (graph.ts), passed in for tests. */
-export interface GraphAccess {
-  app: () => GraphApp | { why: string };
-  start: (app: GraphApp) => Promise<DeviceLogin>;
-  /** Waits for the code; `cancelled` says when to give up and keep nothing (disconnected, or connecting again). */
-  finish: (app: GraphApp, login: DeviceLogin, cancelled: () => boolean) => Promise<string>;
-  account: () => string | null;
-  /** Signed in, but it stopped working (a refused refresh, another app): why. */
-  problem: () => string | null;
-  signOut: () => void;
-}
-
-const realGraph: GraphAccess = {
-  app: () => graphApp(loadConfig()?.time?.graph, process.env),
-  start: (a) => startDeviceLogin(a),
-  finish: (a, l, cancelled) => finishDeviceLogin(a, l, { cancelled }),
-  account: graphAccount,
-  problem: () => graphProblem(graphApp(loadConfig()?.time?.graph, process.env)),
-  signOut: signOutGraph,
 };
 
 export function mountTimeRoutes(
@@ -100,7 +57,7 @@ export function mountTimeRoutes(
     onGraphChanged?: () => void;
   },
 ): void {
-  const graph = opts.graph ?? realGraph;
+  const graph = opts.graph ?? graphAccess;
   let login: DeviceLogin | null = null;
   let loginError: string | null = null;
   const graphWire = (): TimeGraphWire => {
@@ -118,6 +75,8 @@ export function mountTimeRoutes(
   };
   const graphChanged = () => {
     opts.broadcast('time-graph-changed', {});
+    // Outlook & Teams is a connection too (Settings → Connections): its card re-reads.
+    opts.broadcast('connections-changed', {});
     opts.onGraphChanged?.();
   };
 
@@ -159,7 +118,7 @@ export function mountTimeRoutes(
   });
 
   const changed = (day: string) => opts.broadcast('time-changed', { day });
-  const tempo = opts.tempo ?? realTempo;
+  const tempo = opts.tempo ?? tempoAccess;
   const postingOf = (t: ReturnType<TempoAccess>) =>
     'why' in t ? { ready: false, why: t.why } : { ready: true, why: null, ...(t.fromApp ? { fromApp: true as const } : {}) };
   const withPosting = (w: TimeDayWire): TimeDayWire => {
@@ -217,11 +176,13 @@ export function mountTimeRoutes(
     const r = await connectTempo(body?.token, body?.accountId, opts.connect ?? realConnect);
     if (!r.ok) return c.json({ error: r.error, ...(r.needsAccountId ? { needsAccountId: true } : {}) }, 400);
     changed('');
+    opts.broadcast('connections-changed', {});
     return c.json({ ok: true, accountId: r.accountId });
   });
   app.delete('/api/time/tempo', (c) => {
     (opts.forget ?? forgetTempoToken)();
     changed('');
+    opts.broadcast('connections-changed', {});
     return c.json({ ok: true });
   });
 

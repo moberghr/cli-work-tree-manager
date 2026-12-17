@@ -686,3 +686,19 @@ test('Plan review (SC15): a plan to review from the Inbox, its defaults accepted
   await expect(tab.locator('.plan-result-summary')).toHaveText(/\d+ of \d+ planned files touched/);
   await expect(tab.locator('.plan-result-file-dm .plan-result-path')).toHaveText('src/Api/Migrations/AppDbContextModelSnapshot.cs');
 });
+
+test('Settings starts with Connections: a card for each service, and the filter finds one by name', async ({ page }) => {
+  await page.goto(`${url}#/settings`);
+  const section = page.getByRole('region', { name: 'Connections' });
+  await expect(section.getByRole('heading', { name: 'Connections' })).toBeVisible();
+  // Before config.json's settings.
+  await expect(page.locator('.wd-settings-section').first()).toHaveAttribute('aria-label', 'Connections');
+  const jira = section.locator('[data-connection="jira"]');
+  await expect(jira).toContainText('connected');
+  await expect(jira).toContainText('you@acme.example at acme.atlassian.net');
+  await expect(section.locator('[data-connection="tempo"]')).toContainText('set up');
+  // Nothing is down in the demo: no Sign in anywhere.
+  await expect(section.getByRole('button', { name: 'Sign in' })).toHaveCount(0);
+  await page.getByRole('searchbox', { name: 'Find a setting' }).fill('jira');
+  await expect(section.locator('[data-connection]')).toHaveCount(1);
+});
