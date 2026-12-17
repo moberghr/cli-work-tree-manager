@@ -25,6 +25,7 @@ export function AccountLoginPanel({ name, onClose, start = startAccountLogin, st
     <LoginTerminalPanel
       title={`Log in to ${name}`}
       label={`Log in to the ${name} account`}
+      terminal={`account-login:${name}`}
       note={
         <>
           Claude Code on this account’s folder. Type <code>/login</code> and follow it (a browser window opens to sign in), then press Done.

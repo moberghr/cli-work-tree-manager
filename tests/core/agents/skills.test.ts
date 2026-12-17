@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   claudeSkillsWith,
   isInstalled,
+  isInstalledForUser,
   MARKETPLACE_NAME,
   MARKETPLACE_REPO,
   OLD_PLUGIN_SPEC,
@@ -101,6 +102,29 @@ describe('Claude Code’s skills: its plugin marketplace', () => {
     const notYet = fakeClaude({ list: MARKETPLACE_NAME, install: false, installed: JSON.stringify([{ id: OLD_PLUGIN_SPEC }]) });
     expect((await claudeSkillsWith(notYet.run, undefined, ONLY_WORK).install({ skillsDir: null })).ok).toBe(false);
     expect(notYet.calls.some((c) => c[1] === 'uninstall')).toBe(false);
+
+    // The new one is there only in a project and its user-scoped install failed: the old user-scoped one stays —
+    // removing it would take the skills from every other project.
+    const elsewhere = (scope: string) =>
+      fakeClaude({
+        list: MARKETPLACE_NAME,
+        install: false,
+        installed: JSON.stringify([
+          { id: OLD_PLUGIN_SPEC, scope: 'user' },
+          { id: PLUGIN_SPEC, scope },
+        ]),
+      });
+    for (const scope of ['project', 'local', 'managed']) {
+      const only = elsewhere(scope);
+      await claudeSkillsWith(only.run, undefined, ONLY_WORK).install({ skillsDir: null });
+      expect(only.calls.some((c) => c[1] === 'uninstall')).toBe(false);
+    }
+    // Installed before for the user (the install call failed, the list says it is there): then it goes.
+    const before = elsewhere('user');
+    await claudeSkillsWith(before.run, undefined, ONLY_WORK).install({ skillsDir: null });
+    expect(before.calls.at(-1)).toEqual(['plugin', 'uninstall', OLD_PLUGIN_SPEC, '--scope', 'user']);
+    expect(isInstalledForUser(JSON.stringify([{ id: PLUGIN_SPEC }]))).toBe(false); // no scope said: not assumed
+    expect(isInstalledForUser('not json')).toBe(false);
 
     // Never there: nothing to remove.
     const fresh = fakeClaude({ list: MARKETPLACE_NAME });

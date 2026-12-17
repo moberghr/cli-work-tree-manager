@@ -956,6 +956,9 @@ export class PtyRegistry {
    * session is now, not on what it was.
    */
   restart(id: string, timeoutMs = 3000, agentEnv?: EnvDelta): Promise<PtyInfo | null> {
+    // A login terminal (an account's, a connection's) is never restarted, whoever asks (`dirigent restart --all`
+    // names every terminal): it would run the sign-in again without your click. As if nothing ran.
+    if (isLoginId(id)) return Promise.resolve(null);
     const e = this.entries.get(id);
     if (!e) return Promise.resolve(null);
     // Asked twice (two windows, the CLI): both get the one restart's outcome, failure included.

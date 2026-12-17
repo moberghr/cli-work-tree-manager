@@ -11,6 +11,8 @@ interface Props {
   note: ReactNode;
   /** Shown while it starts ("Starting Claude Code…"). */
   starting: string;
+  /** The terminal's id in the PTY host (`account-login:work`, `connection-login:jira`): what two panels on the same login share. */
+  terminal: string;
   /** Start the login terminal in the PTY host; its id. */
   start: () => Promise<string>;
   /** Stop it. */
@@ -23,32 +25,63 @@ interface Props {
   ended?: ReactNode;
 }
 
+/** Whose turn it is at each login terminal, by its id: only the latest panel on one may stop it. */
+const turns = new Map<string, number>();
+
 /**
  * A login terminal on the page: a sign-in command started in the PTY host so it shows here, where you type. An
  * account's (AccountLoginPanel) and a connection's (ConnectionLoginPanel) are both this. It is stopped when this
- * closes. Not on Esc or a click outside: the terminal needs Esc, and a login half done shouldn't vanish.
+ * closes or goes away (another page, its card filtered out), and when its start answers only after that — never
+ * left running with no panel. Not on Esc or a click outside: the terminal needs Esc, and a login half done
+ * shouldn't vanish.
  */
-export function LoginTerminalPanel({ title, label, note, starting, start, stop, onClose, onEnded, ended }: Props) {
+
+export function LoginTerminalPanel({ title, label, terminal, note, starting, start, stop, onClose, onEnded, ended }: Props) {
   const [id, setId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** Ends this panel's terminal (set by the effect that started it); once only. */
+  const end = useRef<(() => void) | null>(null);
   const closed = useRef(false);
 
   useEffect(() => {
+    // This panel's turn at the terminal: a later panel on the same one (reopened, or React's second mount) takes
+    // the next, and then this one's stop is not sent — it would stop the newer panel's login.
+    const turn = (turns.get(terminal) ?? 0) + 1;
+    turns.set(terminal, turn);
     let live = true;
-    start().then(
-      (x) => live && setId(x),
-      (e: unknown) => live && setError(e instanceof Error ? e.message : String(e)),
-    );
-    return () => {
-      live = false;
+    let settled = false;
+    let stopped = false;
+    const stopMine = () => {
+      if (stopped) return;
+      stopped = true;
+      // Best effort: a terminal left running is stopped with the host's next restart, never restored.
+      if (turns.get(terminal) === turn) stop().catch(() => undefined);
     };
-  }, [start]);
+    start().then(
+      (x) => {
+        settled = true;
+        // Closed or gone while it was starting: nobody would see this terminal, so it is stopped now.
+        if (live) setId(x);
+        else stopMine();
+      },
+      (e: unknown) => {
+        settled = true;
+        if (live) setError(e instanceof Error ? e.message : String(e));
+      },
+    );
+    end.current = () => {
+      live = false;
+      // Still starting: stopped when the start answers (a stop sent now would arrive before there is anything to stop).
+      if (settled) stopMine();
+    };
+    // Unmounted without Done or × (you went to another page, the card was filtered out): its terminal stops too.
+    return () => end.current?.();
+  }, [start, stop, terminal]);
 
   const close = () => {
     if (closed.current) return;
     closed.current = true;
-    // Best effort: a terminal left running is stopped with the host's next restart, never restored.
-    stop().catch(() => undefined);
+    end.current?.();
     onClose();
   };
 

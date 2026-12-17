@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   CONNECTION_FRESH_MS,
+  HOST_ASK_MS,
   connectionsKey,
   graphConnection,
   hostConnection,
@@ -30,11 +31,13 @@ const host = (over: Partial<GitHost['cli']> = {}): GitHost =>
       ...over,
     },
   }) as unknown as GitHost;
+const asked: Array<number | undefined> = [];
 const answers = (by: Record<string, Partial<RunResult>>): { run: CommandRunner; calls: string[] } => {
   const calls: string[] = [];
   return {
     calls,
-    run: async (cmd, args) => {
+    run: async (cmd, args, _cwd, _env, opts) => {
+      asked.push(opts?.timeoutMs);
       calls.push([cmd, ...args].join(' '));
       return { code: 0, stdout: '', stderr: '', ...(by[args.join(' ')] ?? {}) };
     },
@@ -107,7 +110,10 @@ describe('a git host', () => {
       throw new Error('spawn fg ENOENT');
     };
     expect((await hostConnection(host(), thrown, NOW)).state).toBe('not-installed');
+    // The deadline is handed to the runner, which ends the command at it: nothing is left running behind the answer.
+    asked.length = 0;
     expect((await hostConnection(host(), answers({ 'auth status': { code: RUN_TIMED_OUT } }).run, NOW)).state).toBe('unreachable');
+    expect(asked).toEqual([HOST_ASK_MS]);
     const failing = await hostConnection(
       host(),
       answers({ 'auth status': { code: 1, stderr: 'token for other.host is invalid\n' } }).run,

@@ -83,6 +83,22 @@ export function isInstalled(listJson: string, spec: string = PLUGIN_SPEC): boole
 }
 
 /**
+ * Whether the list has `spec` installed for the user (`scope: "user"`), not only in some project or by an
+ * organization: what says the old plugin's user-scoped install can go.
+ */
+export function isInstalledForUser(listJson: string, spec: string = PLUGIN_SPEC): boolean {
+  try {
+    const list = JSON.parse(listJson) as unknown;
+    return (
+      Array.isArray(list) &&
+      list.some((p) => !!p && typeof p === 'object' && (p as { id?: unknown }).id === spec && (p as { scope?: unknown }).scope === 'user')
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Installs the plugins (`specs`: work's first) for ONE account: `run` carries that account's environment. One already
  * installed is updated to the marketplace's newest (the marketplace's list refreshed first), so mtk stays current.
  */
@@ -119,7 +135,9 @@ function installFor(
     if (isInstalled(listed, spec)) {
       if (spec !== PLUGIN_SPEC) run(['plugin', 'update', spec]);
       said.push(`the Claude Code plugin ${spec} is installed`);
-      ownIn ||= spec === PLUGIN_SPEC;
+      // Listed only in a project (or by the organization) while its user-scoped install failed: the old user-scoped
+      // plugin stays, or every other project would lose its skills.
+      ownIn ||= spec === PLUGIN_SPEC && isInstalledForUser(listed, spec);
       continue;
     }
     const why = lastLine(install);

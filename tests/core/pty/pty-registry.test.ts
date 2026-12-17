@@ -232,6 +232,10 @@ describe('PtyRegistry', () => {
     // As it is: the program and its arguments, nothing of an agent's (no settings, no resume), though a conversation "exists".
     expect(spawned[1].spec).toMatchObject({ plain: true, resume: false });
     expect(spawned[1].spec.tool).toEqual(login);
+    // Never restarted, whoever asks: the sign-in is not run a second time.
+    expect(await first.restart('connection-login:jira')).toBeNull();
+    expect(spawned).toHaveLength(2);
+    expect(spawned[1].pty.disposed).toBe(false);
     await first.flush();
     expect(Object.keys(readSaved())).toEqual(['a']); // not on the list even while it runs
     first.disposeAllKeepingState();

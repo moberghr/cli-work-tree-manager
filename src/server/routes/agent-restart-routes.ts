@@ -1,5 +1,6 @@
 import type { Hono } from 'hono';
 import { outdatedPtys, type Restarter } from '../../core/pty/agent-restart.js';
+import { isLoginId } from '../../core/pty/account-login-id.js';
 import type { PtyInfo } from '../../core/pty/pty-host-protocol.js';
 import type { AgentsWire, RestartWire } from '../../core/api-types.js';
 
@@ -9,7 +10,8 @@ import type { AgentsWire, RestartWire } from '../../core/api-types.js';
  *   GET  /api/agents          → AgentsWire (which run a version from before their tool updated; a read)
  *   POST /api/agents/restart  {ids: string[]} | {outdated: true} | {all: true} → RestartWire
  *
- * Restarted now when idle, after their turn when working or waiting on you.
+ * Restarted now when idle, after their turn when working or waiting on you. A login terminal (an account's, a
+ * connection's sign-in) is no agent: never in `all`, refused when named — a restart would run the sign-in again.
  */
 export interface AgentRestartDeps {
   /** The host's PTYs, fresh ([] without a host). */
@@ -50,12 +52,13 @@ export function mountAgentRestartRoutes(
   app.post('/api/agents/restart', async (c) => {
     if (opts.lookOnly) return c.json({ error: opts.lookOnly }, 409);
     const body = ((await c.req.json().catch(() => null)) ?? {}) as { ids?: unknown; outdated?: unknown; all?: unknown };
-    const live = (await deps.list().catch(() => [])).filter((p) => !p.exited);
+    const live = (await deps.list().catch(() => [])).filter((p) => !p.exited && !isLoginId(p.id));
     let ids: string[];
     if (body.all === true) ids = live.map((p) => p.id);
     else if (body.outdated === true) ids = outdatedPtys(live, deps.installedAt).map((p) => p.id);
     else if (Array.isArray(body.ids) && body.ids.length > 0 && body.ids.every((i) => typeof i === 'string')) {
       ids = body.ids as string[];
+      if (ids.some(isLoginId)) return c.json({ error: 'a login terminal is never restarted: close it and sign in again' }, 409);
       // Mid-restart the host lists it as exited: asked again, it shares that restart's outcome.
       const running = new Set([...live.map((p) => p.id), ...deps.restarter.restarting()]);
       const notRunning = ids.filter((id) => !running.has(id));

@@ -148,11 +148,8 @@ export function ConnectionLoginPanel({
         (wire) => {
           if (!live) return;
           const now = wire.connections.find((c) => c.id === id);
-          if (now && isUp(now.state)) {
-            // Signed in: stop its terminal (it is done) and close; what depends on it re-reads.
-            void api.stopConnectionLogin(id).catch(() => undefined);
-            closeRef.current();
-          }
+          // Signed in: close; the panel stops its terminal as it goes, and what depends on it re-reads.
+          if (now && isUp(now.state)) closeRef.current();
         },
         () => undefined,
       );
@@ -176,6 +173,7 @@ export function ConnectionLoginPanel({
   return (
     <LoginTerminalPanel
       title={`Sign in to ${connection.name}`}
+      terminal={`connection-login:${id}`}
       note={
         <>
           {command ? <code>{command}</code> : 'Its sign-in command'} runs here: follow it (a browser window opens to sign in). This closes

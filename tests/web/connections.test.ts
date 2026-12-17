@@ -16,6 +16,7 @@ vi.mock('../../src/web/src/components/Terminal/LazyPtyView.js', () => ({
 const { ConnectionNotice, ConnectionLoginPanel } = await import('../../src/web/src/components/Dashboard/ConnectionNotice.js');
 const { ConnectionsSettings, checkedAgo, matchingConnections } =
   await import('../../src/web/src/components/Dashboard/ConnectionsSettings.js');
+const { LoginTerminalPanel } = await import('../../src/web/src/components/Dashboard/LoginTerminalPanel.js');
 const { JiraTab } = await import('../../src/web/src/components/Dashboard/tabs/JiraTab.js');
 
 /** Settings → Connections, and the notice where a connection broke (the Issues tab). */
@@ -158,6 +159,62 @@ describe('Sign in', () => {
     await flush();
     expect(host.querySelector('[role="alert"]')!.textContent).toContain('from before sign-in terminals');
     expect(host.querySelector('[data-terminal]')).toBeNull();
+  });
+});
+
+describe('the login panel never leaves its terminal running without a panel', () => {
+  const panel = (start: () => Promise<string>, stop: () => Promise<void>, onClose = vi.fn()) =>
+    createElement(LoginTerminalPanel, {
+      title: 'Sign in to Jira',
+      terminal: 'connection-login:jira',
+      note: 'n',
+      starting: 's',
+      start,
+      stop,
+      onClose,
+    });
+  const later = () => {
+    let resolve!: (id: string) => void;
+    const promise = new Promise<string>((r) => (resolve = r));
+    return { start: vi.fn(() => promise), resolve };
+  };
+
+  it('gone without Done (another page, its card filtered out): its terminal is stopped', async () => {
+    const stop = vi.fn(async () => undefined);
+    act(() => root.render(panel(async () => 'connection-login:jira', stop)));
+    await flush();
+    expect(stop).not.toHaveBeenCalled();
+    act(() => root.render(createElement('div')));
+    expect(stop).toHaveBeenCalledTimes(1);
+  });
+
+  it('closed while it was still starting: stopped once the start answers, not before there is anything to stop', async () => {
+    const stop = vi.fn(async () => undefined);
+    const pending = later();
+    const onClose = vi.fn();
+    act(() => root.render(panel(pending.start, stop, onClose)));
+    await click(button('Done')!);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(stop).not.toHaveBeenCalled();
+    act(() => root.render(createElement('div')));
+    pending.resolve('connection-login:jira');
+    await flush();
+    expect(stop).toHaveBeenCalledTimes(1);
+  });
+
+  it('reopened: the first panel’s late start does not stop the login the second one now shows', async () => {
+    const stop = vi.fn(async () => undefined);
+    const first = later();
+    act(() => root.render(panel(first.start, stop)));
+    act(() => root.render(createElement('div'))); // gone while starting
+    const second = createRoot(host.appendChild(document.createElement('div')));
+    act(() => second.render(panel(async () => 'connection-login:jira', stop)));
+    await flush();
+    first.resolve('connection-login:jira');
+    await flush();
+    expect(stop).not.toHaveBeenCalled(); // the terminal is the second panel's now
+    act(() => second.unmount());
+    expect(stop).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -70,11 +70,14 @@ const commandIn = (line: string): string | undefined => /`([^`]+)`/.exec(line)?.
  * host's own advice, with its command to copy.
  */
 export async function hostConnection(host: GitHost, run: CommandRunner, now: number): Promise<ConnectionWire> {
+  // The deadline is the runner's: it ends the command at it (a race here would give up on the answer and leave the
+  // command running, one more with every check).
   const ask = (args: string[]): Promise<RunResult> =>
-    Promise.race([
-      run(host.cli.cmd, args, os.tmpdir()).catch((): RunResult => ({ code: 127, stdout: '', stderr: '' })),
-      new Promise<RunResult>((resolve) => setTimeout(() => resolve({ code: RUN_TIMED_OUT, stdout: '', stderr: '' }), HOST_ASK_MS).unref()),
-    ]);
+    run(host.cli.cmd, args, os.tmpdir(), undefined, { timeoutMs: HOST_ASK_MS }).catch((): RunResult => ({
+      code: 127,
+      stdout: '',
+      stderr: '',
+    }));
   const card = (state: ConnectionState, more: { detail?: string; fix?: ConnectionFix } = {}): ConnectionWire => ({
     id: host.id,
     name: host.name,
