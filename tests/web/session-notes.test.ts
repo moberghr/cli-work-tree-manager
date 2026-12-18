@@ -58,6 +58,11 @@ describe('SessionNotes', () => {
     expect(container.textContent).toContain('Sent to its Claude');
   });
 
+  it('opened, the keyboard is in the note once it has loaded', async () => {
+    await act(async () => root.render(createElement(SessionNotes, { session: session(), onClose: () => {} })));
+    expect(document.activeElement).toBe(container.querySelector('textarea'));
+  });
+
   it('closing with a save still pending saves it', async () => {
     await act(async () => root.render(createElement(SessionNotes, { session: session(), onClose: () => {} })));
     type('last words');

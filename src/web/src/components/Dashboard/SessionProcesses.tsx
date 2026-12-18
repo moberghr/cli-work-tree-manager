@@ -2,8 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import type { SessionProcessWire, SessionProcessesWire } from '../../../../core/api-types.js';
 import { formatAge, formatBytes, processesLine } from '../../../../core/sessions/process-view.js';
 import { fetchSessionProcesses, stopSessionProcess, type SessionSummary } from '../../api/client.js';
-import { useBackdropClose } from '../../hooks/use-backdrop-close.js';
 import { Button } from '../../ui/index.js';
+import { Dialog } from '../../ui/Dialog.js';
 
 /** What a row says of itself beside its command: the agent, or how long it has run. Pure. */
 export function processNote(p: SessionProcessWire, now: number): string {
@@ -51,66 +51,57 @@ export function SessionProcesses({ session, onClose }: { session: SessionSummary
       },
     );
   };
-  const backdrop = useBackdropClose(onClose);
   const name = session.title && session.titleIsYours ? session.title : session.branch;
 
+  // The shared Dialog: opened by a key from the terminal, the keyboard is in it (Done), Esc closes it, and the
+  // focus goes back to the terminal.
   return (
-    <div
-      className="wd-modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Processes"
-      onMouseDown={backdrop.onMouseDown}
-      onClick={backdrop.onClick}
-      onKeyDown={(e) => e.key === 'Escape' && onClose()}
-    >
-      <div className="wd-modal wd-modal-lg wd-procs">
-        <header className="wd-modal-header">
-          <h2>Processes of {name}</h2>
-          <Button variant="quiet" icon className="wd-modal-close" onClick={onClose} aria-label="Close">
-            ×
-          </Button>
-        </header>
-        <div className="wd-modal-body">
-          <p className="wd-procs-summary" role="status">
-            {data ? processesLine(data) : loading ? 'Looking at what runs…' : ''}
-          </p>
-          {error && <p className="wd-tab-error">{error}</p>}
-          {data && data.processes.length > 0 && (
-            <table className="wd-procs-table">
-              <tbody>
-                {data.processes.map((p) => (
-                  <tr key={p.pid} className={p.leftover ? 'wd-procs-leftover' : undefined}>
-                    <td className="wd-procs-mem">{p.memBytes === null ? '–' : formatBytes(p.memBytes)}</td>
-                    <td className="wd-procs-what" title={`${p.what} (PID ${p.pid})`}>
-                      {p.what}
-                    </td>
-                    <td className="wd-procs-note">{processNote(p, data.at)}</td>
-                    <td className="wd-procs-act">
-                      {!p.agent && (
-                        <Button disabled={stopping !== null} onClick={() => stop(p)}>
-                          {stopping === p.pid ? 'Stopping…' : 'Stop'}
-                        </Button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-          <p className="wd-procs-hint">
-            Its agent and everything the agent started, plus what runs from its folder. Stopping one stops what it started too.
-          </p>
-        </div>
-        <footer className="wd-modal-footer">
+    <Dialog
+      title={`Processes of ${name}`}
+      label="Processes"
+      size="lg"
+      className="wd-procs"
+      onClose={onClose}
+      footer={
+        <>
           <Button onClick={load} disabled={loading}>
             {loading ? 'Refreshing…' : 'Refresh'}
           </Button>
           <Button variant="primary" onClick={onClose}>
             Done
           </Button>
-        </footer>
-      </div>
-    </div>
+        </>
+      }
+    >
+      <p className="wd-procs-summary" role="status">
+        {data ? processesLine(data) : loading ? 'Looking at what runs…' : ''}
+      </p>
+      {error && <p className="wd-tab-error">{error}</p>}
+      {data && data.processes.length > 0 && (
+        <table className="wd-procs-table">
+          <tbody>
+            {data.processes.map((p) => (
+              <tr key={p.pid} className={p.leftover ? 'wd-procs-leftover' : undefined}>
+                <td className="wd-procs-mem">{p.memBytes === null ? '–' : formatBytes(p.memBytes)}</td>
+                <td className="wd-procs-what" title={`${p.what} (PID ${p.pid})`}>
+                  {p.what}
+                </td>
+                <td className="wd-procs-note">{processNote(p, data.at)}</td>
+                <td className="wd-procs-act">
+                  {!p.agent && (
+                    <Button disabled={stopping !== null} onClick={() => stop(p)}>
+                      {stopping === p.pid ? 'Stopping…' : 'Stop'}
+                    </Button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <p className="wd-procs-hint">
+        Its agent and everything the agent started, plus what runs from its folder. Stopping one stops what it started too.
+      </p>
+    </Dialog>
   );
 }
