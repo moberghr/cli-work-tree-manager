@@ -155,6 +155,9 @@ export interface FollowUpIo {
   /** Type a message in, as `dirigent send` does. */
   /** Queue `text` as a note: what became of it (held: waits for its prompt to be free). */
   send: (id: string, text: string) => Promise<{ held?: HeldWhy } | void>;
+  /** The turn to continue is still the last one (a turn an API error stopped: nothing newer since — your own message
+   *  that started it, say); false: nothing is sent, and the answer says it wasn't asked to (`continued: null`). */
+  stillDue?: (id: string) => boolean;
   sleep?: (ms: number) => Promise<void>;
 }
 
@@ -195,6 +198,7 @@ export async function followSwitch(
     }
     if (io.ready(id)) {
       if (!opts.interrupted) return { copied, continued: null };
+      if (!sent && io.stillDue && !io.stillDue(id)) return { copied, continued: null };
       if (!sent) {
         held = (await io.send(id, CONTINUE_TEXT))?.held;
         sent = true;

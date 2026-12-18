@@ -407,6 +407,34 @@ export async function setSessionAccount(target: string, branch: string, account:
     const s = getRow(d, target, branch);
     if (!s) return false;
     s.account = account;
+    // One left by an earlier switch was for the account it had then.
+    delete s.switchFollowUp;
+    putRow(d, s);
+    return true;
+  });
+}
+
+/** A switch moved it while it wasn't running: the follow-up its next start gets (`WorktreeSession.switchFollowUp`). */
+export async function setSwitchFollowUp(
+  target: string,
+  branch: string,
+  followUp: NonNullable<WorktreeSession['switchFollowUp']>,
+): Promise<boolean> {
+  return tx((d) => {
+    const s = getRow(d, target, branch);
+    if (!s) return false;
+    s.switchFollowUp = followUp;
+    putRow(d, s);
+    return true;
+  });
+}
+
+/** Take the follow-up a switch left for its next start, once: true when the one made `at` was there (and is gone now). */
+export async function takeSwitchFollowUp(target: string, branch: string, at: string): Promise<boolean> {
+  return tx((d) => {
+    const s = getRow(d, target, branch);
+    if (!s?.switchFollowUp || s.switchFollowUp.at !== at) return false;
+    delete s.switchFollowUp;
     putRow(d, s);
     return true;
   });

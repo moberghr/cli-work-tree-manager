@@ -24,6 +24,8 @@ export interface SwitchAllRow {
   interrupted?: boolean;
   /** The turn it interrupted is continued by work (account-switch.ts `carryOn`). */
   continued?: boolean;
+  /** Its turn had stopped on an API error ("the usage limit"): continued now, or at its next start (`recorded`). */
+  stoppedOn?: string;
   error?: string;
 }
 
@@ -72,7 +74,14 @@ export async function switchAllSessions<T extends SwitchAllSession>(
     });
     rows.push(
       r.ok
-        ? { id, label, outcome: r.outcome, ...(r.interrupted ? { interrupted: true } : {}), ...(r.continued ? { continued: true } : {}) }
+        ? {
+            id,
+            label,
+            outcome: r.outcome,
+            ...(r.interrupted ? { interrupted: true } : {}),
+            ...(r.continued ? { continued: true } : {}),
+            ...(r.stoppedOn ? { stoppedOn: r.stoppedOn } : {}),
+          }
         : { id, label, error: r.error },
     );
   }
@@ -88,7 +97,11 @@ export function switchAllSummary(rows: readonly SwitchAllRow[], to: string): str
   const refused = rows.length - moved;
   // Mid-turn and not continued by work: yours to tell. Continued: said so.
   const cut = rows.filter((r) => r.interrupted && !r.continued).length;
-  const carried = rows.filter((r) => r.continued).length;
+  const carried = rows.filter((r) => r.interrupted && r.continued).length;
+  // Stopped on an API error (the usage limit) before the switch: told to continue now, at their next start, or yours to tell.
+  const failedNow = rows.filter((r) => r.stoppedOn && r.continued && r.outcome === 'switched').length;
+  const failedLater = rows.filter((r) => r.stoppedOn && r.continued && r.outcome === 'recorded').length;
+  const failedYours = rows.filter((r) => r.stoppedOn && !r.continued).length;
   const parts = [n('switched') ? `${n('switched')} restarted on it` : '', n('recorded') ? `${n('recorded')} on its next start` : ''].filter(
     Boolean,
   );
@@ -96,6 +109,9 @@ export function switchAllSummary(rows: readonly SwitchAllRow[], to: string): str
     `${moved} session${moved === 1 ? '' : 's'} moved to ${to}${parts.length ? `: ${parts.join(', ')}` : ''}` +
     (refused ? `; ${refused} refused` : '') +
     (cut ? `. ${cut} ${cut === 1 ? 'was' : 'were'} mid-turn: tell ${cut === 1 ? 'it' : 'them'} to continue` : '') +
-    (carried ? `. ${carried} ${carried === 1 ? 'was' : 'were'} mid-turn: told to continue` : '')
+    (carried ? `. ${carried} ${carried === 1 ? 'was' : 'were'} mid-turn: told to continue` : '') +
+    (failedNow ? `. ${failedNow} had stopped on an API error: told to continue` : '') +
+    (failedLater ? `. ${failedLater} had stopped on an API error: told to continue at the next start` : '') +
+    (failedYours ? `. ${failedYours} had stopped on an API error: tell ${failedYours === 1 ? 'it' : 'them'} to continue` : '')
   );
 }

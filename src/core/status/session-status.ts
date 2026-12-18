@@ -49,6 +49,11 @@ export interface SessionStatus {
    *  look at, not yours — the turn ends seen, with no notification (status-routes checks this, not `seen`: a turn you
    *  interrupted ends seen too, and is notified). Kept until the next prompt starts a turn. */
   reportedAt?: string;
+  /** Its last turn ended on an API error (Claude Code's StopFailure): the error's kind (`rate_limit`, …). Only on the row
+   *  that stop wrote, and kept through what changes no turn (the idle nudge, its agent stopped or put to sleep): anything
+   *  else — a prompt, a later turn's end, an answer — makes a row without it. A switch to another account reads it
+   *  (`failedTurnToCarryOn`, account-switch.ts): that turn is told to continue on the new one. */
+  failedTurn?: string;
 }
 
 export type { StatusEvent } from './status-event.js';
@@ -107,7 +112,13 @@ export function applyStatusEvent(prev: SessionStatus | null, event: StatusEvent,
         return { ...asking, since: ts, turnEndedAt: ts };
       }
       // It reported to its coordinator this turn: the coordinator has its end; you're not asked to look.
-      return { ...enter('idle', oneLine(event.lastMessage), !!prev?.reportedAt), since: ts, turnEndedAt: ts };
+      // Ended on an API error (StopFailure): which, for a switch to carry it on (`failedTurn`).
+      return {
+        ...enter('idle', oneLine(event.lastMessage), !!prev?.reportedAt),
+        since: ts,
+        turnEndedAt: ts,
+        ...(event.failed ? { failedTurn: event.failed } : {}),
+      };
     }
     case 'notification': {
       // Claude Code says what kind (`notification_type`): a permission prompt

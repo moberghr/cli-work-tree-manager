@@ -5,7 +5,14 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { git } from '../../../src/core/git/git.js';
 import { saveConfig, type WorkConfig } from '../../../src/core/platform/config.js';
 import { accountRefusal, openBaseCheckout, setupWorktree } from '../../../src/core/worktree/worktree.js';
-import { findSession, loadHistory, setSessionAccount, upsertSession } from '../../../src/core/sessions/history.js';
+import {
+  findSession,
+  loadHistory,
+  setSessionAccount,
+  setSwitchFollowUp,
+  takeSwitchFollowUp,
+  upsertSession,
+} from '../../../src/core/sessions/history.js';
 import { collectingReporter, withReporter } from '../../../src/core/platform/report.js';
 
 /** A new session records the Claude account it runs on (WorktreeSession.account); an existing one keeps its own. */
@@ -122,6 +129,23 @@ describe('recording the account of a new session', () => {
     expect(await setSessionAccount('x', 'b', 'work')).toBe(true);
     expect(findSession(loadHistory(), 'x', 'b')?.account).toBe('work');
     expect(await setSessionAccount('x', 'nope', 'work')).toBe(false);
+  });
+
+  // A switch of a session that wasn't running leaves its follow-up for the next start, however late (account-switch.ts).
+  it('the follow-up for its next start: kept on the row, taken once, dropped by another switch', async () => {
+    await upsertSession('x', false, 'b', ['/p']);
+    await setSessionAccount('x', 'b', 'admin');
+    const mark = { to: 'admin', at: '2026-12-18T13:19:27.672Z', failed: 'rate_limit' };
+    expect(await setSwitchFollowUp('x', 'b', mark)).toBe(true);
+    expect(findSession(loadHistory(), 'x', 'b')?.switchFollowUp).toEqual(mark);
+    expect(await takeSwitchFollowUp('x', 'b', '2026-12-18T00:00:00.000Z')).toBe(false); // not the one made then
+    expect(await takeSwitchFollowUp('x', 'b', mark.at)).toBe(true);
+    expect(await takeSwitchFollowUp('x', 'b', mark.at)).toBe(false);
+    expect(findSession(loadHistory(), 'x', 'b')).not.toHaveProperty('switchFollowUp');
+    await setSwitchFollowUp('x', 'b', mark);
+    await setSessionAccount('x', 'b', 'default');
+    expect(findSession(loadHistory(), 'x', 'b')).not.toHaveProperty('switchFollowUp');
+    expect(await setSwitchFollowUp('x', 'nope', mark)).toBe(false);
   });
 
   it('an agent without accounts (A2): its new sessions record none, and only the default may be asked for', async () => {

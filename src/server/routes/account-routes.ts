@@ -259,6 +259,7 @@ export function mountAccountRoutes(
       ...(r.moved !== undefined ? { moved: r.moved } : {}),
       ...(r.interrupted ? { interrupted: true } : {}),
       ...(r.continued ? { continued: true } : {}),
+      ...(r.stoppedOn ? { stoppedOn: r.stoppedOn } : {}),
     } satisfies AccountSwitchWire);
   });
 }

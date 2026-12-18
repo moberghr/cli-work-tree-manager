@@ -1728,8 +1728,11 @@ export interface AccountSwitchWire {
   moved?: number;
   /** Its Claude was working or waiting on you: that turn was stopped (a switch doesn't wait), so tell it to continue. */
   interrupted?: boolean;
-  /** The turn it interrupted is continued: Dirigent tells it to continue once it is up. */
+  /** The turn it interrupted is continued: Dirigent tells it to continue once it is up — or, `recorded` with `stoppedOn`,
+   *  at its next start. */
   continued?: boolean;
+  /** Its turn had stopped on an API error, in words ("the usage limit"): that turn is the one continued. */
+  stoppedOn?: string;
 }
 
 /**
