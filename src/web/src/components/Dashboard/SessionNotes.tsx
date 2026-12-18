@@ -30,6 +30,15 @@ export function SessionNotes({ session, onClose }: { session: SessionSummary; on
   const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'sent' | { error: string }>('idle');
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latest = useRef('');
+  const field = useRef<HTMLTextAreaElement>(null);
+  // Opened (by a key, the keyboard was in the terminal), the keyboard goes to the note once it has loaded — it is
+  // disabled until then. Once per session shown, so a later load never pulls the focus back.
+  const focused = useRef<string | null>(null);
+  useEffect(() => {
+    if (text === null || focused.current === session.id) return;
+    focused.current = session.id;
+    field.current?.focus();
+  }, [text, session.id]);
   useEffect(() => {
     let live = true;
     setText(null);
@@ -89,6 +98,7 @@ export function SessionNotes({ session, onClose }: { session: SessionSummary; on
   return (
     <section className="wd-notes" aria-label="Your notes on this session">
       <TextArea
+        ref={field}
         className="wd-notes-text"
         value={text ?? ''}
         disabled={text === null}
