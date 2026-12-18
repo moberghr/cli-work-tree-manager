@@ -2,6 +2,7 @@ import type { HeldWhy } from '../api-types.js';
 import type { AccountInfo, LiveAgent } from '../agents/types.js';
 import type { WorktreeSession } from './session-types.js';
 import type { ActivityLog } from '../platform/activity.js';
+import type { SessionStatus } from '../status/session-status.js';
 import { switchRefusal } from './account-switch-rules.js';
 
 /**
@@ -17,7 +18,9 @@ import { switchRefusal } from './account-switch-rules.js';
  * on you: the same, at once — its turn is interrupted (asked for: a switch that waited for the turn to end kept a session
  * whose limit ran out on the old account). The turn it interrupted is continued: once the restarted Claude is ready,
  * Dirigent tells it to (`carryOn`, asked for: "send continue after the switch is done", for the interrupted ones only); an
- * idle session is not told anything. A switch to a different login brings the agent's "whose conversation" question
+ * idle session is not told anything — unless its turn had stopped on an API error (the usage limit: the reason to switch)
+ * and nothing happened since (`failedTurnToCarryOn`): that turn is continued the same way. One not running gets the same
+ * follow-up at its next start, however late (`awaitStart`, `nextStartFollowUp`). A switch to a different login brings the agent's "whose conversation" question
  * (Claude Code: "This session belongs to another account"), which the same follow-up answers for that switch — Copy … and
  * continue, under the rules in account-switch-owner.ts. Without `carryOn` the answer and Activity say to tell it. An agent restart waiting
  * for that turn is dropped (the switch restarts it), and one asked for meanwhile is folded into it (account-switch-link.ts).
@@ -44,6 +47,12 @@ export interface AccountSwitchDeps {
   hostRefusal?: () => Promise<string | null>;
   /** Working, or waiting on you: a switch doesn't wait for it, but says the turn it interrupted (`interruptedBySwitch`). */
   busy: (id: string, opts?: { turnEnded?: boolean }) => boolean;
+  /** Its last turn ended on an API error worth carrying on after a switch, and nothing happened since (`failedTurnToCarryOn`):
+   *  that error's kind (`rate_limit`, …); null: none. Asked before anything stops. */
+  failedTurn?: (id: string) => string | null;
+  /** Not running: leave the switch's follow-up for its next start, however late (`WorktreeSession.switchFollowUp`,
+   *  `nextStartFollowUp`) — the owner question answered there, and `continue` for a turn that had stopped on `failed`. */
+  awaitStart?: (id: string, to: string, failed: string | null) => Promise<void>;
   /** Stop its Claude in the host and keep its session (terminals attached) until `resume`: the files move only after it is stopped.
    *  `stopped`: an older host stopped it the old way; `gone`: nothing was running. */
   halt: (id: string) => Promise<'halted' | 'stopped' | 'gone'>;
@@ -60,8 +69,9 @@ export interface AccountSwitchDeps {
   /** The follow-up of a restart on the new account (`followSwitch`, account-switch-owner.ts): answer the agent's "whose
    *  conversation" question a switch to a different login brings (Copy … and continue: the switch is your say-so), and
    *  — `interrupted` — tell the restarted Claude to continue once it is ready for a prompt (`since`: when the switch
-   *  stopped the old one, whose word doesn't count — `restartedReady`). Run for every restart, idle or not. */
-  carryOn?: (id: string, since: number, opts: { interrupted: boolean; to: string }) => Promise<FollowUp>;
+   *  stopped the old one, whose word doesn't count — `restartedReady`). Run for every restart, idle or not. `interrupted`
+   *  is also set for a turn that had stopped on an API error (`failed`: its kind), which the notes then name. */
+  carryOn?: (id: string, since: number, opts: { interrupted: boolean; to: string; failed?: string }) => Promise<FollowUp>;
   /** The switch to `to` is done (recorded, and restarted when it ran): your say-so to answer that question for a while
    *  (`OwnerAnswers.grant`) — at its restart, or at its next start when it wasn't running. */
   consent?: (id: string, to: string) => void;
@@ -70,13 +80,26 @@ export interface AccountSwitchDeps {
 export type SwitchOutcome = 'switched' | 'recorded';
 
 export type SwitchResult =
-  | { ok: true; outcome: SwitchOutcome; moved?: number; interrupted?: boolean; continued?: boolean }
+  | {
+      ok: true;
+      outcome: SwitchOutcome;
+      moved?: number;
+      interrupted?: boolean;
+      /** Told to continue: now (`switched`), or at its next start (`recorded`, with `stoppedOn`). */
+      continued?: boolean;
+      /** Its turn had stopped on an API error, in words ("the usage limit"): that turn is the one continued. */
+      stoppedOn?: string;
+    }
   | { ok: false; status: 400 | 404 | 409 | 502; error: string };
 
 /** Said of a switch that stopped its Claude mid-turn: the conversation is there, the turn's remaining work isn't done. */
 export const INTERRUPTED = '; it was working or waiting on you, so that turn was interrupted: tell it to continue';
 /** Said when Dirigent tells it to continue itself (asked for: "send continue after the switch is done"). */
 export const CONTINUED = '; it was working or waiting on you, so that turn was interrupted: Dirigent tells it to continue once it is ready';
+
+/** Said when Dirigent tells a turn an API error stopped to continue (`failedTurnToCarryOn`). */
+export const stoppedOnContinued = (failed: string): string =>
+  `; its turn had stopped on ${failedTurnWords(failed)}: Dirigent tells it to continue once it is ready`;
 
 const msg = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -117,7 +140,10 @@ export function createAccountSwitcher(given: AccountSwitchDeps) {
   };
 
   /** A switch of a session running in the host: the stop, the move, the record, the start again. */
-  const perform = async (id: string, to: string): Promise<{ moved: number; interrupted: boolean; continued: boolean }> => {
+  const perform = async (
+    id: string,
+    to: string,
+  ): Promise<{ moved: number; interrupted: boolean; continued: boolean; failed: string | null }> => {
     const s = deps.session(id);
     try {
       if (!s) throw new Error('the session is gone');
@@ -125,7 +151,7 @@ export function createAccountSwitcher(given: AccountSwitchDeps) {
       const acc = deps.accounts(s);
       if (!acc) throw new Error('its agent has no accounts');
       const from = acc.current;
-      if (from === to) return { moved: 0, interrupted: false, continued: false };
+      if (from === to) return { moved: 0, interrupted: false, continued: false, failed: null };
       const before = await refusalBeforeStop(s, id);
       if (before) throw new Error(`stays on ${from}: ${before}`);
       // A restart of its agent that waited for this turn too would stop it a second time: the switch's restart does its job.
@@ -133,10 +159,14 @@ export function createAccountSwitcher(given: AccountSwitchDeps) {
       // Stopped first: a running (or just exiting) Claude writes to its transcript, and on Windows holds the file.
       let halted: 'halted' | 'stopped' | null = null;
       let interrupted = false;
+      // Its turn had stopped on an API error (the usage limit, mostly: the reason to switch) and nothing happened since:
+      // carried on like an interrupted one. Read before the stop, which changes nothing of it but is said to.
+      let failed: string | null = null;
       // A Claude that says it is ready must have started after this: until then, only the old one could.
       const stoppedAt = Date.now();
       if (deps.hostRuns(id)) {
         interrupted = deps.busy(id);
+        if (!interrupted) failed = deps.failedTurn?.(id) ?? null;
         let h: 'halted' | 'stopped' | 'gone';
         try {
           h = await deps.halt(id);
@@ -161,22 +191,31 @@ export function createAccountSwitcher(given: AccountSwitchDeps) {
       deps.consent?.(id, to);
       if (!halted) {
         deps.note?.(id, `moved to the ${to} account (${moved} entries moved; its next start uses it)`, 'action');
-        return { moved, interrupted: false, continued: false };
+        return { moved, interrupted: false, continued: false, failed: null };
       }
       try {
         const how = await resume();
-        // Interrupted by this switch: told to continue, once its Claude is up — not awaited, so the switch answers at
-        // once; the note says how that went. Only that turn: an idle session is left alone (asked for: "just interrupted ones").
-        const continued = interrupted && !!deps.carryOn;
-        const cut = continued ? CONTINUED : interrupted ? INTERRUPTED : '';
+        // Interrupted by this switch, or stopped earlier on an API error and untouched since: told to continue, once its
+        // Claude is up — not awaited, so the switch answers at once; the note says how that went. Only those turns: an
+        // idle session is left alone (asked for: "just interrupted ones").
+        const carry = interrupted || failed !== null;
+        const continued = carry && !!deps.carryOn;
+        const cut = failed
+          ? continued
+            ? stoppedOnContinued(failed)
+            : `; its turn had stopped on ${failedTurnWords(failed)}: tell it to continue`
+          : continued
+            ? CONTINUED
+            : interrupted
+              ? INTERRUPTED
+              : '';
         deps.note?.(id, `moved to the ${to} account: its Claude restarted on it${how ? ` (${how})` : ''}${cut}`, 'action');
         if (deps.carryOn)
-          void deps.carryOn(id, stoppedAt, { interrupted, to }).then(
-            (f) => followUpNotes(f, to).forEach(([text, level]) => deps.note?.(id, text, level)),
-            (err: unknown) =>
-              deps.note?.(id, `${interrupted ? "couldn't tell it to continue" : 'its follow-up failed'}: ${msg(err)}`, 'warn'),
+          void deps.carryOn(id, stoppedAt, { interrupted: carry, to, ...(failed ? { failed } : {}) }).then(
+            (f) => followUpNotes(f, to, failed ?? undefined).forEach(([text, level]) => deps.note?.(id, text, level)),
+            (err: unknown) => deps.note?.(id, `${carry ? "couldn't tell it to continue" : 'its follow-up failed'}: ${msg(err)}`, 'warn'),
           );
-        return { moved, interrupted, continued };
+        return { moved, interrupted, continued, failed };
       } catch (err) {
         // The account is recorded and the files are there: opening the session starts it on the new one.
         const why = `moved to the ${to} account, but its Claude couldn't be restarted: ${msg(err)} (opening the session starts it on ${to})`;
@@ -186,6 +225,17 @@ export function createAccountSwitcher(given: AccountSwitchDeps) {
     } catch (err) {
       if (s && !String(msg(err)).startsWith('moved to')) deps.note?.(id, `couldn't switch: ${msg(err)}`, 'warn');
       throw err;
+    }
+  };
+
+  /** Leave the follow-up for its next start; false (said in the debug log) when that couldn't be written. */
+  const markNextStart = async (id: string, to: string, failed: string | null): Promise<boolean> => {
+    try {
+      await deps.awaitStart?.(id, to, failed);
+      return true;
+    } catch (err) {
+      log(`${labelOf(id)}: couldn't record the follow-up for its next start: ${msg(err)}`);
+      return false;
     }
   };
 
@@ -201,7 +251,9 @@ export function createAccountSwitcher(given: AccountSwitchDeps) {
     log(
       `${labelOf(id)} to ${to}: ` +
         (r.ok
-          ? `${r.outcome}${r.moved !== undefined ? ` (${r.moved} entries moved)` : ''}${r.interrupted ? ', its turn interrupted' : ''}${r.continued ? ', told to continue once ready' : ''}`
+          ? `${r.outcome}${r.moved !== undefined ? ` (${r.moved} entries moved)` : ''}${r.interrupted ? ', its turn interrupted' : ''}` +
+            `${r.stoppedOn ? `, its turn had stopped on ${r.stoppedOn}` : ''}` +
+            `${r.continued ? (r.outcome === 'recorded' ? ', told to continue at its next start' : ', told to continue once ready') : ''}`
           : `refused (${r.status}): ${r.error}`),
     );
     return r;
@@ -229,13 +281,28 @@ export function createAccountSwitcher(given: AccountSwitchDeps) {
       `${name(s)} from ${acc.current} to ${to}: starting (${inHost ? 'its agent runs in the PTY host: stopped and restarted' : 'not running: recorded for its next start'})`,
     );
     if (!inHost) {
-      // Nothing to stop: the files move and the account is recorded; the next start uses it.
+      // Nothing to stop: the files move and the account is recorded; the next start uses it, and gets the switch's
+      // follow-up there, however late (asked for: a session opened after the consent's minutes sat at the owner question).
+      // A turn that had stopped on an API error (asleep since: idle sleep puts it away 10 minutes later) is continued then.
+      const failed = deps.failedTurn?.(id) ?? null;
       try {
         const moved = await moveAndRecord(s, to, acc.current);
         deps.consent?.(id, to);
-        deps.note?.(id, `${name(s)}: moved to the ${to} account (${moved} entries moved; its next start uses it)`, 'action');
+        const atStart = deps.awaitStart ? await markNextStart(id, to, failed) : false;
+        const turn = !failed
+          ? ''
+          : atStart
+            ? `; its turn had stopped on ${failedTurnWords(failed)}: its next start tells it to continue`
+            : `; its turn had stopped on ${failedTurnWords(failed)}: send it a message when you start it, to carry on`;
+        deps.note?.(id, `${name(s)}: moved to the ${to} account (${moved} entries moved; its next start uses it)${turn}`, 'action');
         deps.changed?.();
-        return { ok: true, outcome: 'recorded', moved };
+        return {
+          ok: true,
+          outcome: 'recorded',
+          moved,
+          ...(failed ? { stoppedOn: failedTurnWords(failed) } : {}),
+          ...(failed && atStart ? { continued: true } : {}),
+        };
       } catch (err) {
         deps.note?.(id, `couldn't switch: ${msg(err)}`, 'warn');
         return { ok: false, status: 502, error: `stays on ${acc.current}: ${msg(err)}` };
@@ -245,13 +312,14 @@ export function createAccountSwitcher(given: AccountSwitchDeps) {
     // At once, working or not: a switch is asked for when the account must change now (its limit ran out).
     targets.set(id, to);
     try {
-      const { moved, interrupted, continued } = await perform(id, to);
+      const { moved, interrupted, continued, failed } = await perform(id, to);
       return {
         ok: true,
         outcome: 'switched',
         moved,
         ...(interrupted ? { interrupted: true } : {}),
         ...(continued ? { continued: true } : {}),
+        ...(failed ? { stoppedOn: failedTurnWords(failed) } : {}),
       };
     } catch (err) {
       return { ok: false, status: 502, error: msg(err) };
@@ -283,7 +351,9 @@ export interface FollowUp {
 }
 
 /** What a switch's follow-up did, as Activity lines. Pure. */
-export function followUpNotes(f: FollowUp, to: string): Array<[string, 'action' | 'info' | 'warn']> {
+export function followUpNotes(f: FollowUp, to: string, failed?: string): Array<[string, 'action' | 'info' | 'warn']> {
+  // A turn an API error had stopped (not one the switch cut): which, so you know why it was told.
+  const why = failed ? `its turn had stopped on ${failedTurnWords(failed)}: ` : '';
   const out: Array<[string, 'action' | 'info' | 'warn']> = [];
   if (f.copied)
     out.push([
@@ -295,10 +365,10 @@ export function followUpNotes(f: FollowUp, to: string): Array<[string, 'action' 
       `Claude Code asks whether to copy the conversation to the ${to} login, and Dirigent didn't answer: ${f.unanswered}. Answer it in its terminal (Copy … and continue carries the conversation over)`,
       'warn',
     ]);
-  if (f.continued === true && f.held) out.push([HELD_CONTINUE[f.held], 'info']);
-  else if (f.continued === true) out.push(['told it to continue', 'action']);
+  if (f.continued === true && f.held) out.push([`${why}${HELD_CONTINUE[f.held]}`, 'info']);
+  else if (f.continued === true) out.push([`${why}told it to continue`, 'action']);
   else if (f.continued === false && !f.unanswered)
-    out.push(["couldn't tell it to continue (it didn't get ready in time): send it a message to carry on", 'warn']);
+    out.push([`${why}couldn't tell it to continue (it didn't get ready in time): send it a message to carry on`, 'warn']);
   return out;
 }
 
@@ -347,6 +417,71 @@ export async function continueWhenReady(
  */
 export function interruptedBySwitch(state: 'working' | 'needs_input' | 'idle' | null, live: LiveAgent['state']): boolean {
   return live === 'busy' || live === 'waiting' || state === 'working' || state === 'needs_input';
+}
+
+/**
+ * The API errors a switch carries a stopped turn on past (Claude Code's StopFailure `error`), in words.
+ * - `rate_limit`, `billing_error`: the old account's usage limit or credit — what a switch is for; the new one has its own.
+ * - `authentication_failed`: the old login failed; the new account is another login.
+ * - `server_error`, `overloaded`, `unknown` (a network error): not the account's, but passing — the turn didn't finish for
+ *   no fault of its own, and the switch has just restarted it anyway; at worst one more request fails the same way, and is
+ *   recorded the same way. Asked: "decide whether other API errors count too".
+ * Not `invalid_request` (a prompt too long, say) or `max_output_tokens`: the same turn again fails the same way, and what to
+ * do instead is yours. Nor a kind not listed here (a newer Claude Code's): its status line already says to send a message.
+ */
+const CARRY_ON_ERRORS: Readonly<Record<string, string>> = {
+  rate_limit: 'the usage limit',
+  billing_error: 'a billing error',
+  authentication_failed: 'a login error',
+  server_error: 'a server error',
+  overloaded: 'an overloaded API',
+  overloaded_error: 'an overloaded API',
+  unknown: 'a network error',
+};
+
+/** An API error's kind in words ("the usage limit"); one not carried on: "an API error (<kind>)". Pure. */
+export function failedTurnWords(failed: string): string {
+  return Object.hasOwn(CARRY_ON_ERRORS, failed) ? CARRY_ON_ERRORS[failed]! : `an API error (${failed.replace(/_/g, ' ')})`;
+}
+
+/**
+ * The turn a switch carries on although nothing was running: its last turn ended on an API error worth another try
+ * (`CARRY_ON_ERRORS`), and nothing happened since — its stored status still idle from that stop (a prompt you typed, a
+ * later turn's start or end, an answer, all drop `failedTurn`: session-status.ts), and as shown idle too (`shown`: a turn
+ * its hooks missed, read from its transcript, means something newer ran). Its kind; null: none. Pure.
+ */
+export function failedTurnToCarryOn(
+  status: Pick<SessionStatus, 'state' | 'failedTurn'> | null,
+  shown: SessionStatus['state'] | null,
+): string | null {
+  const failed = status?.failedTurn;
+  if (typeof failed !== 'string' || !Object.hasOwn(CARRY_ON_ERRORS, failed)) return null;
+  return status?.state === 'idle' && shown === 'idle' ? failed : null;
+}
+
+/** What a session's start does with the follow-up a switch left for it (`WorktreeSession.switchFollowUp`). */
+export type NextStartFollowUp = { act: 'wait' } | { act: 'drop'; why: string } | { act: 'follow'; failed: string | null };
+
+/**
+ * A session a switch moved while it wasn't running runs in the PTY host again (`startedAt`: its agent's start, ms): its
+ * follow-up is due — however late — when that agent started after the switch (`wait` otherwise: one from before isn't the
+ * start it was left for) and the session still records the account switched to (`drop` otherwise). `failed`: its turn
+ * had stopped on that API error and still is the last one (`failedTurnToCarryOn`), so it is told to continue; null: only
+ * the owner question is answered. Pure.
+ */
+export function nextStartFollowUp(
+  mark: WorktreeSession['switchFollowUp'] | null | undefined,
+  startedAt: number,
+  account: string | null,
+  status: Pick<SessionStatus, 'state' | 'failedTurn'> | null,
+  shown: SessionStatus['state'] | null,
+): NextStartFollowUp {
+  if (!mark || typeof mark.to !== 'string' || typeof mark.at !== 'string') return { act: 'drop', why: 'no follow-up left' };
+  const at = Date.parse(mark.at);
+  if (!Number.isFinite(at) || !Number.isFinite(startedAt) || startedAt < at) return { act: 'wait' };
+  if (account !== mark.to) return { act: 'drop', why: `it is on ${account ?? 'no account'} now, not ${mark.to}` };
+  const now = typeof mark.failed === 'string' ? failedTurnToCarryOn(status, shown) : null;
+  return { act: 'follow', failed: now === mark.failed ? now : null };
 }
 
 /**

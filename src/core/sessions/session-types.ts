@@ -51,6 +51,11 @@ export interface WorktreeSession {
   agent?: string;
   /** The Claude account it runs on (a name from config `claudeAccounts`); absent = the default account (`~/.claude`), as every row from before. */
   account?: string;
+  /** A switch moved it to `to` while its agent wasn't running (`at`): its next start in the PTY host gets the switch's
+   *  follow-up — Claude Code's "whose conversation" question answered, and `continue` when its turn had stopped on the API
+   *  error `failed` (account-switch.ts `nextStartFollowUp`). Kept until that start, however late, and used once there;
+   *  dropped by another switch (`setSessionAccount`). */
+  switchFollowUp?: { to: string; at: string; failed?: string };
   /** The name you gave it (the dashboard's rename); otherwise it is named
    *  after its first prompt (session-title.ts). */
   title?: string;

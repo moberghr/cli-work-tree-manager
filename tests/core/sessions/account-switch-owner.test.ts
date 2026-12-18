@@ -268,6 +268,18 @@ describe('followSwitch (a fake host Claude)', () => {
     });
   });
 
+  it('a turn an API error stopped, carried on meanwhile (your own message): Copy chosen, nothing sent', async () => {
+    const c = fakeClaude();
+    const io = { ...wire(c), stillDue: () => false };
+    expect(await followSwitch('s', io, { interrupted: true, everyMs: 10, timeoutMs: 1000 })).toEqual({ copied: true, continued: null });
+    expect(c.st.sent).toEqual([]);
+    const due = fakeClaude({ at: 'prompt' });
+    expect(
+      await followSwitch('s', { ...wire(due), stillDue: () => true }, { interrupted: true, everyMs: 10, timeoutMs: 1000, afterSendMs: 50 }),
+    ).toEqual({ copied: false, continued: true });
+    expect(due.st.sent).toEqual(['continue']);
+  });
+
   it('never ready and no question: not told, after the window', async () => {
     const c = fakeClaude({ at: 'prompt' });
     const io = { ...wire(c), ready: () => false };

@@ -64,7 +64,20 @@ export function moveAllCopies(data: AccountsWire, name: string): boolean {
 }
 
 /** What a switch's outcome says in the toast. */
-export function switchText(outcome: AccountSwitchWire['outcome'], name: string, interrupted = false, continued = false): string {
+export function switchText(
+  outcome: AccountSwitchWire['outcome'],
+  name: string,
+  interrupted = false,
+  continued = false,
+  stoppedOn?: string,
+): string {
+  // Its turn had stopped on an API error (the usage limit) before the switch: that turn is carried on.
+  if (stoppedOn)
+    return outcome === 'switched'
+      ? `Moved to ${name}: its turn had stopped on ${stoppedOn}, so it is told to continue`
+      : continued
+        ? `Its next start uses ${name}, and tells it to continue (its turn had stopped on ${stoppedOn})`
+        : `Its next start uses ${name}: its turn had stopped on ${stoppedOn}, tell it to continue`;
   if (outcome === 'switched')
     return continued
       ? `Moved to ${name}: its turn was interrupted, so it is told to continue`

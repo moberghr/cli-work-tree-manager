@@ -115,6 +115,13 @@ describe('account helpers', () => {
 
   it('the toast after a switch (T4)', () => {
     expect(switchText('recorded', 'work')).toBe('Its next start uses work');
+    // Its turn had stopped on the usage limit: carried on, now or at its next start.
+    expect(switchText('switched', 'work', false, true, 'the usage limit')).toBe(
+      'Moved to work: its turn had stopped on the usage limit, so it is told to continue',
+    );
+    expect(switchText('recorded', 'work', false, true, 'the usage limit')).toBe(
+      'Its next start uses work, and tells it to continue (its turn had stopped on the usage limit)',
+    );
   });
 
   it('the account dialog counts as an open dialog: the shortcuts stop meanwhile (T4)', () => {

@@ -297,7 +297,8 @@ export async function turnFailed(
   const id = sessionIdFor(session);
   const text = turnFailedText(payload.error, payload.error_details);
   await bestEffortAsync(`record the failed turn of ${session.target}:${session.branch}`, async () => {
-    await (io.record ?? recordStatusEvent)(id, { kind: 'stop', lastMessage: text });
+    // Its kind too: a switch to another account carries that turn on (`failedTurn`); `unknown` (a network error) when unsaid.
+    await (io.record ?? recordStatusEvent)(id, { kind: 'stop', lastMessage: text, failed: failedKind(payload.error) });
     return true;
   });
   await (io.post ?? postToWeb)('api/status-changed', cwd);
@@ -311,6 +312,11 @@ export async function turnFailed(
     return true;
   });
   return { sessionId: id, told: link.parentId };
+}
+
+/** StopFailure's `error` as a stored kind: Claude Code's word (`rate_limit`, …), `unknown` when it gives none. Pure. */
+export function failedKind(error: unknown): string {
+  return typeof error === 'string' && /^[a-z_]{1,40}$/.test(error.trim()) ? error.trim() : 'unknown';
 }
 
 /** Its coordinator answers its prompts for you (`childPromptsToCoordinator`): the coordinator's id, else null. */

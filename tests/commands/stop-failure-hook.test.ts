@@ -40,6 +40,8 @@ describe('a turn an API error ended (StopFailure)', () => {
     const text = (tell.mock.calls[0] as unknown as [string, string])[1];
     expect(text).toContain('an API error (rate limit): You have hit your limit.');
     expect(text).not.toContain('more');
+    // Its kind is kept on the row: a switch to another account carries that turn on.
+    expect(readStatus(id)?.failedTurn).toBe('rate_limit');
   });
 
   it('a coordinator that cannot be reached (no dirigent web) changes nothing else; outside a session, nothing', async () => {
@@ -52,6 +54,8 @@ describe('a turn an API error ended (StopFailure)', () => {
     });
     expect(await turnFailed({}, wt, { post, tell })).toEqual({ sessionId: id, told: parent.id });
     expect(readStatus(id)?.state).toBe('idle');
+    // No kind given: a network error's.
+    expect(readStatus(id)?.failedTurn).toBe('unknown');
     expect(await turnFailed({}, path.join(os.homedir(), 'nowhere'), { post, tell })).toBeNull();
   });
 });

@@ -2,9 +2,11 @@ import path from 'node:path';
 import { agentOf, liveAgents } from '../agents/index.js';
 import { isArchiving } from '../archive/archiving.js';
 import { accountSwitchRefusal, peekPty, ptyPid, ptyPids, haltPty, readPtyScreen, resumePtyOnAccount, writeToPty } from '../pty/pty-pool.js';
-import type { AccountSwitchDeps } from './account-switch.js';
+import { failedTurnToCarryOn, type AccountSwitchDeps } from './account-switch.js';
+import { readStatus } from '../status/session-status.js';
+import { shownState } from '../status/turn-activity.js';
 import { createOwnerAnswers, type OwnerAnswers } from './account-switch-owner.js';
-import { loadHistory, setSessionAccount } from './history.js';
+import { loadHistory, setSessionAccount, setSwitchFollowUp } from './history.js';
 import { agentsBySession } from './live-agents.js';
 import { findSession } from './web-state.js';
 
@@ -44,6 +46,17 @@ export function defaultAccountSwitchDeps(opts: Pick<AccountSwitchDeps, 'busy'> &
       return other ? (wanted.get(key(other.cwd)) ?? other.cwd) : null;
     },
     hostRefusal: accountSwitchRefusal,
+    // Its last turn stopped on an API error and nothing happened since: the stored row, and what the dashboard shows.
+    failedTurn: (id) => {
+      const s = findSession(id);
+      return s ? failedTurnToCarryOn(readStatus(id), shownState(s)) : null;
+    },
+    // On the session's own record, next to its account: kept until its next start, a restart of dirigent web too.
+    awaitStart: async (id, to, failed) => {
+      const s = findSession(id);
+      const mark = { to, at: new Date().toISOString(), ...(failed ? { failed } : {}) };
+      if (!s || !(await setSwitchFollowUp(s.target, s.branch, mark))) throw new Error('unknown session');
+    },
     halt: haltPty,
     resume: resumePtyOnAccount,
     ...opts,

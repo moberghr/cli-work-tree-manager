@@ -7,6 +7,11 @@ import {
   INTERRUPTED,
   interruptedBySwitch,
   restartedReady,
+  stoppedOnContinued,
+  failedTurnToCarryOn,
+  failedTurnWords,
+  nextStartFollowUp,
+  followUpNotes,
   type AccountSwitchDeps,
 } from '../../../src/core/sessions/account-switch.js';
 import type { AccountInfo } from '../../../src/core/agents/types.js';
@@ -454,48 +459,69 @@ describe('accountSwitchNote: the Activity panel (review W6)', () => {
 });
 
 /** Asked for: "when switching a Claude account for a session, send continue after the switch is done". */
-describe('the turn a switch interrupted is continued after it', () => {
-  const carrying = (over: Parameters<typeof world>[0] & { told?: boolean | Error; copied?: boolean } = {}) => {
-    const { w } = world(over);
-    const told: string[] = [];
-    const follows: string[] = [];
-    const consents: string[] = [];
-    const since: number[] = [];
-    let haltedAt = 0;
-    const sw = createAccountSwitcher({
-      session: (id) => (w.s && id === ID ? w.s : null),
-      beingArchived: () => false,
-      accounts: (s) => ({ list: ACCOUNTS, current: s.account ?? 'default' }),
-      switchFiles: async () => ({ moved: ['a'] }),
-      record: async (s, to) => {
-        w.s = { ...s, account: to };
-      },
-      hostRuns: () => w.running,
-      runningOutside: () => false,
-      busy: () => w.busy,
-      halt: async () => {
-        haltedAt = Date.now();
-        return 'halted';
-      },
-      resume: async () => {
-        w.log.push('resume');
-      },
-      note: (_id, text, level) => w.notes.push([level, text]),
-      // The follow-up runs after every restart; only an interrupted turn is told to continue.
-      carryOn: async (id, from, { interrupted, to }) => {
-        follows.push(`${id} to ${to}${interrupted ? ' interrupted' : ''}`);
-        if (!interrupted) return { copied: !!over.copied, continued: null };
-        told.push(`${id} after ${w.log.join(',')}`);
-        since.push(from);
-        if (over.told instanceof Error) throw over.told;
-        return { copied: !!over.copied, continued: over.told ?? true };
-      },
-      consent: (id, to) => consents.push(`${id} to ${to}`),
-    });
-    return { w, sw, told, follows, consents, since: () => since, haltedAt: () => haltedAt };
-  };
-  const settle = () => new Promise((r) => setTimeout(r, 0));
+const carrying = (
+  over: Parameters<typeof world>[0] & {
+    told?: boolean | Error;
+    copied?: boolean;
+    held?: 'draft';
+    failed?: string | null;
+    atStart?: Error | null;
+    noAtStart?: boolean;
+  } = {},
+) => {
+  const { w } = world(over);
+  const told: string[] = [];
+  const follows: string[] = [];
+  const consents: string[] = [];
+  const since: number[] = [];
+  const failedSeen: Array<string | undefined> = [];
+  const marked: string[] = [];
+  let haltedAt = 0;
+  const sw = createAccountSwitcher({
+    session: (id) => (w.s && id === ID ? w.s : null),
+    beingArchived: () => false,
+    accounts: (s) => ({ list: ACCOUNTS, current: s.account ?? 'default' }),
+    switchFiles: async () => ({ moved: ['a'] }),
+    record: async (s, to) => {
+      w.s = { ...s, account: to };
+    },
+    hostRuns: () => w.running,
+    runningOutside: () => false,
+    busy: () => w.busy,
+    failedTurn: () => over.failed ?? null,
+    ...(over.noAtStart
+      ? {}
+      : {
+          awaitStart: async (id: string, to: string, failed: string | null) => {
+            if (over.atStart) throw over.atStart;
+            marked.push(`${id} to ${to}${failed ? ` after ${failed}` : ''}`);
+          },
+        }),
+    halt: async () => {
+      haltedAt = Date.now();
+      return 'halted';
+    },
+    resume: async () => {
+      w.log.push('resume');
+    },
+    note: (_id, text, level) => w.notes.push([level, text]),
+    // The follow-up runs after every restart; only an interrupted turn is told to continue.
+    carryOn: async (id, from, { interrupted, to, failed }) => {
+      follows.push(`${id} to ${to}${interrupted ? ' interrupted' : ''}`);
+      failedSeen.push(failed);
+      if (!interrupted) return { copied: !!over.copied, continued: null };
+      told.push(`${id} after ${w.log.join(',')}`);
+      since.push(from);
+      if (over.told instanceof Error) throw over.told;
+      return { copied: !!over.copied, continued: over.told ?? true, ...(over.held ? { held: over.held } : {}) };
+    },
+    consent: (id, to) => consents.push(`${id} to ${to}`),
+  });
+  return { w, sw, told, follows, consents, failedSeen, marked, since: () => since, haltedAt: () => haltedAt };
+};
+const settle = () => new Promise((r) => setTimeout(r, 0));
 
+describe('the turn a switch interrupted is continued after it', () => {
   it('interrupted by the switch: told to continue once restarted; the answer says so', async () => {
     const { w, sw, told, since, haltedAt } = carrying({ busy: true });
     const before = Date.now();
@@ -513,7 +539,7 @@ describe('the turn a switch interrupted is continued after it', () => {
   });
 
   // Asked for: "dont continue every session, just interrupted ones".
-  it('idle (its turn done, or ended on its limit): nothing is sent; the follow-up still watches for the owner question', async () => {
+  it('idle (its turn done): nothing is sent; the follow-up still watches for the owner question', async () => {
     const { sw, told, follows, consents } = carrying();
     expect(await sw.switchAccount(ID, 'work')).toEqual({ ok: true, outcome: 'switched', moved: 1 });
     await settle();
@@ -523,12 +549,14 @@ describe('the turn a switch interrupted is continued after it', () => {
   });
 
   it('not running in the host (recorded for its next start): nothing is sent, the say-so is given for its next start', async () => {
-    const { sw, told, follows, consents } = carrying({ running: false });
-    expect(await sw.switchAccount(ID, 'work')).toMatchObject({ ok: true, outcome: 'recorded' });
+    const { sw, told, follows, consents, marked } = carrying({ running: false });
+    expect(await sw.switchAccount(ID, 'work')).toEqual({ ok: true, outcome: 'recorded', moved: 1 });
     await settle();
     expect(told).toEqual([]);
     expect(follows).toEqual([]);
     expect(consents).toEqual([`${ID} to work`]);
+    // Its follow-up waits for its next start, however late (the owner question answered there).
+    expect(marked).toEqual([`${ID} to work`]);
   });
 
   it('a switch that fails gives no say-so', async () => {
@@ -578,6 +606,139 @@ describe('the turn a switch interrupted is continued after it', () => {
     const { w, sw } = world({ busy: true });
     expect(await sw.switchAccount(ID, 'work')).toEqual({ ok: true, outcome: 'switched', moved: 2, interrupted: true });
     expect(w.notes).toEqual([['action', expect.stringContaining(INTERRUPTED)]]);
+  });
+});
+
+// Reported: three sessions stopped on the usage limit, moved with Move all sessions here, restarted and their owner
+// question answered — and never told to continue ("Stopped on an API error (rate limit)" for good).
+describe('a turn an API error had stopped is continued after a switch', () => {
+  it('running and idle on the usage limit: told to continue once restarted, the answer, the note and the log say why', async () => {
+    const { w, sw, told, failedSeen } = carrying({ failed: 'rate_limit' });
+    expect(await sw.switchAccount(ID, 'work')).toEqual({
+      ok: true,
+      outcome: 'switched',
+      moved: 1,
+      continued: true,
+      stoppedOn: 'the usage limit',
+    });
+    await settle();
+    expect(told).toEqual([`${ID} after resume`]);
+    expect(failedSeen).toEqual(['rate_limit']);
+    expect(w.notes).toEqual([
+      ['action', expect.stringContaining(stoppedOnContinued('rate_limit'))],
+      ['action', 'its turn had stopped on the usage limit: told it to continue'],
+    ]);
+  });
+
+  it('held behind a draft in its prompt: said so, with why it was told', async () => {
+    const { w, sw } = carrying({ failed: 'rate_limit', held: 'draft' });
+    await sw.switchAccount(ID, 'work');
+    await settle();
+    expect(w.notes.at(-1)).toEqual(['info', expect.stringMatching(/^its turn had stopped on the usage limit: `continue` is queued/)]);
+  });
+
+  it('working (the switch interrupts it): an interrupted turn, not asked about an earlier error', async () => {
+    const { sw, failedSeen } = carrying({ busy: true, failed: 'rate_limit' });
+    expect(await sw.switchAccount(ID, 'work')).toEqual({ ok: true, outcome: 'switched', moved: 1, interrupted: true, continued: true });
+    await settle();
+    expect(failedSeen).toEqual([undefined]);
+  });
+
+  it('nothing newer since is the dep’s to say: none (null), nothing is sent', async () => {
+    const { sw, told } = carrying({ failed: null });
+    expect(await sw.switchAccount(ID, 'work')).toEqual({ ok: true, outcome: 'switched', moved: 1 });
+    await settle();
+    expect(told).toEqual([]);
+  });
+
+  it('not running (asleep since): recorded for its next start, which is told to continue', async () => {
+    const { w, sw, told, marked } = carrying({ running: false, failed: 'rate_limit' });
+    expect(await sw.switchAccount(ID, 'work')).toEqual({
+      ok: true,
+      outcome: 'recorded',
+      moved: 1,
+      continued: true,
+      stoppedOn: 'the usage limit',
+    });
+    await settle();
+    expect(told).toEqual([]);
+    expect(marked).toEqual([`${ID} to work after rate_limit`]);
+    expect(w.notes).toEqual([
+      ['action', expect.stringContaining('its turn had stopped on the usage limit: its next start tells it to continue')],
+    ]);
+  });
+
+  it('not running, and the mark could not be written (or no dirigent web to act on it): the note says to send a message', async () => {
+    for (const over of [{ atStart: new Error('busy db') }, { noAtStart: true }]) {
+      const { w, sw, marked } = carrying({ running: false, failed: 'authentication_failed', ...over });
+      expect(await sw.switchAccount(ID, 'work')).toEqual({ ok: true, outcome: 'recorded', moved: 1, stoppedOn: 'a login error' });
+      expect(marked).toEqual([]);
+      expect(w.notes.at(-1)).toEqual(['action', expect.stringContaining('send it a message when you start it, to carry on')]);
+    }
+  });
+});
+
+describe('failedTurnToCarryOn: which stopped turn a switch carries on', () => {
+  const row = (failedTurn?: string, state: 'idle' | 'working' | 'needs_input' = 'idle') => ({
+    state,
+    ...(failedTurn ? { failedTurn } : {}),
+  });
+  it('the usage limit, a billing or login error, and passing ones (server, overloaded, network): yes, while idle', () => {
+    for (const k of ['rate_limit', 'billing_error', 'authentication_failed', 'server_error', 'overloaded', 'unknown'])
+      expect(failedTurnToCarryOn(row(k), 'idle')).toBe(k);
+  });
+  it('an error the same turn would hit again (invalid request, output too long), or one not known: no', () => {
+    for (const k of ['invalid_request', 'max_output_tokens', 'something_new']) expect(failedTurnToCarryOn(row(k), 'idle')).toBeNull();
+  });
+  it('anything newer: no error on the row (a prompt, a later turn), not idle, or shown working (a turn its hooks missed)', () => {
+    expect(failedTurnToCarryOn(row(), 'idle')).toBeNull();
+    expect(failedTurnToCarryOn(row('rate_limit', 'working'), 'working')).toBeNull();
+    expect(failedTurnToCarryOn(row('rate_limit'), 'working')).toBeNull();
+    expect(failedTurnToCarryOn(row('rate_limit'), null)).toBeNull();
+    expect(failedTurnToCarryOn(null, 'idle')).toBeNull();
+  });
+  it('words', () => {
+    expect(failedTurnWords('rate_limit')).toBe('the usage limit');
+    expect(failedTurnWords('max_output_tokens')).toBe('an API error (max output tokens)');
+  });
+});
+
+// Asked for: a session the switch only recorded, opened later, sat at the owner question; and its turn the limit stopped.
+describe('nextStartFollowUp: the follow-up a switch left for a session that was not running', () => {
+  const t0 = Date.parse('2026-12-18T13:19:27Z');
+  const mark = (failed?: string) => ({ to: 'admin', at: new Date(t0).toISOString(), ...(failed ? { failed } : {}) });
+  const idle = { state: 'idle' as const, failedTurn: 'rate_limit' };
+  it('started after the switch on the account switched to: due however late — the question, and the continue', () => {
+    expect(nextStartFollowUp(mark(), t0 + 51_000, 'admin', null, null)).toEqual({ act: 'follow', failed: null });
+    expect(nextStartFollowUp(mark('rate_limit'), t0 + 7 * 24 * 3600_000, 'admin', idle, 'idle')).toEqual({
+      act: 'follow',
+      failed: 'rate_limit',
+    });
+  });
+  it('a newer turn since (the row no longer says that error, or it shows working): the question only', () => {
+    expect(nextStartFollowUp(mark('rate_limit'), t0 + 1000, 'admin', { state: 'idle' }, 'idle')).toEqual({ act: 'follow', failed: null });
+    expect(nextStartFollowUp(mark('rate_limit'), t0 + 1000, 'admin', idle, 'working')).toEqual({ act: 'follow', failed: null });
+    expect(nextStartFollowUp(mark(), t0 + 1000, 'admin', idle, 'idle')).toEqual({ act: 'follow', failed: null });
+  });
+  it('an agent from before the switch: wait; on another account now: dropped; no mark: dropped', () => {
+    expect(nextStartFollowUp(mark(), t0 - 1, 'admin', null, null)).toEqual({ act: 'wait' });
+    expect(nextStartFollowUp(mark(), t0 + 1000, 'default', null, null)).toMatchObject({ act: 'drop' });
+    expect(nextStartFollowUp(undefined, t0 + 1000, 'admin', null, null)).toMatchObject({ act: 'drop' });
+  });
+});
+
+describe('followUpNotes', () => {
+  it('a turn an API error had stopped: each continue line says why; without one, as before', () => {
+    expect(followUpNotes({ copied: false, continued: true }, 'work', 'rate_limit')).toEqual([
+      ['its turn had stopped on the usage limit: told it to continue', 'action'],
+    ]);
+    expect(followUpNotes({ copied: false, continued: false }, 'work', 'server_error')).toEqual([
+      [
+        "its turn had stopped on a server error: couldn't tell it to continue (it didn't get ready in time): send it a message to carry on",
+        'warn',
+      ],
+    ]);
+    expect(followUpNotes({ copied: false, continued: true }, 'work')).toEqual([['told it to continue', 'action']]);
   });
 });
 

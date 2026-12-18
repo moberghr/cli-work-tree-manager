@@ -8,7 +8,8 @@ import type { PermissionRequest, SessionQuestion } from '../api-types.js';
  */
 export type StatusEvent =
   | { kind: 'prompt'; prompt?: string }
-  | { kind: 'stop'; lastMessage?: string }
+  /** `failed`: the turn ended on an API error (Claude Code's StopFailure), its kind — `rate_limit`, `server_error`, …. */
+  | { kind: 'stop'; lastMessage?: string; failed?: string }
   | {
       kind: 'notification';
       message?: string;

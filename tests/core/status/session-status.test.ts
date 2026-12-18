@@ -17,6 +17,7 @@ import {
   lastTurnEntryMs,
   withLiveClaude,
   markAgentStopped,
+  markAgentEnded,
   markReported,
   markSeen,
   notifyKindForTransition,
@@ -156,6 +157,37 @@ describe('applyStatusEvent', () => {
     ); // typed: not the text
     // No type (an older Claude Code): the message decides, now also "needs your input".
     expect(applyStatusEvent(working, { kind: 'notification', message: 'Claude needs your input' }, at(1)).state).toBe('needs_input');
+  });
+});
+
+// A switch to another account carries on a turn an API error stopped, only while nothing newer happened (account-switch.ts).
+describe('a turn that ended on an API error (failedTurn)', () => {
+  const failed = () =>
+    applyStatusEvent(
+      applyStatusEvent(null, { kind: 'prompt', prompt: 'x' }, T0),
+      { kind: 'stop', lastMessage: 'Stopped on an API error (rate limit).', failed: 'rate_limit' },
+      at(10),
+    );
+  it('the stop records its kind; a plain stop records none', () => {
+    expect(failed()).toMatchObject({ state: 'idle', failedTurn: 'rate_limit' });
+    expect(applyStatusEvent(null, { kind: 'stop', lastMessage: 'Done' }, T0).failedTurn).toBeUndefined();
+  });
+  it('kept through the idle nudge; dropped by a prompt, a later stop, a dialog, a continue', () => {
+    expect(applyStatusEvent(failed(), { kind: 'notification', type: 'idle_prompt' }, at(70)).failedTurn).toBe('rate_limit');
+    expect(applyStatusEvent(failed(), { kind: 'prompt', prompt: 'continue' }, at(70)).failedTurn).toBeUndefined();
+    expect(applyStatusEvent(failed(), { kind: 'stop', lastMessage: 'Done' }, at(70)).failedTurn).toBeUndefined();
+    expect(
+      applyStatusEvent(failed(), { kind: 'notification', type: 'permission_prompt', message: 'x' }, at(70)).failedTurn,
+    ).toBeUndefined();
+    expect(applyStatusEvent(failed(), { kind: 'continue' }, at(70)).failedTurn).toBeUndefined();
+  });
+  it('kept when its agent is stopped or exits (asleep): a switch reads it at its next start', async () => {
+    await recordStatusEvent('s1', { kind: 'prompt', prompt: 'x' }, T0);
+    await recordStatusEvent('s1', { kind: 'stop', lastMessage: 'Stopped', failed: 'rate_limit' }, at(10));
+    await markAgentStopped('s1', at(20));
+    await markAgentEnded('s1', at(21));
+    await markSeen('s1');
+    expect(readStatus('s1')?.failedTurn).toBe('rate_limit');
   });
 });
 

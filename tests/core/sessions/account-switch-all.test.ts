@@ -116,6 +116,21 @@ describe('switchAllSummary', () => {
       ),
     ).toBe('2 sessions moved to admin: 2 restarted on it. 1 was mid-turn: tell it to continue. 1 was mid-turn: told to continue');
     expect(switchAllSummary([{ id: '1', label: 'a', outcome: 'recorded' }], 'admin')).toBe('1 session moved to admin: 1 on its next start');
+    // Stopped on the usage limit before the switch (the reported case): told now, at their next start, or yours to tell.
+    expect(
+      switchAllSummary(
+        [
+          { id: '1', label: 'a', outcome: 'switched', continued: true, stoppedOn: 'the usage limit' },
+          { id: '2', label: 'b', outcome: 'switched', continued: true, stoppedOn: 'the usage limit' },
+          { id: '3', label: 'c', outcome: 'recorded', continued: true, stoppedOn: 'the usage limit' },
+          { id: '4', label: 'd', outcome: 'recorded', stoppedOn: 'a login error' },
+        ],
+        'admin',
+      ),
+    ).toBe(
+      '4 sessions moved to admin: 2 restarted on it, 2 on its next start. 2 had stopped on an API error: told to continue. ' +
+        '1 had stopped on an API error: told to continue at the next start. 1 had stopped on an API error: tell it to continue',
+    );
     expect(switchAllSummary([], 'admin')).toBe('No session to move: every one is on admin already.');
   });
 });

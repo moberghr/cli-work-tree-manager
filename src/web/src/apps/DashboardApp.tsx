@@ -1240,7 +1240,7 @@ export function DashboardApp({
           onSwitched={(to, w) => {
             setSwitchingAccount(null);
             refetch.trigger();
-            showToast({ text: switchText(w.outcome, to, w.interrupted, w.continued) });
+            showToast({ text: switchText(w.outcome, to, w.interrupted, w.continued, w.stoppedOn) });
           }}
           onAddAccount={() => {
             setSwitchingAccount(null);
