@@ -304,7 +304,7 @@ test('a Jira issue on Start starts a session with a first prompt, opened on its 
   await expect(page).toHaveURL(/#\/jira$/);
   const jira = page.getByRole('region', { name: 'Jira issues assigned to you' });
   await jira.getByRole('button', { name: 'Start', exact: true }).first().click();
-  const dialog = page.getByRole('dialog');
+  const dialog = page.locator('.wd-new-session-form');
   const prompt = dialog.locator('textarea');
   await expect(prompt).toHaveValue(/^Work on [A-Z]+-\d+: /);
   // A pick that names its branch fills the field (the suggestion is only an empty field's placeholder).
@@ -421,7 +421,7 @@ test('Welcome walks the first run: folders, repos inline, the tools, then New wo
   await expect(page.getByRole('region', { name: 'Your repos' }).locator('.wd-repos-row').first()).toBeVisible();
   await expect(page.getByRole('region', { name: 'Tools' })).toContainText('Claude Code');
   await page.getByRole('region', { name: 'Start' }).getByRole('button', { name: 'New worktree' }).click();
-  await expect(page.locator('.wd-modal')).toBeVisible();
+  await expect(page.locator('.wd-new-session-form')).toBeVisible();
 });
 
 test('keyboard: Ctrl+/ lists the shortcuts, Alt+N opens New worktree, and an open session takes Alt+Shift+2, its menu and Archive', async ({
@@ -432,12 +432,17 @@ test('keyboard: Ctrl+/ lists the shortcuts, Alt+N opens New worktree, and an ope
   await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toContainText('Ship (push, PR, merge)…');
   await page.keyboard.press('Escape');
   await page.keyboard.press('Alt+n');
-  await expect(page.locator('.wd-modal')).toBeVisible();
-  // Esc closes the project field's list first, then the dialog. (The list opens a moment after the dialog: an Esc before it is lost.)
-  await expect(page.locator('.wd-modal').getByRole('combobox')).toHaveAttribute('aria-expanded', 'true');
-  await page.keyboard.press('Escape');
-  await page.keyboard.press('Escape');
-  await expect(page.locator('.wd-modal')).toHaveCount(0);
+  // New worktree is a temporary session in the page, with a row in the rail.
+  await expect(page.locator('.wd-new-session-form')).toBeVisible();
+  await expect(page.locator('.wd-dash-rail-item-draft')).toHaveCount(1);
+  // Looking at another session keeps its text; coming back finds it as it was.
+  await page.getByPlaceholder('Add CSV export to the invoices endpoint').fill('keep this text');
+  await page.locator('.wd-dash-rail-item', { hasText: 'feat/tax-report' }).click();
+  await expect(page.locator('.wd-new-session-form')).toBeHidden();
+  await page.locator('.wd-dash-rail-item-draft').click();
+  await expect(page.getByPlaceholder('Add CSV export to the invoices endpoint')).toHaveValue('keep this text');
+  await page.locator('.wd-new-session-form').getByRole('button', { name: 'Discard' }).click();
+  await expect(page.locator('.wd-dash-rail-item-draft')).toHaveCount(0);
 
   await page.locator('.wd-dash-rail-item', { hasText: 'feat/tax-report' }).click();
   await page.locator('.wd-session-detail-header h1').click(); // out of the terminal
@@ -524,7 +529,7 @@ test('Repos: add a found repo from Start, make a group with it, and New worktree
   await expect(groups.locator('.wd-repos-group', { hasText: 'money' })).toContainText('billing');
 
   await page.getByRole('button', { name: 'New worktree' }).first().click();
-  const project = page.locator('.wd-modal').getByRole('combobox');
+  const project = page.locator('.wd-new-session-form').getByRole('combobox');
   await project.fill('mon');
   await expect(page.getByRole('option', { name: /money/ })).toBeVisible();
   await page.keyboard.press('Escape');

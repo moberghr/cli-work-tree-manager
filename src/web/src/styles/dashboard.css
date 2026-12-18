@@ -3852,6 +3852,27 @@ td.wd-st-col-when {
   }
 }
 
+/* New worktree as a page: a temporary session's form, where a session's terminal would be. It stays mounted while
+   hidden (the `hidden` attribute), so what you typed is there when you come back. */
+.wd-new-session {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 24px 16px;
+}
+.wd-new-session[hidden] {
+  display: none;
+}
+.wd-new-session-form {
+  width: min(640px, 100%);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
 /* The leader's wait (LeaderStrip): the keys that can follow, along the bottom. */
 .wd-leader-strip {
   position: fixed;

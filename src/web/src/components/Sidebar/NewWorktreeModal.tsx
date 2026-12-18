@@ -32,6 +32,14 @@ interface Props {
   };
   /** Title shown in the header. Defaults to "New worktree". */
   title?: string;
+  /**
+   * Drawn in the page (where a session's terminal goes) rather than as a dialog: no backdrop, Esc doesn't close it,
+   * Cancel reads Discard. The form keeps its state while it is hidden (`active` false), so leaving this draft for
+   * another session and coming back finds the text and settings as they were.
+   */
+  page?: boolean;
+  /** With `page`: whether it is the one on screen (it is hidden, not unmounted, when it isn't). */
+  active?: boolean;
   /** Called with the new session id on successful create; `started` when
    *  Claude was started with the prompt (open its terminal). */
   onCreated: (sessionId: string, result?: { started?: 'started' | 'queued' | 'after-setup'; warnings?: string[] }) => void;
@@ -111,6 +119,8 @@ export function branchPlaceholder(branch: string, suggested: boolean, isGroup: b
 export function NewWorktreeModal({
   initial,
   title = 'New worktree',
+  page = false,
+  active = true,
   onCreated,
   onClose,
   onManageRepos,
@@ -295,6 +305,13 @@ export function NewWorktreeModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the projects have come
   }, [projects]);
 
+  // A page form shown again (back from another session): the keyboard is where Claude's prompt would be.
+  const wasActive = useRef(active);
+  useEffect(() => {
+    if (page && active && !wasActive.current) promptRef.current?.focus();
+    wasActive.current = active;
+  }, [page, active]);
+
   const targetOptions = useMemo(() => {
     if (!projects) return [] as ProjectSummary[];
     return [...projects.groups, ...projects.singles];
@@ -364,6 +381,226 @@ export function NewWorktreeModal({
 
   const backdrop = useBackdropClose(onClose);
 
+  const form = (
+    <form className={page ? 'wd-new-session-form' : 'wd-modal wd-new-worktree'} onSubmit={submit} ref={formRef}>
+      <header className="wd-modal-header">
+        <h2>{title}</h2>
+        {!page && (
+          <Button variant="quiet" icon className="wd-modal-close" onClick={onClose} aria-label="Close">
+            ×
+          </Button>
+        )}
+      </header>
+      <div className="wd-modal-body">
+        <label className="wd-modal-row">
+          <span>Project</span>
+          <ProjectPicker
+            projects={targetOptions}
+            value={target}
+            onChange={(name) => {
+              setTarget(name);
+              // Picked: on to what to do.
+              promptRef.current?.focus();
+            }}
+            disabled={submitting || prLooking}
+            inputRef={(el) => {
+              if (!initial?.target) firstFocusRef.current = el;
+            }}
+          />
+        </label>
+        {onManageRepos && (
+          <Button variant="link" className="wd-modal-aside" onClick={onManageRepos}>
+            Not in the list? Repos & groups…
+          </Button>
+        )}
+        {fromPr && fromPr.alias === target && fromPr.branch === branch ? (
+          <p className="wd-modal-pr" role="status">
+            PR #{fromPr.number} by @{fromPr.author || 'its author'}: {fromPr.title}. On their branch <code>{fromPr.branch}</code>: what you
+            push lands in their PR.
+          </p>
+        ) : prOpen ? (
+          <label className="wd-modal-row">
+            <span>Pull request: its link, or # in the project above</span>
+            <span className="wd-modal-pr-row">
+              <Input
+                autoFocus
+                value={prRef}
+                onChange={(e) => setPrRef(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    lookUpPr();
+                  }
+                }}
+                placeholder="A pull request link, or #123"
+                disabled={submitting || prLooking}
+              />
+              <Button onClick={lookUpPr} disabled={submitting || prLooking || !prRef.trim()}>
+                {prLooking ? 'Looking…' : 'Use it'}
+              </Button>
+            </span>
+            {prError && (
+              <span className="wd-modal-error" role="alert">
+                {prError}
+              </span>
+            )}
+          </label>
+        ) : (
+          <Button variant="link" className="wd-modal-aside" onClick={() => setPrOpen(true)} disabled={submitting}>
+            Start from a pull request…
+          </Button>
+        )}
+        <label className="wd-modal-row">
+          <span>What should Claude do?</span>
+          <TextArea
+            ref={(el) => {
+              promptRef.current = el;
+              if (initial?.target) firstFocusRef.current = el;
+            }}
+            value={prompt}
+            onChange={(e) => setPrompt(e.target.value)}
+            onPaste={(e) => {
+              const files = clipboardImages(e.clipboardData);
+              if (!files.length) return;
+              e.preventDefault();
+              pasteImages(files, e.currentTarget);
+            }}
+            onKeyDown={(e) => {
+              // Enter is a new line here; Ctrl+Enter (⌘+Enter) creates.
+              if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                e.preventDefault();
+                formRef.current?.requestSubmit();
+              }
+            }}
+            placeholder="Add CSV export to the invoices endpoint"
+            rows={prompt.split('\n').length > 3 ? 8 : 4}
+            disabled={submitting || prLooking}
+          />
+          {images.length > 0 && (
+            <span className="wd-modal-images">
+              {images.map((i) => (
+                <span key={i.n} className="wd-modal-image" title={i.error ?? (i.id ? undefined : 'Keeping it…')}>
+                  <img src={i.url} alt={imageMarker(i.n)} className={i.error ? 'wd-modal-image-bad' : i.id ? '' : 'wd-modal-image-wait'} />
+                  <span>{i.error ? `#${i.n} failed` : `#${i.n}`}</span>
+                  <Button variant="quiet" icon onClick={() => removeImage(i.n)} disabled={submitting} aria-label={`Remove image #${i.n}`}>
+                    ×
+                  </Button>
+                </span>
+              ))}
+            </span>
+          )}
+          <span className="wd-modal-hint">Leave it empty to just make the worktree. Ctrl+Enter creates. Paste images with Ctrl+V.</span>
+        </label>
+        <label className="wd-modal-row">
+          <span>Branch</span>
+          {/* Empty until you type: the suggestion is only its placeholder (nothing to delete to name your own). */}
+          <Input
+            name="branch"
+            value={branchTyped ?? ''}
+            onChange={onBranchChange((b) => setBranchTyped(b === '' ? null : b))}
+            placeholder={branchPlaceholder(branch, suggested, isGroup, prompt.trim() !== '')}
+            disabled={submitting}
+          />
+        </label>
+        {note && (
+          <p className={'wd-modal-branch-note' + (note.blocks ? ' wd-modal-branch-note-bad' : '')} role="status">
+            {note.text}
+          </p>
+        )}
+        <Button variant="link" className="wd-modal-more" aria-expanded={more} onClick={() => setMore((m) => !m)}>
+          {more ? '▾' : '▸'} {more ? 'More options: name, base branch' : moreLabel(name, base, otherAccount, coordinate)}
+        </Button>
+        {more && (
+          <>
+            <label className="wd-modal-row">
+              <span>Name (optional)</span>
+              <Input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="shown instead of the branch, e.g. PDF generation speed"
+                maxLength={120}
+                disabled={submitting}
+              />
+            </label>
+            {accounts && (
+              <label className="wd-modal-row">
+                <span>Claude account</span>
+                <Select value={account} onChange={(e) => setAccount(e.target.value)} disabled={submitting}>
+                  {accounts.accounts.map((a) => (
+                    <option key={a.name} value={a.name} disabled={a.loggedIn === false}>
+                      {accountName(a)}
+                      {a.loggedIn === false ? ' — not logged in' : ''}
+                    </option>
+                  ))}
+                </Select>
+                {onAddAccount && (
+                  <Button variant="link" onClick={onAddAccount} disabled={submitting}>
+                    Add account…
+                  </Button>
+                )}
+              </label>
+            )}
+            {!accounts && onlyAccount && onAddAccount && (
+              <p className="wd-modal-row wd-modal-hint">
+                <span>Claude account</span>
+                <span>
+                  one login (~/.claude) ·{' '}
+                  <Button variant="link" onClick={onAddAccount} disabled={submitting}>
+                    Add another account…
+                  </Button>
+                </span>
+              </p>
+            )}
+            <label className="wd-modal-row">
+              <span>Coordinate</span>
+              <span>
+                <input type="checkbox" checked={coordinate} onChange={(e) => setCoordinate(e.target.checked)} disabled={submitting} /> its
+                Claude may start, message and finish sessions of its own without asking (their permission prompts still come to you)
+              </span>
+            </label>
+            <label className="wd-modal-row">
+              <span>Base branch (optional)</span>
+              <Input
+                value={base}
+                onChange={(e) => setBase(e.target.value)}
+                placeholder="leave blank to use the default"
+                disabled={submitting}
+              />
+            </label>
+          </>
+        )}
+        {error && <p className="wd-modal-error">{error}</p>}
+        {createdNoStart && (
+          <p className="wd-modal-error" role="alert">
+            The worktree was created, but Claude didn&apos;t start: {createdNoStart.reason}. Open the session and start it from its Terminal
+            tab.
+          </p>
+        )}
+      </div>
+      <footer className="wd-modal-footer">
+        <Button onClick={onClose} disabled={submitting}>
+          {page ? 'Discard' : 'Cancel'}
+        </Button>
+        {createdNoStart ? (
+          <Button variant="primary" onClick={() => onCreated(createdNoStart.id)}>
+            Open session
+          </Button>
+        ) : (
+          <Button
+            variant="primary"
+            type="submit"
+
+            // Only a project is needed: an empty branch opens a repo as it is,
+            // and submit explains the cases that do need one (a group, a base).
+            disabled={submitting || imagesPending || !target.trim() || !!note?.blocks}
+          >
+            {submitting ? 'Creating…' : prompt.trim() ? 'Create and start' : 'Create'}
+          </Button>
+        )}
+      </footer>
+    </form>
+  );
+  if (page) return form;
   return (
     <div
       className="wd-modal-backdrop"
@@ -375,225 +612,7 @@ export function NewWorktreeModal({
         if (e.key === 'Escape') onClose();
       }}
     >
-      <form className="wd-modal wd-new-worktree" onSubmit={submit} ref={formRef}>
-        <header className="wd-modal-header">
-          <h2>{title}</h2>
-          <Button variant="quiet" icon className="wd-modal-close" onClick={onClose} aria-label="Close">
-            ×
-          </Button>
-        </header>
-        <div className="wd-modal-body">
-          <label className="wd-modal-row">
-            <span>Project</span>
-            <ProjectPicker
-              projects={targetOptions}
-              value={target}
-              onChange={(name) => {
-                setTarget(name);
-                // Picked: on to what to do.
-                promptRef.current?.focus();
-              }}
-              disabled={submitting || prLooking}
-              inputRef={(el) => {
-                if (!initial?.target) firstFocusRef.current = el;
-              }}
-            />
-          </label>
-          {onManageRepos && (
-            <Button variant="link" className="wd-modal-aside" onClick={onManageRepos}>
-              Not in the list? Repos & groups…
-            </Button>
-          )}
-          {fromPr && fromPr.alias === target && fromPr.branch === branch ? (
-            <p className="wd-modal-pr" role="status">
-              PR #{fromPr.number} by @{fromPr.author || 'its author'}: {fromPr.title}. On their branch <code>{fromPr.branch}</code>: what
-              you push lands in their PR.
-            </p>
-          ) : prOpen ? (
-            <label className="wd-modal-row">
-              <span>Pull request: its link, or # in the project above</span>
-              <span className="wd-modal-pr-row">
-                <Input
-                  autoFocus
-                  value={prRef}
-                  onChange={(e) => setPrRef(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      lookUpPr();
-                    }
-                  }}
-                  placeholder="A pull request link, or #123"
-                  disabled={submitting || prLooking}
-                />
-                <Button onClick={lookUpPr} disabled={submitting || prLooking || !prRef.trim()}>
-                  {prLooking ? 'Looking…' : 'Use it'}
-                </Button>
-              </span>
-              {prError && (
-                <span className="wd-modal-error" role="alert">
-                  {prError}
-                </span>
-              )}
-            </label>
-          ) : (
-            <Button variant="link" className="wd-modal-aside" onClick={() => setPrOpen(true)} disabled={submitting}>
-              Start from a pull request…
-            </Button>
-          )}
-          <label className="wd-modal-row">
-            <span>What should Claude do?</span>
-            <TextArea
-              ref={(el) => {
-                promptRef.current = el;
-                if (initial?.target) firstFocusRef.current = el;
-              }}
-              value={prompt}
-              onChange={(e) => setPrompt(e.target.value)}
-              onPaste={(e) => {
-                const files = clipboardImages(e.clipboardData);
-                if (!files.length) return;
-                e.preventDefault();
-                pasteImages(files, e.currentTarget);
-              }}
-              onKeyDown={(e) => {
-                // Enter is a new line here; Ctrl+Enter (⌘+Enter) creates.
-                if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-                  e.preventDefault();
-                  formRef.current?.requestSubmit();
-                }
-              }}
-              placeholder="Add CSV export to the invoices endpoint"
-              rows={prompt.split('\n').length > 3 ? 8 : 4}
-              disabled={submitting || prLooking}
-            />
-            {images.length > 0 && (
-              <span className="wd-modal-images">
-                {images.map((i) => (
-                  <span key={i.n} className="wd-modal-image" title={i.error ?? (i.id ? undefined : 'Keeping it…')}>
-                    <img
-                      src={i.url}
-                      alt={imageMarker(i.n)}
-                      className={i.error ? 'wd-modal-image-bad' : i.id ? '' : 'wd-modal-image-wait'}
-                    />
-                    <span>{i.error ? `#${i.n} failed` : `#${i.n}`}</span>
-                    <Button variant="quiet" icon onClick={() => removeImage(i.n)} disabled={submitting} aria-label={`Remove image #${i.n}`}>
-                      ×
-                    </Button>
-                  </span>
-                ))}
-              </span>
-            )}
-            <span className="wd-modal-hint">Leave it empty to just make the worktree. Ctrl+Enter creates. Paste images with Ctrl+V.</span>
-          </label>
-          <label className="wd-modal-row">
-            <span>Branch</span>
-            {/* Empty until you type: the suggestion is only its placeholder (nothing to delete to name your own). */}
-            <Input
-              name="branch"
-              value={branchTyped ?? ''}
-              onChange={onBranchChange((b) => setBranchTyped(b === '' ? null : b))}
-              placeholder={branchPlaceholder(branch, suggested, isGroup, prompt.trim() !== '')}
-              disabled={submitting}
-            />
-          </label>
-          {note && (
-            <p className={'wd-modal-branch-note' + (note.blocks ? ' wd-modal-branch-note-bad' : '')} role="status">
-              {note.text}
-            </p>
-          )}
-          <Button variant="link" className="wd-modal-more" aria-expanded={more} onClick={() => setMore((m) => !m)}>
-            {more ? '▾' : '▸'} {more ? 'More options: name, base branch' : moreLabel(name, base, otherAccount, coordinate)}
-          </Button>
-          {more && (
-            <>
-              <label className="wd-modal-row">
-                <span>Name (optional)</span>
-                <Input
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="shown instead of the branch, e.g. PDF generation speed"
-                  maxLength={120}
-                  disabled={submitting}
-                />
-              </label>
-              {accounts && (
-                <label className="wd-modal-row">
-                  <span>Claude account</span>
-                  <Select value={account} onChange={(e) => setAccount(e.target.value)} disabled={submitting}>
-                    {accounts.accounts.map((a) => (
-                      <option key={a.name} value={a.name} disabled={a.loggedIn === false}>
-                        {accountName(a)}
-                        {a.loggedIn === false ? ' — not logged in' : ''}
-                      </option>
-                    ))}
-                  </Select>
-                  {onAddAccount && (
-                    <Button variant="link" onClick={onAddAccount} disabled={submitting}>
-                      Add account…
-                    </Button>
-                  )}
-                </label>
-              )}
-              {!accounts && onlyAccount && onAddAccount && (
-                <p className="wd-modal-row wd-modal-hint">
-                  <span>Claude account</span>
-                  <span>
-                    one login (~/.claude) ·{' '}
-                    <Button variant="link" onClick={onAddAccount} disabled={submitting}>
-                      Add another account…
-                    </Button>
-                  </span>
-                </p>
-              )}
-              <label className="wd-modal-row">
-                <span>Coordinate</span>
-                <span>
-                  <input type="checkbox" checked={coordinate} onChange={(e) => setCoordinate(e.target.checked)} disabled={submitting} /> its
-                  Claude may start, message and finish sessions of its own without asking (their permission prompts still come to you)
-                </span>
-              </label>
-              <label className="wd-modal-row">
-                <span>Base branch (optional)</span>
-                <Input
-                  value={base}
-                  onChange={(e) => setBase(e.target.value)}
-                  placeholder="leave blank to use the default"
-                  disabled={submitting}
-                />
-              </label>
-            </>
-          )}
-          {error && <p className="wd-modal-error">{error}</p>}
-          {createdNoStart && (
-            <p className="wd-modal-error" role="alert">
-              The worktree was created, but Claude didn&apos;t start: {createdNoStart.reason}. Open the session and start it from its
-              Terminal tab.
-            </p>
-          )}
-        </div>
-        <footer className="wd-modal-footer">
-          <Button onClick={onClose} disabled={submitting}>
-            Cancel
-          </Button>
-          {createdNoStart ? (
-            <Button variant="primary" onClick={() => onCreated(createdNoStart.id)}>
-              Open session
-            </Button>
-          ) : (
-            <Button
-              variant="primary"
-              type="submit"
-
-              // Only a project is needed: an empty branch opens a repo as it is,
-              // and submit explains the cases that do need one (a group, a base).
-              disabled={submitting || imagesPending || !target.trim() || !!note?.blocks}
-            >
-              {submitting ? 'Creating…' : prompt.trim() ? 'Create and start' : 'Create'}
-            </Button>
-          )}
-        </footer>
-      </form>
+      {form}
     </div>
   );
 }
