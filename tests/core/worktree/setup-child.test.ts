@@ -108,6 +108,18 @@ describe('oneAtATime', () => {
   });
 });
 
+describe('oneAtATime and the progress channel', () => {
+  it("hands the output listener on to the creation (the dialog's progress comes through it)", async () => {
+    const seen: string[] = [];
+    const fake = vi.fn(async (_req: { target: string }, _cfg: WorkConfig, onOutput?: (c: string) => void) => {
+      onOutput?.('[api] (api):\n');
+      return { ok: true, branch: 'b', launchDir: '', paths: [] } as CreateResult;
+    });
+    await oneAtATime(fake)({ target: 'api', branch: 'b' }, {} as WorkConfig, (c) => seen.push(c));
+    expect(seen).toEqual(['[api] (api):\n']);
+  });
+});
+
 describe('createInChild (a real `dirigent tree --setup-only`, under tsx)', () => {
   let project: string;
   let config: WorkConfig;
