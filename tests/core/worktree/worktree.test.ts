@@ -11,6 +11,8 @@ import {
   wouldRefuseRemoval,
 } from '../../../src/core/worktree/worktree.js';
 import { saveConfig, type WorkConfig } from '../../../src/core/platform/config.js';
+import { collectingReporter, withReporter } from '../../../src/core/platform/report.js';
+import { SetupProgressTracker } from '../../../src/core/worktree/setup-progress.js';
 
 let tmpDir: string;
 let repoDir: string;
@@ -336,5 +338,42 @@ describe('setupWorktree: what it made (`created`, whose setup scripts run)', () 
     const back = await setupWorktree('shop', 'feat/g', cfg, undefined, undefined, { pull: false });
     expect(back?.created).toEqual(['web']);
     expect(back?.paths).toEqual(group?.paths);
+  }, 60_000);
+});
+
+describe("setupWorktree: the progress a group reports (work web's bar)", () => {
+  it('says each repo is ready as its worktree is made, N of N, and the tracker fills by exactly those', async () => {
+    const mk = (name: string): string => {
+      const dir = path.join(tmpDir, name);
+      fs.mkdirSync(dir);
+      git(['init', '-b', 'main'], dir);
+      git(['config', 'user.email', 'test@test.com'], dir);
+      git(['config', 'user.name', 'Test'], dir);
+      fs.writeFileSync(path.join(dir, 'f.txt'), name);
+      git(['add', '.'], dir);
+      git(['commit', '-m', 'init', '--no-gpg-sign'], dir);
+      return dir;
+    };
+    const web = mk('web');
+    const docs = mk('docs');
+    const cfg: WorkConfig = { ...config, repos: { api: repoDir, web, docs }, groups: { trio: ['api', 'web', 'docs'] } };
+    saveConfig(cfg);
+
+    const reporter = collectingReporter();
+    const made = await withReporter(reporter, () => setupWorktree('trio', 'feat/bar', cfg, undefined, undefined, { pull: false }));
+    expect(made?.created).toEqual(['api', 'web', 'docs']);
+    const texts = reporter.entries.map((e) => e.text.trim());
+    const ready = texts.filter((t) => / ready \(\d+ of 3\)$/.test(t));
+    expect(ready).toEqual(['api ready (1 of 3)', 'web ready (2 of 3)', 'docs ready (3 of 3)']);
+
+    // What work web's child prints is these lines: the bar is 1/3 per repo, none before the first repo's turn.
+    const tracker = new SetupProgressTracker(['api', 'web', 'docs']);
+    const seen: Array<number | undefined> = [];
+    for (const t of texts) {
+      tracker.feed(t + '\n');
+      if (/ ready \(/.test(t)) seen.push(tracker.progress().done);
+    }
+    expect(seen).toEqual([1, 2, 3]);
+    expect(tracker.progress()).toMatchObject({ done: 3, total: 3, text: 'Finishing up' });
   }, 60_000);
 });

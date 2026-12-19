@@ -987,6 +987,8 @@ export async function startDemoServer(opts: DemoServerOptions): Promise<DiffServ
   let demoImages = 0;
   app.post('/api/pasted-images', (c) => c.json({ id: `00000000-0000-4000-8000-${String(++demoImages).padStart(12, '0')}` }));
   app.delete('/api/pasted-images/:id', (c) => c.json({ ok: true }));
+  // The demo's creations are instant: nothing is ever in flight.
+  app.get('/api/worktrees/progress', (c) => c.json({}));
   app.post('/api/worktrees', async (c) => {
     const body = await json(c);
     if (typeof body.target !== 'string' || !body.target) return c.json({ error: 'target is required' }, 400);

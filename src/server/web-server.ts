@@ -424,7 +424,10 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<WebSe
   // so a slow fetch doesn't hold up every request (setup-child.ts).
   // One creation (or add of a repo to a session) at a time per project or repo: they fetch and add worktrees in the same repos.
   const worktreeQueue = keyedQueue();
-  const makeWorktree: CreateWorktree = oneAtATime((req, config) => createInChild(getWorkBin())(req, config), worktreeQueue);
+  const makeWorktree: CreateWorktree = oneAtATime(
+    (req, config, onOutput) => createInChild(getWorkBin())(req, config, onOutput),
+    worktreeQueue,
+  );
   const behindCache = new BehindCache({ onChange: () => broadcast('sessions-changed', { ts: Date.now() }) });
   // Every branch a session worked on, with what each holds: looked at in the background (branch-facts.ts).
   const sessionBranches = createSessionBranches({ onChange: () => broadcast('sessions-changed', { ts: Date.now() }) });
