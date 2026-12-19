@@ -160,6 +160,52 @@ async function invoke<T>(
   }
 }
 
+/** Azure DevOps' application id: `az rest` asks `az login` for a token to it. */
+const AZURE_DEVOPS_APP = '499b84ac-1321-427f-aa17-267ca6975798';
+
+/**
+ * A write to a repo's pull requests (create, complete), through `az rest` at the repo-scoped URL. Not `az devops
+ * invoke`: it picks a location by resource name alone, and Azure DevOps has several named `pullRequests` — the
+ * first is `{project}/_apis/git/pullRequests/{id}`, GET only, so a POST or PATCH there is refused ("does not
+ * support http method"). The body goes through a temp file, as `invoke`'s does; names are URL-encoded.
+ */
+async function prWrite<T>(
+  run: CommandRunner,
+  cwd: string,
+  r: Pick<AzureRepo, 'orgUrl' | 'project' | 'repo'>,
+  id: number | null,
+  method: 'POST' | 'PATCH',
+  body: unknown,
+): Promise<AzResult<T>> {
+  if (id !== null && !routeValueOk(id)) return { ok: false, error: "refused: pullRequestId isn't a name Azure DevOps has" };
+  const enc = encodeURIComponent;
+  const uri = `${r.orgUrl}/${enc(r.project)}/_apis/git/repositories/${enc(r.repo)}/pullrequests${id === null ? '' : `/${id}`}?api-version=${API}`;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'work-az-'));
+  try {
+    const file = path.join(dir, 'body.json');
+    fs.writeFileSync(file, JSON.stringify(body));
+    return await az<T>(run, cwd, [
+      'rest',
+      '--method',
+      method,
+      '--uri',
+      uri,
+      '--resource',
+      AZURE_DEVOPS_APP,
+      '--headers',
+      'Content-Type=application/json',
+      '--body',
+      `@${file}`,
+    ]);
+  } finally {
+    try {
+      fs.rmSync(dir, { recursive: true, force: true });
+    } catch {
+      /* a leftover temp file; the OS clears its temp folder */
+    }
+  }
+}
+
 /** Who `az` is signed in as (its user name: the e-mail Azure DevOps names people by). */
 async function viewer(run: CommandRunner, cwd: string): Promise<string | null> {
   const r = await az<{ user?: { name?: string } }>(run, cwd, ['account', 'show']);
@@ -342,7 +388,7 @@ export const azure: GitHost = {
     if (!repo.ok) return { ok: false, error: repo.error };
     const target = repo.value?.defaultBranch;
     if (!target) return { ok: false, error: `couldn't tell ${r.repo}'s default branch` };
-    const made = await invoke<AzPr>(run, cwd, r, 'pullRequests', {}, 'POST', {
+    const made = await prWrite<AzPr>(run, cwd, r, null, 'POST', {
       sourceRefName: `refs/heads/${branch}`,
       targetRefName: target,
       title: subject,
@@ -358,7 +404,7 @@ export const azure: GitHost = {
     const r = repoAt(cwd);
     if (!r) return { ok: false, error: "this repo's origin isn't an Azure DevOps one" };
     // Completing with lastMergeSourceCommit: Azure DevOps refuses when the PR moved past the commit you were shown.
-    const done = await invoke<AzPr>(run, cwd, r, 'pullRequests', { pullRequestId: number }, 'PATCH', {
+    const done = await prWrite<AzPr>(run, cwd, r, number, 'PATCH', {
       status: 'completed',
       lastMergeSourceCommit: { commitId: headSha },
       completionOptions: { mergeStrategy: MERGE_STRATEGY[method], deleteSourceBranch: false },

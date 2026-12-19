@@ -186,6 +186,8 @@ interface AzState {
   /** These az commands fail (their first words, e.g. 'account show'), with this stderr. */
   failing: Record<string, string>;
   calls: string[][];
+  /** The `az rest` calls: method and URL. */
+  rest: { method: string; uri: string }[];
 }
 const fresh = (): AzState => ({
   prs: [],
@@ -199,6 +201,7 @@ const fresh = (): AzState => ({
   defaultBranch: 'refs/heads/main',
   failing: {},
   calls: [],
+  rest: [],
 });
 const az: AzState = fresh();
 // Every test starts from the same fixtures: none leaks into the next.
@@ -222,23 +225,37 @@ const run: CommandRunner = async (cmd, args, cwd): Promise<RunResult> => {
     return ok(az.prs.filter((p) => (!branch || p.sourceRefName === `refs/heads/${branch}`) && (status === 'all' || p.status === status)));
   }
   if (a.startsWith('repos pr show')) return ok(az.prs.find((p) => String(p.pullRequestId) === args[args.indexOf('--id') + 1]) ?? {});
+  if (a.startsWith('rest ')) {
+    // Writes to a repo's PRs: the repo-scoped URL, the body from the @file.
+    const method = args[args.indexOf('--method') + 1];
+    const uri = new URL(args[args.indexOf('--uri') + 1]);
+    const bodyArg = args[args.indexOf('--body') + 1];
+    const body = bodyArg.startsWith('@') ? JSON.parse(fs.readFileSync(bodyArg.slice(1), 'utf8')) : undefined;
+    az.rest.push({ method, uri: uri.toString() });
+    const m = /^\/[^/]+\/[^/]+\/_apis\/git\/repositories\/[^/]+\/pullrequests(?:\/(\d+))?$/.exec(uri.pathname);
+    if (!m) return { code: 1, stdout: '', stderr: `ERROR: Not Found(${uri.pathname})` };
+    if (method === 'PATCH' && m[1]) {
+      az.patched.push(body);
+      return ok({ pullRequestId: Number(m[1]), status: az.completeAs, mergeStatus: 'queued' });
+    }
+    if (method === 'POST' && !m[1]) {
+      az.posted.push({ resource: 'pullRequests', method, body });
+      return ok({ pullRequestId: 12, status: 'active' });
+    }
+    return { code: 1, stdout: '', stderr: `unexpected az ${a}` };
+  }
   if (a.startsWith('devops invoke')) {
     const resource = args[args.indexOf('--resource') + 1];
     const method = args[args.indexOf('--http-method') + 1];
-    if (resource === 'pullRequests' && method === 'PATCH') {
-      az.patched.push(inFile);
-      return ok({ pullRequestId: 7, status: az.completeAs, mergeStatus: 'queued' });
-    }
+    // As the real thing: invoke resolves `pullRequests` to `{project}/_apis/git/pullRequests/{id}`, GET only.
+    if (resource === 'pullRequests' && method !== 'GET')
+      return { code: 1, stdout: '', stderr: `ERROR: The requested resource does not support http method '${method}'.` };
     if (resource === 'pullRequestIterations') return ok({ value: az.iterations ?? [{ id: 1, sourceRefCommit: { commitId: api.head } }] });
     if (resource === 'repositories')
       return ok({ id: 'guid', name: 'api', ...(az.defaultBranch ? { defaultBranch: az.defaultBranch } : {}) });
     if (resource === 'pullRequests' && method === 'GET') {
       const id = args.find((x) => x.startsWith('pullRequestId='));
       return ok(az.prs.find((p) => `pullRequestId=${p.pullRequestId}` === id) ?? {});
-    }
-    if (resource === 'pullRequests' && method === 'POST') {
-      az.posted.push({ resource, method, body: inFile });
-      return ok({ pullRequestId: 12, status: 'active' });
     }
     if (resource === 'pullRequestThreads' && method === 'GET') {
       const tid = args.find((x) => x.startsWith('threadId='));
@@ -659,6 +676,10 @@ describe('#65 review: what az answers, and what it fails to', () => {
     ]);
     // Nothing of the commit's text is on argv.
     expect(az.calls.flat().some((a) => a.includes('Add refunds'))).toBe(false);
+    // The repo-scoped URL: invoke's `pullRequests` resolves to a GET-only location ("does not support http method 'POST'").
+    expect(az.rest).toEqual([
+      { method: 'POST', uri: 'https://dev.azure.com/acme/Shop/_apis/git/repositories/api/pullrequests?api-version=7.1' },
+    ]);
   });
 
   it("createPr: a commit's several lines, quotes, & and % reach the description intact, in the file — never argv", async () => {
@@ -704,7 +725,7 @@ describe('#65 review: what az answers, and what it fails to', () => {
     expect(az.posted).toHaveLength(1); // sent once, not again
   });
 
-  it('a route value Azure DevOps has no name like is refused before az runs (invoke)', async () => {
+  it('a route value Azure DevOps has no name like is refused before az runs', async () => {
     for (const bad of [-1, 1.5]) {
       const out = await azure.mergePr(run, api.path, bad, 'squash', api.head);
       expect(out).toMatchObject({ ok: false, error: "refused: pullRequestId isn't a name Azure DevOps has" });
@@ -733,7 +754,12 @@ describe('#65 review: what az answers, and what it fails to', () => {
       'noFastForward',
       'rebase',
     ]);
-    az.failing = { 'devops invoke': 'ERROR: TF401192: the PR was updated' };
+    // The repo-scoped URL: invoke's `pullRequests` is GET only.
+    expect(az.rest.map((x) => `${x.method} ${x.uri}`)).toEqual([
+      'PATCH https://dev.azure.com/acme/Shop/_apis/git/repositories/api/pullrequests/7?api-version=7.1',
+      'PATCH https://dev.azure.com/acme/Shop/_apis/git/repositories/api/pullrequests/7?api-version=7.1',
+    ]);
+    az.failing = { rest: 'ERROR: TF401192: the PR was updated' };
     expect(await azure.mergePr(run, api.path, 7, 'squash', 'stale')).toEqual({ ok: false, error: 'ERROR: TF401192: the PR was updated' });
   });
 
