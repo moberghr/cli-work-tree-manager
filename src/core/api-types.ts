@@ -2234,3 +2234,22 @@ export interface SessionReviewWire {
   dismissed?: string[];
   error?: string;
 }
+
+/** What a worktree being set up is doing now (GET /api/worktrees/progress; `core/worktree/setup-progress.ts` reads it from the setup's reports). */
+export interface SetupProgress {
+  /** The headline: "Fetching 14 repos from their remotes", "Creating worktree for api". */
+  text: string;
+  /** A group: the repos whose worktree is made, and how many there are. */
+  done?: number;
+  total?: number;
+  /** The repo being made now (set once its turn has come). */
+  current?: string;
+  /** Everything the setup has said so far, oldest first (the last 80): the dialog shows it as it grows. */
+  log: SetupLogLine[];
+}
+
+/** One line of what a setup did: `step` a repo starting, `done` something finished, `warn` a problem, `info` the rest. */
+export interface SetupLogLine {
+  kind: 'step' | 'done' | 'warn' | 'info';
+  text: string;
+}

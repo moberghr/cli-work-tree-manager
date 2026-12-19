@@ -96,6 +96,8 @@ import { cycleWantsYou, waitingTab } from '../state/wants-you.js';
 import { lastSession, noteSessionShown } from '../state/recent-sessions.js';
 import { toggleFocusMode, useFocusMode } from '../state/focus-mode.js';
 import { NewWorktreeModal } from '../components/Sidebar/NewWorktreeModal.js';
+import { draftId, isDraftId, type SessionDraft } from '../state/session-drafts.js';
+import { creationTitle, useCreations } from '../state/creations.js';
 import { DeleteSessionModal } from '../components/Dashboard/DeleteSessionModal.js';
 import { ForkSessionModal } from '../components/Dashboard/ForkSessionModal.js';
 import { AddRepoDialog } from '../components/Dashboard/AddRepoDialog.js';
@@ -217,14 +219,11 @@ export function DashboardApp({
 
   // Modal state — opened from any tab's "create worktree from this thing"
   // action. The initial values pre-fill the form for PR/Jira/Task picks.
-  const [newOpen, setNewOpen] = useState(false);
-  const [newInitial, setNewInitial] = useState<{
-    target?: string;
-    branch?: string;
-    base?: string;
-    issueKey?: string;
-    prompt?: string;
-  } | null>(null);
+  // New worktree is a temporary session, not a dialog: a draft in the rail and in the main pane, kept (form and all)
+  // while you look at other sessions, gone when Create has made the real one or when it is discarded.
+  const [drafts, setDrafts] = useState<SessionDraft[]>([]);
+  const draftCount = useRef(0);
+  type NewInitial = SessionDraft['initial'] | null;
 
   // Where the session view wants its terminal drawn (the deck follows it).
   const [termSlot, setTermSlot] = useState<HTMLDivElement | null>(null);
@@ -432,7 +431,7 @@ export function DashboardApp({
 
   // Notification discipline: tell the server what this tab shows, and turn
   // its `notify` events into click-to-jump browser notifications.
-  usePresence(route.sessionId);
+  usePresence(isDraftId(route.sessionId) ? null : route.sessionId);
   const notifyTarget = useRef({ sessionId: route.sessionId, open: (_id: string, _sub: SessionSubTab) => {} });
   // The Reviews tab's number: reviews ready that you haven't submitted. Read at load, on a reconnect and when one changes.
   const [reviewsCount, setReviewsCount] = useState(0);
@@ -573,6 +572,27 @@ export function DashboardApp({
     [navigate, route.tab],
   );
 
+  // Worktrees made in the background: a draft's Create hands the request over and the draft is over (the rail shows
+  // each creation with a bar). Done: you are taken to its terminal when still where you were when you pressed Create —
+  // not pulled out of what you moved on to; there, a toast says it is ready.
+  const creationStart = useRef(new Map<string, string>());
+  const { creations, start: startCreation } = useCreations({
+    onDone: (c, res) => {
+      const was = creationStart.current.get(c.opId);
+      creationStart.current.delete(c.opId);
+      const here = `${routeRef.current.tab}/${routeRef.current.sessionId ?? ''}`;
+      const name = creationTitle(c);
+      if (res.startError) showToast({ text: `Created ${name}, but Claude didn't start: ${res.startError}`, kind: 'error' });
+      else if (res.warnings?.length) showToast(withWarnings('Created', res.warnings));
+      else if (was !== here) showToast({ text: `Created ${name}: it is in the rail.` });
+      if (was === here || res.startError) openSession(res.sessionId, 'term');
+    },
+    onFail: (c, message) => {
+      creationStart.current.delete(c.opId);
+      showToast({ text: `Couldn't create ${creationTitle(c)}: ${message}`, kind: 'error' });
+    },
+  });
+
   // The rail's drag order: shared by every window (state.db), applied at once here.
   const [sessionOrder, setSessionOrder] = useState<string[]>([]);
   useEffect(() => {
@@ -669,10 +689,27 @@ export function DashboardApp({
 
   // Modal helpers — each tab passes its onPick handler that calls one of
   // these to open the modal with a sensible prefill.
-  const openNew = useCallback((initial: typeof newInitial = null) => {
-    setNewInitial(initial);
-    setNewOpen(true);
-  }, []);
+  const routeRef = useRef(route);
+  routeRef.current = route;
+  const openNew = useCallback(
+    (initial: NewInitial = null) => {
+      const id = draftId(++draftCount.current);
+      setDrafts((cur) => [...cur, { id, ...(initial ? { initial } : {}) }]);
+      navigate({ tab: routeRef.current.tab, sessionId: id, sessionSubTab: 'term' });
+    },
+    [navigate],
+  );
+  // A draft is over: created (the real session replaces it) or discarded. Leaves the page only if it was on it.
+  const endDraft = useCallback(
+    (id: string, then?: () => void) => {
+      setDrafts((cur) => cur.filter((d) => d.id !== id));
+      if (routeRef.current.sessionId === id) {
+        if (then) then();
+        else navigate({ tab: routeRef.current.tab, sessionId: null, sessionSubTab: 'term' });
+      }
+    },
+    [navigate],
+  );
 
   const onSessionDeleted = useCallback(
     (id: string) => {
@@ -687,7 +724,15 @@ export function DashboardApp({
     [navigate, route.sessionId, route.tab],
   );
 
-  const modalOpen = dashboardDialogOpen({ newOpen, deleting, forking, addingRepo, switchingAccount, snoozingUntil, blocking });
+  const modalOpen = dashboardDialogOpen({
+    newOpen: false /* New worktree is a page now, not a dialog */,
+    deleting,
+    forking,
+    addingRepo,
+    switchingAccount,
+    snoozingUntil,
+    blocking,
+  });
 
   // The dashboard's keys (core/settings/keymap.ts → state/keyboard.ts): navigation, Go to, the open session's.
   // None while one of the dashboard's own dialogs is up (the dispatcher already stops them over any dialog or menu).
@@ -812,7 +857,7 @@ export function DashboardApp({
   const switcherSession = route.sessionId ? sessions.find((x) => x.id === route.sessionId) : undefined;
   const switcherArchived = switcherSession ? isArchived(switcherSession) : null;
   const switcherCurrent = useMemo(() => (switcherArchived === null ? null : { archived: switcherArchived }), [switcherArchived]);
-  const routedOff = !!route.sessionId && !sessions.some((s) => s.id === route.sessionId && !isArchived(s));
+  const routedOff = !!route.sessionId && !isDraftId(route.sessionId) && !sessions.some((s) => s.id === route.sessionId && !isArchived(s));
   useEffect(() => wantArchived('session-page', routedOff), [routedOff, wantArchived]);
   const firstWant = useRef(true);
   useEffect(() => {
@@ -892,6 +937,8 @@ export function DashboardApp({
   let body: React.ReactNode;
   if (error && sessions.length === 0) {
     body = <div className="wd-tab-error">{error}</div>;
+  } else if (isDraftId(route.sessionId) && drafts.some((d) => d.id === route.sessionId)) {
+    body = null; // the draft's own form, below: it stays mounted while hidden
   } else if (activeSession) {
     const position = reviewQueue ? queuePosition(reviewQueue, activeSession.id) : null;
     body = (
@@ -1046,6 +1093,7 @@ export function DashboardApp({
       <DashboardLayout
         dev={dev}
         route={route}
+        creating={creations}
         railFolded={route.tab === 'reviews' && !route.sessionId && reviewsRailFolded}
         focus={focusOn}
         sessions={sessions}
@@ -1062,6 +1110,8 @@ export function DashboardApp({
         onRailShownChange={onRailShownChange}
         onHome={goHome}
         onNewWorktree={(project) => openNew(project ? { target: project } : null)}
+        drafts={drafts.map((d) => d.id)}
+        onDiscardDraft={(id) => endDraft(id)}
         inboxCount={inboxCount}
         reviewsCount={reviewsCount}
         prsFor={prsFor}
@@ -1094,6 +1144,33 @@ export function DashboardApp({
         tasks={<TasksPanel open={tasksOpen} onOpenChange={setTasksOpen} onPick={(t) => openNew({ branch: 'todo/' + taskSlug(t.text) })} />}
         assistantOpen={assistantOpen}
       >
+        {drafts.map((d) => (
+          <div key={d.id} className="wd-new-session" hidden={route.sessionId !== d.id}>
+            <NewWorktreeModal
+              page
+              active={route.sessionId === d.id}
+              title="New session"
+              initial={d.initial}
+              start={(req) => {
+                // Create hands the request to the background creation (a row in the rail with a bar) and the draft is over:
+                // the page it was on is the sessions list, where the creation's session is opened when it is ready.
+                const opId = startCreation(req);
+                const onDraft = routeRef.current.sessionId === d.id;
+                creationStart.current.set(opId, `${routeRef.current.tab}/${onDraft ? '' : (routeRef.current.sessionId ?? '')}`);
+                endDraft(d.id);
+              }}
+              onCreated={(id, result) => {
+                // What setting it up warned about (a repo not in your config any more…): said, not lost.
+                if (result?.warnings?.length) showToast(withWarnings('Created', result.warnings));
+                // The real session replaces the draft. A new worktree has no diff yet: land on its terminal, if you were still here.
+                endDraft(d.id, () => openSession(id, 'term'));
+              }}
+              onClose={() => endDraft(d.id)}
+              onManageRepos={() => goTab('repos')}
+              onAddAccount={openAddAccount}
+            />
+          </div>
+        ))}
         {body}
       </DashboardLayout>
       <TerminalDeck
@@ -1102,33 +1179,6 @@ export function DashboardApp({
         sessions={sessions}
       />
       {assistantMounted && <AssistantPanel open={assistantOpen} onClose={() => setAssistantOpen(false)} seeing={assistantSeeing} />}
-      {newOpen && (
-        <NewWorktreeModal
-          initial={newInitial ?? undefined}
-          onCreated={(id, result) => {
-            setNewOpen(false);
-            setNewInitial(null);
-            // What setting it up warned about (a repo not in your config any more…): said, not lost.
-            if (result?.warnings?.length) showToast(withWarnings('Created', result.warnings));
-            // A new worktree has no diff yet: land on its terminal.
-            openSession(id, 'term');
-          }}
-          onClose={() => {
-            setNewOpen(false);
-            setNewInitial(null);
-          }}
-          onManageRepos={() => {
-            setNewOpen(false);
-            setNewInitial(null);
-            goTab('repos');
-          }}
-          onAddAccount={() => {
-            setNewOpen(false);
-            setNewInitial(null);
-            openAddAccount();
-          }}
-        />
-      )}
       <HostHealthBanner health={hostHealth} />
       <Toast toast={toast} onClose={hideToast} />
       {switcherOpen && (

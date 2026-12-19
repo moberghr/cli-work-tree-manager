@@ -102,7 +102,8 @@ export function setupCreatedKnown(stdout: string): string[] | null {
 /** The create result's warning when it can't be told whether a worktree was made: no setup script runs then. */
 export const SETUP_UNKNOWN_WARNING =
   'Could not tell whether a worktree was made: the setup script was not run. Run it from the session (Run again) or `dirigent script --run`.';
-export type CreateWorktree = (req: CreateRequest, config: WorkConfig) => Promise<CreateResult>;
+/** `onOutput` gets what the setup prints as it goes (the child's stdout), for the dialog's progress (setup-progress.ts). */
+export type CreateWorktree = (req: CreateRequest, config: WorkConfig, onOutput?: (chunk: string) => void) => Promise<CreateResult>;
 
 /**
  * A request the child's command line could misread: a project or branch
@@ -155,11 +156,11 @@ export function childArgs(req: CreateRequest): string[] {
  */
 export function oneAtATime(create: CreateWorktree, queue: KeyedQueue = keyedQueue()): CreateWorktree {
   const same = new Map<string, Promise<CreateResult>>();
-  return (req, config) => {
+  return (req, config, onOutput) => {
     const key = `${req.target}\0${req.branch ?? ''}`;
     const running = same.get(key);
     if (running) return running;
-    const job = queue(req.target, () => create(req, config));
+    const job = queue(req.target, () => create(req, config, onOutput));
     same.set(key, job);
     void job
       .catch(() => undefined)
@@ -207,7 +208,7 @@ export interface ChildRun {
 export function runWorkChild(
   workBin: string,
   args: string[],
-  opts: { node?: string; execArgv?: string[]; timeoutMs?: number } = {},
+  opts: { node?: string; execArgv?: string[]; timeoutMs?: number; onStdout?: (chunk: string) => void } = {},
 ): Promise<ChildRun> {
   return new Promise((resolve) => {
     const child = crossSpawn(
@@ -217,7 +218,11 @@ export function runWorkChild(
     );
     let stdout = '';
     let stderr = '';
-    child.stdout?.on('data', (d: Buffer) => (stdout += d.toString()));
+    child.stdout?.on('data', (d: Buffer) => {
+      const text = d.toString();
+      stdout += text;
+      opts.onStdout?.(text);
+    });
     child.stderr?.on('data', (d: Buffer) => (stderr += d.toString()));
     let timedOut = false;
     const timer = setTimeout(
@@ -273,10 +278,10 @@ function resultFromHistory(req: CreateRequest, config: WorkConfig): CreateResult
 
 /** Out of process (dirigent web): `node <work> tree … --setup-only`, then the history. */
 export function createInChild(workBin: string, opts: { node?: string; execArgv?: string[]; timeoutMs?: number } = {}): CreateWorktree {
-  return async (req, config) => {
+  return async (req, config, onOutput) => {
     const invalid = invalidRequest(req);
     if (invalid) return { ok: false, error: invalid };
-    const r = await runWorkChild(workBin, childArgs(req), opts);
+    const r = await runWorkChild(workBin, childArgs(req), { ...opts, ...(onOutput ? { onStdout: onOutput } : {}) });
     if (r.spawnError) return { ok: false, error: `could not run work: ${r.spawnError}` };
     if (r.timedOut) {
       // Killed from outside, its own rollback never ran: drop what a

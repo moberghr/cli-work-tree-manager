@@ -17,6 +17,8 @@ import { git } from '../../core/git/git.js';
 import { fetchAndPull, rebaseOnParent } from '../../core/worktree/session-pull.js';
 import { toBaseSpec } from '../../core/git/base-spec.js';
 import { createInProcess, type CreateWorktree } from '../../core/worktree/setup-child.js';
+import { SetupProgressBoard } from '../../core/worktree/setup-progress.js';
+import { resolveProjectTarget } from '../../core/worktree/resolve.js';
 import { startSessionWithPrompt, type StartOutcome } from '../../core/sessions/session-start.js';
 import { isSettingUp } from '../../core/worktree/repo-scripts.js';
 import {
@@ -104,7 +106,10 @@ export function mountWorktreeRoutes(app: Hono, opts: WorktreeMutOptions): void {
      * grant (`dirigent coordinate --on`). Never with `parentId`: a session doesn't grant the one it starts.
      */
     coordinate: z.boolean().optional(),
+    /** The dialog's id for this creation: what it is doing is asked for under it (GET /api/worktrees/progress). */
+    opId: z.string().min(1).max(64).optional(),
   });
+  const progress = new SetupProgressBoard();
   const startSession = opts.startSession ?? startSessionWithPrompt;
   const create = opts.create ?? createInProcess;
   const resolvePr =
@@ -134,6 +139,8 @@ export function mountWorktreeRoutes(app: Hono, opts: WorktreeMutOptions): void {
     removePastedImages([c.req.param('id')]);
     return c.json({ ok: true });
   });
+  // What a creation in flight is doing, for the dialog to show when it takes a while (a group of many repos).
+  app.get('/api/worktrees/progress', (c) => c.json(progress.get(c.req.query('op') ?? '') ?? {}));
   app.post('/api/worktrees', zValidator('json', createSchema), async (c) => {
     const { target, base, issueKey, prompt, name } = c.req.valid('json');
     // Your pastes in the dialog, as their files; one gone (swept, removed in another window) refuses before anything is made.
@@ -181,12 +188,14 @@ export function mountWorktreeRoutes(app: Hono, opts: WorktreeMutOptions): void {
         if (!may.ok) return c.json({ error: may.error }, 403);
       }
 
+      const opId = c.req.valid('json').opId;
       try {
         // No branch: the repo's own checkout, as `dirigent tree <repo>` opens it.
         // A failure says why (core's reports, or the child run's errors).
         const made = await create(
           { target, branch: wanted || undefined, base: base?.trim() ? toBaseSpec(base.trim()) : undefined, issueKey, name, account },
           config,
+          opId ? progress.start(opId, resolveProjectTarget(target, config)?.repoAliases) : undefined,
         );
         if (!made.ok) return c.json({ error: made.error }, 400);
         const branch = made.branch;
@@ -237,6 +246,8 @@ export function mountWorktreeRoutes(app: Hono, opts: WorktreeMutOptions): void {
         });
       } catch (err) {
         return c.json({ error: (err as Error).message }, 500);
+      } finally {
+        if (opId) progress.finish(opId);
       }
     }
   });

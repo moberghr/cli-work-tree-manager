@@ -34,12 +34,15 @@ import { keyLabel, useKeyCommand, useKeyCommands } from '../../state/keyboard.js
 import { accountLabel, DEFAULT_ACCOUNT, hasAccounts, hasMultipleAccounts, identityOf, type KnownAccounts } from '../../state/accounts.js';
 import { snoozeLabel } from '../../../../core/rail/snooze.js';
 import { Badge, Button, Input, Menu, Segmented, type MenuItem } from '../../ui/index.js';
+import { creationFraction, creationTitle, logMark, progressLabel, type Creation } from '../../state/creations.js';
 import { modalOpen } from '../../state/modal-open.js';
 import { CARD_DESCRIBED_BY, RailHoverCard, useRailCard } from './RailHoverCard.js';
 import { usePermissionAnswer, type AnswerPrompt } from './PermissionAnswer.js';
 
 interface Props {
   sessions: SessionSummary[];
+  /** Worktrees being made in the background: a row each, with a bar, until their session exists (state/creations.ts). */
+  creating?: Creation[];
   /** Currently-drilled-into session, if any. Highlights the matching
    *  rail item. */
   activeSessionId: string | null;
@@ -48,6 +51,9 @@ interface Props {
   onSelect: (id: string) => void;
   /** Open New worktree; with a project when asked from its heading (the Project view's +). */
   onNewWorktree: (project?: string) => void;
+  /** Temporary sessions (New worktree, not created yet): a row each above the list, `onSelect` opens one, × discards it. */
+  drafts?: string[];
+  onDiscardDraft?: (id: string) => void;
   /** Open PRs for a session (from the PRs pane data); optional — rows just
    *  skip the badge without it. */
   prsFor?: PrLookup;
@@ -143,10 +149,13 @@ export function railDetails(
  */
 export function SessionRail({
   sessions,
+  creating = [],
   activeSessionId,
   accounts,
   onSelect,
   onNewWorktree,
+  drafts = [],
+  onDiscardDraft,
   prsFor,
   order,
   onReorder,
@@ -571,7 +580,49 @@ export function SessionRail({
           </button>
         </span>
       </header>
-      {!anySessions ? (
+      {drafts.length > 0 && (
+        <ul className="wd-dash-rail-drafts" aria-label="New sessions not created yet">
+          {drafts.map((id) => (
+            <li key={id} className="wd-dash-rail-draft">
+              <button
+                type="button"
+                className={'wd-dash-rail-item wd-dash-rail-item-draft' + (id === activeSessionId ? ' wd-dash-rail-item-active' : '')}
+                onClick={() => onSelect(id)}
+                title="New session: not created yet. Its text and settings are kept while you look at other sessions."
+              >
+                <span className="wd-dash-rail-lines">
+                  <span className="wd-dash-rail-line">
+                    <span className="wd-dash-rail-name">New session</span>
+                    <span className="wd-dash-rail-slot">draft</span>
+                  </span>
+                  <span className="wd-dash-rail-line wd-dash-rail-sub">
+                    <span className="wd-dash-rail-summary">no project yet</span>
+                  </span>
+                </span>
+              </button>
+              {onDiscardDraft && (
+                <button
+                  type="button"
+                  className="wd-dash-rail-draft-discard"
+                  onClick={() => onDiscardDraft(id)}
+                  title="Discard this new session"
+                  aria-label="Discard this new session"
+                >
+                  ×
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {creating.length > 0 && (
+        <ul className="wd-rail-creating" aria-label="Being created">
+          {creating.map((c) => (
+            <CreatingRow key={c.opId} creation={c} />
+          ))}
+        </ul>
+      )}
+      {!anySessions && creating.length === 0 ? (
         <p className="wd-dash-rail-empty">No worktrees yet. Click + to create one.</p>
       ) : (
         <ul
@@ -1004,5 +1055,29 @@ function RenameRow({
         </span>
       </span>
     </div>
+  );
+}
+
+/** A worktree being made: its name, what it is doing, and a bar that fills as the repos are done. Its log is the tooltip. */
+function CreatingRow({ creation }: { creation: Creation }) {
+  const fraction = creationFraction(creation.progress);
+  const log = creation.progress?.log ?? [];
+  return (
+    <li
+      className="wd-rail-creating-row"
+      title={log
+        .slice(-12)
+        .map((l) => `${logMark(l.kind)} ${l.text}`)
+        .join('\n')}
+    >
+      <span className="wd-rail-creating-name">{creationTitle(creation)}</span>
+      <span className="wd-rail-creating-what">{progressLabel(creation.progress)}</span>
+      <span className="wd-rail-creating-last">{log.length ? `${logMark(log[log.length - 1].kind)} ${log[log.length - 1].text}` : ' '}</span>
+      <progress
+        className="wd-rail-creating-bar"
+        aria-label={`Creating ${creationTitle(creation)}`}
+        {...(fraction === null ? {} : { max: 1, value: fraction })}
+      />
+    </li>
   );
 }

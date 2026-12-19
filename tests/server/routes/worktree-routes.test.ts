@@ -207,6 +207,32 @@ describe('POST /api/worktrees with a first prompt', () => {
     expect(((await res.json()) as { warnings?: string[] }).warnings).toEqual(['not in your config any more, so not set up: docs']);
   });
 
+  it('what a creation is doing can be asked for under its opId while it runs, and is gone when it ends', async () => {
+    const slow = new Hono();
+    let finish!: () => void;
+    mountWorktreeRoutes(slow, {
+      broadcast,
+      create: (_req, _config, onOutput) =>
+        new Promise((resolve) => {
+          onOutput?.('[repo] (repo):\n  Pulling latest changes\n');
+          finish = () => resolve({ ok: true, branch: 'feat/p', launchDir: '/wt/p', paths: ['/wt/p'] });
+        }),
+    });
+    const progress = async (op: string) => (await slow.request(`/api/worktrees/progress?op=${op}`)).json();
+    const made = create(slow, { target: 'repo', branch: 'feat/p', opId: 'op-1' });
+    await vi.waitFor(async () => expect(await progress('op-1')).toMatchObject({ text: 'Creating worktree for repo' }));
+    expect(await progress('op-1')).toMatchObject({
+      log: [
+        { kind: 'step', text: 'repo' },
+        { kind: 'info', text: 'Pulling latest changes' },
+      ],
+    });
+    expect(await progress('someone-else')).toEqual({});
+    finish();
+    expect((await made).status).toBe(200);
+    expect(await progress('op-1')).toEqual({});
+  });
+
   it('a Claude account is passed to the creation (trimmed; empty means the configured default); an unknown one is refused with why', async () => {
     const asked: Array<{ account?: string }> = [];
     const spy = new Hono();
