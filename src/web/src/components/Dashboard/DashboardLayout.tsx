@@ -25,6 +25,9 @@ interface Props {
   onHome: () => void;
   /** Open New worktree; with a project when the rail's Project heading asked. */
   onNewWorktree: (project?: string) => void;
+  /** The temporary sessions New worktree opened (ids), and how one is thrown away from the rail. */
+  drafts?: string[];
+  onDiscardDraft?: (id: string) => void;
   /** Badge on the Inbox tab. */
   inboxCount?: number;
   reviewsCount?: number;
@@ -79,6 +82,8 @@ export function DashboardLayout({
   onSelectSession,
   onHome,
   onNewWorktree,
+  drafts,
+  onDiscardDraft,
   inboxCount,
   reviewsCount,
   prsFor,
@@ -154,6 +159,8 @@ export function DashboardLayout({
             setRailOpen(false);
             onNewWorktree(project);
           }}
+          drafts={drafts}
+          onDiscardDraft={onDiscardDraft}
           prsFor={prsFor}
           onRename={renameSession}
           menuFor={sessionMenu}
